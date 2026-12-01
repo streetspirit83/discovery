@@ -330,7 +330,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   anderen; Treffer → „In Tabelle öffnen“. **Signal-Matrix und Setup-Teil sind verknüpft** (`sigView`/`setupSel` in
   `dashboard-modal.js`): die gewählte Signal-Zelle (Bullisch · Bärisch · Extreme) filtert Setup-Matrix, Scatter,
   Quintile und Treffer (`sel.ids`), Setup-Zelle/Quintil/Brush filtern umgekehrt die Zählungen der Signal-Matrix.
-  Direkt unter den Brotkrumen, **ganz oben** (seit 01.12.2026) die **RSI · Sentiment Matrix** (`components/rsi-sentiment-map.js`,
+  Direkt unter den Brotkrumen, **ganz oben** (seit 01.12.2026) **eine Karte mit Umschalter „RSI · Sentiment | ATH-Map“**
+  (`mapCardHtml` in `dashboard-modal.js`, gemerkt in localStorage `discovery_dyn_map`, Standard RSI · Sentiment; beim Wechsel fällt
+  der Ausschnitt der anderen Karte weg, damit kein unsichtbarer Filter bleibt). Die **RSI · Sentiment Matrix** (`components/rsi-sentiment-map.js`,
   Zoom-Scatter, Logik wie `pfScatterMatrix` im Merkliste-Portfolio): x = Sentiment −1…+1 nach der Merkliste-Formel
   (`sentimentScore`: Ø aus Tagesveränderung/5 % (LS, sonst TV), Abstand SMA20/10 %, SMA50/15 %, SMA200/25 %, MACD-Histogramm/1,0,
   Volumen/Ø10T − 1, je geklemmt; < 3 Teilwerte = kein Punkt), y = RSI, Linien 30/70 und 0, Bereiche Überkauft · Stark & Heiß ·
@@ -352,8 +354,8 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   stark positiv (Score ≥ 70, SMA50 steigend) · entwickelnd · schwach/negativ (< 40 oder SMA50 fallend). Filter Score ab
   40/55/70, Markt USA/Europa/Sonstige, nur vollständig; Legende = Filter Trendstatus. Daneben/darunter der **Trend
   Scanner** (Score · S50↗ · S200↗ · Sep · Stab, sortierbar per Spaltenkopf, 60 Zeilen + „Alle zeigen“, „In Tabelle
-  öffnen“). Gleicher Ausschnitt wie Cluster-Filter/Drill-down, ohne Setup-Filter. Direkt darunter (seit 27.11.2026) die
-  **ATH-Map** (`components/ath-map.js`): x = Abstand zum Allzeithoch (ab −80 % am Rand), y umschaltbar 3M-Performance
+  öffnen“). Gleicher Ausschnitt wie Cluster-Filter/Drill-down, ohne Setup-Filter. Die
+  **ATH-Map** (seit 01.12.2026 in der Karte ganz oben, Umschalter) (`components/ath-map.js`): x = Abstand zum Allzeithoch (ab −80 % am Rand), y umschaltbar 3M-Performance
   (Standard) · SMA Trend Score · RSI, Farbe = Trendstatus, Grösse = Börsenwert; vier Bereiche um −10 % und die
   y-Mitte: Leader am Hoch · Rücksetzer am Hoch · Erholung · Abwärts; Tabelle + „In Tabelle öffnen“. **Verknüpft (seit 28.11.2026):**
   Zoom-Ausschnitt oder ausgeblendete Legende der ATH-Map filtern Signal-Matrix, Setup-Matrix (inkl. Zeitleiste),
