@@ -103,7 +103,8 @@ Worker (`window.Capacitor`). Eine neue UI-Fassung kommt erst mit einem neuen APK
   `refreshStarLsOnLoad`. Wartet höchstens ~15 s auf einen laufenden Abgleich. Anzeige: Label unten links (`#ls-status`,
   `lsStatus`: „LS-Kurse · n/N“ mit drehendem Icon, danach kurz „LS aktualisiert · n/N“), der LS-Wert pulsiert beim
   Laden (`_fetching`) und leuchtet nach dem Treffer kurz auf (`_flash`, `.ls-flash`); beide Marken sind nicht-aufzählbar.
-  **Kosten:** eine Proxy-Runde je Titel.
+  **Kosten:** eine Proxy-Runde je Titel. **Wochenende (seit 01.12.2026):** Sa/So (Berliner Kalender, `isMarketWeekend` in
+  `lib/market-hours.js`) setzen der Filter-Abruf und der Live-Ticker im Monitor aus; der Knopf im Reiter Live lädt weiter von Hand.
 - **Lazy:** Lightweight Charts über `lib/lwc-loader.js` (Detail-Sheet, Watch Ranges; Vorladen im Leerlauf).
   Eruda nur mit `?debug`.
 - Messen: `diag-startup-bench.yml` (Handy, CPU 4× gedrosselt, kalt/warm, optional CPU-Profil) und `diag-blob-sizes.yml`.

@@ -43,6 +43,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261123a';
+import { isMarketWeekend } from '../lib/market-hours.js?v=20261201a';
 import { pulse } from '../lib/dashboard-metrics.js?v=20261103h';
 import { liveListHtml, weeklyRankingsHtml, rotationTabHtml, RANK_SEGS } from './rankings-panel.js?v=20261116a';
 import { liveRankings, rankingPoints } from '../lib/rankings-filter.js?v=20261126a';
@@ -153,7 +154,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     const stale = rows.filter((r) => { const at = r.c.ls_quote?.checked_at; return !at || now - new Date(at).getTime() > LIVE_STALE_MS; }).length;
     const notes = [`Lang & Schwarz gegen Vortagesschluss · Farbe ab ±${LIVE_CAP} % voll`];
     if (lv.last) notes.push(`letzte Runde ${hhmm(lv.last)}`);
-    if (lv.tick && !lv.running && lv.nextAt) notes.push(`nächste ${hhmm(lv.nextAt)}`);
+    if (isMarketWeekend()) notes.push('Wochenende: Ticker ruht (Knopf lädt von Hand)');
+    else if (lv.tick && !lv.running && lv.nextAt) notes.push(`nächste ${hhmm(lv.nextAt)}`);
     if (lv.tick && set.length > LIVE_AUTO_MAX) notes.push(`Ticker lädt je Runde die ${LIVE_AUTO_MAX} ältesten Kurse`);
     if (stale && !lv.running) notes.push(`${stale} mit altem Stand (gestrichelt)`);
     if (lv.failed.size && !lv.running) notes.push(`${[...lv.failed.keys()].filter((id) => set.some((c) => c.id === id)).length} ohne neuen Kurs (ⓘ)`);
@@ -235,7 +237,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (lv.timer || !onRefreshLs) return;
     lv.timer = setInterval(() => {
       if (closed) { clearInterval(lv.timer); return; }
-      if (!lv.tick || lv.running || rk.tab !== 'live' || overlay.style.display === 'none' || document.visibilityState !== 'visible') return;
+      if (!lv.tick || lv.running || isMarketWeekend() || rk.tab !== 'live' || overlay.style.display === 'none' || document.visibilityState !== 'visible') return;
       if (lv.nextAt && Date.now() >= lv.nextAt) refreshLive(true);
     }, 1000);
   }
@@ -243,7 +245,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     renderLive();
     if (!onRefreshLs) return;
     startTicker();
-    if (!lv.last && !lv.running) refreshLive(true);   // erste Runde gleich beim Öffnen
+    if (!lv.last && !lv.running && !isMarketWeekend()) refreshLive(true);   // erste Runde gleich beim Öffnen (nicht Sa/So)
   }
 
   function pulseBody() {

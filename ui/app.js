@@ -17,7 +17,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261119f';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261128a';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261201a';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -40,6 +40,7 @@ import { fetchStocktwitsSentiment } from './lib/stocktwits-sentiment.js?v=202608
 import { fetchFmpValuation } from './lib/fmp-valuation.js?v=20260818a';
 import { fetchYahooTargets, yahooSymbol, yahooFresh } from './lib/analyst-targets.js?v=20260819g';
 import { fetchLsQuote } from './lib/ls-intraday.js?v=20261026a';
+import { isMarketWeekend } from './lib/market-hours.js?v=20261201a';
 import { checkTradeRepublic } from './lib/tr-check.js?v=20260807a';
 import { autoFetchPlan } from './lib/detail-autofetch.js?v=20260918a';
 import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?v=20261026b';
@@ -296,6 +297,7 @@ let lsFilterSig = '';
 let lsFilterBusy = false;
 function scheduleFilteredLs() {
   if (useMock || !candidateList) return;
+  if (isMarketWeekend()) return;                 // Sa/So: Börsen zu, kein automatischer Abruf
   clearTimeout(lsFilterTimer);
   lsFilterTimer = setTimeout(runFilteredLs, 900);
 }
