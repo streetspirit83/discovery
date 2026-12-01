@@ -41,13 +41,15 @@ export async function fetchMerklisteEntries({ backendUrl, secret }) {
     const entry = t?.user?.entry_price_manual;
     if (entry == null) continue;
     const shares = t?.user?.entry_shares ?? null;
+    const trades = Array.isArray(t?.user?.trades) ? t.user.trades : [];
     const s = t?.stamm ?? {};
     for (const alias of [s.symbol, s.yahoo_symbol, s.twelvedata_symbol]) {
       const key = up(alias);
-      if (key) bySym.set(key, { entry, shares });
+      if (key) bySym.set(key, { entry, shares, trades, symbol: s.symbol });
     }
   }
-  return { bySym };
+  // tickers/savedAt: das ganze Tagebuch für das Portfolio-Fenster (portfolio-modal.js), nur gelesen.
+  return { bySym, tickers, savedAt: data?.savedAt ?? null };
 }
 
 /**
@@ -67,6 +69,9 @@ export function applyMerklisteEntries(candidates, maps) {
     }
     c.mk_entry  = hit ? hit.entry : null;
     c.mk_shares = hit ? hit.shares : null;
+    // Trades aus dem Tagebuch (Detail-Sheet › Position) – nicht-aufzählbar, landet nie im Blob.
+    Object.defineProperty(c, 'mk_trades', { value: hit ? hit.trades : null, configurable: true, enumerable: false, writable: true });
+    Object.defineProperty(c, 'mk_symbol', { value: hit ? hit.symbol : null, configurable: true, enumerable: false, writable: true });
     if (hit) matched++;
   }
   return matched;

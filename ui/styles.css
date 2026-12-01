@@ -3468,3 +3468,13 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .sr-head, .sr-row { grid-template-columns:minmax(0, 1fr) 40px minmax(0, 1.1fr) 44px 42px; }
 .sr-ev { text-align:left; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
 @media (max-width:520px) { .sr-head, .sr-row { grid-template-columns:minmax(56px, 1fr) 34px minmax(0, 1fr) 38px 34px; } .sr-row .dash-ex { display:none; } }
+
+/* Detail-Sheet › Trade: Position aus dem Merkliste-Tagebuch (seit 01.12.2026, positionBlock) */
+.pos-head { display:flex; align-items:center; gap:var(--s-2); }
+.pos-head__src { color:var(--muted); font-weight:var(--fw-reg); font-size:var(--fs-1); text-transform:none; letter-spacing:0; }
+.pos-head__link { margin-left:auto; }
+.pos-trades { width:100%; border-collapse:collapse; margin-top:var(--s-2); font-size:var(--fs-1); font-variant-numeric:tabular-nums; }
+.pos-trades th { text-align:left; color:var(--muted); font-weight:var(--fw-bold); padding:var(--s-1) var(--s-2); border-bottom:1px solid var(--border); }
+.pos-trades td { padding:var(--s-1) var(--s-2); border-bottom:1px solid var(--surface-2); font-family:var(--font-mono); white-space:nowrap; }
+.pos-trades td.pos { color:var(--pos); } .pos-trades td.neg { color:var(--neg); }
+.pos-trades__empty { color:var(--muted); font-size:var(--fs-1); margin:var(--s-2) 0 0; }

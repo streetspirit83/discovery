@@ -232,6 +232,19 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   und filtern nicht. Bestätigt landen sie in der Inbox (Quelle `claude-peer`). Was schon im
   Workspace liegt, ist nicht wählbar, weil `append_candidate` keine Dubletten prüft. Der
   Chat schreibt nie selbst; ohne Backend-Verbindung im Browser sperrt das Fenster.
+- **Portfolio-Fenster** (`portfolio-modal.js` + `portfolio-modal.css`, Rechnung `lib/portfolio-calc.js`, seit 01.12.2026;
+  Slot „Portfolio“ der unteren Leiste, vorher ein Link zur Merkliste): die Portfolio-Ansicht der Merkliste **1:1** (Code der
+  Abschnitte aus `merkliste-app/app.js` übernommen, CSS unverändert im Shadow DOM, Merkliste-Tokens in `:host` auf die
+  Discovery-Tokens gemappt). Reiter **Performance** (Gesamt + Treemap mit ETF/Stock-Pillen, Performance vs. Ziel, ETF/Aktie
+  Split, P/L je Position, RSI · Sentiment Matrix, Strategie-Mix) und **Archiv** (realisierte Verkäufe, sortierbar, CSV).
+  **Nur lesen:** Die Merkliste bleibt das Trading-Tagebuch (Trades, Archiv, Ziele); gelesen wird ihr `main`-Blob über
+  `fetchMerklisteEntries` (liefert seit 01.12. zusätzlich `tickers` und `savedAt`). Kurs = frischester LS-Kurs eines
+  passenden Discovery-Titels aus allen Buckets (Symbol/Yahoo/Merkliste-Symbol), sonst der Merkliste-Kurs (USD → EUR).
+  Ziel-Felder sind Anzeige, Strategie-Ziele fest 50/30/20 (liegen in der Merkliste nur lokal im Browser). Symbole öffnen
+  das Detail-Sheet (`openBriefingHit`, Rückkehr ins Fenster), ⟳ lädt die Merkliste neu, der Link-Knopf öffnet sie.
+  **Detail-Sheet › Trade:** Block „Position“ unter dem Ticket (`positionBlock`, nur ★-Titel): Stück, Ø Einstand, Wert,
+  P/L offen zum LS-Kurs, Realisiert, Trades des Titels (`mk_trades`/`mk_symbol`, nicht-aufzählbar aus
+  `applyMerklisteEntries`); der Link öffnet `merkliste-app.netlify.app/#t=SYMBOL` → dort das Bearbeiten-Fenster mit Trades.
 - `ai-prompt-modal.js` – die fünf Recherche-Prompts eines Titels zum Kopieren
   (reiner Kopier-Dialog, ruft nichts ab und speichert nichts).
   Die Prompts sind seit Okt. 2026 **Vorlagen mit Platzhaltern** (`PROMPT_TEMPLATES`,

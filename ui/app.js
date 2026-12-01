@@ -4,7 +4,7 @@
 
 import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261127b';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261103f';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261127b';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261201a';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -53,7 +53,8 @@ import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.
 import { icons } from './lib/icons.js?v=20261103f';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
-import { fetchMerklisteEntries, applyMerklisteEntries } from './lib/merkliste-import.js?v=20260807a';
+import { fetchMerklisteEntries, applyMerklisteEntries } from './lib/merkliste-import.js?v=20261201a';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261201a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
@@ -682,6 +683,46 @@ async function loadMerklisteEntries(force = false) {
   if (!merklisteMaps || !blob?.candidates || !candidateList) return;
   applyMerklisteEntries(blob.candidates, merklisteMaps);
   candidateList.renderRowsSoon(); // mutate-in-place re-render; keeps selection intact
+}
+
+/* Portfolio-Fenster: Merkliste-Tagebuch lesen, LS-Kurse aus den geladenen Buckets zuordnen,
+   Symbole öffnen das Detail-Sheet (Watch/Archiv → „Watch + Archiv“, wie im Briefing). */
+async function openPortfolio() {
+  const backendUrl = localStorage.getItem('discovery_backend_url');
+  const secret     = localStorage.getItem('discovery_secret');
+  if (useMock || !backendUrl || !secret) {
+    toast('Portfolio braucht das Backend (Einstellungen), um die Merkliste zu lesen.', 'error', 4000);
+    return;
+  }
+  const blobs = await Promise.all(['watch', 'archive', 'export', 'inbox'].map((b) => ensureBlob(b).catch(() => null)));
+  const lsBy = new Map();
+  for (const c of blobs.flatMap((b) => b?.candidates ?? [])) {
+    const q = c.ls_quote;
+    if (q?.price == null) continue;
+    for (const k of [c.symbol, c.yahoo_symbol, c.merkliste_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean)) {
+      const prev = lsBy.get(k);
+      if (!prev || String(q.checked_at ?? '') > String(prev.checked_at ?? '')) lsBy.set(k, q);
+    }
+  }
+  const keysOf = (t) => [t.stamm?.symbol, t.stamm?.yahoo_symbol, t.stamm?.twelvedata_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean);
+  openPortfolioModal({
+    loadTickers: async (force) => {
+      if (force || !merklisteMaps) merklisteMaps = await shared('merkliste', () => fetchMerklisteEntries({ backendUrl, secret }), force);
+      if (force) loadMerklisteEntries();          // ★-Einstand in der Tabelle gleich mitziehen
+      return merklisteMaps ? { tickers: merklisteMaps.tickers ?? [], savedAt: merklisteMaps.savedAt } : null;
+    },
+    live: (t) => { for (const k of keysOf(t)) { const q = lsBy.get(k); if (q) return { price: q.price, at: q.checked_at }; } return null; },
+    getFx: resolveFxRate,
+    toast,
+    onOpenSymbol: async (row, ctrl) => {
+      const list = await briefingCandidates();
+      const order = { watch: 0, archive: 1, export: 2, inbox: 3 };
+      const hit = list.filter((c) => row.keys.includes(String(c.symbol ?? '').toUpperCase()))
+        .sort((a, b) => (order[a.bucket] ?? 9) - (order[b.bucket] ?? 9))[0];
+      if (!hit) { toast(`${row.symbol} liegt nicht im Workspace`, 'info', 3500); return; }
+      openBriefingHit(hit, ctrl);
+    },
+  });
 }
 
 // ── Mode badge ─────────────────────────────────────────────────────────────────
@@ -3073,6 +3114,10 @@ async function init() {
   const showInList = (ids) => showPinnedInList(ids);
 
   // Markets slot → open the Markets modal (Markt-Dashboard, TV sub-page, indices).
+  /* Portfolio (seit 01.12.2026): Portfolio-Ansicht der Merkliste, nur lesen (components/portfolio-modal.js).
+     Kurs je Position = frischester LS-Kurs eines passenden Discovery-Titels aus allen Buckets. */
+  document.getElementById('nav-portfolio').addEventListener('pointerup', () => openPortfolio());
+
   document.getElementById('nav-markets').addEventListener('pointerup', () => {
     renderMarketsModal({
       onFetchIndicators: async () => {

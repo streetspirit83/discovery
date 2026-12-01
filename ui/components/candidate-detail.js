@@ -31,6 +31,7 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { chatUrl } from '../lib/quick-take-prompt.js?v=20261125b';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
+import { walkTrades, sortedTrades } from '../lib/portfolio-calc.js?v=20261201a';
 
 const TV_LOGO  = 'https://s3.tradingview.com/userpics/6171439-mFQX_big.png';
 const ST_LOGO  = 'https://avatars.githubusercontent.com/u/30304?s=200&v=4';
@@ -335,6 +336,44 @@ function tradeLevels(c, disp) {
   const rr = (target != null && entryL != null && stopL != null && entryL > stopL)
     ? (target - entryL) / (entryL - stopL) : null;
   return { cl, ex, kurs, target, entryL, stopL, rr, brk: breakoutEntry(tv), lsF };
+}
+
+/* Position aus dem Merkliste-Tagebuch (seit 01.12.2026, nur ★-Titel): Stück, Ø-Einstand, Wert und
+   P/L zum LS-Kurs, realisierte Gewinne, die Trades. Alles EUR, nur gelesen – eingetragen wird in
+   der Merkliste (Knopf öffnet dort das Bearbeiten-Fenster über #t=SYMBOL). */
+const MK_URL = 'https://merkliste-app.netlify.app/';
+function positionBlock(c) {
+  if (c.mk_entry == null) return '';
+  const e = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  const eur = (v, d = 2) => (v == null || Number.isNaN(v) ? '—' : `${Number(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })} €`);
+  const sgn = (v, d = 0, u = ' €') => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })}${u}`);
+  const cls = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
+  const sh = c.mk_shares, entry = c.mk_entry, px = c.ls_quote?.price ?? null;
+  const val = px != null && sh != null ? px * sh : null;
+  const pl = px != null && sh != null ? (px - entry) * sh : null;
+  const plPct = px != null && entry > 0 ? (px / entry - 1) * 100 : null;
+  const trades = sortedTrades(c.mk_trades || []);
+  const w = walkTrades(trades);
+  const row = (lbl, v, d = '', dc = '') => `<div class="ticket__row"><span class="ticket__lbl">${lbl}</span><span class="ticket__val">${v}</span><span class="ticket__delta ${dc}">${d}</span></div>`;
+  const list = trades.length ? `<table class="pos-trades"><thead><tr><th>Datum</th><th>Art</th><th>Kurs</th><th>Stück</th><th>P/L</th></tr></thead><tbody>${
+    [...trades].reverse().map((tr) => {
+      const s = tr.type === 'sell' ? w.sells.find((x) => x.tr === tr) : null;
+      return `<tr><td>${e(tr.date ? new Date(tr.date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—')}</td>
+        <td class="${tr.type === 'sell' ? 'neg' : 'pos'}">${tr.type === 'sell' ? 'Verkauf' : 'Kauf'}</td>
+        <td>${eur(tr.price)}</td><td>${tr.shares != null ? Number(tr.shares).toLocaleString('de-DE') : '—'}</td>
+        <td class="${cls(s?.pl_abs)}">${s?.pl_abs != null ? sgn(s.pl_abs) : ''}</td></tr>`;
+    }).join('')}</tbody></table>` : '<p class="pos-trades__empty">Keine Trades im Tagebuch hinterlegt.</p>';
+  const link = `${MK_URL}#t=${encodeURIComponent(c.mk_symbol || c.merkliste_symbol || c.symbol || '')}`;
+  return `<h4 class="pv-subhead pos-head">Position <span class="pos-head__src">aus der Merkliste</span>
+      <a class="icon-btn pos-head__link" href="${e(link)}" target="_blank" rel="noopener" title="In der Merkliste bearbeiten (Trades eintragen)" aria-label="In der Merkliste bearbeiten">${icons.externalLink}</a></h4>
+    <div class="ticket">
+      ${row('Stück', sh != null ? Number(sh).toLocaleString('de-DE') : '—')}
+      ${row('Ø Einstand', eur(entry))}
+      ${row('Wert', eur(val, 0), px != null ? 'LS' : 'kein LS-Kurs')}
+      ${row('P/L offen', sgn(pl), plPct != null ? fmtPct(plPct) : '', cls(pl))}
+      ${w.sells.length ? row('Realisiert', sgn(w.realized), `${w.sells.length} Verkäufe`, cls(w.realized)) : ''}
+    </div>
+    ${list}`;
 }
 
 // Merkliste-Einstand (EUR) in Display-Währung; null wenn nicht im Portfolio.
@@ -945,6 +984,7 @@ function renderTradeTab(c, disp, pc, tl, side) {
         return rows.join('');
       })()}
     </div>
+    ${positionBlock(c)}
     ${otherExits ? `<h4 class="pv-subhead">Weitere Exits</h4>${otherExits}` : ''}
     <h4 class="pv-subhead">Ausbruchs-Signale (nächste ~10 T)</h4>
     ${probBar('Brk↑', bo, 'breakoutProbabilityPct', { extendedNarrowRange: 'Range', volumeConfirmation: 'Vol', moneyFlowBullish: 'Money-Flow', flatTopBullFlag: 'Flat-Top/Flag' }, c.ls_history, 'pos')}
