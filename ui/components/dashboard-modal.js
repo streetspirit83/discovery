@@ -18,6 +18,8 @@
  *               Setup-Typ × Signal, Scatter EPS-Wachstum vs. %S200 mit Brush, %S200-Quintile;
  *               alle Filter zusammen, Treffer → „In Tabelle öffnen“. Signal-Matrix und Setup-Teil
  *               filtern sich gegenseitig (gewählte Signal-Zelle ↔ Setup-Zelle/Quintil/Brush).
+ *               Ganz oben (seit 01.12.2026) die RSI · Sentiment Matrix (components/rsi-sentiment-map.js, Logik wie im
+ *               Merkliste-Portfolio); ihr Ausschnitt/ihre Legende filtert wie die ATH-Map alle übrigen Grafiken.
  *               Ganz oben die fünf Mega-Cluster-Icons: Filter für alle Grafiken des Reiters
  *               (= Drill-down auf den Cluster, nochmal tippen = alle). Ganz unten die
  *               Sub-Sektor-Heatmap (components/subsector-heatmap.js) über denselben Ausschnitt,
@@ -55,6 +57,7 @@ import { signalColumns } from '../lib/market-signals.js?v=20261116c';
 import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-heatmap.js?v=20261125b';
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
+import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 
@@ -100,7 +103,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const filtered = !!universe && universe.length !== candidates.length;
   const all = universe ?? candidates;
   const state = { rkList: 'momentum', rkSub: 'live', sig: null,
-    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rev: defaultRevState() };
+    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), rev: defaultRevState() };
   const rk = { tab: 'dynamics', data: null, err: null, loading: false };
   // Dynamik: Drill-down-Pfad über die Perspektive `cluster` (Mega-Cluster → Sektor → Sub-Sektor).
   const base = withData(candidates);
@@ -293,14 +296,30 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (!am.zs.zoom.length && !am.zs.off.size) return null;
     return new Set(athVisibleIds(dynScope(), am));
   }
+  /* RSI · Sentiment Matrix als Filter (seit 01.12.2026), genau wie die ATH-Map. */
+  const rsmActive = () => !!(state.rsm.zs.zoom.length || state.rsm.zs.off.size);
+  function rsmIds() {
+    if (!rsmActive()) return null;
+    return new Set(rsmVisibleIds(dynScope(), state.rsm));
+  }
   const inter = (a, b) => (!a ? b : !b ? a : new Set([...a].filter((x) => b.has(x))));
+  /* Filter der beiden Karten (ATH-Map, RSI · Sentiment Matrix), ohne die Karte `skip` selbst. */
+  function mapFilter(skip) {
+    const parts = [];
+    let ids = null;
+    if (skip !== 'ath') { const a = athIds(); if (a) { ids = inter(ids, a); parts.push('ATH-Map-Ausschnitt'); } }
+    if (skip !== 'rsm') { const r = rsmIds(); if (r) { ids = inter(ids, r); parts.push('RSI · Sentiment-Ausschnitt'); } }
+    return { ids, label: parts.join(' · ') };
+  }
   const setupOnly = () => {
-    const a = athIds();
-    return { ...state.setup, ids: a, idsLabel: a ? 'ATH-Map-Ausschnitt' : undefined };
+    const m = mapFilter();
+    return { ...state.setup, ids: m.ids, idsLabel: m.ids ? m.label : undefined };
   };
-  /* Titel nach allen Filtern ausser `skip` ('ath' = ohne ATH-Ausschnitt) – für Trend Map und ATH-Map. */
+  /* Titel nach allen Filtern ausser `skip` ('ath'/'rsm' = ohne den Ausschnitt dieser Karte) – für die Karten. */
   function filteredScope(skip) {
-    const sel = skip === 'ath' ? { ...state.setup, ...sigIds() } : setupSel();
+    let sel;
+    if (!skip) sel = setupSel();
+    else { const sg = sigIds(), m = mapFilter(skip); sel = { ...state.setup, ids: inter(sg.ids, m.ids) }; }
     return hasSetupFilter(sel) ? setupHits(setupModel(), sel).map((m) => m.c) : dynScope();
   }
   function sigIds() {
@@ -312,8 +331,9 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   }
   function filterNote(list, skip) {
     const n = list.length, tot = dynScope().length;
-    const ath = skip !== 'ath' && (state.ath.zs.zoom.length || state.ath.zs.off.size);
-    return n < tot ? `<p class="md-note tm-filter">Gefiltert über Signal-/Setup-Auswahl${ath ? ' und ATH-Map' : ''}: ${n} von ${tot} Titeln</p>` : '';
+    const maps = [skip !== 'rsm' && rsmActive() ? 'RSI · Sentiment Matrix' : '',
+      skip !== 'ath' && (state.ath.zs.zoom.length || state.ath.zs.off.size) ? 'ATH-Map' : ''].filter(Boolean);
+    return n < tot ? `<p class="md-note tm-filter">Gefiltert über Signal-/Setup-Auswahl${maps.length ? ` und ${maps.join(' und ')}` : ''}: ${n} von ${tot} Titeln</p>` : '';
   }
   function sigView() {
     const d = sigData();
@@ -322,9 +342,9 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     return { ...d, columns: d.columns.map((col) => ({ ...col, rows: col.rows.filter((x) => ok.has(x.c.id)) })) };
   }
   function setupSel() {
-    const sg = sigIds(), a = athIds();
+    const sg = sigIds(), m = mapFilter();
     if (!sg.ids) return setupOnly();
-    return { ...state.setup, ids: inter(sg.ids, a), idsLabel: a ? `${sg.idsLabel} · ATH-Map-Ausschnitt` : sg.idsLabel };
+    return { ...state.setup, ids: inter(sg.ids, m.ids), idsLabel: m.ids ? `${sg.idsLabel} · ${m.label}` : sg.idsLabel };
   }
   /* Setup-Matrix unter der Signal-Matrix: gleicher Ausschnitt, je Pfad gecacht. */
   const setupCache = new Map();
@@ -354,6 +374,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       <div class="dyn-main">
         <div class="md-ctl dyn-filter"><div class="lv-filter" role="group" aria-label="Mega-Sektor-Filter">${segBtns}</div></div>
         <nav class="md-bc" aria-label="Ausschnitt">${crumbs}</nav>
+        ${(() => { const l = filteredScope('rsm'); return filterNote(l, 'rsm') + rsmMapHtml(l, state.rsm); })()}
         ${signalMatrixHtml(sigView())}
         ${setupMatrixHtml(model, sel, state.rev)}
         ${(() => { const l = filteredScope(); return filterNote(l) + trendMapHtml(l, state.trend); })()}
@@ -386,7 +407,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
      Farbe = Liste. Rechteck ziehen zoomt, die Tabelle darunter zeigt den Ausschnitt. */
   const RK_TONE = { momentum: '--series-1', solid: '--series-3', growth: '--series-7', pullback: '--series-4', breakout: '--series-2' };
   const RK_SHORT = Object.fromEntries(RANK_SEGS.map((sg) => [sg.key, sg.label]));
-  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rev: state.rev.zs };
+  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs };
   let rkPts = null;
   function rankPoints() {
     if (rkPts) return rkPts;
@@ -604,6 +625,13 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       onSelectInList?.(ids);
       return;
     }
+    if (zsShow?.dataset.zsShow === 'rsm') {
+      const ids = rsmVisibleIds(filteredScope('rsm'), state.rsm).filter((id) => inBucket.has(id));
+      if (!ids.length) return;
+      ctrl.close();
+      onSelectInList?.(ids);
+      return;
+    }
     if (zsShow?.dataset.zsShow === 'ath') {
       const ids = athVisibleIds(filteredScope('ath'), state.ath).filter((id) => inBucket.has(id));
       if (!ids.length) return;
@@ -666,6 +694,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (e.target.closest('[data-sm-reset]')) {
       state.setup = { cell: null, q: null, brush: null }; state.sig = null;
       state.ath.zs.zoom = []; state.ath.zs.off = new Set();
+      state.rsm.zs.zoom = []; state.rsm.zs.off = new Set();
       renderDynamics(); return;
     }
     if (e.target.closest('[data-sm-show]')) {
@@ -716,6 +745,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       state.setup = { cell: null, q: null, brush: null };   // Quintile und Achsen hängen am Ausschnitt
       state.trend.zs.zoom = [];                  // Trend Map: Achsen hängen am Ausschnitt
       state.ath.zs.zoom = [];
+      state.rsm.zs.zoom = [];
       renderDynamics();
       return;
     }

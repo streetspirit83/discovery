@@ -330,6 +330,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   anderen; Treffer → „In Tabelle öffnen“. **Signal-Matrix und Setup-Teil sind verknüpft** (`sigView`/`setupSel` in
   `dashboard-modal.js`): die gewählte Signal-Zelle (Bullisch · Bärisch · Extreme) filtert Setup-Matrix, Scatter,
   Quintile und Treffer (`sel.ids`), Setup-Zelle/Quintil/Brush filtern umgekehrt die Zählungen der Signal-Matrix.
+  Direkt unter den Brotkrumen, **ganz oben** (seit 01.12.2026) die **RSI · Sentiment Matrix** (`components/rsi-sentiment-map.js`,
+  Zoom-Scatter, Logik wie `pfScatterMatrix` im Merkliste-Portfolio): x = Sentiment −1…+1 nach der Merkliste-Formel
+  (`sentimentScore`: Ø aus Tagesveränderung/5 % (LS, sonst TV), Abstand SMA20/10 %, SMA50/15 %, SMA200/25 %, MACD-Histogramm/1,0,
+  Volumen/Ø10T − 1, je geklemmt; < 3 Teilwerte = kein Punkt), y = RSI, Linien 30/70 und 0, Bereiche Überkauft · Stark & Heiß ·
+  Schwach · Kaufzone, Farbe = 1M-Performance (★-Titel: P/L zum Einstand), Tabelle + „In Tabelle öffnen“. **Verknüpft wie die
+  ATH-Map:** Zoom/Legende filtern Signal-Matrix, Setup-Matrix, Trend Map, ATH-Map und Trefferliste (`rsmIds`, `mapFilter(skip)`
+  in `dashboard-modal.js`); sie selbst zeigt die Titel nach Signal-/Setup-Filtern und ATH-Ausschnitt (`filteredScope('rsm')`).
   Ganz oben im Reiter fünf Mega-Cluster-Icons (`data-dyn-seg`) als Filter für alle Grafiken: setzt den Drill-down-Pfad
   auf den Cluster, nochmal tippen = alle. Drill-down setzt die Filter zurück. Ganz unten (seit 25.11.2026) die
   **Sub-Sektor-Heatmap** (`components/subsector-heatmap.js`, Logik `lib/subsector-heat.js`) über denselben Ausschnitt
