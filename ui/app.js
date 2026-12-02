@@ -2,7 +2,7 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261127b';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261202a';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261103f';
 import { CandidateDetail } from './components/candidate-detail.js?v=20261201a';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
@@ -17,7 +17,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261119f';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261201c';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261202a';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -27,7 +27,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261127b';
+import { renderControlModal } from './components/control-modal.js?v=20261202a';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';

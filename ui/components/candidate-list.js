@@ -19,7 +19,7 @@ import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
 import { candidateTriggeredCount } from '../lib/alerts.js?v=20261103h';
 import { classifyCluster, tradeTarget, breakoutEntry, pivotSet, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { detectBreakoutSetup, detectBreakdownRisk, detectBottomSignal, MIN_SNAPSHOTS, MIN_SNAPSHOTS_BOTTOM, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
-import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261127b';
+import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261202a';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { lsTrend } from '../lib/ls-trend.js?v=20260807a';
 import { trendScore } from '../lib/trend-radar.js?v=20261103h';
@@ -31,6 +31,7 @@ import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrum
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
 import { smaTrendScore, TREND_STATUS, SMA_TS, smaReversal, REV } from '../lib/sma-trend-score.js?v=20261127b';
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
+import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -413,6 +414,7 @@ function sortValue(c, col) {
     case 'sma_ts':      return smaTrendScore(c)?.score ?? null;
     case 'ath_dist':    return athDistPct(c);
     case 'sma_rev':     return smaReversal(c)?.r ?? null;
+    case 'res_brk':     return resBreak1d(c)?.pct ?? null;
     case 'trend_age':   return trendDuration(c)?.days ?? null;
     case 'analyst_net': return c.analyst_30d?.net ?? null;
     // Nähe zählt, nicht die Richtung: gebrochene Levels stehen ebenfalls oben.
@@ -732,6 +734,13 @@ function renderReversal(v) {
   return `<span class="smts" title="${tip}"><span class="smts__v smrev--${tone}${v.level === 'early' ? ' smrev--early' : ''}">${val}</span><span class="smts__s">${why[0] ?? (v.level === 'none' ? 'kein Signal' : v.label)}</span></span>`;
 }
 
+/* Resistance-Bruch seit dem Vortag (lib/res-break.js), Score-Ansicht nach „Umkehr“. */
+function renderResBreak(b) {
+  if (!b) return '<span class="muted-dash" title="Kein Resistance-Bruch seit dem Vortagesschluss">—</span>';
+  const tip = `Resistance ${fmtNum(b.lvl, 2)} (${b.label}) gebrochen · Vortag ${fmtNum(b.prev, 2)} → ${fmtNum(b.close, 2)} · ${fmtPct(b.pct)} über dem Level`;
+  return `<span class="smts" title="${tip}"><span class="smts__v pos">↑ ${fmtPct(b.pct)}</span><span class="smts__s">${b.manual ? 'man. ' : ''}${fmtNum(b.lvl, 2)}</span></span>`;
+}
+
 const SMA200_COL = {
   key: 'sma200_trend', label: 'S200Ø', num: true,
   title: 'SMA200-Trend aus den geladenen Tageskerzen (TwelveData US / Yahoo sonst): Ø Wachstum der 200-Tage-Linie je Monat (geometrisch über das ganze Fenster) · Pfeil = Richtung der letzten ~21 Handelstage (▲ steigend · ▼ fallend · → seitwärts, Totband ±0,5%) · sortiert nach dem Ø-Wachstum',
@@ -880,6 +889,9 @@ VIEWS.score = [
   { key:'sma_rev', label:'Umkehr', num:true,
     title:`SMA-Trendumkehr −100…+100 (gerichtet): misst Wechsel, nicht Zustand · Kreuzung SMA20/50 in 10 T ±${REV.CROSS_FAST} · Golden/Death Cross SMA50/200 in 20 T ±${REV.CROSS_SLOW} · Richtungswechsel SMA20 ±${REV.FLIP} · Beschleunigung SMA50 ±${REV.ACC} · Kurs über/unter SMA20+50 ±${REV.PRICE} · ab ±${REV.CONFIRMED} bestätigt, ab ±${REV.EARLY} früh · zweite Zeile = Auslöser · sortiert nach Wert`,
     fmt: (c) => renderReversal(smaReversal(c)) },
+  { key:'res_brk', label:'Res↑', num:true,
+    title:'Resistance gebrochen (1 T): Kurs (TV-Schluss) liegt seit dem Vortagesschluss mehr als 0,5 % über der nächsten Resistance-Zone von gestern (Cluster wie Watch Ranges um den Vortagesschluss, ohne rollierende Hochs; manuelles Level zuerst) · Wert = Abstand über dem Level · zweite Zeile = Level · sortiert nach Abstand',
+    fmt: (c) => renderResBreak(resBreak1d(c)) },
   ...VIEWS.performance,
   ...VIEWS.metrics,
 ];

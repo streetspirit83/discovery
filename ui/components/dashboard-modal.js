@@ -15,18 +15,17 @@
  *               Trends, RSI- und SMA200-Extreme). Ein Klick auf eine Zeile geht tiefer
  *               (Cluster → Sektor → Sub-Sektor → Titel), eine Zelle zeigt ihre Titel.
  *               Darunter die Setup-Matrix (components/setup-matrix.js) über denselben Ausschnitt:
- *               Setup-Typ × Signal, Scatter EPS-Wachstum vs. %S200 mit Brush, %S200-Quintile;
+ *               Setup-Typ × Signal (dazu Zeilen Umkehr ↑/↓, Golden Cross ≤ 15 T, Res gebrochen);
  *               alle Filter zusammen, Treffer → „In Tabelle öffnen“. Signal-Matrix und Setup-Teil
  *               filtern sich gegenseitig (gewählte Signal-Zelle ↔ Setup-Zelle/Quintil/Brush).
- *               Ganz oben (seit 01.12.2026) eine Karte mit Umschalter RSI · Sentiment (components/rsi-sentiment-map.js,
- *               Logik wie im Merkliste-Portfolio) | ATH-Map (gemerkt in localStorage `discovery_dyn_map`); ihr Ausschnitt
- *               und ihre Legende filtern alle übrigen Grafiken.
+ *               Ganz oben eine Karte mit Umschalter (seit 02.12.2026 sechs Karten, gemerkt in localStorage
+ *               `discovery_dyn_map`): RSI · Sentiment (rsi-sentiment-map.js) · ATH-Map (ath-map.js) · Trend (trend-map.js,
+ *               Trend Map + Scanner) · EPS/Wachstum (Scatter + %S200-Quintile aus setup-matrix.js) · Umkehr
+ *               (umkehr-map.js) · Kursziele (target-map.js). Ausschnitt, Legende und Filter jeder Karte filtern alle
+ *               übrigen Grafiken und bleiben beim Umschalten stehen (Pille „Filter aktiv“, × hebt auf).
  *               Ganz oben die fünf Mega-Cluster-Icons: Filter für alle Grafiken des Reiters
  *               (= Drill-down auf den Cluster, nochmal tippen = alle). Ganz unten die
  *               Sub-Sektor-Heatmap (components/subsector-heatmap.js) über denselben Ausschnitt,
- *               davor (unter der Setup-Matrix) die Trend Map + Trend Scanner (components/trend-map.js) und die
- *               ATH-Map (components/ath-map.js: ATH-Abstand × 3M-Perf./Trend Score/RSI):
- *               SMA Trend Score × SMA50-Steigung, Filter Score/Markt/Trendstatus, Punktgröße = Börsenwert,
  *               mit KI-Lookup branchenführender Titel (Claude · ChatGPT · Perplexity → Inbox).
  *   Rankings  – ganz oben die Ranking-Matrix (RSI gegen Score 0–100 je Liste, Zoom + Tabelle,
  *               components/zoom-scatter.js), darunter Umschalter Live (fünf technische Listen) ·
@@ -53,12 +52,14 @@ import { liveRankings, rankingPoints } from '../lib/rankings-filter.js?v=2026112
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261107a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261119c';
-import { buildSetupModel, setupMatrixHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261127b';
+import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261202a';
 import { signalColumns } from '../lib/market-signals.js?v=20261116c';
 import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-heatmap.js?v=20261125b';
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
+import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
+import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 
@@ -97,8 +98,10 @@ function stamp(iso) {
 /* Seitenpanel der Trefferliste im Reiter „Dynamik“ (nur Desktop): offen/zu gemerkt. */
 const DYN_SIDE_KEY = 'discovery_dyn_side';
 const MAP_VIEW_KEY = 'discovery_dyn_map';
+/* Karten im Umschalter ganz oben (Reihenfolge der Knöpfe). */
+const MAP_VIEWS = [['rsm', 'RSI · Sentiment'], ['ath', 'ATH-Map'], ['trend', 'Trend'], ['eps', 'EPS/Wachstum'], ['umk', 'Umkehr'], ['pt', 'Kursziele']];
 function storedMapView() {
-  try { return localStorage.getItem(MAP_VIEW_KEY) === 'ath' ? 'ath' : 'rsm'; } catch { return 'rsm'; }
+  try { const v = localStorage.getItem(MAP_VIEW_KEY); return MAP_VIEWS.some(([k]) => k === v) ? v : 'rsm'; } catch { return 'rsm'; }
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
@@ -108,7 +111,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const filtered = !!universe && universe.length !== candidates.length;
   const all = universe ?? candidates;
   const state = { rkList: 'momentum', rkSub: 'live', sig: null,
-    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), rev: defaultRevState(), mapView: storedMapView() };
+    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), rev: defaultRevState(), mapView: storedMapView() };
   const rk = { tab: 'dynamics', data: null, err: null, loading: false };
   // Dynamik: Drill-down-Pfad über die Perspektive `cluster` (Mega-Cluster → Sektor → Sub-Sektor).
   const base = withData(candidates);
@@ -291,29 +294,41 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   /* Verknüpfung Signal-Matrix ↔ Setup-Teil: Die Signal-Matrix zählt nur Titel, die die
      Setup-Filter (Zelle, Quintil, Brush) erfüllen; die gewählte Signal-Zelle filtert
      umgekehrt Setup-Matrix, Scatter, Quintile und Trefferliste. */
-  /* ATH-Map als Filter (seit 28.11.2026): Ein Zoom-Ausschnitt oder ausgeblendete Legenden-Gruppen der ATH-Map
-     filtern alle übrigen Grafiken (Signal-Matrix, Setup-Matrix inkl. Zeitleiste, Trend Map, Trefferliste) – über
-     den ganzen Ausschnitt gerechnet, damit sich die Filter nicht im Kreis bedingen. Die ATH-Map selbst zeigt die
-     Titel, die Signal- und Setup-Filter erfüllen. */
+  /* Karten als Filter (ATH-Map seit 28.11.2026, RSI · Sentiment seit 01.12., alle Karten seit 02.12.2026): Zoom-Ausschnitt,
+     ausgeblendete Legenden-Gruppen und eigene Filter einer Karte filtern alle übrigen Grafiken (Signal-Matrix,
+     Setup-Matrix inkl. Zeitleiste, Trefferliste, die anderen Karten) – über den ganzen Ausschnitt gerechnet, damit sich
+     die Filter nicht im Kreis bedingen. Die Karte selbst zeigt die Titel nach allen übrigen Filtern. Die Auswahl einer
+     Karte bleibt beim Umschalten auf eine andere Karte stehen (Pille unter dem Umschalter, × nimmt sie weg).
+     EPS/Wachstum ist die Ausnahme: Rechteck und Quintil sind Teil der Setup-Filter (`state.setup.brush`/`.q`). */
   const dynScope = () => scopeOf(base, 'cluster', dyn.path);
-  function athIds() {
-    const am = state.ath;
-    if (!am.zs.zoom.length && !am.zs.off.size) return null;
-    return new Set(athVisibleIds(dynScope(), am));
-  }
-  /* RSI · Sentiment Matrix als Filter (seit 01.12.2026), genau wie die ATH-Map. */
-  const rsmActive = () => !!(state.rsm.zs.zoom.length || state.rsm.zs.off.size);
-  function rsmIds() {
-    if (!rsmActive()) return null;
-    return new Set(rsmVisibleIds(dynScope(), state.rsm));
-  }
+  const zsOn = (z) => !!(z.zoom.length || z.off.size);
+  const clearZs = (z) => { z.zoom = []; z.off = new Set(); };
+  const MAPS = {
+    rsm: { label: 'RSI · Sentiment', active: () => zsOn(state.rsm.zs), ids: (sc) => rsmVisibleIds(sc, state.rsm),
+      html: (l) => rsmMapHtml(l, state.rsm), clear: () => clearZs(state.rsm.zs) },
+    ath: { label: 'ATH-Map', active: () => zsOn(state.ath.zs), ids: (sc) => athVisibleIds(sc, state.ath),
+      html: (l) => athMapHtml(l, state.ath), clear: () => clearZs(state.ath.zs) },
+    trend: { label: 'Trend Map', active: () => { const t = state.trend; return zsOn(t.zs) || t.min > 0 || !!t.mkt || t.full; },
+      ids: (sc) => trendShowIds(sc, state.trend), html: (l) => trendMapHtml(l, state.trend),
+      clear: () => { const t = state.trend; clearZs(t.zs); t.min = 0; t.mkt = ''; t.full = false; } },
+    eps: { label: 'EPS/Wachstum', setup: true, active: () => !!(state.setup.brush || state.setup.q != null),
+      clear: () => { state.setup.brush = null; state.setup.q = null; } },
+    umk: { label: 'Umkehr-Map', active: () => zsOn(state.umk.zs), ids: (sc) => umkVisibleIds(sc, state.umk),
+      html: (l) => umkMapHtml(l, state.umk), clear: () => clearZs(state.umk.zs) },
+    pt: { label: 'Kursziel-Map', active: () => zsOn(state.pt.zs), ids: (sc) => ptVisibleIds(sc, state.pt),
+      html: (l) => ptMapHtml(l, state.pt), clear: () => clearZs(state.pt.zs) },
+  };
+  const FILTER_MAPS = Object.keys(MAPS).filter((k) => !MAPS[k].setup);
   const inter = (a, b) => (!a ? b : !b ? a : new Set([...a].filter((x) => b.has(x))));
-  /* Filter der beiden Karten (ATH-Map, RSI · Sentiment Matrix), ohne die Karte `skip` selbst. */
+  /* Filter aller Karten, ohne die Karte `skip` selbst. */
   function mapFilter(skip) {
     const parts = [];
     let ids = null;
-    if (skip !== 'ath') { const a = athIds(); if (a) { ids = inter(ids, a); parts.push('ATH-Map-Ausschnitt'); } }
-    if (skip !== 'rsm') { const r = rsmIds(); if (r) { ids = inter(ids, r); parts.push('RSI · Sentiment-Ausschnitt'); } }
+    for (const k of FILTER_MAPS) {
+      if (k === skip || !MAPS[k].active()) continue;
+      ids = inter(ids, new Set(MAPS[k].ids(dynScope())));
+      parts.push(`${MAPS[k].label}-Ausschnitt`);
+    }
     return { ids, label: parts.join(' · ') };
   }
   const setupOnly = () => {
@@ -336,8 +351,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   }
   function filterNote(list, skip) {
     const n = list.length, tot = dynScope().length;
-    const maps = [skip !== 'rsm' && rsmActive() ? 'RSI · Sentiment Matrix' : '',
-      skip !== 'ath' && (state.ath.zs.zoom.length || state.ath.zs.off.size) ? 'ATH-Map' : ''].filter(Boolean);
+    const maps = FILTER_MAPS.filter((k) => k !== skip && MAPS[k].active()).map((k) => MAPS[k].label);
     return n < tot ? `<p class="md-note tm-filter">Gefiltert über Signal-/Setup-Auswahl${maps.length ? ` und ${maps.join(' und ')}` : ''}: ${n} von ${tot} Titeln</p>` : '';
   }
   function sigView() {
@@ -358,14 +372,19 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (!setupCache.has(key)) setupCache.set(key, buildSetupModel(scopeOf(base, 'cluster', dyn.path)));
     return setupCache.get(key);
   }
-  /* Eine Karte ganz oben (seit 01.12.2026): RSI · Sentiment Matrix und ATH-Map über einen Umschalter. Es ist immer
-     nur eine zu sehen; beim Wechsel fällt der Ausschnitt der anderen weg, damit kein unsichtbarer Filter bleibt. */
+  /* Eine Karte ganz oben mit Umschalter (seit 01.12.2026, seit 02.12.2026 sechs Karten): RSI · Sentiment · ATH ·
+     Trend · EPS/Wachstum · Umkehr · Kursziele. Es ist immer nur eine zu sehen; die Auswahl der anderen bleibt als
+     Filter stehen und steht als Pille unter dem Umschalter (× nimmt sie weg). */
   function mapCardHtml() {
     const v = state.mapView;
-    const seg = `<div class="md-ctl tm-ctl"><span class="md-ctl__label">Karte</span><div class="dash-seg" role="group" aria-label="Karte">${
-      [['rsm', 'RSI · Sentiment'], ['ath', 'ATH-Map']].map(([k, l]) => `<button type="button" class="dash-seg__btn${k === v ? ' is-active' : ''}" data-map-view="${k}" aria-pressed="${k === v}">${l}</button>`).join('')}</div></div>`;
+    const seg = `<div class="md-ctl tm-ctl dyn-mapseg"><span class="md-ctl__label">Karte</span><div class="dash-seg" role="group" aria-label="Karte">${
+      MAP_VIEWS.map(([k, l]) => `<button type="button" class="dash-seg__btn${k === v ? ' is-active' : ''}${k !== v && MAPS[k].active() ? ' has-filter' : ''}" data-map-view="${k}" aria-pressed="${k === v}"${k !== v && MAPS[k].active() ? ' title="Auswahl dieser Karte filtert gerade"' : ''}>${l}</button>`).join('')}</div></div>`;
+    const others = MAP_VIEWS.filter(([k]) => k !== v && MAPS[k].active());
+    const pills = others.length ? `<div class="dyn-mappills" aria-label="Aktive Karten-Filter"><span class="md-note">Filter aktiv:</span>${others.map(([k]) =>
+      `<span class="dyn-mappill"><button type="button" class="dyn-mappill__go" data-map-view="${k}" title="Karte zeigen">${esc(MAPS[k].label)}</button><button type="button" class="dyn-mappill__x" data-map-clear="${k}" title="Auswahl der ${esc(MAPS[k].label)} aufheben" aria-label="Auswahl der ${esc(MAPS[k].label)} aufheben">×</button></span>`).join('')}</div>` : '';
+    if (v === 'eps') return seg + pills + epsCardHtml(setupModel(), setupSel());
     const l = filteredScope(v);
-    return seg + filterNote(l, v) + (v === 'ath' ? athMapHtml(l, state.ath) : rsmMapHtml(l, state.rsm));
+    return seg + pills + filterNote(l, v) + MAPS[v].html(l);
   }
   function dynamicsHtml() {
     if (!base.length) return '<p class="dash-empty">Keine Titel mit TV-Daten – erst TV-Daten laden.</p>';
@@ -391,7 +410,6 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
         ${mapCardHtml()}
         ${signalMatrixHtml(sigView())}
         ${setupMatrixHtml(model, sel, state.rev)}
-        ${(() => { const l = filteredScope(); return filterNote(l) + trendMapHtml(l, state.trend); })()}
         ${subsectorHeatHtml(scopeOf(base, 'cluster', dyn.path), state.heat, all)}
         <div class="dash-pulse">${pulseBody()}</div>
       </div>
@@ -420,7 +438,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
      Farbe = Liste. Rechteck ziehen zoomt, die Tabelle darunter zeigt den Ausschnitt. */
   const RK_TONE = { momentum: '--series-1', solid: '--series-3', growth: '--series-7', pullback: '--series-4', breakout: '--series-2' };
   const RK_SHORT = Object.fromEntries(RANK_SEGS.map((sg) => [sg.key, sg.label]));
-  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs };
+  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs, umk: state.umk.zs, pt: state.pt.zs };
   let rkPts = null;
   function rankPoints() {
     if (rkPts) return rkPts;
@@ -628,13 +646,15 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     /* Trend Map: Filter Score/Markt/Größe, Scanner-Sortierung, „In Tabelle öffnen“. */
     if (trendMapClick(e, state.trend)) { renderDynamics(); return; }
     if (athMapClick(e, state.ath)) { renderDynamics(); return; }
+    if (umkMapClick(e, state.umk)) { renderDynamics(); return; }
+    if (ptMapClick(e, state.pt)) { renderDynamics(); return; }
+    const mapClr = e.target.closest('[data-map-clear]');
+    if (mapClr) { MAPS[mapClr.dataset.mapClear]?.clear(); renderDynamics(); return; }
     const mapBtn = e.target.closest('[data-map-view]');
     if (mapBtn) {
       const v = mapBtn.dataset.mapView;
       if (v === state.mapView) return;
-      const other = state[state.mapView];
-      other.zs.zoom = []; other.zs.off = new Set();
-      state.mapView = v;
+      state.mapView = v;                         // Auswahl der bisherigen Karte bleibt als Filter stehen
       try { localStorage.setItem(MAP_VIEW_KEY, v); } catch { /* egal */ }
       renderDynamics();
       return;
@@ -649,22 +669,9 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       onSelectInList?.(ids);
       return;
     }
-    if (zsShow?.dataset.zsShow === 'rsm') {
-      const ids = rsmVisibleIds(filteredScope('rsm'), state.rsm).filter((id) => inBucket.has(id));
-      if (!ids.length) return;
-      ctrl.close();
-      onSelectInList?.(ids);
-      return;
-    }
-    if (zsShow?.dataset.zsShow === 'ath') {
-      const ids = athVisibleIds(filteredScope('ath'), state.ath).filter((id) => inBucket.has(id));
-      if (!ids.length) return;
-      ctrl.close();
-      onSelectInList?.(ids);
-      return;
-    }
-    if (zsShow?.dataset.zsShow === 'trend') {
-      const ids = trendShowIds(filteredScope(), state.trend).filter((id) => inBucket.has(id));
+    const zsMap = zsShow && FILTER_MAPS.includes(zsShow.dataset.zsShow) ? zsShow.dataset.zsShow : null;
+    if (zsMap) {
+      const ids = MAPS[zsMap].ids(filteredScope(zsMap)).filter((id) => inBucket.has(id));
       if (!ids.length) return;
       ctrl.close();
       onSelectInList?.(ids);
@@ -717,8 +724,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     }
     if (e.target.closest('[data-sm-reset]')) {
       state.setup = { cell: null, q: null, brush: null }; state.sig = null;
-      state.ath.zs.zoom = []; state.ath.zs.off = new Set();
-      state.rsm.zs.zoom = []; state.rsm.zs.off = new Set();
+      for (const k of FILTER_MAPS) MAPS[k].clear();
       renderDynamics(); return;
     }
     if (e.target.closest('[data-sm-show]')) {
@@ -767,9 +773,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
         : drill ? [...dyn.path, drill.dataset.sigDrill] : dyn.path.slice(0, Number(crumb.dataset.dynBc));
       state.sig = null;                          // Zeilen der Matrix ändern sich
       state.setup = { cell: null, q: null, brush: null };   // Quintile und Achsen hängen am Ausschnitt
-      state.trend.zs.zoom = [];                  // Trend Map: Achsen hängen am Ausschnitt
-      state.ath.zs.zoom = [];
-      state.rsm.zs.zoom = [];
+      for (const k of FILTER_MAPS) state[k].zs.zoom = [];   // Karten: Achsen hängen am Ausschnitt
       renderDynamics();
       return;
     }

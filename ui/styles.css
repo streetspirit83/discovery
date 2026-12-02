@@ -3424,6 +3424,15 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .zs-zone { fill-opacity:.09; pointer-events:none; }
 .tm-wrap { display:flex; flex-direction:column; gap:var(--s-2); flex-shrink:0; }
 .tm-ctl { justify-content:flex-start; flex-wrap:wrap; gap:var(--s-1) var(--s-2); }
+/* Monitor › Dynamik: Karten-Umschalter (sechs Karten, bricht um) + Pillen der aktiven Filter anderer Karten */
+.dyn-mapseg .dash-seg { flex-wrap:wrap; overflow:visible; border-radius:var(--r-2); }
+.dyn-mapseg .dash-seg__btn.has-filter { color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.dyn-mappills { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-1); margin:0 0 var(--s-2); }
+.dyn-mappill { display:inline-flex; align-items:center; border:1px solid var(--accent); background:var(--accent-weak);
+  border-radius:var(--r-pill); font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--accent); overflow:hidden; }
+.dyn-mappill button { border:none; background:none; color:inherit; font:inherit; cursor:pointer; padding:2px 8px; }
+.dyn-mappill__x { border-left:1px solid var(--accent) !important; padding:2px 7px !important; }
+.dyn-main > .sm-card { max-width:720px; }
 .tm-tog { border:1px solid var(--border); border-radius:var(--r-pill); background:var(--surface-2); white-space:nowrap; }
 .tm-quad--pos { fill:var(--pos); }
 .tm-quad--neg { fill:var(--neg); }

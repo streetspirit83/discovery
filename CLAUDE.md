@@ -165,7 +165,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   `.row-etf`; „Aktie" steht dort bewusst nicht (Normalfall). Die Symbol-Spalte
   endet nach Symbol + TV-Icon, die zweite Zeile wird an der Kante abgeschnitten. Die Spalte **„S200Ø"**
   (Standard nach „Bias", Trade nach „TrdR") zeigt das Ø-Wachstum der SMA200 je
-  Monat plus Richtungspfeil für den letzten Monat (`sma-trend.js`). Daneben (Standard nach „S200Ø", Preis nach „SMA200") steht **„%S200"** (`S200D_COL`): Abstand des LS-Kurses (sonst TV-Schluss) zur SMA200 in %, sortiert nach Abstand (`smaDistPct`). In der Standard-Ansicht nach „52W“ steht **„ΔATH“** (`ATH_COL`, `lib/ath-distance.js`, seit 27.11.2026): Abstand TV-Schluss zum Allzeithoch `high_all` in %, grün ab −5 %, rot ab −40 %. In der Score-Ansicht nach „Trend“ **„Umkehr“** (`smaReversal`, siehe SMA Trend Strength). Daneben (Standard nach „%S200“) **„SMA-T“** (`SMTS_COL`): SMA Trend Strength Score 0–100 (siehe unten), Farbe = Trendstatus, „~“ = kürzere Historie, zweite Zeile SMA200-Steigung · Separation SMA20–SMA200. Das Monitor-Modal (`dashboard-modal.js`) zeigt dazu die Matrix-Spalten „S200↑/S200↓“ und die Färbung „SMA200“ aus `lib/sma200-extremes.js` — dieselbe Rechnung (TV-Schluss gegen TV-SMA200) nutzt der Monitor-Bericht für `sma200_far_above/_below`.
+  Monat plus Richtungspfeil für den letzten Monat (`sma-trend.js`). Daneben (Standard nach „S200Ø", Preis nach „SMA200") steht **„%S200"** (`S200D_COL`): Abstand des LS-Kurses (sonst TV-Schluss) zur SMA200 in %, sortiert nach Abstand (`smaDistPct`). In der Standard-Ansicht nach „52W“ steht **„ΔATH“** (`ATH_COL`, `lib/ath-distance.js`, seit 27.11.2026): Abstand TV-Schluss zum Allzeithoch `high_all` in %, grün ab −5 %, rot ab −40 %. In der Score-Ansicht nach „Trend“ **„Umkehr“** (`smaReversal`, siehe SMA Trend Strength), danach (seit 02.12.2026) **„Res↑“** (`lib/res-break.js` `resBreak1d`): Kurs (TV-Schluss) seit dem Vortagesschluss (Schluss ÷ (1 + Tagesveränderung)) mehr als 0,5 % über einer Resistance von gestern — Cluster-Zonen um den Vortagesschluss plus Einzel-Levels mit Gewicht ≥ 1,5 (SMA50/100/200, R1/R2 1M, DeMark R1), ohne rollierende Hochs (H1M…ATH, Donchian, BB↑: sie schliessen den heutigen Tag ein und liegen nie unter dem Kurs); manuelles `range_override.res` zuerst; gemeldet wird das höchste gebrochene Level, Wert = Abstand darüber. Hält einen Handelstag (abends und am Morgen danach). Daneben (Standard nach „%S200“) **„SMA-T“** (`SMTS_COL`): SMA Trend Strength Score 0–100 (siehe unten), Farbe = Trendstatus, „~“ = kürzere Historie, zweite Zeile SMA200-Steigung · Separation SMA20–SMA200. Das Monitor-Modal (`dashboard-modal.js`) zeigt dazu die Matrix-Spalten „S200↑/S200↓“ und die Färbung „SMA200“ aus `lib/sma200-extremes.js` — dieselbe Rechnung (TV-Schluss gegen TV-SMA200) nutzt der Monitor-Bericht für `sma200_far_above/_below`.
 - `candidate-detail.js` – per-candidate detail sheet (TV data, links, notes,
   AI-enrichment, range viz). Swipe-to-dismiss; reopens the modal it came from.
   Sechs Tabs (Perf. · Trend · Prog. · Trade · Fund. · News). Preise stehen **immer zuerst in EUR** (seit 25.11.2026, `displayInfo`: USD- und EUR-Titel mit Wechselkurs → EUR, der €/$-Knopf schaltet auf USD; ohne Kurs bleibt die Heimatwährung). Die Badges **Sektor** und **Sub-Sektor** im Kopf (seit 25.11.2026) öffnen alle Titel dieser Gruppe im **aktiven Bucket** (Watchlist, Archiv, „Watch + Archiv“ …) als Trefferliste (Aktion `showGroup` in `app.js` → `showPinnedInList`); ein Modal, aus dem das Sheet kam, wird dabei geschlossen (`returnClose`). Der Stift in der Toolbar
@@ -332,16 +332,24 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Brk↑% > 50 % · Rat1M > 0,6 · alle 3 (`THRESH`); Scatter EPS-Wachstum YoY (TTM, sonst FY) gegen %S200 (TV-Schluss gegen
   TV-SMA200 wie `sma200DistPct`) mit Rand-Histogrammen und Brush (`bindSetupBrush`), %S200-Quintile über den Ausschnitt
   (der Spider ist seit 19.11.2026 entfallen). Unter den vier Setups (seit 27.11.2026, abgesetzt) die Zeilen **Umkehr ↑ /
-  Umkehr ↓** (`REV_ROWS`: SMA-Trendumkehr ab früh, schliessen sich mit den Setups nicht aus). Eine gewählte Zelle dieser
+  Umkehr ↓** (`REV_ROWS`: SMA-Trendumkehr ab früh, schliessen sich mit den Setups nicht aus), seit 02.12.2026 dazu **Golden Cross** (SMA50 kreuzt SMA200 nach oben, höchstens vor `GC_MAX_AGE` = 15 Handelstagen, aus `smaReversal().cross50200`) und **Res gebrochen** (`resBreak1d`, wie Spalte „Res↑“) (`SIGNAL_ROWS` in `setup-metrics.js`, ebenfalls nicht exklusiv, ohne Zeitleiste). Eine gewählte Zelle dieser
   Zeilen klappt die **Umkehr-Zeitleiste** aus (Zoom-Scatter, Schlüssel `rev`, Zustand `state.rev`): x = vor X
   Handelstagen gedreht (jüngstes Ereignis aus `smaReversal`: `age`/`event`), y = SMA Trend Score, Farbe bestätigt/früh,
   Zeitraum 5/10/20 T, Tabelle + „In Tabelle öffnen“; sie gilt mit allen Filtern der Matrix. Alle Filter gelten zusammen, jede Ansicht zählt mit den Filtern der
   anderen; Treffer → „In Tabelle öffnen“. **Signal-Matrix und Setup-Teil sind verknüpft** (`sigView`/`setupSel` in
   `dashboard-modal.js`): die gewählte Signal-Zelle (Bullisch · Bärisch · Extreme) filtert Setup-Matrix, Scatter,
   Quintile und Treffer (`sel.ids`), Setup-Zelle/Quintil/Brush filtern umgekehrt die Zählungen der Signal-Matrix.
-  Direkt unter den Brotkrumen, **ganz oben** (seit 01.12.2026) **eine Karte mit Umschalter „RSI · Sentiment | ATH-Map“**
-  (`mapCardHtml` in `dashboard-modal.js`, gemerkt in localStorage `discovery_dyn_map`, Standard RSI · Sentiment; beim Wechsel fällt
-  der Ausschnitt der anderen Karte weg, damit kein unsichtbarer Filter bleibt). Die **RSI · Sentiment Matrix** (`components/rsi-sentiment-map.js`,
+  Direkt unter den Brotkrumen, **ganz oben** **eine Karte mit Umschalter** (seit 01.12.2026, seit 02.12.2026 sechs Karten:
+  **RSI · Sentiment · ATH-Map · Trend · EPS/Wachstum · Umkehr · Kursziele**, `MAP_VIEWS`/`MAPS` in `dashboard-modal.js`, gemerkt in
+  localStorage `discovery_dyn_map`, Standard RSI · Sentiment). **Die Auswahl einer Karte bleibt beim Umschalten stehen** und filtert
+  weiter; Karten mit aktivem Filter tragen im Umschalter einen Rahmen, darunter steht je Karte eine Pille „Filter aktiv: … ×“
+  (`data-map-clear`). Trend Map (samt Scanner) und der EPS-Scatter (`epsCardHtml` in `setup-matrix.js`, Brush/Quintil bleiben
+  Setup-Filter) stehen seitdem nur noch hier, nicht mehr unter der Setup-Matrix. Die **Trend Map** filtert als Karte mit Zoom,
+  Legende und ihren eigenen Filtern (Score/Markt/vollständig). **Umkehr-Map** (`components/umkehr-map.js`, Schlüssel `umk`): x = vor X
+  Handelstagen gedreht (jüngstes Ereignis aus `smaReversal`), y = Umkehr-Wert −100…+100, Farbe = Signal (Aufwärts bestätigt/früh ·
+  kein Signal · Abwärts früh/bestätigt), Bänder ±25/±50, Zeitraum 5/10/20 T. **Kursziel-Map** (`components/target-map.js`, Schlüssel
+  `pt`): x = Analysten-Konsensziel Ø (TV `pt_average`, sonst Yahoo in Instrumentwährung), y = fairer Kurs (Reverse-DCF), beides als %
+  zum TV-Schluss, gekappt, vier Bereiche um 0/0, Farbe = Trendstatus, Grösse = Börsenwert; Titel mit nur einem Ziel fehlen. Die **RSI · Sentiment Matrix** (`components/rsi-sentiment-map.js`,
   Zoom-Scatter, Logik wie `pfScatterMatrix` im Merkliste-Portfolio): x = Sentiment −1…+1 nach der Merkliste-Formel
   (`sentimentScore`: Ø aus Tagesveränderung/5 % (LS, sonst TV), Abstand SMA20/10 %, SMA50/15 %, SMA200/25 %, MACD-Histogramm/1,0,
   Volumen/Ø10T − 1, je geklemmt; < 3 Teilwerte = kein Punkt), y = RSI, Linien 30/70 und 0, Bereiche Überkauft · Stark & Heiß ·
@@ -357,7 +365,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (Claude · ChatGPT · Perplexity, `subsectorLeadersPrompt` in `quick-take-prompt.js`): bis zu 6 branchenführende
   börsennotierte Titel ohne die vorhandenen, Rückweg über `#add=…&sub=<Sub-Sektor>` → Prüffenster (Titel „Branchenführer ·
   …“) → Inbox, Quelle `ai-subsector`. `parsePeerHash` liest `sub`, nimmt bis zu 8 Titel und überspringt nicht ersetzte
-  `TICKER`-Platzhalter. Zwischen Setup-Matrix und Sub-Sektor-Heatmap (seit 26.11.2026) die **Trend Map**
+  `TICKER`-Platzhalter. Seit 02.12.2026 als Karte oben (vorher zwischen Setup-Matrix und Sub-Sektor-Heatmap) die **Trend Map**
   (`components/trend-map.js`, Zoom-Scatter mit farbigen Bereichen `zones`): x = SMA Trend Score, y = SMA50-Steigung %
   über 20 Handelstage, ein Punkt je Titel, Grösse = Börsenwert (abschaltbar), Umriss = unvollständige Historie; Bereiche
   stark positiv (Score ≥ 70, SMA50 steigend) · entwickelnd · schwach/negativ (< 40 oder SMA50 fallend). Filter Score ab

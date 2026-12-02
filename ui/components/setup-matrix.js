@@ -20,14 +20,15 @@
 import { icons } from '../lib/icons.js?v=20261117a';
 import {
   setupMetrics, quintileEdges, quintileOf, quantile,
-  SETUP_TYPES, SETUP_COLS, THRESH, REV_ROWS,
-} from '../lib/setup-metrics.js?v=20261127b';
+  SETUP_TYPES, SETUP_COLS, THRESH, REV_ROWS, SIGNAL_ROWS,
+} from '../lib/setup-metrics.js?v=20261202a';
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const TYPE = Object.fromEntries(SETUP_TYPES.map((t) => [t.key, t]));
 const REV = Object.fromEntries(REV_ROWS.map((t) => [t.key, t]));
-const rowLabel = (k) => (k === 'all' ? 'Alle Titel' : TYPE[k]?.label ?? REV[k]?.label ?? k);
+const EXTRA = Object.fromEntries([...REV_ROWS, ...SIGNAL_ROWS].map((t) => [t.key, t]));
+const rowLabel = (k) => (k === 'all' ? 'Alle Titel' : TYPE[k]?.label ?? EXTRA[k]?.label ?? k);
 const sg = (v, dec = 0) => {
   if (v == null) return '–';
   const a = Math.abs(v).toFixed(dec);
@@ -71,7 +72,7 @@ export function buildSetupModel(cands) {
 /* ── Filter ───────────────────────────────────────────────────────────────── */
 
 const COL = Object.fromEntries(SETUP_COLS.map((c) => [c.key, c]));
-const passRow = (m, type) => type === 'all' || (REV[type] ? REV[type].test(m) : m.setup === type);
+const passRow = (m, type) => type === 'all' || (EXTRA[type] ? EXTRA[type].test(m) : m.setup === type);
 const passCell = (m, cell) => !cell || (passRow(m, cell.type) && COL[cell.col].test(m));
 const passQ = (m, q) => q == null || m.q === q;
 const passBrush = (m, b) => !b || (m.x != null && m.y != null && m.x >= b.x0 && m.x <= b.x1 && m.y >= b.y0 && m.y <= b.y1);
@@ -98,6 +99,8 @@ function matrixHtml(model, sel) {
   ...REV_ROWS.map((t, i) => ({ key: t.key, label: t.label, icon: icons[t.icon], tone: t.tone, sep: i === 0,
     tip: 'SMA-Trendumkehr ab früh (|Umkehr| ≥ 25) · zählt zusätzlich zum Setup · Zelle wählen klappt die Zeitleiste aus',
     items: base.filter(t.test) })),
+  ...SIGNAL_ROWS.map((t, i) => ({ key: t.key, label: t.label, icon: icons[t.icon], tone: t.tone, sep: i === 0,
+    tip: `${t.tip} · zählt zusätzlich zum Setup`, items: base.filter(t.test) })),
   { key: 'all', label: 'Alle Titel', icon: '', tone: '--muted', items: base }];
   const counts = rows.map((r) => SETUP_COLS.map((c) => r.items.filter(c.test).length));
   const max = Math.max(1, ...counts.slice(0, -1).flatMap((r) => r.slice(1)));
@@ -232,9 +235,17 @@ export function setupMatrixHtml(model, sel, rev = null) {
       <span class="md-note">Schwellen fest: V/Ø30d &gt; ${THRESH.vol} % · Brk↑ &gt; ${THRESH.brk} % · Rat1M &gt; ${de(THRESH.rat, 1)} · Brk↑ für ${model.cover.brk}, V/Ø30d für ${model.cover.vol} von ${model.metrics.length} (LS-Historie)</span></div>
     ${matrixHtml(model, sel)}
     ${tl}
-    <div class="sm-card"><div class="sm-card__head">EPS-Wachstum vs. %S200 <small>${model.cover.plot} Titel · ziehen = Auswahl${sel.ids ? ' · Signal-Auswahl hervorgehoben' : ''}</small></div>
-      ${scatterHtml(model, sel)}${quintileHtml(model, sel)}</div>
   </section>`;
+}
+
+/**
+ * EPS-Wachstum vs. %S200 (Scatter + Quintile) als eigene Karte (seit 02.12.2026 im Karten-Umschalter ganz oben im
+ * Reiter Dynamik, vorher unter der Setup-Matrix). Brush und Quintil bleiben Teil der Setup-Filter (`sel.brush`, `sel.q`).
+ */
+export function epsCardHtml(model, sel) {
+  if (!model.metrics.length) return '';
+  return `<div class="sm-card"><div class="sm-card__head">EPS-Wachstum vs. %S200 <small>${model.cover.plot} Titel · ziehen = Auswahl · kurz tippen = Auswahl weg${sel.ids ? ' · andere Auswahl hervorgehoben' : ''}</small></div>
+      ${scatterHtml(model, sel)}${quintileHtml(model, sel)}</div>`;
 }
 
 /** Zahl für den Kopf der Trefferliste (auch im eingeklappten Seitenpanel). */

@@ -17,6 +17,7 @@ import { classifyCluster } from './trade-setup.js?v=20260807a';
 import { detectBreakoutSetup } from './ls-history-signals.js?v=20260807a';
 import { sma200DistPct } from './sma200-extremes.js?v=20261106b';
 import { smaReversal, smaTrendScore } from './sma-trend-score.js?v=20261127b';
+import { resBreak1d } from './res-break.js?v=20261202a';
 
 /* ── Setup-Spalte ─────────────────────────────────────────────────────────── */
 
@@ -96,6 +97,17 @@ export const REV_ROWS = [
   { key: 'rev_dn', label: 'Umkehr ↓', icon: 'trendingDown', tone: '--neg', dir: -1, test: (m) => m.rev?.dir < 0 },
 ];
 
+/* Signal-Zeilen (seit 02.12.2026), wie die Umkehr-Zeilen nicht exklusiv: Golden Cross SMA50 über SMA200 in den
+   letzten `GC_MAX_AGE` Handelstagen (aus `smaReversal`, alte Lage ≥ 3 Tage gehalten) und Resistance seit dem
+   Vortagesschluss gebrochen (`resBreak1d`, lib/res-break.js, wie Spalte „Res↑“ der Score-Ansicht). */
+export const GC_MAX_AGE = 15;
+export const SIGNAL_ROWS = [
+  { key: 'gcross', label: 'Golden Cross', icon: 'trendingUp', tone: '--series-3',
+    tip: `SMA50 kreuzt SMA200 nach oben, höchstens vor ${GC_MAX_AGE} Handelstagen`, test: (m) => m.gc != null },
+  { key: 'resbrk', label: 'Res gebrochen', icon: 'arrowUp', tone: '--series-2',
+    tip: 'Kurs seit dem Vortagesschluss > 0,5 % über der nächsten Resistance-Zone (wie Spalte „Res↑“)', test: (m) => m.resBrk != null },
+];
+
 /** Spalten der Matrix. `test(m)` prüft die Kennzahlen eines Titels. */
 export const SETUP_COLS = [
   { key: 'n',    label: 'Titel',        title: 'Alle Titel des Typs',                          test: () => true },
@@ -120,6 +132,8 @@ export function setupMetrics(cands) {
       s200: sma200DistPct(tv),
       eps: epsGrowthPct(tv),
       rev: smaReversal(c),                 // SMA-Trendumkehr (Zeilen „Umkehr ↑/↓“, Zeitleiste)
+      resBrk: resBreak1d(c),               // Zeile „Res gebrochen“
+      get gc() { const x = this.rev?.cross50200; return x && x.dir > 0 && x.age <= GC_MAX_AGE ? x.age : null; },
       score: smaTrendScore(c)?.score ?? null,
     };
   });
