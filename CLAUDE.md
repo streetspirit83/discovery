@@ -245,7 +245,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Yahoo- und TwelveData-Symbol und zusätzlich über den normierten Firmennamen (`normCompanyName` in `lib/merkliste-import.js`);
   gibt es mehrere Listings, gewinnt das mit den besten Daten (`quality`: LS-Kurs, Kursziel, TV, EUR-Basis; `linkByName` in
   `app.js` setzt `stamm.discovery_symbol` an der Kopie, das als erster Schlüssel gilt, z. B. Merkliste 2DG München → Discovery
-  SIVE Stockholm). `applyMerklisteEntries` nimmt den Namen ebenfalls als Rückfall, damit ★-Einstand und Stern-Schutz der
+  SIVE Stockholm). Zweiter Rückfall: das erste Namenswort ab 5 Zeichen (`nameToken`/`uniqueTokenMap`), nur wenn es genau einem Symbol gehört
+  (alte und neue Firmennamen, z. B. „Sivers IMA“ ↔ „Sivers Semiconductors“); auch das Detail-Sheet beim Tippen auf eine Karte
+  sucht so. Sicherster Weg bleibt das Merkliste-Symbol im Detail-Sheet (Stift) des Discovery-Titels.
+  `applyMerklisteEntries` nimmt Name und Namenswort ebenfalls als Rückfall, damit ★-Einstand und Stern-Schutz der
   Auto-Rotation auch am anderen Listing hängen. **Nachkauf** (nur im Minus) = EUR-Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert
   (`PC_GAP`; Betrag = 0,3/0,7 × Stück × Kurs, neuer Ø in Klammern). Tippen öffnet direkt das Detail-Sheet des Titels; das Rechner-Icon öffnet
   `nachkauf-modal.js` (Option `pct` = dieser Anteil vorbelegt, `layer` über dem Portfolio-Fenster).

@@ -22,6 +22,29 @@ const up = (v) => String(v ?? '').trim().toUpperCase();
 /* Firmenname ohne Rechtsform/Zusätze: Rückfall-Schlüssel, wenn kein Symbol passt. Beispiel: Merkliste „2DG“
    (Börse München, „Sivers Semiconductors AB (publ)“) ↔ Discovery „SIVE“ (Stockholm, „Sivers Semiconductors AB“). */
 const NAME_NOISE = /\b(publ|ab|asa|as|se|ag|nv|sa|spa|plc|inc|corp|corporation|co|company|ltd|limited|holding|holdings|group|class [a-c]|cl [a-c]|ord|adr)\b/g;
+/* Erstes Wort des normierten Namens (ab 5 Zeichen): Rückfall, wenn sich der Firmenname geändert hat oder die
+   Quellen ihn verschieden schreiben (Sivers: „Sivers Semiconductors AB“ vs. früher „Sivers IMA Holding AB“).
+   Gilt nur, wenn das Wort genau einem Titel gehört (siehe uniqueTokenMap). */
+export function nameToken(n) {
+  const w = normCompanyName(n).split(' ')[0] ?? '';
+  return w.length >= 5 ? w : '';
+}
+
+/** Map Wort → Wert nur für Wörter, die genau einem Schlüssel (`keyOf`) gehören. */
+export function uniqueTokenMap(items, nameOf, keyOf) {
+  const seen = new Map();
+  for (const it of items) {
+    const t = nameToken(nameOf(it));
+    if (!t) continue;
+    const k = keyOf(it), prev = seen.get(t);
+    if (!prev) seen.set(t, { k, it });
+    else if (prev.k !== k) prev.dup = true;
+  }
+  const out = new Map();
+  for (const [t, v] of seen) if (!v.dup) out.set(t, v.it);
+  return out;
+}
+
 export function normCompanyName(n) {
   const v = String(n ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[.,&'’-]/g, ' ').replace(NAME_NOISE, ' ').replace(/\s+/g, ' ').trim();
   return v.length >= 4 ? v : '';
@@ -61,7 +84,10 @@ export async function fetchMerklisteEntries({ backendUrl, secret }) {
     if (nk && !byName.has(nk)) byName.set(nk, rec);
   }
   // tickers/savedAt: das ganze Tagebuch für das Portfolio-Fenster (portfolio-modal.js), nur gelesen.
-  return { bySym, byName, tickers, savedAt: data?.savedAt ?? null };
+  const byToken = uniqueTokenMap(tickers.filter((t) => t?.user?.entry_price_manual != null), (t) => t?.stamm?.name,
+    (t) => up(t?.stamm?.symbol));
+  for (const [tok, t] of byToken) byToken.set(tok, bySym.get(up(t.stamm?.symbol)));
+  return { bySym, byName, byToken, tickers, savedAt: data?.savedAt ?? null };
 }
 
 /**
@@ -81,6 +107,7 @@ export function applyMerklisteEntries(candidates, maps) {
     }
     // Kein Symbol passt: über den Firmennamen (anderes Listing desselben Titels, z. B. SIVE ↔ 2DG).
     if (!hit && maps.byName) hit = maps.byName.get(normCompanyName(c.name ?? c.tv_data?.description)) ?? null;
+    if (!hit && maps.byToken) hit = maps.byToken.get(nameToken(c.name ?? c.tv_data?.description)) ?? null;
     c.mk_entry  = hit ? hit.entry : null;
     c.mk_shares = hit ? hit.shares : null;
     // Trades aus dem Tagebuch (Detail-Sheet › Position) – nicht-aufzählbar, landet nie im Blob.

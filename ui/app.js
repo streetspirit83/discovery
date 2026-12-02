@@ -54,7 +54,7 @@ import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.
 import { icons } from './lib/icons.js?v=20261103f';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
-import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName } from './lib/merkliste-import.js?v=20261202e';
+import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
 import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202e';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 
@@ -751,9 +751,17 @@ async function openPortfolio() {
   /* Merkliste-Titel über den Firmennamen einem anderen Discovery-Listing zuordnen, wenn kein Symbol passt oder das
      Listing mit passendem Symbol schlechtere Daten hat (2DG ohne LS-Kurs/Kursziel → SIVE). Die Kopie trägt dann
      `stamm.discovery_symbol`; die Merkliste selbst bleibt unberührt. */
+  // Rückfall über das erste Namenswort, nur wenn es genau einem Discovery-Symbol gehört (SIVE ↔ 2DG,
+  // auch wenn eine Quelle noch den alten Firmennamen trägt).
+  const allCands = blobs.flatMap((b) => b?.candidates ?? []);
+  const tokBy = uniqueTokenMap(allCands, (c) => c.name ?? c.tv_data?.description, (c) => String(c.symbol ?? '').toUpperCase());
+  for (const [tok, c0] of tokBy) {   // bestes Listing desselben Symbols
+    const same = allCands.filter((c) => c.symbol === c0.symbol);
+    tokBy.set(tok, same.reduce((a, c) => better(c, a), null));
+  }
   const linkByName = (tickers) => tickers.map((t) => {
     const byKey = keysOf(t).map((k) => anyBy.get(k)).find(Boolean) ?? null;
-    const byName = nameBy.get(normCompanyName(t.stamm?.name)) ?? null;
+    const byName = nameBy.get(normCompanyName(t.stamm?.name)) ?? (byKey ? null : tokBy.get(nameToken(t.stamm?.name))) ?? null;
     if (!byName || byName === byKey || quality(byName) <= quality(byKey)) return t;
     return { ...t, stamm: { ...t.stamm, discovery_symbol: byName.symbol } };
   });
@@ -777,7 +785,12 @@ async function openPortfolio() {
       const sym = (c) => String(c.symbol ?? '').toUpperCase();
       const byBucket = (a, b) => (order[a.bucket] ?? 9) - (order[b.bucket] ?? 9);
       // Erster Schlüssel zuerst (bei Namenszuordnung das Discovery-Listing), dann die übrigen.
-      const hit = row.keys.map((k) => list.filter((c) => sym(c) === k).sort(byBucket)[0]).find(Boolean);
+      let hit = row.keys.map((k) => list.filter((c) => sym(c) === k).sort(byBucket)[0]).find(Boolean);
+      if (!hit) {   // Rückfall über den Firmennamen (anderes Listing, z. B. 2DG → SIVE)
+        const nk = normCompanyName(row.name), tk = nameToken(row.name);
+        hit = list.filter((c) => nk && normCompanyName(c.name) === nk).sort(byBucket)[0]
+          ?? (tk ? list.filter((c) => nameToken(c.name) === tk) : []).sort(byBucket).find((c, _, arr) => arr.every((x) => sym(x) === sym(c)));
+      }
       if (!hit) { toast(`${row.symbol} liegt nicht im Workspace`, 'info', 3500); return; }
       openBriefingHit(hit, ctrl);
     },
