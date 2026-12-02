@@ -235,8 +235,15 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 - **Portfolio-Fenster** (`portfolio-modal.js` + `portfolio-modal.css`, Rechnung `lib/portfolio-calc.js`, seit 01.12.2026;
   Slot „Portfolio“ der unteren Leiste, vorher ein Link zur Merkliste): die Portfolio-Ansicht der Merkliste **1:1** (Code der
   Abschnitte aus `merkliste-app/app.js` übernommen, CSS unverändert im Shadow DOM, Merkliste-Tokens in `:host` auf die
-  Discovery-Tokens gemappt). Reiter **Performance** (Gesamt + Treemap mit ETF/Stock-Pillen, Performance vs. Ziel, ETF/Aktie
-  Split, P/L je Position, RSI · Sentiment Matrix, Strategie-Mix) und **Archiv** (realisierte Verkäufe, sortierbar, CSV).
+  Discovery-Tokens gemappt). Reiter **Performance** (Gesamt + Treemap mit ETF/Stock-Pillen, **Positionen als Karten**, ETF/Aktie
+  Split, P/L je Position) und **Archiv** (realisierte Verkäufe, sortierbar, CSV). **Karten** (seit 02.12.2026, ersetzen
+  „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen): Stil „Tresor“, bewusst dunkel in
+  beiden Themes (Tokens `--pc-*` in `portfolio-modal.css`), je Position Kürzel + Name, Kurs, P/L %/abs, Stück · Entry ·
+  Wert (Stück × Entry) · Analysten Ø · Fair (beide EUR, `portfolioTargetsEur` in `app.js` aus dem passenden
+  Discovery-Titel) · Nachkauf; Hintergrundbalken = Wert relativ zur grössten Position; sortierbar nach Gesamtwert oder
+  Performance. **Nachkauf** (nur im Minus) = EUR-Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert
+  (`PC_GAP`; Betrag = 0,3/0,7 × Stück × Kurs, neuer Ø in Klammern). Tippen öffnet ein Detail-Fenster; das Rechner-Icon öffnet
+  `nachkauf-modal.js` (Option `pct` = dieser Anteil vorbelegt, `layer` über dem Portfolio-Fenster).
   **Nur lesen:** Die Merkliste bleibt das Trading-Tagebuch (Trades, Archiv, Ziele); gelesen wird ihr `main`-Blob über
   `fetchMerklisteEntries` (liefert seit 01.12. zusätzlich `tickers` und `savedAt`). Kurs = frischester LS-Kurs eines
   passenden Discovery-Titels aus allen Buckets (Symbol/Yahoo/Merkliste-Symbol), sonst der Merkliste-Kurs (USD → EUR).

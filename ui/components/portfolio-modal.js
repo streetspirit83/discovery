@@ -4,8 +4,9 @@
  * Nur lesen: Die Merkliste bleibt das Trading-Tagebuch (Käufe/Verkäufe, Archiv, Ziele). Dieses
  * Fenster liest ihren `main`-Blob über den bestehenden Merkliste-Import und zeichnet dieselben
  * Grafiken wie dort (Code der Abschnitte unverändert aus merkliste-app/app.js übernommen):
- * Reiter „Performance“ (Gesamt + Treemap, Performance vs. Ziel, ETF/Aktie-Split, P/L je
- * Position, RSI · Sentiment Matrix, Strategie-Mix) und „Archiv“ (realisierte Verkäufe, CSV).
+ * Reiter „Performance“ (Gesamt + Treemap, Positionen als Karten, ETF/Aktie-Split, P/L je
+ * Position) und „Archiv“ (realisierte Verkäufe, CSV). Seit 02.12.2026 ersetzen die Karten
+ * „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen.
  * Abweichungen: Kurs = LS-Kurs der Discovery, sonst der Merkliste-Kurs; die Ziel-Felder sind
  * Anzeige statt Eingabe (gepflegt wird in der Merkliste, Strategie-Ziele liegen dort lokal im
  * Browser, hier gelten 50/30/20); Tippen auf ein Symbol öffnet das Detail-Sheet, der Knopf
@@ -14,9 +15,9 @@
  * (portfolio-modal.css).
  */
 import { icons } from '../lib/icons.js?v=20261123a';
-import { portfolioRows, archiveEntries, STRATEGY_TARGETS_DEFAULT } from '../lib/portfolio-calc.js?v=20261201a';
+import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261201a';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261201a', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261202a', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -25,74 +26,117 @@ const numFmt = (v, d = 2) => (v == null || isNaN(v)) ? "—"
 const signCls = v => v == null ? "" : (v > 0 ? "pos" : v < 0 ? "neg" : "dim");
 function signedNum(v, decimals = 0, unit = "") { return v == null ? "—" : `${v >= 0 ? "+" : ""}${numFmt(v, decimals)}${unit}`; }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const STRATEGY_TARGETS = STRATEGY_TARGETS_DEFAULT;
 
 /* ════ Ab hier: Abschnitte aus merkliste-app/app.js ════ */
-/* ── 21-day momentum vs. target ──
-   Bar = performance since entry (entry → current price); vertical marker = per-position
-   target (default 20 %, in der Merkliste gepflegt). Anchor for the holding window is the last buy date;
-   the bar stays greyed until ≥ PF_MOM_HOLD_MIN trading days have elapsed. */
-const PF_MOM_HOLD_MIN = 21;
-const PF_MOM_TARGET_DEFAULT = 20;
+/* ════ Positionen als Karten (seit 02.12.2026, ersetzt „Performance vs. Ziel“) ════
+   Eine Zeile je Position im Stil „Tresor“: oben Kürzel + voller Name, aktueller Kurs (gross), P/L % als Pille,
+   P/L abs und der Knopf zum Nachkauf-Rechner; darunter Stück · Entry · Wert (Stück × Entry) · Analysten Ø ·
+   Fairer Kurs · Nachkauf. Der goldene Balken im Hintergrund = Wert relativ zur grössten Position.
+   Nachkauf (nur im Minus): Betrag in EUR, der zum aktuellen Kurs den Abstand Entry → Kurs um 30 % verkleinert.
+   Neuer Ø = E − 0,3·(E − K); Stück dafür = S·0,3/0,7, Betrag = das × K. Ein wörtliches „Entry −30 %“ wäre nur
+   erreichbar, wenn der Kurs mehr als 30 % unter dem Entry liegt (ein Kauf zum Kurs K senkt den Ø nie unter K).
+   Tippen öffnet das Detail-Fenster (`pcDetailHtml`). */
+export const PC_GAP = 0.30;
 
-function _lastBuyDate(trades) {
-  const dates = (trades || []).filter(tr => tr.type === "buy" && tr.date).map(tr => tr.date);
-  return dates.length ? dates.sort().pop() : null;
-}
-
-function _tradingDaysSince(dateStr) {
-  if (!dateStr) return null;
-  const start = new Date(dateStr + "T00:00:00");
-  if (isNaN(start)) return null;
-  const today = new Date();
-  let count = 0;
-  const d = new Date(start);
-  while (d < today) {
-    const wd = d.getDay();
-    if (wd !== 0 && wd !== 6) count++;
-    d.setDate(d.getDate() + 1);
+function cardData(t) {
+  const price = t.price, entry = t.entry_price_manual, sh = t.entry_shares;
+  const wert = entry != null && sh != null ? entry * sh : null;
+  let nk = null, newE = null, nkPct = null;
+  if (price != null && entry != null && sh && price < entry) {
+    nk = PC_GAP / (1 - PC_GAP) * sh * price;
+    newE = entry - PC_GAP * (entry - price);
+    nkPct = wert ? nk / wert * 100 : null;
   }
-  return count;
+  return { price, entry, sh, wert, nk, newE, nkPct };
 }
 
-function pfMomentumBars(positions) {
-  const rows = [...positions]
-    .filter(t => t.performance_pct != null)
-    .sort((a, b) => (b.performance_pct || 0) - (a.performance_pct || 0));
-  if (!rows.length) return "";
+const CARD_SORTS = { wert: "Gesamtwert", plp: "Performance" };
+function cardSortVal(t, key) {
+  if (key === "plp") return t.performance_pct;
+  return cardData(t).wert;
+}
 
-  const targetOf = t => (t.target_pct != null ? t.target_pct : PF_MOM_TARGET_DEFAULT);
-  const perfs  = rows.map(t => t.performance_pct);
-  const maxPos = Math.max(PF_MOM_TARGET_DEFAULT, ...rows.map(targetOf), ...perfs.filter(v => v > 0));
-  const maxNeg = Math.max(0, ...perfs.filter(v => v < 0).map(v => -v));
-  const span   = (maxNeg + maxPos) || 1;
-  const zeroPct = maxNeg / span * 100;
+function nkCell(d) {
+  return d.nk != null ? `<span class="pc-nw">${numFmt(d.nk, 0)} €</span> <span class="pc-sub">(${numFmt(d.newE)})</span>` : "—";
+}
 
+function pfCards(positions, sort) {
+  if (!positions.length) return "";
+  const rows = [...positions].sort((a, b) => {
+    const va = cardSortVal(a, sort.key), vb = cardSortVal(b, sort.key);
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    return (va - vb) * sort.dir;
+  });
+  const maxW = Math.max(...rows.map((t) => cardData(t).wert || 0), 0.01);
+  const pills = Object.entries(CARD_SORTS).map(([k, l]) =>
+    `<button class="fpill${sort.key === k ? " is-active" : ""}" data-pc-sort="${k}" aria-pressed="${sort.key === k}">${l}</button>`).join("");
   return `<div class="pf-section">
-    <div class="pf-section__title">Performance vs. Ziel <span class="pf-mom-note">21T · ab letztem Kauf</span></div>
-    <div class="pf-mom">
-      ${rows.map(t => {
-        const perf   = t.performance_pct;
-        const target = targetOf(t);
-        const held   = _tradingDaysSince(_lastBuyDate(t.trades));
-        const active = held != null && held >= PF_MOM_HOLD_MIN;
-        const barCls = !active ? "pf-mom-bar--muted" : (perf >= 0 ? "pos" : "neg");
-        const barW   = Math.abs(perf) / span * 100;
-        const barLeft = perf >= 0 ? zeroPct : zeroPct - barW;
-        const markerLeft = zeroPct + target / span * 100;
-        const valCls = active ? signCls(perf) : "dim";
-        const heldTxt = held == null ? "kein Kaufdatum hinterlegt" : `${held}/${PF_MOM_HOLD_MIN} Handelstage gehalten`;
-        return `<div class="pf-mom-row" data-sym="${esc(t.symbol)}" title="${heldTxt}">
-          <span class="pf-mom-sym">${t.symbol}</span>
-          <div class="pf-mom-track">
-            <div class="pf-mom-zero" style="left:${zeroPct.toFixed(2)}%"></div>
-            <div class="pf-mom-bar ${barCls}" style="left:${barLeft.toFixed(2)}%;width:${Math.max(barW, 0.4).toFixed(2)}%"></div>
-            <div class="pf-mom-marker" style="left:${markerLeft.toFixed(2)}%"></div>
+    <div class="pf-section__title">Positionen
+      <span class="pf-section__pills">${pills}
+        <button class="pc-dir" data-pc-dir type="button" aria-label="Sortierrichtung umkehren" title="${sort.dir < 0 ? "absteigend" : "aufsteigend"}">${sort.dir < 0 ? icons.arrowDown : icons.arrowUp}</button>
+      </span>
+    </div>
+    <div class="pc-list">
+      ${rows.map((t) => {
+        const d = cardData(t);
+        const w = d.wert ? (d.wert / maxW * 100).toFixed(1) : 0;
+        const plp = t.performance_pct, pl = t.position_pl_abs;
+        return `<div class="pc-row" data-card="${esc(t.symbol)}" role="button" tabindex="0" aria-label="${esc(t.symbol)} Details">
+          <div class="pc-fill" style="width:${w}%"></div>
+          <div class="pc-body">
+            <div class="pc-top">
+              <div class="pc-id"><span class="pc-sym">${esc(t.symbol)}</span><span class="pc-name">${esc(t.name || "")}</span></div>
+              <span class="pc-px" title="${t.price_src === "LS" ? "LS-Kurs (EUR)" : "Kurs aus der Merkliste"}">${numFmt(d.price)}</span>
+              <span class="pc-pill ${signCls(plp)}">${signedNum(plp, 1, " %")}</span>
+              <span class="pc-pl ${signCls(pl)}">${signedNum(pl, 0, " €")}</span>
+              <button class="pc-calc" type="button" data-calc="${esc(t.symbol)}" aria-label="Nachkauf-Rechner ${esc(t.symbol)}" title="Nachkauf-Rechner">${icons.calculator}</button>
+            </div>
+            <div class="pc-grid">
+              <div><div class="pc-lbl">Stück</div><div class="pc-v">${d.sh != null ? numFmt(d.sh, d.sh % 1 ? 2 : 0) : "—"}</div></div>
+              <div><div class="pc-lbl">Entry</div><div class="pc-v">${numFmt(d.entry)}</div></div>
+              <div><div class="pc-lbl">Wert</div><div class="pc-v">${d.wert != null ? numFmt(d.wert, 0) + " €" : "—"}</div></div>
+              <div><div class="pc-lbl">Analyst Ø</div><div class="pc-v pc-an">${numFmt(t.an)}</div></div>
+              <div><div class="pc-lbl">Fair</div><div class="pc-v pc-gold">${numFmt(t.fair)}</div></div>
+              <div><div class="pc-lbl" title="Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert (neuer Ø-Entry)">Nachkauf</div><div class="pc-v pc-gold">${nkCell(d)}</div></div>
+            </div>
           </div>
-          <span class="pf-mom-val ${valCls}">${signedNum(perf, 1, "%")}</span>
-          <span class="pf-mom-target"><span class="pf-mom-target-lbl">Ziel</span><span class="pf-mom-tval">${target}</span>%</span>
         </div>`;
       }).join("")}
+    </div>
+  </div>`;
+}
+
+function pcDetailHtml(t, canOpen) {
+  const d = cardData(t);
+  const row = (l, v, cls = "") => `<div class="pc-dr"><span class="pc-lbl">${l}</span><span class="pc-v ${cls}">${v}</span></div>`;
+  const up = (v) => v != null && d.price ? ` <span class="pc-sub">${signedNum((v / d.price - 1) * 100, 1, " %")}</span>` : "";
+  return `<div class="pc-ov" id="pc-ov">
+    <div class="pc-dlg" role="dialog" aria-modal="true" aria-label="${esc(t.symbol)}">
+      <div class="pc-dhead">
+        <div style="min-width:0">
+          <div class="pc-id"><span class="pc-sym">${esc(t.symbol)}</span><span class="pc-name">${esc(t.name || "")}</span></div>
+          <div class="pc-px pc-px--big">${numFmt(d.price)}</div>
+          <div class="pc-v ${signCls(t.performance_pct)}">${signedNum(t.performance_pct, 1, " %")} · ${signedNum(t.position_pl_abs, 0, " €")}</div>
+        </div>
+        <button class="pm-ico pc-x" id="pc-close" type="button" aria-label="Schließen">${icons.xMark}</button>
+      </div>
+      ${row("Entry", numFmt(d.entry))}
+      ${row("Stück", d.sh != null ? numFmt(d.sh, d.sh % 1 ? 2 : 0) : "—")}
+      ${row("Wert (Stück × Entry)", d.wert != null ? numFmt(d.wert, 0) + " €" : "—")}
+      ${row("Marktwert aktuell", t.position_value != null ? numFmt(t.position_value, 0) + " €" : "—")}
+      ${row("Analysten Ø", numFmt(t.an) + up(t.an), "pc-an")}
+      ${row("Fairer Kurs", numFmt(t.fair) + up(t.fair), "pc-gold")}
+      ${d.nk != null ? `<div class="pc-nk">
+        <div class="pc-lbl pc-gold">Nachkauf für −30 % Abstand Entry → Kurs</div>
+        <div class="pc-nk-v">${numFmt(d.nk, 0)} € <span class="pc-sub">(neu Ø ${numFmt(d.newE)})</span></div>
+        <div class="pc-lbl">≈ ${numFmt(d.nk / d.price, 2)} Stk zu ${numFmt(d.price)} · vorher Ø ${numFmt(d.entry)}</div>
+      </div>` : `<div class="pc-lbl" style="margin-top:var(--s-3)">Im Plus – kein Nachkauf nötig.</div>`}
+      <div class="pc-acts">
+        <button class="pc-btn" type="button" data-calc="${esc(t.symbol)}">${icons.calculator}<span>Rechner</span></button>
+        ${canOpen ? `<button class="pc-btn" type="button" data-open="${esc(t.symbol)}">${icons.externalLink}<span>Detail-Sheet</span></button>` : ""}
+      </div>
     </div>
   </div>`;
 }
@@ -117,116 +161,6 @@ function pfWaterfall(positions) {
     </div>
   </div>`;
 }
-
-function pfScatterMatrix(positions) {
-  const pts = positions.filter(t => t.rsi != null && t.sentiment_score != null);
-  if (!pts.length) return "";
-  const W = 320, H = 190;
-  const PL = 28, PR = 12, PT = 16, PB = 28;
-  const iW = W - PL - PR, iH = H - PT - PB;
-  const toX = s  => PL + ((Math.max(-1, Math.min(1, s)) + 1) / 2) * iW;
-  const toY = r  => PT + (1 - Math.max(0, Math.min(100, r)) / 100) * iH;
-  const qx  = toX(0), y70 = toY(70), y30 = toY(30);
-  const quadLabels = [
-    { x: PL + iW * 0.76, y: PT + 10, txt: "Stark & Heiß" },
-    { x: PL + iW * 0.24, y: PT + 10, txt: "Überkauft" },
-    { x: PL + iW * 0.76, y: H - PB - 6, txt: "Kaufzone" },
-    { x: PL + iW * 0.24, y: H - PB - 6, txt: "Schwach" },
-  ];
-  const dots = pts.map(t => {
-    const cx = toX(t.sentiment_score), cy = toY(t.rsi);
-    const fill = t.performance_pct == null ? "var(--muted)" : t.performance_pct >= 0 ? "var(--pos)" : "var(--neg)";
-    const labelX = cx + 7, labelY = cy + 3;
-    return `<g>
-      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${fill}" opacity=".85"/>
-      <text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" font-size="9" font-family="DM Sans,sans-serif" fill="var(--text)">${t.symbol}</text>
-    </g>`;
-  }).join("");
-  return `<div class="pf-section">
-    <div class="pf-section__title">RSI · Sentiment Matrix</div>
-    <div class="pf-scatter-wrap">
-      <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
-        <rect x="${PL}" y="${PT}" width="${qx - PL}" height="${y70 - PT}" fill="var(--neg)" opacity=".04"/>
-        <rect x="${qx}" y="${PT}" width="${PL + iW - qx}" height="${y70 - PT}" fill="var(--pos)" opacity=".06"/>
-        <rect x="${PL}" y="${y30}" width="${qx - PL}" height="${PT + iH - y30}" fill="var(--muted)" opacity=".04"/>
-        <rect x="${qx}" y="${y30}" width="${PL + iW - qx}" height="${PT + iH - y30}" fill="var(--accent)" opacity=".05"/>
-        <line x1="${qx.toFixed(1)}" y1="${PT}" x2="${qx.toFixed(1)}" y2="${PT + iH}" stroke="var(--border)" stroke-width="1"/>
-        <line x1="${PL}" y1="${y70.toFixed(1)}" x2="${PL + iW}" y2="${y70.toFixed(1)}" stroke="var(--border)" stroke-width="1" stroke-dasharray="3 3"/>
-        <line x1="${PL}" y1="${y30.toFixed(1)}" x2="${PL + iW}" y2="${y30.toFixed(1)}" stroke="var(--border)" stroke-width="1" stroke-dasharray="3 3"/>
-        <text x="${PL - 4}" y="${y70.toFixed(1)}" font-size="8" text-anchor="end" dominant-baseline="middle" fill="var(--muted)">70</text>
-        <text x="${PL - 4}" y="${y30.toFixed(1)}" font-size="8" text-anchor="end" dominant-baseline="middle" fill="var(--muted)">30</text>
-        <text x="${PL}" y="${H - 4}" font-size="8" fill="var(--muted)">Bearish</text>
-        <text x="${PL + iW}" y="${H - 4}" font-size="8" text-anchor="end" fill="var(--muted)">Bullish</text>
-        ${quadLabels.map(l => `<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" font-size="8" text-anchor="middle" fill="var(--muted)" opacity=".5">${l.txt}</text>`).join("")}
-        ${dots}
-      </svg>
-    </div>
-  </div>`;
-}
-
-function pfStrategySplit(allPortfolio) {
-  const STRATS  = ["long", "swing", "breakout"];
-  const LABELS  = { long: "Long", swing: "Swing", breakout: "Contrarian" };
-  const COLORS  = { long: "#3A82C4", swing: "#6EC6E6", breakout: "#9B6DFF" };
-  const targets = { long: 50, swing: 30, breakout: 20, ...STRATEGY_TARGETS };
-  const values  = { long: 0, swing: 0, breakout: 0 };
-  allPortfolio.forEach(t => { if (t.priority in values) values[t.priority] += t.position_value || 0; });
-  const totalVal = Object.values(values).reduce((s, v) => s + v, 0) || 1;
-
-  // donut
-  const CX = 56, CY = 56, RO = 46, RI = 26;
-  let angle = -Math.PI / 2;
-  const arc = (pct) => {
-    const a = pct * 2 * Math.PI;
-    const end = angle + a;
-    const x1o = CX + RO * Math.cos(angle), y1o = CY + RO * Math.sin(angle);
-    const x2o = CX + RO * Math.cos(end),   y2o = CY + RO * Math.sin(end);
-    const x1i = CX + RI * Math.cos(angle), y1i = CY + RI * Math.sin(angle);
-    const x2i = CX + RI * Math.cos(end),   y2i = CY + RI * Math.sin(end);
-    const lg  = a > Math.PI ? 1 : 0;
-    const d   = pct < 0.002 ? "" :
-      `M${x1i.toFixed(1)},${y1i.toFixed(1)} L${x1o.toFixed(1)},${y1o.toFixed(1)} A${RO},${RO},0,${lg},1,${x2o.toFixed(1)},${y2o.toFixed(1)} L${x2i.toFixed(1)},${y2i.toFixed(1)} A${RI},${RI},0,${lg},0,${x1i.toFixed(1)},${y1i.toFixed(1)} Z`;
-    angle = end;
-    return d;
-  };
-  const paths = STRATS.map(s => ({ s, d: arc(values[s] / totalVal), color: COLORS[s] }));
-  const donut = `<svg viewBox="0 0 112 112" width="112" height="112" style="flex-shrink:0">
-    ${paths.map(p => p.d ? `<path d="${p.d}" fill="${p.color}" opacity=".85"/>` : "").join("")}
-    <text x="${CX}" y="${CY - 5}" text-anchor="middle" font-size="11" font-weight="700" font-family="DM Mono,monospace" fill="var(--text)">${numFmt(totalVal, 0)}</text>
-    <text x="${CX}" y="${CY + 10}" text-anchor="middle" font-size="8" font-family="DM Sans,sans-serif" fill="var(--muted)">€ investiert</text>
-  </svg>`;
-
-  const rows = STRATS.map(s => {
-    const actual  = Math.round((values[s] / totalVal) * 100);
-    const tgt     = targets[s] || 0;
-    const diff    = actual - tgt;
-    const diffCls = diff > 5 ? "pos" : diff < -5 ? "neg" : "dim";
-    return `<div class="pf-split__row">
-      <span class="pf-split__lbl" style="color:${COLORS[s]}">${LABELS[s]}</span>
-      <div class="pf-split__bars">
-        <div class="pf-split__bar-wrap">
-          <div class="pf-split__bar" style="width:${actual}%;background:${COLORS[s]}"></div>
-          <span class="pf-split__pct">${actual}%</span>
-          <span class="pf-split__diff ${diffCls}" title="Abweichung vom Ziel">${diff >= 0 ? "+" : ""}${diff}%</span>
-        </div>
-        <div class="pf-split__bar-wrap pf-split__bar-wrap--target">
-          <div class="pf-split__bar pf-split__bar--target" style="width:${tgt}%;background:${COLORS[s]}"></div>
-          <span class="pf-split__pct--target">Ziel ${tgt}%</span>
-        </div>
-      </div>
-    </div>`;
-  }).join("");
-
-  return `<div class="pf-section">
-    <div class="pf-section__title">Strategie-Mix</div>
-    <div class="pf-split">
-      <div class="pf-split__donut">${donut}</div>
-      <div class="pf-split__detail">${rows}</div>
-    </div>
-  </div>`;
-}
-
-
 
 function _pfTreemapSVG(positions, filter) {
   const filtered = filter === "all" ? positions : positions.filter(t => (t.asset_type || "").toLowerCase() === filter.toLowerCase());
@@ -346,7 +280,7 @@ function squarify(items, box, out) {
 /* ════ Ende der übernommenen Abschnitte ════ */
 
 /* = renderPortfolioPerf der Merkliste, als HTML-Funktion */
-function perfHtml(allPortfolio, filter) {
+function perfHtml(allPortfolio, filter, cardSort) {
   const positions = allPortfolio.filter(t => t.position_value != null);
   if (!allPortfolio.length) return `<div class="tcard__empty">Keine Portfolio-Positionen vorhanden.</div>`;
   const assetTypes = [...new Set(positions.map(t => t.asset_type).filter(Boolean))].sort();
@@ -379,11 +313,10 @@ function perfHtml(allPortfolio, filter) {
       </div>
       <div class="pf-treemap-wrap">${_pfTreemapSVG(positions, filter)}</div>
     </div>
-    ${positions.length ? pfMomentumBars(positions) : ""}
+    ${positions.length ? pfCards(positions, cardSort) : ""}
     ${assetSplit}
     ${positions.length ? pfWaterfall(positions) : ""}
-    ${positions.length ? pfScatterMatrix(positions) : ""}
-    ${pfStrategySplit(allPortfolio)}`;
+`;
 }
 
 /* = renderArchiveView der Merkliste */
@@ -461,9 +394,11 @@ const stampTxt = (iso) => {
  * @param {(t:object) => ({price:number, at?:string}|null)} [opts.live]  LS-Kurs (EUR) eines Merkliste-Titels
  * @param {() => number|null} [opts.getFx]  EUR/USD (USD je EUR)
  * @param {(row:{symbol:string, keys:string[]}, ctrl:object) => void} [opts.onOpenSymbol]  Detail-Sheet öffnen
+ * @param {(row:object) => ({an?:number|null, fair?:number|null})} [opts.extra]  Analysten Ø und fairer Kurs (EUR)
+ * @param {(row:object, opt:{pct:number|null}) => void} [opts.onCalc]  Nachkauf-Rechner öffnen
  * @param {(msg:string, kind?:string) => void} [opts.toast]
  */
-export function openPortfolioModal({ loadTickers, live = null, getFx = null, onOpenSymbol = null, toast = null } = {}) {
+export function openPortfolioModal({ loadTickers, live = null, getFx = null, onOpenSymbol = null, extra = null, onCalc = null, toast = null } = {}) {
   const existing = document.getElementById('portfolio-modal-host');
   if (existing) { existing.hidden = false; return null; }
   const host = document.createElement('div');
@@ -497,7 +432,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   document.body.style.overflow = 'hidden';
   const $ = (id) => root.getElementById(id);
 
-  const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, busy: false, err: '' };
+  const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, cs: { key: 'wert', dir: -1 }, busy: false, err: '' };
   let rows = [];
 
   function meta() {
@@ -516,7 +451,8 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   }
   function render() {
     rows = portfolioRows(S.tickers, { live, fx: getFx?.() ?? null });
-    $('perf').innerHTML = perfHtml(rows, S.tm);
+    for (const r of rows) Object.assign(r, { an: null, fair: null }, extra?.(r) ?? {});
+    $('perf').innerHTML = perfHtml(rows, S.tm, S.cs);
     if (S.tab === 'archive') $('archive').innerHTML = archiveHtml(S.tickers, S.sort);
     meta();
   }
@@ -549,10 +485,38 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     show: () => { host.hidden = false; document.body.style.overflow = 'hidden'; render(); },
     close,
   };
-  function onKey(e) { if (e.key === 'Escape' && !host.hidden) close(); }
+  function closeDetail() { root.getElementById('pc-ov')?.remove(); }
+  function openDetail(sym) {
+    const r = rows.find((x) => x.symbol === sym);
+    if (!r) return;
+    closeDetail();
+    $('scroller').insertAdjacentHTML('beforeend', pcDetailHtml(r, !!onOpenSymbol));
+  }
+  function calc(sym) {
+    const r = rows.find((x) => x.symbol === sym);
+    if (!r || !onCalc) return;
+    onCalc(r, { pct: cardData(r).nkPct });
+  }
+  function onKey(e) {
+    if (e.key !== 'Escape' || host.hidden) return;
+    if (document.querySelector('.nk-modal')) return;            // der Rechner schliesst sich selbst
+    if (root.getElementById('pc-ov')) { closeDetail(); return; }
+    close();
+  }
   document.addEventListener('keydown', onKey);
 
   root.addEventListener('click', (e) => {
+    const calcBtn = e.target.closest('[data-calc]');
+    if (calcBtn) { calc(calcBtn.dataset.calc); return; }
+    const openBtn = e.target.closest('[data-open]');
+    if (openBtn) { const sym = openBtn.dataset.open; closeDetail(); openSym(sym); return; }
+    if (e.target.closest('#pc-close') || e.target.id === 'pc-ov') { closeDetail(); return; }
+    if (e.target.closest('#pc-ov')) return;
+    const srt = e.target.closest('[data-pc-sort]');
+    if (srt) { S.cs = { key: srt.dataset.pcSort, dir: S.cs.key === srt.dataset.pcSort ? S.cs.dir : -1 }; render(); return; }
+    if (e.target.closest('[data-pc-dir]')) { S.cs = { ...S.cs, dir: -S.cs.dir }; render(); return; }
+    const card = e.target.closest('[data-card]');
+    if (card) { openDetail(card.dataset.card); return; }
     const tabBtn = e.target.closest('.pf-tab');
     if (tabBtn) { switchTab(tabBtn.dataset.pftab); return; }
     const tm = e.target.closest('[data-pf-tm]');
@@ -563,13 +527,18 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     if (e.target.closest('#close')) { close(); return; }
     if (e.target.closest('#reload')) { if (!S.busy) load(true); return; }
     const symEl = e.target.closest('[data-sym]');
-    if (symEl && onOpenSymbol) {
-      const sym = symEl.getAttribute('data-sym');
-      const row = rows.find((r) => r.symbol === sym)
-        ?? (() => { const t = S.tickers.find((x) => x.stamm?.symbol === sym); return t ? { symbol: sym, keys: [sym, t.stamm?.yahoo_symbol].filter(Boolean).map((v) => String(v).toUpperCase()) } : null; })();
-      if (row) onOpenSymbol(row, ctrl);
-    }
+    if (symEl) openSym(symEl.getAttribute('data-sym'));
   });
+  root.addEventListener('keydown', (e) => {
+    const card = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-card]');
+    if (card && !e.target.closest('[data-calc]')) { e.preventDefault(); openDetail(card.dataset.card); }
+  });
+  function openSym(sym) {
+    if (!onOpenSymbol) return;
+    const row = rows.find((r) => r.symbol === sym)
+      ?? (() => { const t = S.tickers.find((x) => x.stamm?.symbol === sym); return t ? { symbol: sym, keys: [sym, t.stamm?.yahoo_symbol].filter(Boolean).map((v) => String(v).toUpperCase()) } : null; })();
+    if (row) onOpenSymbol(row, ctrl);
+  }
 
   load(false);
   return ctrl;

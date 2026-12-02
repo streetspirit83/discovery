@@ -11,7 +11,7 @@ import { renderScreenerModal } from './components/screener-modal.js?v=20261123a'
 import { renderExportModal } from './components/export-modal.js';
 import { renderAlertModal } from './components/alert-modal.js?v=20261103h';
 import { openTriggerEditor } from './components/trigger-modal.js?v=20261104b';
-import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261103f';
+import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261202a';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261127b';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
@@ -23,14 +23,15 @@ import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
 import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261126a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261104b';
-import { fetchEurBasis, needsEurBasis, eurBasisFresh } from './lib/eur-basis.js?v=20261103h';
+import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
+import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
 import { renderControlModal } from './components/control-modal.js?v=20261127b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
-import { fetchTVEnrichment, fetchFxRate, fetchMarketIndicators } from './lib/tv-enrichment.js?v=20261127b';
+import { fetchTVEnrichment, fetchFxRate, fetchMarketIndicators, EXCHANGE_CURRENCY } from './lib/tv-enrichment.js?v=20261127b';
 import { fetchIndexRows } from './lib/tv-indices.js?v=20261023a';
 import { trackSignals } from './lib/signal-tracker.js?v=20261103h';
 import { fetchCompanyProfile, fetchCompanyNews, fetchLatestTranscript, compactProfile, cachedCompanyProfile } from './lib/company-profile.js?v=20261101b';
@@ -54,7 +55,7 @@ import { icons } from './lib/icons.js?v=20261103f';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries } from './lib/merkliste-import.js?v=20261201a';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261201a';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
@@ -685,6 +686,31 @@ async function loadMerklisteEntries(force = false) {
   candidateList.renderRowsSoon(); // mutate-in-place re-render; keeps selection intact
 }
 
+/* Analysten Ø und fairer Kurs eines Discovery-Titels in EUR, für die Portfolio-Karten.
+   Kursziel: TV `pt_average` (Instrumentwährung), sonst Yahoo in seiner Währung; EUR über die EUR-Basis
+   (Fremdwährungen), sonst EUR = 1 bzw. USD / EUR-USD-Kurs. Fairer Kurs: Reverse-DCF mit dem EUR-Kurs der
+   Position als Referenz (liefert den Kurs in derselben Währung). Nicht umrechenbar → null. */
+function portfolioTargetsEur(c, priceEur) {
+  if (!c) return {};
+  const tv = c.tv_data, fx = resolveFxRate();
+  const native = EXCHANGE_CURRENCY[normalizeExchange(c.exchange)] ?? 'USD';
+  const curF = (cur) => cur === 'EUR' ? 1 : cur === 'USD' && fx ? 1 / fx : null;
+  const f = eurBasisFactor(c) ?? curF(native);
+  let an = null;
+  if (tv?.pt_average > 0 && f) an = tv.pt_average * f;
+  else if (c.yh_targets?.mean > 0) {
+    const y = c.yh_targets;
+    const fy = y.currency && y.currency !== native ? curF(y.currency) : f;
+    if (fy) an = y.mean * fy;
+  }
+  let fair = null;
+  if (tv && priceEur > 0) {
+    const r = fairValue(tv, { price: priceEur });
+    if (!r?.error && r?.fair_price > 0) fair = r.fair_price;
+  }
+  return { an, fair };
+}
+
 /* Portfolio-Fenster: Merkliste-Tagebuch lesen, LS-Kurse aus den geladenen Buckets zuordnen,
    Symbole öffnen das Detail-Sheet (Watch/Archiv → „Watch + Archiv“, wie im Briefing). */
 async function openPortfolio() {
@@ -696,7 +722,11 @@ async function openPortfolio() {
   }
   const blobs = await Promise.all(['watch', 'archive', 'export', 'inbox'].map((b) => ensureBlob(b).catch(() => null)));
   const lsBy = new Map();
+  const candBy = new Map();   // Schlüssel → Kandidat mit TV-Daten (für Analysten Ø und fairen Kurs)
   for (const c of blobs.flatMap((b) => b?.candidates ?? [])) {
+    if (c.tv_data) for (const k of [c.symbol, c.yahoo_symbol, c.merkliste_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean)) {
+      if (!candBy.has(k)) candBy.set(k, c);
+    }
     const q = c.ls_quote;
     if (q?.price == null) continue;
     for (const k of [c.symbol, c.yahoo_symbol, c.merkliste_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean)) {
@@ -714,6 +744,11 @@ async function openPortfolio() {
     live: (t) => { for (const k of keysOf(t)) { const q = lsBy.get(k); if (q) return { price: q.price, at: q.checked_at }; } return null; },
     getFx: resolveFxRate,
     toast,
+    extra: (row) => portfolioTargetsEur(row.keys.map((k) => candBy.get(k)).find(Boolean), row.price),
+    onCalc: (row, { pct }) => openNachkaufModal({
+      symbol: row.symbol, mk_entry: row.entry_price_manual, mk_shares: row.entry_shares,
+      ls_quote: row.price != null ? { price: row.price } : null,
+    }, { pct, layer: 1200 }),
     onOpenSymbol: async (row, ctrl) => {
       const list = await briefingCandidates();
       const order = { watch: 0, archive: 1, export: 2, inbox: 3 };

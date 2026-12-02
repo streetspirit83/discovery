@@ -31,7 +31,11 @@ const hint = (msg) => `<div class="nk-out__hint">${msg}</div>`;
 
 const DEFAULT_PCT = 30;
 
-export function openNachkaufModal(c) {
+/**
+ * @param {object} c  Kandidat mit `mk_entry`, `mk_shares`, `ls_quote.price`
+ * @param {{pct?:number|null, layer?:number}} [opt]  Start-Anteil (sonst 30 %) und z-index (über dem Portfolio-Fenster)
+ */
+export function openNachkaufModal(c, { pct = null, layer = null } = {}) {
   if (!c) return;
 
   const entry  = c.mk_entry;              // EUR, aus der Merkliste
@@ -40,6 +44,7 @@ export function openNachkaufModal(c) {
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
+  if (layer != null) overlay.style.zIndex = String(layer);
   overlay.innerHTML = `
     <div class="modal nk-modal" role="dialog" aria-modal="true" aria-label="Nachkauf-Kalkulator ${c.symbol}">
       <div class="modal-header">
@@ -61,7 +66,7 @@ export function openNachkaufModal(c) {
         <div class="nk-fields">
           <div class="nk-field">
             <label for="nk-pct" id="nk-pct-label">Aufstockung %</label>
-            <input type="number" step="1" inputmode="decimal" id="nk-pct" value="${DEFAULT_PCT}">
+            <input type="number" step="1" inputmode="decimal" id="nk-pct" value="${pct != null && Number.isFinite(pct) && pct > 0 ? +pct.toFixed(1) : DEFAULT_PCT}">
           </div>
           <div class="nk-field">
             <label for="nk-price" id="nk-price-label">Nachkauf-Kurs (EUR)</label>
