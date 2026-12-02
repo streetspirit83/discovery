@@ -44,16 +44,16 @@ svg{flex-shrink:0}
 :host{
   --pc-bg:#FFFFFF; --pc-line:#D9D7D7; --pc-text:#00171F; --pc-muted:#6b7378;
   --pc-pos:#348535; --pc-neg:#EF4242; --pc-accent:#00A8E8;
-  --pc-fill:rgba(0,168,232,.10); --pc-an:#3A82C4; --pc-fair:#9B6DFF;
+  --pc-an:#3A82C4; --pc-fair:#9B6DFF;
   --pc-pos-weak:rgba(52,133,53,.12); --pc-neg-weak:rgba(239,66,66,.12);
   --pc-shadow:0 2px 6px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.08);
   --pc-shadow-h:0 6px 20px rgba(0,0,0,.18),0 2px 5px rgba(0,0,0,.10);
-  --pc-fs-v:13px;
+  --pc-fs-l:13px; --pc-fs-v:15px;
 }
 :host([data-theme="dark"]){
   --pc-bg:#242f4c; --pc-line:#3b4b75; --pc-text:#f1f5f9; --pc-muted:#94a3b8;
   --pc-pos:#3fb950; --pc-neg:#f85149; --pc-accent:#6366f1;
-  --pc-fill:rgba(99,102,241,.20); --pc-an:#6EC6E6; --pc-fair:#9B6DFF;
+  --pc-an:#6EC6E6; --pc-fair:#9B6DFF;
   --pc-pos-weak:rgba(63,185,80,.16); --pc-neg-weak:rgba(248,81,73,.16);
   --pc-shadow:0 2px 8px rgba(0,0,0,.40),0 1px 3px rgba(0,0,0,.28);
   --pc-shadow-h:0 6px 22px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35);
@@ -66,14 +66,15 @@ svg{flex-shrink:0}
 .pc-row:hover{box-shadow:var(--pc-shadow-h);transform:translateY(-2px)}
 .pc-row:focus-visible{outline:none;border-color:var(--pc-accent)}
 .pc-row:active{transform:none}
-.pc-fill{position:absolute;top:0;bottom:0;left:0;background:var(--pc-fill);pointer-events:none}
-.pc-body{position:relative;padding:10px var(--s-3)}
+.pc-bar{position:absolute;top:0;bottom:0;left:0;width:5px;pointer-events:none;
+  background:color-mix(in hsl, var(--pc-pos) var(--w), var(--pc-neg))}
+.pc-body{position:relative;padding:12px var(--s-3) 12px calc(var(--s-3) + 5px)}
 .pc-top{display:flex;align-items:center;gap:var(--s-3);min-width:0}
-.pc-id{display:flex;flex-direction:column;min-width:0;flex:0 1 150px}
-.pc-sym{font-weight:var(--fw-h);font-size:var(--fs-2,15px);letter-spacing:-.01em;line-height:1.2}
-.pc-name{font-size:var(--fs-l);color:var(--pc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
-.pc-px{font-family:var(--font-mono);font-size:var(--fs-h);font-weight:var(--fw-m);font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
-.pc-pill{font-family:var(--font-mono);font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pc-id{display:flex;flex-direction:column;min-width:0;flex:0 1 170px}
+.pc-sym{font-weight:var(--fw-h);font-size:17px;letter-spacing:-.01em;line-height:1.2}
+.pc-name{font-size:var(--pc-fs-l);color:var(--pc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.pc-px{font-family:var(--font-mono);font-size:24px;font-weight:var(--fw-m);font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+.pc-pill{font-family:var(--font-mono);font-size:14px;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .pc-pill.pos{background:var(--pc-pos-weak)} .pc-pill.neg{background:var(--pc-neg-weak)}
 .pc-pl{font-family:var(--font-mono);font-size:var(--pc-fs-v);margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pc-row .pos{color:var(--pc-pos)} .pc-row .neg{color:var(--pc-neg)}
@@ -81,14 +82,14 @@ svg{flex-shrink:0}
 .pc-calc:hover{border-color:var(--pc-accent)}
 .pc-calc svg{width:16px;height:16px}
 .pc-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--s-2);margin-top:var(--s-2);padding-top:var(--s-2);border-top:1px solid var(--pc-line)}
-.pc-lbl{font-size:var(--fs-l);font-weight:var(--fw-l);color:var(--pc-muted);letter-spacing:.04em;text-transform:uppercase;line-height:1.3}
+.pc-lbl{font-size:var(--pc-fs-l);font-weight:var(--fw-l);color:var(--pc-muted);letter-spacing:.04em;text-transform:uppercase;line-height:1.3}
 .pc-v{font-family:var(--font-mono);font-size:var(--pc-fs-v);font-variant-numeric:tabular-nums;line-height:1.35}
-.pc-sub{font-size:var(--fs-l);color:var(--pc-muted);white-space:nowrap}
+.pc-sub{font-size:var(--pc-fs-l);color:var(--pc-muted);white-space:nowrap}
 .pc-nw{white-space:nowrap}
 .pc-an{color:var(--pc-an)} .pc-fair{color:var(--pc-fair)} .pc-nkv{color:var(--pc-accent);font-weight:var(--fw-m)}
 @media (max-width:520px){
   .pc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .pc-top{gap:var(--s-2)} .pc-id{flex-basis:96px} .pc-px{font-size:19px}
+  .pc-top{gap:var(--s-2);flex-wrap:wrap} .pc-id{flex:1 1 100%;order:0} .pc-px{font-size:22px}
 }
 
 /* ── aus merkliste-app/styles.css ── */

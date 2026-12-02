@@ -55,7 +55,7 @@ import { icons } from './lib/icons.js?v=20261103f';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries } from './lib/merkliste-import.js?v=20261201a';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202b';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202c';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
@@ -711,6 +711,14 @@ function portfolioTargetsEur(c, priceEur) {
   return { an, fair };
 }
 
+/* Firmenname ohne Rechtsform/Zusätze, für den Abgleich Merkliste ↔ Discovery, wenn das Symbol nicht passt
+   (Merkliste „2DG“ an der Börse München, Discovery „SIVE“ in Stockholm: beide „Sivers Semiconductors AB …“). */
+const NAME_NOISE = /\b(publ|ab|asa|as|se|ag|nv|sa|spa|plc|inc|corp|corporation|co|company|ltd|limited|holding|holdings|group|class [a-c]|cl [a-c]|ord|adr)\b/g;
+function normCompanyName(n) {
+  const v = String(n ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[.,&'’-]/g, ' ').replace(NAME_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  return v.length >= 4 ? v : '';
+}
+
 /* Portfolio-Fenster: Merkliste-Tagebuch lesen, LS-Kurse aus den geladenen Buckets zuordnen,
    Symbole öffnen das Detail-Sheet (Watch/Archiv → „Watch + Archiv“, wie im Briefing). */
 async function openPortfolio() {
@@ -723,7 +731,11 @@ async function openPortfolio() {
   const blobs = await Promise.all(['watch', 'archive', 'export', 'inbox'].map((b) => ensureBlob(b).catch(() => null)));
   const lsBy = new Map();
   const candBy = new Map();   // Schlüssel → Kandidat mit TV-Daten (für Analysten Ø und fairen Kurs)
+  const nameBy = new Map();   // normierter Firmenname → Kandidat (Rückfall, wenn kein Symbol passt)
+  const symKeys = (c) => [c.symbol, c.yahoo_symbol, c.merkliste_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean);
   for (const c of blobs.flatMap((b) => b?.candidates ?? [])) {
+    const nk = normCompanyName(c.name ?? c.tv_data?.description);
+    if (nk && (!nameBy.has(nk) || (c.ls_quote?.price != null && nameBy.get(nk).ls_quote?.price == null))) nameBy.set(nk, c);
     if (c.tv_data) for (const k of [c.symbol, c.yahoo_symbol, c.merkliste_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean)) {
       if (!candBy.has(k)) candBy.set(k, c);
     }
@@ -734,12 +746,20 @@ async function openPortfolio() {
       if (!prev || String(q.checked_at ?? '') > String(prev.checked_at ?? '')) lsBy.set(k, q);
     }
   }
-  const keysOf = (t) => [t.stamm?.symbol, t.stamm?.yahoo_symbol, t.stamm?.twelvedata_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean);
+  const keysOf = (t) => [t.stamm?.symbol, t.stamm?.yahoo_symbol, t.stamm?.twelvedata_symbol, t.stamm?.discovery_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean);
+  /* Merkliste-Titel ohne Symbol-Treffer über den Firmennamen zuordnen: die Kopie trägt dann
+     `stamm.discovery_symbol` (Kurs, Analysten Ø, Fair und Detail-Sheet kommen vom Discovery-Titel).
+     Die Merkliste selbst bleibt unberührt. */
+  const linkByName = (tickers) => tickers.map((t) => {
+    if (keysOf(t).some((k) => candBy.has(k) || lsBy.has(k))) return t;
+    const c = nameBy.get(normCompanyName(t.stamm?.name));
+    return c ? { ...t, stamm: { ...t.stamm, discovery_symbol: c.symbol } } : t;
+  });
   openPortfolioModal({
     loadTickers: async (force) => {
       if (force || !merklisteMaps) merklisteMaps = await shared('merkliste', () => fetchMerklisteEntries({ backendUrl, secret }), force);
       if (force) loadMerklisteEntries();          // ★-Einstand in der Tabelle gleich mitziehen
-      return merklisteMaps ? { tickers: merklisteMaps.tickers ?? [], savedAt: merklisteMaps.savedAt } : null;
+      return merklisteMaps ? { tickers: linkByName(merklisteMaps.tickers ?? []), savedAt: merklisteMaps.savedAt } : null;
     },
     live: (t) => { for (const k of keysOf(t)) { const q = lsBy.get(k); if (q) return { price: q.price, at: q.checked_at }; } return null; },
     getFx: resolveFxRate,
