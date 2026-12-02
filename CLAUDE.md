@@ -240,10 +240,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen): Stil „Tresor“, Farben 1:1 aus der Merkliste
   hell und dunkel (Tokens `--pc-*` in `portfolio-modal.css`, Theme über `data-theme` am Host, gespiegelt per MutationObserver), je Position Kürzel + Name, Kurs, P/L %/abs, Stück · Entry ·
   Wert (Stück × Entry) · Analysten Ø · Fair (beide EUR, `portfolioTargetsEur` in `app.js` aus dem passenden
-  Discovery-Titel) · Nachkauf; schmaler senkrechter Farbbalken links in derselben Farbe wie die Treemap-Kachel (`pfPerfFill`:
+  Discovery-Titel; grün = über dem Kurs, rot = darunter, `vsCls`) · Nachkauf; schmaler senkrechter Farbbalken links in derselben Farbe wie die Treemap-Kachel (`pfPerfFill`:
   P/L grün/rot, Deckkraft 0,2 + |P/L %|/20), sortierbar nach Gesamtwert oder Performance. **Zuordnung:** Merkliste-Titel über Symbol,
-  Yahoo- und TwelveData-Symbol; passt keins, über den normierten Firmennamen (`normCompanyName`/`linkByName` in `app.js`,
-  setzt `stamm.discovery_symbol` an der Kopie, z. B. Merkliste 2DG München → Discovery SIVE Stockholm mit LS-Kurs und EUR-Basis). **Nachkauf** (nur im Minus) = EUR-Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert
+  Yahoo- und TwelveData-Symbol und zusätzlich über den normierten Firmennamen (`normCompanyName` in `lib/merkliste-import.js`);
+  gibt es mehrere Listings, gewinnt das mit den besten Daten (`quality`: LS-Kurs, Kursziel, TV, EUR-Basis; `linkByName` in
+  `app.js` setzt `stamm.discovery_symbol` an der Kopie, das als erster Schlüssel gilt, z. B. Merkliste 2DG München → Discovery
+  SIVE Stockholm). `applyMerklisteEntries` nimmt den Namen ebenfalls als Rückfall, damit ★-Einstand und Stern-Schutz der
+  Auto-Rotation auch am anderen Listing hängen. **Nachkauf** (nur im Minus) = EUR-Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert
   (`PC_GAP`; Betrag = 0,3/0,7 × Stück × Kurs, neuer Ø in Klammern). Tippen öffnet direkt das Detail-Sheet des Titels; das Rechner-Icon öffnet
   `nachkauf-modal.js` (Option `pct` = dieser Anteil vorbelegt, `layer` über dem Portfolio-Fenster).
   **Nur lesen:** Die Merkliste bleibt das Trading-Tagebuch (Trades, Archiv, Ziele); gelesen wird ihr `main`-Blob über

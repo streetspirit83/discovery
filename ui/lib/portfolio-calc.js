@@ -18,7 +18,7 @@ const up = (v) => String(v ?? '').trim().toUpperCase();
 /** Schlüssel eines Merkliste-Titels; `discovery_symbol` setzt app.js, wenn der Titel nur über den Namen passt (2DG → SIVE). */
 export function mkKeys(t) {
   const s = t?.stamm ?? {};
-  return [...new Set([s.symbol, s.yahoo_symbol, s.twelvedata_symbol, s.discovery_symbol].map(up).filter(Boolean))];
+  return [...new Set([s.discovery_symbol, s.symbol, s.yahoo_symbol, s.twelvedata_symbol].map(up).filter(Boolean))];
 }
 
 /** Trades nach Datum, ohne Datum ans Ende (wie die Merkliste). */

@@ -54,8 +54,8 @@ import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.
 import { icons } from './lib/icons.js?v=20261103f';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
-import { fetchMerklisteEntries, applyMerklisteEntries } from './lib/merkliste-import.js?v=20261201a';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202d';
+import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName } from './lib/merkliste-import.js?v=20261202e';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202e';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
@@ -711,14 +711,6 @@ function portfolioTargetsEur(c, priceEur) {
   return { an, fair };
 }
 
-/* Firmenname ohne Rechtsform/Zusätze, für den Abgleich Merkliste ↔ Discovery, wenn das Symbol nicht passt
-   (Merkliste „2DG“ an der Börse München, Discovery „SIVE“ in Stockholm: beide „Sivers Semiconductors AB …“). */
-const NAME_NOISE = /\b(publ|ab|asa|as|se|ag|nv|sa|spa|plc|inc|corp|corporation|co|company|ltd|limited|holding|holdings|group|class [a-c]|cl [a-c]|ord|adr)\b/g;
-function normCompanyName(n) {
-  const v = String(n ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[.,&'’-]/g, ' ').replace(NAME_NOISE, ' ').replace(/\s+/g, ' ').trim();
-  return v.length >= 4 ? v : '';
-}
-
 /* Portfolio-Fenster: Merkliste-Tagebuch lesen, LS-Kurse aus den geladenen Buckets zuordnen,
    Symbole öffnen das Detail-Sheet (Watch/Archiv → „Watch + Archiv“, wie im Briefing). */
 async function openPortfolio() {
@@ -731,11 +723,19 @@ async function openPortfolio() {
   const blobs = await Promise.all(['watch', 'archive', 'export', 'inbox'].map((b) => ensureBlob(b).catch(() => null)));
   const lsBy = new Map();
   const candBy = new Map();   // Schlüssel → Kandidat mit TV-Daten (für Analysten Ø und fairen Kurs)
-  const nameBy = new Map();   // normierter Firmenname → Kandidat (Rückfall, wenn kein Symbol passt)
-  const symKeys = (c) => [c.symbol, c.yahoo_symbol, c.merkliste_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean);
+  const nameBy = new Map();   // normierter Firmenname → bester Kandidat (anderes Listing desselben Titels)
+  const anyBy = new Map();    // Schlüssel → bester Kandidat, auch ohne TV-Daten
+  /* Datenlage eines Discovery-Titels: LS-Kurs, Analystenziel, TV-Daten, EUR-Basis. Hat ein Merkliste-Titel mehrere
+     Listings im Workspace (2DG München neben SIVE Stockholm), gewinnt das mit den besten Daten. */
+  const quality = (c) => (c?.ls_quote?.price != null ? 4 : 0) + (c?.tv_data?.pt_average > 0 ? 2 : 0)
+    + (c?.tv_data ? 1 : 0) + (c?.eur_basis?.f > 0 ? 1 : 0);
+  const better = (a, b) => (!b || quality(a) > quality(b) ? a : b);
   for (const c of blobs.flatMap((b) => b?.candidates ?? [])) {
     const nk = normCompanyName(c.name ?? c.tv_data?.description);
-    if (nk && (!nameBy.has(nk) || (c.ls_quote?.price != null && nameBy.get(nk).ls_quote?.price == null))) nameBy.set(nk, c);
+    if (nk) nameBy.set(nk, better(c, nameBy.get(nk)));
+    for (const k of [c.symbol, c.yahoo_symbol, c.merkliste_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean)) {
+      anyBy.set(k, better(c, anyBy.get(k)));
+    }
     if (c.tv_data) for (const k of [c.symbol, c.yahoo_symbol, c.merkliste_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean)) {
       if (!candBy.has(k)) candBy.set(k, c);
     }
@@ -746,14 +746,16 @@ async function openPortfolio() {
       if (!prev || String(q.checked_at ?? '') > String(prev.checked_at ?? '')) lsBy.set(k, q);
     }
   }
-  const keysOf = (t) => [t.stamm?.symbol, t.stamm?.yahoo_symbol, t.stamm?.twelvedata_symbol, t.stamm?.discovery_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean);
-  /* Merkliste-Titel ohne Symbol-Treffer über den Firmennamen zuordnen: die Kopie trägt dann
-     `stamm.discovery_symbol` (Kurs, Analysten Ø, Fair und Detail-Sheet kommen vom Discovery-Titel).
-     Die Merkliste selbst bleibt unberührt. */
+  // discovery_symbol zuerst: gesetzt, gewinnt es bei Kurs, Analysten Ø, Fair und Detail-Sheet.
+  const keysOf = (t) => [t.stamm?.discovery_symbol, t.stamm?.symbol, t.stamm?.yahoo_symbol, t.stamm?.twelvedata_symbol].map((v) => String(v ?? '').trim().toUpperCase()).filter(Boolean);
+  /* Merkliste-Titel über den Firmennamen einem anderen Discovery-Listing zuordnen, wenn kein Symbol passt oder das
+     Listing mit passendem Symbol schlechtere Daten hat (2DG ohne LS-Kurs/Kursziel → SIVE). Die Kopie trägt dann
+     `stamm.discovery_symbol`; die Merkliste selbst bleibt unberührt. */
   const linkByName = (tickers) => tickers.map((t) => {
-    if (keysOf(t).some((k) => candBy.has(k) || lsBy.has(k))) return t;
-    const c = nameBy.get(normCompanyName(t.stamm?.name));
-    return c ? { ...t, stamm: { ...t.stamm, discovery_symbol: c.symbol } } : t;
+    const byKey = keysOf(t).map((k) => anyBy.get(k)).find(Boolean) ?? null;
+    const byName = nameBy.get(normCompanyName(t.stamm?.name)) ?? null;
+    if (!byName || byName === byKey || quality(byName) <= quality(byKey)) return t;
+    return { ...t, stamm: { ...t.stamm, discovery_symbol: byName.symbol } };
   });
   openPortfolioModal({
     loadTickers: async (force) => {
@@ -772,8 +774,10 @@ async function openPortfolio() {
     onOpenSymbol: async (row, ctrl) => {
       const list = await briefingCandidates();
       const order = { watch: 0, archive: 1, export: 2, inbox: 3 };
-      const hit = list.filter((c) => row.keys.includes(String(c.symbol ?? '').toUpperCase()))
-        .sort((a, b) => (order[a.bucket] ?? 9) - (order[b.bucket] ?? 9))[0];
+      const sym = (c) => String(c.symbol ?? '').toUpperCase();
+      const byBucket = (a, b) => (order[a.bucket] ?? 9) - (order[b.bucket] ?? 9);
+      // Erster Schlüssel zuerst (bei Namenszuordnung das Discovery-Listing), dann die übrigen.
+      const hit = row.keys.map((k) => list.filter((c) => sym(c) === k).sort(byBucket)[0]).find(Boolean);
       if (!hit) { toast(`${row.symbol} liegt nicht im Workspace`, 'info', 3500); return; }
       openBriefingHit(hit, ctrl);
     },

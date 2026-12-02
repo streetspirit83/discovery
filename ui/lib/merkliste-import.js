@@ -19,6 +19,14 @@ const MERKLISTE_BLOB_URL = 'https://merkliste-app.netlify.app/.netlify/functions
 
 const up = (v) => String(v ?? '').trim().toUpperCase();
 
+/* Firmenname ohne Rechtsform/Zusätze: Rückfall-Schlüssel, wenn kein Symbol passt. Beispiel: Merkliste „2DG“
+   (Börse München, „Sivers Semiconductors AB (publ)“) ↔ Discovery „SIVE“ (Stockholm, „Sivers Semiconductors AB“). */
+const NAME_NOISE = /\b(publ|ab|asa|as|se|ag|nv|sa|spa|plc|inc|corp|corporation|co|company|ltd|limited|holding|holdings|group|class [a-c]|cl [a-c]|ord|adr)\b/g;
+export function normCompanyName(n) {
+  const v = String(n ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[.,&'’-]/g, ' ').replace(NAME_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  return v.length >= 4 ? v : '';
+}
+
 /**
  * Fetch the merkliste blob through the proxy and build a symbol → entry map.
  * @returns {{ bySym: Map<string,number> } | null}
@@ -37,19 +45,23 @@ export async function fetchMerklisteEntries({ backendUrl, secret }) {
   const tickers = Array.isArray(data?.tickers) ? data.tickers : [];
 
   const bySym = new Map();
+  const byName = new Map();   // normierter Firmenname → Eintrag (nur Rückfall in applyMerklisteEntries)
   for (const t of tickers) {
     const entry = t?.user?.entry_price_manual;
     if (entry == null) continue;
     const shares = t?.user?.entry_shares ?? null;
     const trades = Array.isArray(t?.user?.trades) ? t.user.trades : [];
     const s = t?.stamm ?? {};
+    const rec = { entry, shares, trades, symbol: s.symbol };
     for (const alias of [s.symbol, s.yahoo_symbol, s.twelvedata_symbol]) {
       const key = up(alias);
-      if (key) bySym.set(key, { entry, shares, trades, symbol: s.symbol });
+      if (key) bySym.set(key, rec);
     }
+    const nk = normCompanyName(s.name);
+    if (nk && !byName.has(nk)) byName.set(nk, rec);
   }
   // tickers/savedAt: das ganze Tagebuch für das Portfolio-Fenster (portfolio-modal.js), nur gelesen.
-  return { bySym, tickers, savedAt: data?.savedAt ?? null };
+  return { bySym, byName, tickers, savedAt: data?.savedAt ?? null };
 }
 
 /**
@@ -67,6 +79,8 @@ export function applyMerklisteEntries(candidates, maps) {
       const key = up(alias);
       if (key && maps.bySym.has(key)) { hit = maps.bySym.get(key); break; }
     }
+    // Kein Symbol passt: über den Firmennamen (anderes Listing desselben Titels, z. B. SIVE ↔ 2DG).
+    if (!hit && maps.byName) hit = maps.byName.get(normCompanyName(c.name ?? c.tv_data?.description)) ?? null;
     c.mk_entry  = hit ? hit.entry : null;
     c.mk_shares = hit ? hit.shares : null;
     // Trades aus dem Tagebuch (Detail-Sheet › Position) – nicht-aufzählbar, landet nie im Blob.

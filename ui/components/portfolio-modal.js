@@ -15,9 +15,9 @@
  * (portfolio-modal.css).
  */
 import { icons } from '../lib/icons.js?v=20261123a';
-import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202c';
+import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261202d', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261202e', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -57,6 +57,10 @@ function cardSortVal(t, key) {
   if (key === "plp") return t.performance_pct;
   return cardData(t).wert;
 }
+
+/* Analysten Ø und fairer Kurs gegen den aktuellen Kurs: darüber grün (Luft nach oben), darunter rot. */
+function vsCls(v, price) { return v != null && price != null ? (v >= price ? "pos" : "neg") : ""; }
+function vsTip(v, price) { return v != null && price ? `${signedNum((v / price - 1) * 100, 1, " %")} zum Kurs` : ""; }
 
 function nkCell(d) {
   return d.nk != null ? `<span class="pc-nw">${numFmt(d.nk, 0)} €</span> <span class="pc-sub">(${numFmt(d.newE)})</span>` : "—";
@@ -99,8 +103,8 @@ function pfCards(positions, sort) {
               <div><div class="pc-lbl">Stück</div><div class="pc-v">${d.sh != null ? numFmt(d.sh, d.sh % 1 ? 2 : 0) : "—"}</div></div>
               <div><div class="pc-lbl">Entry</div><div class="pc-v">${numFmt(d.entry)}</div></div>
               <div><div class="pc-lbl">Wert</div><div class="pc-v">${d.wert != null ? numFmt(d.wert, 0) + " €" : "—"}</div></div>
-              <div><div class="pc-lbl">Analyst Ø</div><div class="pc-v pc-an">${numFmt(t.an)}</div></div>
-              <div><div class="pc-lbl">Fair</div><div class="pc-v pc-fair">${numFmt(t.fair)}</div></div>
+              <div><div class="pc-lbl">Analyst Ø</div><div class="pc-v ${vsCls(t.an, d.price)}" title="${vsTip(t.an, d.price)}">${numFmt(t.an)}</div></div>
+              <div><div class="pc-lbl">Fair</div><div class="pc-v ${vsCls(t.fair, d.price)}" title="${vsTip(t.fair, d.price)}">${numFmt(t.fair)}</div></div>
               <div><div class="pc-lbl" title="Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert (neuer Ø-Entry)">Nachkauf</div><div class="pc-v${d.nk != null ? " pc-nkv" : ""}">${nkCell(d)}</div></div>
             </div>
           </div>
