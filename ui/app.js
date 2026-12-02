@@ -55,7 +55,7 @@ import { icons } from './lib/icons.js?v=20261103f';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries } from './lib/merkliste-import.js?v=20261201a';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202c';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202d';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────

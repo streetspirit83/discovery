@@ -240,8 +240,8 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen): Stil „Tresor“, Farben 1:1 aus der Merkliste
   hell und dunkel (Tokens `--pc-*` in `portfolio-modal.css`, Theme über `data-theme` am Host, gespiegelt per MutationObserver), je Position Kürzel + Name, Kurs, P/L %/abs, Stück · Entry ·
   Wert (Stück × Entry) · Analysten Ø · Fair (beide EUR, `portfolioTargetsEur` in `app.js` aus dem passenden
-  Discovery-Titel) · Nachkauf; schmaler senkrechter Farbbalken links = Wert (zwischen kleinster und grösster Position
-  gestreckt, rot → gelb → grün), sortierbar nach Gesamtwert oder Performance. **Zuordnung:** Merkliste-Titel über Symbol,
+  Discovery-Titel) · Nachkauf; schmaler senkrechter Farbbalken links in derselben Farbe wie die Treemap-Kachel (`pfPerfFill`:
+  P/L grün/rot, Deckkraft 0,2 + |P/L %|/20), sortierbar nach Gesamtwert oder Performance. **Zuordnung:** Merkliste-Titel über Symbol,
   Yahoo- und TwelveData-Symbol; passt keins, über den normierten Firmennamen (`normCompanyName`/`linkByName` in `app.js`,
   setzt `stamm.discovery_symbol` an der Kopie, z. B. Merkliste 2DG München → Discovery SIVE Stockholm mit LS-Kurs und EUR-Basis). **Nachkauf** (nur im Minus) = EUR-Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert
   (`PC_GAP`; Betrag = 0,3/0,7 × Stück × Kurs, neuer Ø in Klammern). Tippen öffnet direkt das Detail-Sheet des Titels; das Rechner-Icon öffnet

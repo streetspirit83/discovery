@@ -17,7 +17,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202c';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261202c', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261202d', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -31,9 +31,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 /* ════ Positionen als Karten (seit 02.12.2026, ersetzt „Performance vs. Ziel“) ════
    Eine Zeile je Position im Stil „Tresor“: oben Kürzel + voller Name, aktueller Kurs (gross), P/L % als Pille,
    P/L abs und der Knopf zum Nachkauf-Rechner; darunter Stück · Entry · Wert (Stück × Entry) · Analysten Ø ·
-   Fairer Kurs · Nachkauf. Der schmale senkrechte Balken links = Wert relativ zur grössten Position
-   (zwischen kleinster und grösster gestreckt: grün = grösste, über Gelb bis rot = kleinste; `color-mix` in HSL
-   zwischen --pc-neg und --pc-pos).
+   Fairer Kurs · Nachkauf. Der schmale senkrechte Balken links trägt dieselbe Farbe wie die Kachel der Treemap
+   darüber (`pfPerfFill`: grün im Plus, rot im Minus, kräftiger je grösser der Abstand).
    Nachkauf (nur im Minus): Betrag in EUR, der zum aktuellen Kurs den Abstand Entry → Kurs um 30 % verkleinert.
    Neuer Ø = E − 0,3·(E − K); Stück dafür = S·0,3/0,7, Betrag = das × K. Ein wörtliches „Entry −30 %“ wäre nur
    erreichbar, wenn der Kurs mehr als 30 % unter dem Entry liegt (ein Kauf zum Kurs K senkt den Ø nie unter K).
@@ -72,8 +71,7 @@ function pfCards(positions, sort) {
     if (vb == null) return -1;
     return (va - vb) * sort.dir;
   });
-  const werte = rows.map((t) => cardData(t).wert).filter((v) => v > 0);
-  const maxW = Math.max(...werte, 0.01), minW = Math.min(...werte, maxW);
+  const maxW = Math.max(...rows.map((t) => cardData(t).wert || 0), 0.01);
   const pills = Object.entries(CARD_SORTS).map(([k, l]) =>
     `<button class="fpill${sort.key === k ? " is-active" : ""}" data-pc-sort="${k}" aria-pressed="${sort.key === k}">${l}</button>`).join("");
   return `<div class="pf-section">
@@ -86,10 +84,9 @@ function pfCards(positions, sort) {
       ${rows.map((t) => {
         const d = cardData(t);
         const w = d.wert ? Math.round(d.wert / maxW * 100) : 0;                       // Anteil an der grössten
-        const hue = d.wert && maxW > minW ? Math.round((d.wert - minW) / (maxW - minW) * 100) : (d.wert ? 100 : 0); // min = rot, max = grün
         const plp = t.performance_pct, pl = t.position_pl_abs;
         return `<div class="pc-row" data-card="${esc(t.symbol)}" role="button" tabindex="0" aria-label="${esc(t.symbol)} im Detail-Sheet öffnen">
-          <div class="pc-bar" style="--w:${hue}%" title="Wert ${w} % der grössten Position"></div>
+          <div class="pc-bar" style="background:${pfPerfFill(plp)}" title="${signedNum(plp, 1, " %")} · Wert ${w} % der grössten Position"></div>
           <div class="pc-body">
             <div class="pc-top">
               <div class="pc-id"><span class="pc-sym">${esc(t.symbol)}</span><span class="pc-name">${esc(t.name || "")}</span></div>
@@ -134,6 +131,14 @@ function pfWaterfall(positions) {
   </div>`;
 }
 
+/* Farbe nach P/L % wie in der Merkliste-Treemap: grün/rot, Deckkraft 0,2 + |P/L|/20 (höchstens 0,9).
+   Gemeinsam für Treemap und den Farbbalken der Positionskarten. */
+function pfPerfFill(perf) {
+  if (perf == null) return "var(--border)";
+  const a = Math.min(0.2 + Math.abs(perf) / 20, 0.9);
+  return perf >= 0 ? `rgba(53,133,53,${a})` : `rgba(239,66,66,${a})`;
+}
+
 function _pfTreemapSVG(positions, filter) {
   const filtered = filter === "all" ? positions : positions.filter(t => (t.asset_type || "").toLowerCase() === filter.toLowerCase());
   if (!filtered.length) return `<div class="an-empty">Keine Positionen für „${filter}"</div>`;
@@ -143,7 +148,7 @@ function _pfTreemapSVG(positions, filter) {
     ${treemap.map(r => {
       const perf = r.performance_pct;
       const val  = r.position_value;
-      const fill = perf == null ? "var(--border)" : perf >= 0 ? `rgba(53,133,53,${Math.min(0.2 + Math.abs(perf)/20, 0.9)})` : `rgba(239,66,66,${Math.min(0.2 + Math.abs(perf)/20, 0.9)})`;
+      const fill = pfPerfFill(perf);
       const fw = r.x2 - r.x1, fh = r.y2 - r.y1;
       return `<g data-sym="${esc(r.symbol)}">
         <rect x="${r.x1+1}" y="${r.y1+1}" width="${fw-2}" height="${fh-2}" rx="4" fill="${fill}" stroke="var(--bg)" stroke-width="2"/>
