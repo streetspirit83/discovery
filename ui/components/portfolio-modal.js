@@ -17,7 +17,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261201a';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261202a', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261202b', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -35,7 +35,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
    Nachkauf (nur im Minus): Betrag in EUR, der zum aktuellen Kurs den Abstand Entry → Kurs um 30 % verkleinert.
    Neuer Ø = E − 0,3·(E − K); Stück dafür = S·0,3/0,7, Betrag = das × K. Ein wörtliches „Entry −30 %“ wäre nur
    erreichbar, wenn der Kurs mehr als 30 % unter dem Entry liegt (ein Kauf zum Kurs K senkt den Ø nie unter K).
-   Tippen öffnet das Detail-Fenster (`pcDetailHtml`). */
+   Tippen auf die Karte öffnet direkt das Detail-Sheet des Titels, das Rechner-Icon den Nachkauf-Rechner.
+   Farben wie in der Merkliste, hell und dunkel (Tokens `--pc-*`, Theme über `data-theme` am Host). */
 export const PC_GAP = 0.30;
 
 function cardData(t) {
@@ -83,7 +84,7 @@ function pfCards(positions, sort) {
         const d = cardData(t);
         const w = d.wert ? (d.wert / maxW * 100).toFixed(1) : 0;
         const plp = t.performance_pct, pl = t.position_pl_abs;
-        return `<div class="pc-row" data-card="${esc(t.symbol)}" role="button" tabindex="0" aria-label="${esc(t.symbol)} Details">
+        return `<div class="pc-row" data-card="${esc(t.symbol)}" role="button" tabindex="0" aria-label="${esc(t.symbol)} im Detail-Sheet öffnen">
           <div class="pc-fill" style="width:${w}%"></div>
           <div class="pc-body">
             <div class="pc-top">
@@ -98,45 +99,12 @@ function pfCards(positions, sort) {
               <div><div class="pc-lbl">Entry</div><div class="pc-v">${numFmt(d.entry)}</div></div>
               <div><div class="pc-lbl">Wert</div><div class="pc-v">${d.wert != null ? numFmt(d.wert, 0) + " €" : "—"}</div></div>
               <div><div class="pc-lbl">Analyst Ø</div><div class="pc-v pc-an">${numFmt(t.an)}</div></div>
-              <div><div class="pc-lbl">Fair</div><div class="pc-v pc-gold">${numFmt(t.fair)}</div></div>
-              <div><div class="pc-lbl" title="Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert (neuer Ø-Entry)">Nachkauf</div><div class="pc-v pc-gold">${nkCell(d)}</div></div>
+              <div><div class="pc-lbl">Fair</div><div class="pc-v pc-fair">${numFmt(t.fair)}</div></div>
+              <div><div class="pc-lbl" title="Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert (neuer Ø-Entry)">Nachkauf</div><div class="pc-v${d.nk != null ? " pc-nkv" : ""}">${nkCell(d)}</div></div>
             </div>
           </div>
         </div>`;
       }).join("")}
-    </div>
-  </div>`;
-}
-
-function pcDetailHtml(t, canOpen) {
-  const d = cardData(t);
-  const row = (l, v, cls = "") => `<div class="pc-dr"><span class="pc-lbl">${l}</span><span class="pc-v ${cls}">${v}</span></div>`;
-  const up = (v) => v != null && d.price ? ` <span class="pc-sub">${signedNum((v / d.price - 1) * 100, 1, " %")}</span>` : "";
-  return `<div class="pc-ov" id="pc-ov">
-    <div class="pc-dlg" role="dialog" aria-modal="true" aria-label="${esc(t.symbol)}">
-      <div class="pc-dhead">
-        <div style="min-width:0">
-          <div class="pc-id"><span class="pc-sym">${esc(t.symbol)}</span><span class="pc-name">${esc(t.name || "")}</span></div>
-          <div class="pc-px pc-px--big">${numFmt(d.price)}</div>
-          <div class="pc-v ${signCls(t.performance_pct)}">${signedNum(t.performance_pct, 1, " %")} · ${signedNum(t.position_pl_abs, 0, " €")}</div>
-        </div>
-        <button class="pm-ico pc-x" id="pc-close" type="button" aria-label="Schließen">${icons.xMark}</button>
-      </div>
-      ${row("Entry", numFmt(d.entry))}
-      ${row("Stück", d.sh != null ? numFmt(d.sh, d.sh % 1 ? 2 : 0) : "—")}
-      ${row("Wert (Stück × Entry)", d.wert != null ? numFmt(d.wert, 0) + " €" : "—")}
-      ${row("Marktwert aktuell", t.position_value != null ? numFmt(t.position_value, 0) + " €" : "—")}
-      ${row("Analysten Ø", numFmt(t.an) + up(t.an), "pc-an")}
-      ${row("Fairer Kurs", numFmt(t.fair) + up(t.fair), "pc-gold")}
-      ${d.nk != null ? `<div class="pc-nk">
-        <div class="pc-lbl pc-gold">Nachkauf für −30 % Abstand Entry → Kurs</div>
-        <div class="pc-nk-v">${numFmt(d.nk, 0)} € <span class="pc-sub">(neu Ø ${numFmt(d.newE)})</span></div>
-        <div class="pc-lbl">≈ ${numFmt(d.nk / d.price, 2)} Stk zu ${numFmt(d.price)} · vorher Ø ${numFmt(d.entry)}</div>
-      </div>` : `<div class="pc-lbl" style="margin-top:var(--s-3)">Im Plus – kein Nachkauf nötig.</div>`}
-      <div class="pc-acts">
-        <button class="pc-btn" type="button" data-calc="${esc(t.symbol)}">${icons.calculator}<span>Rechner</span></button>
-        ${canOpen ? `<button class="pc-btn" type="button" data-open="${esc(t.symbol)}">${icons.externalLink}<span>Detail-Sheet</span></button>` : ""}
-      </div>
     </div>
   </div>`;
 }
@@ -428,6 +396,11 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   </main>
 </div>`;
   document.body.appendChild(host);
+  /* Hell/Dunkel der App an den Host spiegeln (Shadow DOM sieht `html[data-theme]` nicht zuverlässig). */
+  const syncTheme = () => { host.dataset.theme = document.documentElement.getAttribute('data-theme') || 'light'; };
+  syncTheme();
+  const themeObs = new MutationObserver(syncTheme);
+  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const prevOverflow = document.body.style.overflow;
   document.body.style.overflow = 'hidden';
   const $ = (id) => root.getElementById(id);
@@ -477,6 +450,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
 
   function close() {
     document.removeEventListener('keydown', onKey);
+    themeObs.disconnect();
     document.body.style.overflow = prevOverflow;
     host.remove();
   }
@@ -485,13 +459,6 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     show: () => { host.hidden = false; document.body.style.overflow = 'hidden'; render(); },
     close,
   };
-  function closeDetail() { root.getElementById('pc-ov')?.remove(); }
-  function openDetail(sym) {
-    const r = rows.find((x) => x.symbol === sym);
-    if (!r) return;
-    closeDetail();
-    $('scroller').insertAdjacentHTML('beforeend', pcDetailHtml(r, !!onOpenSymbol));
-  }
   function calc(sym) {
     const r = rows.find((x) => x.symbol === sym);
     if (!r || !onCalc) return;
@@ -500,7 +467,6 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   function onKey(e) {
     if (e.key !== 'Escape' || host.hidden) return;
     if (document.querySelector('.nk-modal')) return;            // der Rechner schliesst sich selbst
-    if (root.getElementById('pc-ov')) { closeDetail(); return; }
     close();
   }
   document.addEventListener('keydown', onKey);
@@ -508,15 +474,11 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   root.addEventListener('click', (e) => {
     const calcBtn = e.target.closest('[data-calc]');
     if (calcBtn) { calc(calcBtn.dataset.calc); return; }
-    const openBtn = e.target.closest('[data-open]');
-    if (openBtn) { const sym = openBtn.dataset.open; closeDetail(); openSym(sym); return; }
-    if (e.target.closest('#pc-close') || e.target.id === 'pc-ov') { closeDetail(); return; }
-    if (e.target.closest('#pc-ov')) return;
     const srt = e.target.closest('[data-pc-sort]');
     if (srt) { S.cs = { key: srt.dataset.pcSort, dir: S.cs.key === srt.dataset.pcSort ? S.cs.dir : -1 }; render(); return; }
     if (e.target.closest('[data-pc-dir]')) { S.cs = { ...S.cs, dir: -S.cs.dir }; render(); return; }
     const card = e.target.closest('[data-card]');
-    if (card) { openDetail(card.dataset.card); return; }
+    if (card) { openSym(card.dataset.card); return; }
     const tabBtn = e.target.closest('.pf-tab');
     if (tabBtn) { switchTab(tabBtn.dataset.pftab); return; }
     const tm = e.target.closest('[data-pf-tm]');
@@ -531,7 +493,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   });
   root.addEventListener('keydown', (e) => {
     const card = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-card]');
-    if (card && !e.target.closest('[data-calc]')) { e.preventDefault(); openDetail(card.dataset.card); }
+    if (card && !e.target.closest('[data-calc]')) { e.preventDefault(); openSym(card.dataset.card); }
   });
   function openSym(sym) {
     if (!onOpenSymbol) return;
