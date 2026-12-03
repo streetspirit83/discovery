@@ -117,7 +117,7 @@ export function rotationTabHtml({ auto, find, day = null } = {}) {
   const nM = sel.length ? sel.length - nQ : mCap;
   const status = dry ? 'Probelauf: Es wurde nichts verschoben.'
     : r.errors?.length ? 'Scharf, mit Fehlern (siehe unten).'
-    : `Scharf: ${r.moved?.in ?? 0} in die Watchlist, ${r.moved?.out ?? 0} ins Archiv${r.moved?.pulled ? `, ${r.moved.pulled} geschützte nachgezogen` : ''}${r.moved?.deleted ? `, ${r.moved.deleted} aus der Inbox gelöscht` : ''}.`;
+    : `Scharf: ${r.moved?.in ?? 0} in die Watchlist, ${r.moved?.out ?? 0} ins Archiv${r.moved?.pulled ? `, ${r.moved.pulled} geschützte nachgezogen` : ''}${r.moved?.archived ? `, ${r.moved.archived} aus der Inbox ins Archiv` : ''}${r.moved?.dropped ? `, ${r.moved.dropped} hart gelöscht` : ''}${r.moved?.deleted ? `, ${r.moved.deleted} aus der Inbox gelöscht` : ''}.`;
   const facts = `
     <p class="rk-tags"><b>Watchlist danach:</b> ${esc(r.watch_after)} Titel (${nM} Momentum · ${nQ} Qualität · ${esc(pr.count ?? 0)} geschützt${r.kept_no_data?.length ? ` · ${r.kept_no_data.length} ohne Daten` : ''})</p>
     <p class="rk-tags"><b>Geschützt:</b> ${esc(pr.star ?? 0)} Stern · ${esc(pr.eye ?? 0)} Auge · ${esc(pr.alarm ?? 0)} mit Alarm</p>
@@ -133,7 +133,19 @@ export function rotationTabHtml({ auto, find, day = null } = {}) {
     autoCard(`${dry ? 'Ginge ins Archiv' : 'Ins Archiv verschoben'} (${leave.length})`, leave.length ? autoList(leave, find, (it) => it.rank ?? '–') : none),
   ];
   if (pulled.length) parts.push(autoCard(`Geschützte Titel ${dry ? 'kämen' : 'kamen'} in die Watchlist (${pulled.length})`, autoList(pulled, find, () => '')));
-  if (r.purge_day || r.deleted?.length) parts.push(autoCard(`Inbox-Rest ${dry ? 'würde gelöscht' : 'gelöscht'} (${r.deleted?.length ?? 0})`, r.deleted?.length ? symLine(r.deleted) : none));
+  const hard = r.hard;
+  if (hard) {
+    const dropped = hard.dropped ?? [];
+    const byBucket = (b) => dropped.filter((x) => x.from === b).length;
+    const head = `<p class="rk-tags">Inbox ${byBucket('inbox')} · Watchlist ${byBucket('watch')} · Archiv ${byBucket('archive')}. Gesperrt: Die Quellen bringen diese Titel nicht zurück.</p>`;
+    parts.push(`<details class="dash-card rk-weekly">
+      <summary class="dash-card__head"><h3>${dry ? 'Würde hart gelöscht' : 'Hart gelöscht'} (${dropped.length})</h3></summary>
+      <div class="dash-card__body">${dropped.length ? head + autoList(dropped, find, () => '') : none}</div>
+    </details>`);
+    if (hard.excluded_protected?.length) parts.push(autoCard(`Ausgeschlossener Sub-Sektor, aber geschützt (${hard.excluded_protected.length})`, autoList(hard.excluded_protected, find, () => '')));
+  }
+  if (r.archived?.count) parts.push(autoCard(`Inbox ${dry ? 'ginge' : 'ging'} ins Archiv (${r.archived.count})`, symLine(r.archived.symbols.map((symbol) => ({ symbol })))));
+  if (r.purge_day || r.deleted?.length) parts.push(autoCard(`Inbox ${dry ? 'würde gelöscht' : 'gelöscht'}: ohne Daten oder Dublette (${r.deleted?.length ?? 0})`, r.deleted?.length ? symLine(r.deleted) : none));
   if (r.kept_no_data?.length) parts.push(autoCard(`Ohne Daten liegen geblieben (${r.kept_no_data.length})`, symLine(r.kept_no_data)));
   if (r.errors?.length) parts.push(autoCard('Fehler im Lauf', r.errors.map((e) => `<p class="rk-tags"><b class="neg">${esc(e)}</b></p>`).join('')));
   if (sel.length) {

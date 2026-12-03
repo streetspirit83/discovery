@@ -742,10 +742,18 @@ und Archiv (Dubletten einmal, Watch gewinnt; ETFs bleiben unberührt).
   Bedingung, `ls_quote` schreibt der Lauf nicht. Watch-Titel ohne Daten bleiben liegen.
 - **Abbruch ohne Änderung:** Merkliste nicht lesbar, < 70 % TV-Daten oder Scores, LS für > 30 % nicht abrufbar.
 - **Modus** im market-Blob (`auto_rotation.mode`, Schalter im Reiter, `setRotationMode` in `app.js`): `dry` (Standard)
-  schreibt nur den Bericht; `live` schreibt die TV-Daten in die Buckets, verschiebt (`move_candidates`) und löscht
-  freitags den Inbox-Rest, der älter als 5 Tage ist (ohne Tombstone: ein neues Signal bringt den Titel zurück).
+  schreibt nur den Bericht; `live` schreibt die TV-Daten in die Buckets, verschiebt (`move_candidates`) und räumt die Inbox (siehe oben).
   Der Workflow von Hand läuft als Probelauf, solange `dry` angehakt ist, und schreibt dann eine Diagnose ins Log
   (`DIAG`: Abgänge mit Kennzahlen und Rang im KI-Wochenranking, Setup-Titel ausserhalb der Auswahl).
+- **Harte Kriterien** (`hard-filter.mjs`, seit 03.12.2026, vor der Auswahl): Sub-Sektoren aus
+  `tools/auto-rotation/exclusions.json` (fossile Energien, Alkohol, Hotel-/Gastgewerbe; TV-Feld `industry` = `sub_sector`,
+  Liste dort pflegen) fliegen aus **allen** Buckets; nur für die Inbox zusätzlich ATH (Monatshoch ≤ 25 % unter `high_all`
+  und `perf_1m` > 0), Finanzlage (ROIC < 0 und FCF-Marge < 0 und Schulden/EBITDA > 4 oder < 0 oder Health < 30; ohne
+  Finance), Bias ≤ −50 bei Score < 40, nicht bei LS gelistet (ISIN-Suche, direkt). Fehlende Werte löschen nie. Treffer:
+  `delete_and_tombstone` (gesperrt, `append_candidates` überspringt sie). Geschützte Titel bleiben, Bericht `hard.excluded_protected`.
+- **Inbox leeren bei jedem Lauf:** Wer die Kriterien besteht und nicht in die Watchlist kommt, geht ins Archiv
+  (`archived`); ohne TV-Daten ab 5 Tagen und Inbox-Dubletten werden ohne Tombstone gelöscht. Früher nur freitags — der
+  Freitagslauf startete bei GitHub oft erst samstags und löschte deshalb nie.
 - **Bericht:** `auto_rotation.reports` im market-Blob (30 Läufe, je Tag einer, neueste zuerst, `selection` nur im neuesten),
   ohne KI. Ein Probelauf überschreibt nie den scharfen Bericht desselben Tages. Workflow-Eingaben für Wartung: `set_mode`
   (nur umschalten) und `patch_report` (Bericht aus einem Lauf-Log wiederherstellen).

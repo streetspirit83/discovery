@@ -47,7 +47,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { isMarketWeekend } from '../lib/market-hours.js?v=20261201a';
 import { pulse } from '../lib/dashboard-metrics.js?v=20261103h';
-import { liveListHtml, weeklyRankingsHtml, rotationTabHtml, RANK_SEGS } from './rankings-panel.js?v=20261116a';
+import { liveListHtml, weeklyRankingsHtml, rotationTabHtml, RANK_SEGS } from './rankings-panel.js?v=20261203a';
 import { liveRankings, rankingPoints } from '../lib/rankings-filter.js?v=20261126a';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261107a';
