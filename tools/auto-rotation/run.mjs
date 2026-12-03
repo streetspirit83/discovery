@@ -122,20 +122,20 @@ async function main() {
     if (!ex) continue;
     const prot = protectionOf(c);
     if (prot.length) exclProtected.push({ c, why: `${ex.group} (${ex.sub_sector}) · geschützt: ${prot.join(', ')}` });
-    else drop.push({ c, why: `Ausgeschlossen: ${ex.group} (${ex.sub_sector})` });
+    else drop.push({ c, why: `Ausgeschlossen: ${ex.group} (${ex.sub_sector})`, tomb: true });
   }
   const dropIds = new Set(drop.map((d) => d.c.id));
   const inboxCheck = cands.filter((c) => c._bucket === 'inbox' && !c._stale && !dropIds.has(c.id) && !protectionOf(c).length);
   const lsQueue = [];
   for (const c of inboxCheck) {
     const why = inboxReasons(c);
-    if (why.length) { drop.push({ c, why: why.join(' · ') }); dropIds.add(c.id); } else lsQueue.push(c);
+    if (why.length) { drop.push({ c, why: why.join(' · '), tomb: false }); dropIds.add(c.id); } else lsQueue.push(c);
   }
   let lsUnknown = 0;
   for (let i = 0; i < lsQueue.length; i += 6) {
     await Promise.allSettled(lsQueue.slice(i, i + 6).map(async (c) => {
       const t = await lsTradable(c);
-      if (t === false) { drop.push({ c, why: 'Nicht bei Lang & Schwarz handelbar' }); dropIds.add(c.id); }
+      if (t === false) { drop.push({ c, why: 'Nicht bei Lang & Schwarz handelbar', tomb: true }); dropIds.add(c.id); }
       else if (t == null) lsUnknown++;
       else c._ls_ok = true;
     }));
@@ -208,12 +208,15 @@ async function main() {
       const r = await step('Inbox ohne Daten/Dubletten löschen', () => storage({ op: 'delete_candidates', blob_type: 'inbox', candidate_ids: purgeIds }));
       moved.deleted = r?.removed ?? 0;
     }
-    // 4. Harte Kriterien: löschen und sperren, je Bucket ein Aufruf.
+    // 4. Harte Kriterien, je Bucket und Art ein Aufruf: Sub-Sektor und LS = löschen und sperren (Tombstone);
+    //    ATH, Finanzlage, Bias = nur löschen, ein neues Signal darf den Titel später zurückbringen.
     for (const bucket of ['watch', 'inbox', 'archive']) {
-      const ids = drop.filter((d) => d.c._bucket === bucket).map((d) => d.c.id);
-      if (!ids.length) continue;
-      const r = await step(`Hart löschen ${bucket}`, () => storage({ op: 'delete_and_tombstone', blob_type: bucket, candidate_ids: ids }));
-      moved.dropped += r?.removed ?? 0;
+      for (const tomb of [true, false]) {
+        const ids = drop.filter((d) => d.c._bucket === bucket && d.tomb === tomb).map((d) => d.c.id);
+        if (!ids.length) continue;
+        const r = await step(`Hart löschen ${bucket}${tomb ? ' + sperren' : ''}`, () => storage({ op: tomb ? 'delete_and_tombstone' : 'delete_candidates', blob_type: bucket, candidate_ids: ids }));
+        moved.dropped += r?.removed ?? 0;
+      }
     }
     log(`Geschrieben: TV-Daten ${tvWritten} · rein ${moved.in} · raus ${moved.out} · nachgezogen ${moved.pulled} · Inbox → Archiv ${moved.archived} · gelöscht ${moved.deleted} · hart gelöscht ${moved.dropped}${errors.length ? ` · ${errors.length} Fehler` : ''}`);
   }
@@ -243,7 +246,7 @@ async function main() {
     archived: { count: toArchive.length, symbols: toArchive.slice(0, 400).map((r) => r.symbol) },
     hard: {
       version: HARD.version, rules: HARD,
-      dropped: drop.map(({ c, why }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: c._bucket, why })),
+      dropped: drop.map(({ c, why, tomb }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: c._bucket, why, blocked: tomb })),
       excluded_protected: exclProtected.map(({ c, why }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: c._bucket, why })),
       inbox_checked: inboxCheck.length, ls_unknown: lsUnknown,
     },

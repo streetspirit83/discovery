@@ -749,8 +749,8 @@ und Archiv (Dubletten einmal, Watch gewinnt; ETFs bleiben unberührt).
   `tools/auto-rotation/exclusions.json` (fossile Energien, Alkohol, Hotel-/Gastgewerbe; TV-Feld `industry` = `sub_sector`,
   Liste dort pflegen) fliegen aus **allen** Buckets; nur für die Inbox zusätzlich ATH (Monatshoch ≤ 25 % unter `high_all`
   und `perf_1m` > 0), Finanzlage (ROIC < 0 und FCF-Marge < 0 und Schulden/EBITDA > 4 oder < 0 oder Health < 30; ohne
-  Finance), Bias ≤ −50 bei Score < 40, nicht bei LS gelistet (ISIN-Suche, direkt). Fehlende Werte löschen nie. Treffer:
-  `delete_and_tombstone` (gesperrt, `append_candidates` überspringt sie). Geschützte Titel bleiben, Bericht `hard.excluded_protected`.
+  Finance), Bias ≤ −50 bei Score < 40, nicht bei LS gelistet (ISIN-Suche, direkt). Fehlende Werte löschen nie. Sub-Sektor und LS:
+  `delete_and_tombstone` (gesperrt, `append_candidates` überspringt sie); ATH, Finanzlage, Bias nur `delete_candidates`. Geschützte Titel bleiben, Bericht `hard.excluded_protected`.
 - **Inbox leeren bei jedem Lauf:** Wer die Kriterien besteht und nicht in die Watchlist kommt, geht ins Archiv
   (`archived`); ohne TV-Daten ab 5 Tagen und Inbox-Dubletten werden ohne Tombstone gelöscht. Früher nur freitags — der
   Freitagslauf startete bei GitHub oft erst samstags und löschte deshalb nie.

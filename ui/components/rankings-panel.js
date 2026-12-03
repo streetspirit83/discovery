@@ -137,7 +137,7 @@ export function rotationTabHtml({ auto, find, day = null } = {}) {
   if (hard) {
     const dropped = hard.dropped ?? [];
     const byBucket = (b) => dropped.filter((x) => x.from === b).length;
-    const head = `<p class="rk-tags">Inbox ${byBucket('inbox')} · Watchlist ${byBucket('watch')} · Archiv ${byBucket('archive')}. Gesperrt: Die Quellen bringen diese Titel nicht zurück.</p>`;
+    const head = `<p class="rk-tags">Inbox ${byBucket('inbox')} · Watchlist ${byBucket('watch')} · Archiv ${byBucket('archive')}. Gesperrt (Sub-Sektor, nicht bei LS): ${dropped.filter((x) => x.blocked).length}, die Quellen bringen sie nicht zurück.</p>`;
     parts.push(`<details class="dash-card rk-weekly">
       <summary class="dash-card__head"><h3>${dry ? 'Würde hart gelöscht' : 'Hart gelöscht'} (${dropped.length})</h3></summary>
       <div class="dash-card__body">${dropped.length ? head + autoList(dropped, find, () => '') : none}</div>

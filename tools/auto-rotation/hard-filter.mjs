@@ -2,9 +2,9 @@
  * Harte Kriterien der Auto-Rotation – reine Logik ohne I/O (seit 03.12.2026).
  *
  * 1. Ausgeschlossene Sub-Sektoren (exclusions.json) – alle Buckets. Treffer werden gelöscht und gesperrt
- *    (Tombstone, die Adapter bringen sie nicht zurück). Geschützte Titel (Stern/Auge/Alarm) bleiben und
+ *    (Tombstone, die Adapter bringen sie nicht zurück; ebenso „nicht bei LS“). Geschützte Titel (Stern/Auge/Alarm) bleiben und
  *    stehen nur im Bericht.
- * 2. Nur Inbox, jeder Treffer = löschen und sperren:
+ * 2. Nur Inbox, jeder Treffer = löschen (ATH, Finanzlage, Bias ohne Sperre – die Werte ändern sich):
  *    - ATH-Nähe: Das Monatshoch lag höchstens `ath.maxGapPct` % unter dem Allzeithoch UND der Kurs ist im
  *      Monat gestiegen (Annäherung). Sonst raus.
  *    - Finanzlage: ROIC negativ UND FCF-Marge negativ UND (Verschuldung/EBITDA > 4, EBITDA negativ oder
