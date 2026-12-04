@@ -21,7 +21,7 @@ import { icons } from '../lib/icons.js?v=20261117a';
 import {
   setupMetrics, quintileEdges, quintileOf, quantile,
   SETUP_TYPES, SETUP_COLS, THRESH, REV_ROWS, SIGNAL_ROWS,
-} from '../lib/setup-metrics.js?v=20261202a';
+} from '../lib/setup-metrics.js?v=20261204q';
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -203,7 +203,7 @@ function quintileHtml(model, sel) {
 
 function hitRow(m) {
   const t = TYPE[m.setup];
-  const val = [`V ${m.vol == null ? '–' : Math.round(m.vol) + ' %'}`, `Brk ${m.brk == null ? '–' : Math.round(m.brk) + ' %'}`,
+  const val = [...(m.qe && m.qe.level !== 'none' ? [`Q ${m.qe.score}`] : []), `V ${m.vol == null ? '–' : Math.round(m.vol) + ' %'}`, `Brk ${m.brk == null ? '–' : Math.round(m.brk) + ' %'}`,
     `Rat ${de(m.rat, 2)}`, `S200 ${pct(m.s200, 1)}`, `EPS ${pct(m.eps)}`].join(' · ');
   return `<button class="dash-row" data-id="${esc(m.c.id)}">
     <span class="dash-row__sym">${t ? `<span class="sm-ico" style="color:var(${t.tone})" title="${esc(t.label)}">${icons[t.icon]}</span>` : ''}<span class="dash-sym">${esc(m.c.symbol)}</span>
@@ -266,7 +266,8 @@ export function setupHitsHtml(model, sel, lead = '') {
   const active = hasSetupFilter(sel);
   const list = active
     ? (hits.length ? `<div class="dash-group" data-group="setup.hits">${hits
-      .sort((a, b) => (b.rat ?? -9) - (a.rat ?? -9)).map(hitRow).join('')}</div>` : '<p class="dash-empty">Kein Titel erfüllt alle Filter.</p>')
+      .sort(sel.cell?.type === 'qentry' ? (a, b) => (b.qe?.score ?? -1) - (a.qe?.score ?? -1) : (a, b) => (b.rat ?? -9) - (a.rat ?? -9))
+      .map(hitRow).join('')}</div>` : '<p class="dash-empty">Kein Titel erfüllt alle Filter.</p>')
     : '<p class="md-note">Signal- oder Setup-Zelle, Quintil oder Rechteck im Scatter wählen; die Filter gelten zusammen.</p>';
   return `<div class="sx-detail sm-hits">
       <div class="sx-detail__head"><span>${lead}<b>${active ? hits.length : model.metrics.length}</b> ${active ? 'Treffer' : 'Titel'}${active ? ` · ${esc(filterLabel(model, sel))}` : ''}</span>

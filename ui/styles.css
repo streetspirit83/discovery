@@ -3471,6 +3471,13 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smts-bar__fill { display:block; height:100%; border-radius:var(--r-pill); background:var(--accent); }
 .smts-bar__fill.is-na { background:transparent; }
 .smts-bar__val { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+/* Qualitäts-Einstieg (Spalte „Q-Einst.“, Trend-Tab, Monitor) */
+.smts.qe--off .smts__v { opacity:.6; }
+.qe-warn { color:var(--warn); }
+.qe-gates { display:flex; flex-wrap:wrap; gap:var(--s-1); margin:var(--s-2) 0 0; }
+.qe-gate { font-size:var(--fs-1); padding:calc(var(--s-1) / 2) var(--s-2); border-radius:var(--r-pill); background:var(--surface-2); white-space:nowrap; }
+.qe-gate.is-ok { color:var(--pos); }
+.qe-gate.is-miss { color:var(--neg); }
 @media (max-width:520px) {
   .tm-head, .tm-row { grid-template-columns:minmax(64px, 1fr) 34px 52px 58px 52px; gap:2px; }
   .tm-head > :last-child, .tm-row > .tm-stab { display:none; }

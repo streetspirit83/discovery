@@ -193,6 +193,17 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   scharf), Preis-Alert → `moveAlert` (neue Schwelle, aktiv, `created_at` neu, Richtung nach Lage zum LS-Kurs). Der Knopf „Sup/Res" in der Level-Leiste schaltet den Range-Alarm (Aktion `rangeAlarm`,
   `lib/range-alarm.js`, gemeinsam mit Modal und Server). Manuelle Levels setzt das Alert-Fenster. Im Archiv gibt es keinen Alarm, dort prüft
   `check-alerts` nicht. Geänderte Levels zieht `check-alerts` bei jedem Lauf nach.
+- **Qualitäts-Einstieg** (`lib/quality-entry.js`, seit 04.12.2026, reine Logik, rechnet in TV-Währung): Score 0–100 für
+  den ruhigen Rücksetzer im intakten Aufwärtstrend — Trend 20 (Kurs über SMA200, voll mit SMA50 > SMA200) · RSI 20
+  (35–55 voll, 30/60 → 0) · Support 20 (nächste Unterstützung darunter: SMA50, SMA100, Swing-Zonen ≥ 2 Berührungen,
+  ≤ 3 % voll, 8 % → 0) · Rücksetzer 20 (8–25 % unter dem 3M-Hoch voll, ab 4 % steigend, bis 35 % fallend) · Fairer Kurs 10
+  und Analystenziel 10 (über dem Kurs, voll ab +10 %). Pflichten: über SMA200, RSI ≤ 60, Unterstützung ≤ 8 %, ≥ 4 % unter
+  dem 3M-Hoch, kein Lauf am Allzeithoch (Kurs und Monatshoch ≤ 3 % unter `high_all`). Stufen stark ≥ 75 · gut ≥ 60 ·
+  nahe ≥ 45, nur mit allen Pflichten. Alle Schwellen in `QE`. Anzeige: Spalte **„Q-Einst.“** (Standard nach „Fair%“,
+  `qEntryTd`, Sortierschlüssel `q_entry`: bestandene zuerst, dann Punkte; zweite Zeile Stufe bzw. erste verfehlte Pflicht),
+  Detail-Sheet › Trend Block **„Qualitäts-Einstieg“** vor SMA Trend Strength (`renderQEntryBlock`: Kennzahlen, Pflichten
+  als Pillen, Balken je Baustein, nur Prozente) und Monitor › Dynamik › Setup-Matrix Zeile **„Q-Einstieg“** (`SIGNAL_ROWS`,
+  ab Stufe „nahe“; Trefferliste dann nach Q-Punkten sortiert, `Q nn` vorn in der Zeile).
 - **Ansichts-Zähler** (`lib/view-tracker.js`, seit 04.12.2026, **nur Gerät**: localStorage `discovery_views`
   {"SYM:BÖRSE": [Anzahl, letzter Zeitpunkt]}, kein Blob — Web, Handy und APK zählen getrennt): eine Öffnung zählt erst nach
   3 s offenem Detail-Sheet (`viewStart` in `openDetailSheet` und bei `detailOpened` fürs Wischen, `viewEnd` beim Schliessen).

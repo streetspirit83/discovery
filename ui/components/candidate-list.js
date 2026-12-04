@@ -19,7 +19,7 @@ import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
 import { candidateTriggeredCount } from '../lib/alerts.js?v=20261103h';
 import { classifyCluster, tradeTarget, breakoutEntry, pivotSet, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { detectBreakoutSetup, detectBreakdownRisk, detectBottomSignal, MIN_SNAPSHOTS, MIN_SNAPSHOTS_BOTTOM, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
-import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261202a';
+import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261204q';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { lsTrend } from '../lib/ls-trend.js?v=20260807a';
 import { trendScore } from '../lib/trend-radar.js?v=20261103h';
@@ -33,6 +33,7 @@ import { smaTrendScore, TREND_STATUS, SMA_TS, smaReversal, REV } from '../lib/sm
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261204b';
+import { qualityEntry, qualityEntrySort, QE_LEVEL } from '../lib/quality-entry.js?v=20261204q';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -429,6 +430,7 @@ function sortValue(c, col) {
     case 'trend_age':   return trendDuration(c)?.days ?? null;
     case 'analyst_net': return c.analyst_30d?.net ?? null;
     case 'setup_mix':   return setupMixSort(c);
+    case 'q_entry':     return qualityEntrySort(c);
     // Nähe zählt, nicht die Richtung: gebrochene Levels stehen ebenfalls oben.
     case 'range_sup':   return rangeOf(c)?.distSup != null ? Math.abs(rangeOf(c).distSup) : null;
     case 'range_res':   return rangeOf(c)?.distRes != null ? Math.abs(rangeOf(c).distRes) : null;
@@ -775,6 +777,22 @@ function fairPctTd(c) {
   const ref = c.ls_quote?.price != null ? 'LS-Kurs' : 'TV-Schluss';
   return upsideTd(up, f ? `Fairer Kurs (Reverse-DCF) ${fmtNum(f.fair_price, 2)} · ${ref} · Basiswachstum ${fmtNum(f.base_growth * 100, 1)}% · Diskontsatz ${fmtNum(f.rate * 100, 1)}%` : '',
     'Kein fairer Kurs (negativer FCF oder fehlende TV-Daten)');
+}
+
+/* Standard-Spalte „Q-Einst.“ (lib/quality-entry.js): Punkte 0–100, Farbe = Stufe (stark/gut grün, nahe Warnfarbe,
+   Pflicht verfehlt = blass), zweite Zeile Stufe bzw. erste verfehlte Pflicht. Sortiert: bestandene zuerst, dann Punkte. */
+const QE_TONE = { strong: '--pos', good: '--pos', near: '--warn', none: '--muted' };
+function qEntryTd(c) {
+  const q = qualityEntry(c);
+  if (!q) return '<td class="num"><span class="muted-dash" title="Braucht TV-Schluss und SMA200">—</span></td>';
+  const miss = q.gates.find((g) => !g.ok);
+  const sub = q.level !== 'none' ? QE_LEVEL[q.level].label : miss ? `✗ ${miss.label}` : 'unter 45';
+  const tip = [`Q-Einstieg ${q.score}/100 · ${q.level !== 'none' ? QE_LEVEL[q.level].label : 'kein Einstieg'}`,
+    ...q.parts.map((p) => `${p.label} ${fmtNum(p.pts, 0)}/${p.max}: ${p.note}`),
+    ...q.gates.filter((g) => !g.ok).map((g) => `Pflicht verfehlt: ${g.label}`)].join('\n');
+  const bg = q.level === 'strong' || q.level === 'good'
+    ? ` style="background:color-mix(in srgb, var(--pos) ${q.level === 'strong' ? 18 : 10}%, transparent)"` : '';
+  return `<td class="num"${bg}><span class="smts${q.level === 'none' ? ' qe--off' : ''}" style="--smts-c:var(${QE_TONE[q.level]})" title="${tip}"><span class="smts__v">${q.score}</span><span class="smts__s">${sub}</span></span></td>`;
 }
 
 /* Standard-Spalte „Setup": Setup-Icon aus der Trade-Ansicht + Umkehr-Signal (Score-Ansicht) kompakt,
@@ -1321,7 +1339,7 @@ export class CandidateList {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
       //   Bewegung : LS \u00b7 LS\u0394 \u00b7 ATRP \u00b7 \u03941T \u00b7 PerfW \u00b7 \u00d8Gr/M \u00b7 52W
       //              (heute \u2192 5T \u2192 6M \u2192 1J)
-      //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 %S200 \u00b7 SMA-T \u00b7 Setup \u00b7 Dauer \u00b7 Ana \u00b7 PT\u00d8% \u00b7 Fair%
+      //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 %S200 \u00b7 SMA-T \u00b7 Setup \u00b7 Dauer \u00b7 Ana \u00b7 PT\u00d8% \u00b7 Fair% \u00b7 Q-Einst.
       //              (Bias hat die fr\u00fchere \u201eSignal"-Spalte ersetzt \u2014
       //              es sagt dasselbe gerichtet und umfassender; die Momentum-
       //              Ampel f\u00fcr sich steht weiter in der Score-Ansicht)
@@ -1353,6 +1371,7 @@ export class CandidateList {
       cols += this.thNum('analyst_net', 'Ana', 'Analysten, letzte 30 Tage: Hoch- plus Abstufungen und Kurszieländerungen nach oben / unten \u00b7 sortiert nach dem Saldo \u00b7 erfasst für Augen-Titel und Tages-Movers ab dem Monitor-Lauf \u00b7 sonst leer');
       cols += this.thNum('tv_pt', 'PTØ%', 'Analysten-Konsensziel Ø (TradingView, sonst Yahoo) als Abstand zum Kurs (LS, sonst TV-Schluss) · grün = Ziel über dem Kurs, rot = darunter · Zielpreis im Tooltip · sortiert nach Potenzial');
       cols += this.thNum('tv_fair', 'Fair%', 'Fairer Kurs (Reverse-DCF, wie Fund.-Tab) als Abstand zum Kurs · grün = fairer Kurs über dem Kurs, rot = darunter · Kurs und Annahmen im Tooltip · sortiert nach Auf-/Abschlag');
+      cols += this.thNum('q_entry', 'Q-Einst.', 'Qualitäts-Einstieg 0–100: intakter Aufwärtstrend (über SMA200) im ruhigen Rücksetzer · Trend 20 · RSI 35–55 20 · Nähe SMA50/Unterstützung 20 · Abstand zum 3M-Hoch 8–25 % 20 · fairer Kurs 10 · Analystenziel 10 über dem Kurs · Pflicht: über SMA200, RSI ≤ 60, Unterstützung ≤ 8 % darunter, ≥ 4 % unter 3M-Hoch, kein Lauf am Allzeithoch · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · Details im Tooltip und im Trend-Tab · sortiert: bestandene zuerst');
       cols += this.thNum('tv_roic', 'ROIC', 'Return on Invested Capital (FY) \u00b7 Zell-T\u00f6nung: gr\u00fcn ab 10% (voll ab 25%), rot unter 0%', 'col-group-start');
       cols += this.thNum('tv_div', 'Div%', 'Dividendenrendite \u00b7 Zell-T\u00f6nung gr\u00fcn ab Aussch\u00fcttung, voll ab 5% \u00b7 keine Dividende = keine T\u00f6nung');
       cols += this.thNum('tv_ebitda', 'EBITDA', 'EBITDA \u00b7 Zell-T\u00f6nung nach EBITDA-YoY-Wachstum (voll bei \u00b125%), rot bei negativem EBITDA');
@@ -1610,7 +1629,7 @@ export class CandidateList {
           `<td class="num">${setupMixCell(c)}</td>` +
           `<td class="num">${renderTrendAge(c)}</td>` +
           `<td class="num">${analystNetCell(c)}</td>` +
-          ptPctTd(c) + fairPctTd(c) +
+          ptPctTd(c) + fairPctTd(c) + qEntryTd(c) +
           `<td class="num col-group-start"${roicTint(tv)}>${roicCell(c)}</td>` +
           `<td class="num"${divTint(tv)}>${divCell(c)}</td>` +
           `<td class="num"${ebitdaTint(tv)}>${ebitdaCell(c)}</td>` +

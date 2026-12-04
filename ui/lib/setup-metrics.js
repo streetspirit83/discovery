@@ -18,6 +18,7 @@ import { detectBreakoutSetup } from './ls-history-signals.js?v=20260807a';
 import { sma200DistPct } from './sma200-extremes.js?v=20261106b';
 import { smaReversal, smaTrendScore } from './sma-trend-score.js?v=20261127b';
 import { resBreak1d } from './res-break.js?v=20261202a';
+import { qualityEntry, qeHit } from './quality-entry.js?v=20261204q';
 
 /* ── Setup-Spalte ─────────────────────────────────────────────────────────── */
 
@@ -106,6 +107,8 @@ export const SIGNAL_ROWS = [
     tip: `SMA50 kreuzt SMA200 nach oben, höchstens vor ${GC_MAX_AGE} Handelstagen`, test: (m) => m.gc != null },
   { key: 'resbrk', label: 'Res gebrochen', icon: 'arrowUp', tone: '--series-2',
     tip: 'Kurs seit dem Vortagesschluss > 0,5 % über der nächsten Resistance-Zone (wie Spalte „Res↑“)', test: (m) => m.resBrk != null },
+  { key: 'qentry', label: 'Q-Einstieg', icon: 'gauge', tone: '--series-6',
+    tip: 'Qualitäts-Einstieg ab Stufe „nahe“ (lib/quality-entry.js, wie Spalte „Q-Einst.“): über SMA200, ruhiger Rücksetzer nahe SMA50/Unterstützung, Ziele über dem Kurs', test: (m) => qeHit(m.qe) },
 ];
 
 /** Spalten der Matrix. `test(m)` prüft die Kennzahlen eines Titels. */
@@ -133,6 +136,7 @@ export function setupMetrics(cands) {
       eps: epsGrowthPct(tv),
       rev: smaReversal(c),                 // SMA-Trendumkehr (Zeilen „Umkehr ↑/↓“, Zeitleiste)
       resBrk: resBreak1d(c),               // Zeile „Res gebrochen“
+      qe: qualityEntry(c),                 // Zeile „Q-Einstieg“
       get gc() { const x = this.rev?.cross50200; return x && x.dir > 0 && x.age <= GC_MAX_AGE ? x.age : null; },
       score: smaTrendScore(c)?.score ?? null,
     };

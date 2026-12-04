@@ -28,6 +28,7 @@ import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.
 import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
 import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261127b';
+import { qualityEntry, QE, QE_LEVEL } from '../lib/quality-entry.js?v=20261204q';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { chatUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
@@ -1237,6 +1238,38 @@ function renderSmaScoreBlock(c) {
     Die Reihe wächst mit jeder TV-Anreicherung um einen Handelstag; geladene Tageskerzen liefern sie sofort.</p>`;
 }
 
+/* Qualitäts-Einstieg (lib/quality-entry.js), wie Spalte „Q-Einst.“ der Standard-Ansicht: Stufe, Pflichten,
+   Balken je Baustein. Nur Prozentwerte — die Lib rechnet in TV-Währung, das Sheet zeigt Preise in EUR. */
+function renderQEntryBlock(c) {
+  const q = qualityEntry(c);
+  const headline = '<h4 class="pv-subhead">Qualitäts-Einstieg</h4>';
+  if (!q) return `${headline}<p class="tb-hint">Braucht TV-Schluss und SMA200 aus den TV-Daten.</p>`;
+  const tone = { strong: 'pos', good: 'pos', near: 'qe-warn', none: '' }[q.level];
+  const pct = (v, d = 1) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${fmtN(Math.abs(v), d)}%`);
+  const bar = (p) => `<div class="smts-bar"><span>${p.label}</span>
+      <span class="smts-bar__track"><span class="smts-bar__fill${p.missing ? ' is-na' : ''}" style="width:${Math.round((p.pts / p.max) * 100)}%"></span></span>
+      <span class="smts-bar__val" title="${p.note}">${p.missing ? '—' : `${fmtN(p.pts, 0)}/${p.max}`} · ${p.note}</span></div>`;
+  const gates = q.gates.map((g) => `<span class="qe-gate ${g.ok ? 'is-ok' : 'is-miss'}">${g.ok ? '✓' : '✗'} ${g.label}</span>`).join('');
+  const verdict = q.level !== 'none'
+    ? `Stufe <b>${QE_LEVEL[q.level].label}</b>: alle Pflichten erfüllt, ${q.score} von 100 Punkten.`
+    : q.pass ? `Alle Pflichten erfüllt, aber nur ${q.score} Punkte (ab ${QE.levels.near} „nahe“).`
+    : `Kein Einstieg im Sinne des Indikators: ${q.gates.filter((g) => !g.ok).map((g) => g.label).join(', ')} nicht erfüllt.`;
+  return `${headline}
+    <div class="tb-stats">
+      ${trendStat('Q-Einstieg', `<span class="${tone}">${q.score}</span>`, q.level !== 'none' ? QE_LEVEL[q.level].label : 'kein Einstieg')}
+      ${trendStat('Rücksetzer', q.pullback == null ? '—' : `−${fmtN(q.pullback, 1)}%`, 'vom 3M-Hoch')}
+      ${trendStat('Unterstützung', q.sup ? pct(-q.sup.dist) : '—', q.sup ? q.sup.label : 'keine in Reichweite')}
+      ${trendStat('RSI', q.rsi == null ? '—' : fmtN(q.rsi, 0), `Ziel ${QE.rsiLo}–${QE.rsiHi}`)}
+    </div>
+    <div class="qe-gates">${gates}</div>
+    <div class="smts-bars">${q.parts.map(bar).join('')}</div>
+    <p class="tb-hint">${verdict} Gesucht ist der Einstieg in einen intakten Aufwärtstrend nach einem ruhigen Rücksetzer:
+    Kurs über der SMA200, RSI ${QE.rsiLo}–${QE.rsiHi}, nahe SMA50 oder einer Unterstützungszone (≤ ${QE.supFull} % voll, bis ${QE.supZero} %),
+    ${QE.pbFullLo}–${QE.pbFullHi} % unter dem 3M-Hoch, fairer Kurs und Analystenziel über dem Kurs (voll ab +${QE.tgtFull} %).
+    Läufe am Allzeithoch zählen nicht. Abstand SMA200 ${pct(q.d200)}, Allzeithoch ${q.athDist == null ? '—' : `−${fmtN(q.athDist, 1)}%`}.
+    Keine Kaufempfehlung.</p>`;
+}
+
 function renderTrendTab(c) {
   const tv = c.tv_data;
   const b = tv ? computeBias(tv) : null;
@@ -1244,7 +1277,7 @@ function renderTrendTab(c) {
     // Die Retail-Stimmung hängt nicht an den TV-Daten — sie bleibt auch ohne
     // berechenbares Bias sichtbar, sonst wäre der Tab hier komplett leer.
     return `<p class="pv-empty">Kein Bias berechenbar – „TV Daten" in der Subbar laden.</p>`
-      + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
+      + renderQEntryBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
   }
 
   const age  = b.neutral ? null : trendAge(tv, b.sign);
@@ -1351,7 +1384,7 @@ function renderTrendTab(c) {
      Das Regime-Segment im Ring sagt nur „Kurs über/unter der SMA200"; hier
      steht, ob die Linie selbst steigt, fällt oder liegt und wie schnell.
      Quelle sind dieselben Tageskerzen wie oben (analysis.sma). */
-  const smaBlock = renderSmaScoreBlock(c) + renderSma200Block(c);
+  const smaBlock = renderQEntryBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
 
   /* 6 · Fragilität */
   const frag = fragilityItems(c, tv, bars);
