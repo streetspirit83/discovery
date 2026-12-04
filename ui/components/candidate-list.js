@@ -417,6 +417,7 @@ function sortValue(c, col) {
     case 'res_brk':     return resBreak1d(c)?.pct ?? null;
     case 'trend_age':   return trendDuration(c)?.days ?? null;
     case 'analyst_net': return c.analyst_30d?.net ?? null;
+    case 'setup_mix':   return setupMixSort(c);
     // Nähe zählt, nicht die Richtung: gebrochene Levels stehen ebenfalls oben.
     case 'range_sup':   return rangeOf(c)?.distSup != null ? Math.abs(rangeOf(c).distSup) : null;
     case 'range_res':   return rangeOf(c)?.distRes != null ? Math.abs(rangeOf(c).distRes) : null;
@@ -739,6 +740,63 @@ function renderResBreak(b) {
   if (!b) return '<span class="muted-dash" title="Kein Resistance-Bruch seit dem Vortagesschluss">—</span>';
   const tip = `Resistance ${fmtNum(b.lvl, 2)} (${b.label}) gebrochen · Vortag ${fmtNum(b.prev, 2)} → ${fmtNum(b.close, 2)} · ${fmtPct(b.pct)} über dem Level`;
   return `<span class="smts" title="${tip}"><span class="smts__v pos">↑ ${fmtPct(b.pct)}</span><span class="smts__s">${b.manual ? 'man. ' : ''}${fmtNum(b.lvl, 2)}</span></span>`;
+}
+
+/* Standard-Ansicht: Kursziel/Fair nur als Abstand in % zum Kurs (LS, sonst TV-Schluss).
+   Grün = Ziel über dem Kurs (Kurs darunter), rot = Ziel darunter. Zielpreis und Details im Tooltip. */
+function upsideTd(up, tip, emptyTip) {
+  if (up == null) return `<td class="num"><span class="muted-dash" title="${emptyTip}">—</span></td>`;
+  const cls = up >= 0 ? 'pos' : 'neg';
+  const a = Math.min(Math.abs(up), 40) / 40;
+  const bg = ` style="background:color-mix(in srgb, var(--${cls}) ${Math.round(6 + a * 16)}%, transparent)"`;
+  return `<td class="num"${bg}><span class="${cls}" title="${tip}">${up > 0 ? '+' : up < 0 ? '−' : ''}${fmtNum(Math.abs(up), 1)}%</span></td>`;
+}
+function ptPctTd(c) {
+  const t = ptTarget(c);
+  const up = ptUpsidePct(c);
+  const ref = c.ls_quote?.price != null ? 'LS-Kurs' : 'TV-Schluss';
+  return upsideTd(up, t ? `Analysten-Konsensziel Ø ${fmtNum(t.value, 2)} (${t.src}) · ${ref}` : '',
+    'Kein Analysten-Kursziel (TV/Yahoo) oder kein Kurs');
+}
+function fairPctTd(c) {
+  const f = fairPriceDisp(c);
+  const up = f?.fair_price != null ? f.upside * 100 : null;
+  const ref = c.ls_quote?.price != null ? 'LS-Kurs' : 'TV-Schluss';
+  return upsideTd(up, f ? `Fairer Kurs (Reverse-DCF) ${fmtNum(f.fair_price, 2)} · ${ref} · Basiswachstum ${fmtNum(f.base_growth * 100, 1)}% · Diskontsatz ${fmtNum(f.rate * 100, 1)}%` : '',
+    'Kein fairer Kurs (negativer FCF oder fehlende TV-Daten)');
+}
+
+/* Standard-Spalte „Setup": Setup-Icon aus der Trade-Ansicht + Umkehr-Signal (Score-Ansicht) kompakt,
+   zweite Zeile = Auslöser (GC, 20↑50, SMA20-Dreher, Res↑). Sortiert nach Setup-Rang, dann Umkehr-Wert. */
+const SETUP_RANK = { bluesky: 4, breakout: 3, pullback: 2, range: 1, below: 0 };
+function setupMixSort(c) {
+  const s = priceSituation(c.tv_data);
+  const v = smaReversal(c);
+  if (!s && !v) return null;
+  return (s ? SETUP_RANK[s.key] ?? 1 : 1) * 1000 + (v?.r ?? 0) + 100;
+}
+function setupMixCell(c) {
+  const s = priceSituation(c.tv_data);
+  const v = smaReversal(c);
+  const b = resBreak1d(c);
+  if (!s && !v && !b) return '<span class="muted-dash" title="Braucht TV-Daten">—</span>';
+  const icon = s ? `<span class="setup-icon">${s.icon}</span>` : '';
+  let rev = '';
+  if (v && v.level !== 'none') {
+    const tone = v.dir > 0 ? 'pos' : 'neg';
+    rev = `<span class="smrev--${tone}${v.level === 'early' ? ' smrev--early' : ''}">${v.dir > 0 ? '↗' : '↘'}${Math.abs(v.r)}</span>`;
+  }
+  const trig = [
+    v?.cross50200 ? (v.cross50200.dir > 0 ? 'GC' : 'DC') + ' ' + v.cross50200.age + 'T' : null,
+    v?.cross2050 ? (v.cross2050.dir > 0 ? '20↑50' : '20↓50') : null,
+    !v?.cross2050 && !v?.cross50200 && v?.parts?.flip ? `S20${v.parts.flip > 0 ? '↑' : '↓'}` : null,
+    b ? `Res↑` : null,
+  ].filter(Boolean).slice(0, 2).join(' · ');
+  const tip = [s?.label, v ? `Umkehr ${v.r > 0 ? '+' : ''}${v.r} (${v.label})` : null,
+    v?.cross50200 ? `${v.cross50200.dir > 0 ? 'Golden' : 'Death'} Cross vor ${v.cross50200.age} T` : null,
+    v?.cross2050 ? `SMA20 ${v.cross2050.dir > 0 ? 'über' : 'unter'} SMA50 vor ${v.cross2050.age} T` : null,
+    b ? `Resistance ${fmtNum(b.lvl, 2)} gebrochen (${fmtPct(b.pct)})` : null].filter(Boolean).join(' · ');
+  return `<span class="smts setup-mix" title="${tip}"><span class="smts__v">${icon}${rev ? ' ' + rev : ''}</span>${trig ? `<span class="smts__s">${trig}</span>` : ''}</span>`;
 }
 
 const SMA200_COL = {
@@ -1250,7 +1308,7 @@ export class CandidateList {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
       //   Bewegung : LS \u00b7 LS\u0394 \u00b7 ATRP \u00b7 \u03941T \u00b7 PerfW \u00b7 \u00d8Gr/M \u00b7 52W
       //              (heute \u2192 5T \u2192 6M \u2192 1J)
-      //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 Dauer
+      //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 %S200 \u00b7 SMA-T \u00b7 Setup \u00b7 Dauer \u00b7 Ana \u00b7 PT\u00d8% \u00b7 Fair%
       //              (Bias hat die fr\u00fchere \u201eSignal"-Spalte ersetzt \u2014
       //              es sagt dasselbe gerichtet und umfassender; die Momentum-
       //              Ampel f\u00fcr sich steht weiter in der Score-Ansicht)
@@ -1277,8 +1335,11 @@ export class CandidateList {
       cols += this.thNum('sma200_trend', SMA200_COL.label, SMA200_COL.title);
       cols += this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title);
       cols += this.thNum(SMTS_COL.key, SMTS_COL.label, SMTS_COL.title);
+      cols += this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr');
       cols += this.thNum('trend_age', 'Dauer', 'Trenddauer in Tagen · gemessen aus der zwischengespeicherten TD-Historie, wenn vorhanden (dann fett) · sonst Tages-Aroon (max. 14 Tage) bzw. „≥…" als Untergrenze aus dem Performance-Fenster · sortierbar nach Tagen');
       cols += this.thNum('analyst_net', 'Ana', 'Analysten, letzte 30 Tage: Hoch- plus Abstufungen und Kurszieländerungen nach oben / unten \u00b7 sortiert nach dem Saldo \u00b7 erfasst für Augen-Titel und Tages-Movers ab dem Monitor-Lauf \u00b7 sonst leer');
+      cols += this.thNum('tv_pt', 'PTØ%', 'Analysten-Konsensziel Ø (TradingView, sonst Yahoo) als Abstand zum Kurs (LS, sonst TV-Schluss) · grün = Ziel über dem Kurs, rot = darunter · Zielpreis im Tooltip · sortiert nach Potenzial');
+      cols += this.thNum('tv_fair', 'Fair%', 'Fairer Kurs (Reverse-DCF, wie Fund.-Tab) als Abstand zum Kurs · grün = fairer Kurs über dem Kurs, rot = darunter · Kurs und Annahmen im Tooltip · sortiert nach Auf-/Abschlag');
       cols += this.thNum('tv_roic', 'ROIC', 'Return on Invested Capital (FY) \u00b7 Zell-T\u00f6nung: gr\u00fcn ab 10% (voll ab 25%), rot unter 0%', 'col-group-start');
       cols += this.thNum('tv_div', 'Div%', 'Dividendenrendite \u00b7 Zell-T\u00f6nung gr\u00fcn ab Aussch\u00fcttung, voll ab 5% \u00b7 keine Dividende = keine T\u00f6nung');
       cols += this.thNum('tv_ebitda', 'EBITDA', 'EBITDA \u00b7 Zell-T\u00f6nung nach EBITDA-YoY-Wachstum (voll bei \u00b125%), rot bei negativem EBITDA');
@@ -1533,8 +1594,10 @@ export class CandidateList {
           `<td class="num">${renderSma200Trend(c)}</td>` +
           `<td class="num">${S200D_COL.fmt(c)}</td>` +
           `<td class="num">${SMTS_COL.fmt(c)}</td>` +
+          `<td class="num">${setupMixCell(c)}</td>` +
           `<td class="num">${renderTrendAge(c)}</td>` +
           `<td class="num">${analystNetCell(c)}</td>` +
+          ptPctTd(c) + fairPctTd(c) +
           `<td class="num col-group-start"${roicTint(tv)}>${roicCell(c)}</td>` +
           `<td class="num"${divTint(tv)}>${divCell(c)}</td>` +
           `<td class="num"${ebitdaTint(tv)}>${ebitdaCell(c)}</td>` +

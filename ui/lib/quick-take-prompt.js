@@ -30,6 +30,12 @@ function bigMoney(v, cur) {
   return `${v} ${cur}`;
 }
 
+function earningsDate(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(typeof v === 'number' ? (v < 1e12 ? v * 1000 : v) : v);
+  return isNaN(d) || d.getTime() < Date.now() - 86400000 ? null : d.toISOString().slice(0, 10);
+}
+
 /** Nur Werte, die wirklich vorliegen — eine Lücke fällt weg statt „n/a" zu zeigen. */
 function dataLine(c, cur) {
   const tv = c.tv_data ?? {};
@@ -42,6 +48,7 @@ function dataLine(c, cur) {
     px != null && high > 0 ? `Abstand 52W-Hoch ${pct((px / high - 1) * 100)}` : null,
     tv.pe_ttm != null ? `KGV ${Number(tv.pe_ttm).toFixed(1)}` : null,
     tv.market_cap != null ? `Market Cap ${bigMoney(tv.market_cap, cur)}` : null,
+    earningsDate(tv.earnings_next_date) ? `nächste Zahlen ${earningsDate(tv.earnings_next_date)}` : null,
   ].filter(Boolean);
   return parts.length ? `Meine Daten: ${parts.join(', ')}` : null;
 }
@@ -52,15 +59,16 @@ export function quickTakePrompt(c, { currency = 'USD', date = new Date().toISOSt
   return [
     `Kurze Ersteinschätzung zu ${name}(${c.symbol} @ ${c.exchange}${isin}), Stand ${date}.`,
     'Nutze aktuelle Webquellen und nenne je Aussage Quelle und Datum.',
-    'Antworte auf Deutsch, maximal 200 Wörter, je Punkt 2–3 Bullets.',
+    'Antworte auf Deutsch, maximal 250 Wörter, je Punkt 2–3 Bullets.',
     'Eröffne mit einer Zeile „Fazit:“ und einer Zeile „Momentum: stark | intakt | nachlassend | keins“.',
     '',
     '1. Momentum: Hat der Titel gerade Momentum, und stützen News und Zahlen der letzten 4 Wochen die Bewegung?',
     '2. Einordnung: Was macht die Firma, was treibt die Story, was ist der wichtigste offene Punkt?',
     '3. Wettbewerb: Wo steht sie gegenüber den 2–3 wichtigsten Wettbewerbern?',
     '4. Größe: Marktkapitalisierung und Umsatz, verglichen mit diesen Wettbewerbern.',
+    '5. Laufendes Quartal: Was ist seit den letzten Quartalszahlen passiert (Guidance, Meldungen, Aufträge, Branchendaten, Zölle/Regulierung, Preise, Nachfrage)? Könnten sich die Zahlen im laufenden Quartal bis zum nächsten Bericht deutlich verändern, nach oben oder unten? Schließe mit „Quartal: stabil | Aufwärtsrisiko | Abwärtsrisiko“ plus Halbsatz Begründung und nenne, falls bekannt, den nächsten Berichtstermin.',
     '',
-    'Liste am Ende unter „Alternativen:“ immer genau 3 börsennotierte Titel aus dem Umfeld, und zwar konkrete Wettbewerber dieses Titels. Bevorzuge die, die gerade interessanter wirken, etwa durch besseres Momentum. Je Zeile: Name, Ticker @ Börse, ein Halbsatz Begründung. Die Alternativen zählen nicht zu den 200 Wörtern.',
+    'Liste am Ende unter „Alternativen:“ immer genau 3 börsennotierte Titel aus dem Umfeld, und zwar konkrete Wettbewerber dieses Titels. Bevorzuge die, die gerade interessanter wirken, etwa durch besseres Momentum. Je Zeile: Name, Ticker @ Börse, ein Halbsatz Begründung. Die Alternativen zählen nicht zu den 250 Wörtern.',
     `Schreibe darunter genau diesen Markdown-Link und ersetze nur TICKER und BÖRSE, ohne Leerzeichen: [In Discovery prüfen](${APP_URL}#add=TICKER:BÖRSE,TICKER:BÖRSE,TICKER:BÖRSE&peer=${c.symbol}:${c.exchange})`,
     `Erlaubte Börsen: ${EXCHANGES}.`,
     ...[dataLine(c, currency)].filter(Boolean).flatMap((l) => ['', l]),

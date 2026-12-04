@@ -16,7 +16,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
 import { HORIZONS, subsectorRows, filterRows, membersOf, perfOf } from '../lib/subsector-heat.js?v=20261125b';
-import { subsectorLeadersPrompt, promptUrl } from '../lib/quick-take-prompt.js?v=20261125b';
+import { subsectorLeadersPrompt, promptUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const fmtPct = (v, dec = 1) => (v == null || Number.isNaN(v) ? '–' : `${v >= 0 ? '+' : '−'}${Math.abs(Number(v)).toFixed(dec)}%`);

@@ -84,6 +84,16 @@ svg{flex-shrink:0}
 .pc-sub{font-size:var(--pc-fs-l);color:var(--pc-muted);white-space:nowrap}
 .pc-nw{white-space:nowrap}
 .pc-nkv{color:var(--pc-accent);font-weight:var(--fw-m)}
+.pc-nkin{display:inline-flex;align-items:center;gap:2px;max-width:100%;border:1px solid var(--pc-line);border-radius:6px;padding:0 6px;background:var(--pc-bg);cursor:text}
+.pc-nkin:focus-within{border-color:var(--pc-accent)}
+.pc-nkin input{width:5.5em;min-width:0;border:0;outline:0;background:transparent;color:var(--pc-accent);font:inherit;font-weight:var(--fw-m);text-align:right;padding:2px 0}
+.pc-nkin span{color:var(--pc-muted);font-size:var(--pc-fs-l)}
+.pc-nkres{display:block;line-height:1.3}
+.pc-bias{display:inline-grid;place-items:center;flex-shrink:0;opacity:.85}
+.pc-bias svg{width:24px;height:24px;display:block}
+.pc-bias .bias-ring--pos{color:var(--pc-pos)} .pc-bias .bias-ring--neg{color:var(--pc-neg)} .pc-bias .bias-ring--flat{color:var(--pc-muted)}
+.pc-bias .bias-seg{stroke:currentColor}
+.pc-bias .bias-seg--up{stroke:var(--pc-pos)} .pc-bias .bias-seg--dn{stroke:var(--pc-neg)} .pc-bias .bias-seg--flat{stroke:var(--pc-muted);opacity:.25}
 @media (max-width:520px){
   .pc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .pc-top{gap:var(--s-2);flex-wrap:wrap} .pc-id{flex:1 1 100%;order:0} .pc-px{font-size:22px}

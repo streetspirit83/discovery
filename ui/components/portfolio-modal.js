@@ -17,7 +17,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261202e', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261204a', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -37,6 +37,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
    Neuer Ø = E − 0,3·(E − K); Stück dafür = S·0,3/0,7, Betrag = das × K. Ein wörtliches „Entry −30 %“ wäre nur
    erreichbar, wenn der Kurs mehr als 30 % unter dem Entry liegt (ein Kauf zum Kurs K senkt den Ø nie unter K).
    Tippen auf die Karte öffnet direkt das Detail-Sheet des Titels, das Rechner-Icon den Nachkauf-Rechner.
+   Seit 04.12.2026: Nachkauf als Eingabefeld (EUR-Betrag → neuer Ø sofort), Bias-Ring dezent oben rechts.
    Farben wie in der Merkliste, hell und dunkel (Tokens `--pc-*`, Theme über `data-theme` am Host). */
 export const PC_GAP = 0.30;
 
@@ -62,11 +63,33 @@ function cardSortVal(t, key) {
 function vsCls(v, price) { return v != null && price != null ? (v >= price ? "pos" : "neg") : ""; }
 function vsTip(v, price) { return v != null && price ? `${signedNum((v / price - 1) * 100, 1, " %")} zum Kurs` : ""; }
 
-function nkCell(d) {
-  return d.nk != null ? `<span class="pc-nw">${numFmt(d.nk, 0)} €</span> <span class="pc-sub">(${numFmt(d.newE)})</span>` : "—";
+/* Nachkauf editierbar (seit 04.12.2026): vorbelegt mit dem 30-%-Vorschlag (nur im Minus), jeder EUR-Betrag
+   zeigt sofort den neuen Ø-Entry zum aktuellen Kurs. Eingaben bleiben je Symbol bis zum Schliessen stehen. */
+const parseEur = (v) => {
+  const t = String(v ?? '').replace(/[€\s]/g, '');
+  if (!t) return null;
+  const n = Number(/,/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+function nkResult(d, amt) {
+  if (amt == null || !(d.price > 0) || d.entry == null || !d.sh) return null;
+  const add = amt / d.price;
+  return { add, newE: (d.sh * d.entry + amt) / (d.sh + add) };
+}
+function nkResHtml(d, amt) {
+  const r = nkResult(d, amt);
+  if (!r) return d.price > 0 && d.entry != null && d.sh ? '<span class="pc-sub">Betrag in €</span>' : '';
+  const chg = (r.newE / d.entry - 1) * 100;
+  return `<span class="pc-sub" title="${numFmt(r.add, r.add < 10 ? 2 : 0)} Stück zu ${numFmt(d.price)} · Ø ${signedNum(chg, 1, ' %')}">Ø ${numFmt(r.newE)}</span>`;
+}
+function nkCell(t, d, typed) {
+  if (!(d.price > 0) || d.entry == null || !d.sh) return "—";
+  const val = typed !== undefined ? typed : d.nk != null ? String(Math.round(d.nk)) : '';
+  return `<label class="pc-nkin"><input type="text" inputmode="decimal" data-nk="${esc(t.symbol)}" value="${esc(val)}" placeholder="—" aria-label="Nachkauf-Betrag in Euro für ${esc(t.symbol)}"><span>€</span></label>
+    <span class="pc-nkres" data-nkres="${esc(t.symbol)}">${nkResHtml(d, parseEur(val))}</span>`;
 }
 
-function pfCards(positions, sort) {
+function pfCards(positions, sort, nkIn = {}) {
   if (!positions.length) return "";
   const rows = [...positions].sort((a, b) => {
     const va = cardSortVal(a, sort.key), vb = cardSortVal(b, sort.key);
@@ -97,6 +120,7 @@ function pfCards(positions, sort) {
               <span class="pc-px" title="${t.price_src === "LS" ? "LS-Kurs (EUR)" : "Kurs aus der Merkliste"}">${numFmt(d.price)}</span>
               <span class="pc-pill ${signCls(plp)}">${signedNum(plp, 1, " %")}</span>
               <span class="pc-pl ${signCls(pl)}">${signedNum(pl, 0, " €")}</span>
+              ${t.biasSvg ? `<span class="pc-bias" title="${esc(t.biasTip || 'Bias')}">${t.biasSvg}</span>` : ''}
               <button class="pc-calc" type="button" data-calc="${esc(t.symbol)}" aria-label="Nachkauf-Rechner ${esc(t.symbol)}" title="Nachkauf-Rechner">${icons.calculator}</button>
             </div>
             <div class="pc-grid">
@@ -105,7 +129,7 @@ function pfCards(positions, sort) {
               <div><div class="pc-lbl">Wert</div><div class="pc-v">${d.wert != null ? numFmt(d.wert, 0) + " €" : "—"}</div></div>
               <div><div class="pc-lbl">Analyst Ø</div><div class="pc-v ${vsCls(t.an, d.price)}" title="${vsTip(t.an, d.price)}">${numFmt(t.an)}</div></div>
               <div><div class="pc-lbl">Fair</div><div class="pc-v ${vsCls(t.fair, d.price)}" title="${vsTip(t.fair, d.price)}">${numFmt(t.fair)}</div></div>
-              <div><div class="pc-lbl" title="Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert (neuer Ø-Entry)">Nachkauf</div><div class="pc-v${d.nk != null ? " pc-nkv" : ""}">${nkCell(d)}</div></div>
+              <div><div class="pc-lbl" title="EUR-Betrag eintragen: neuer Ø-Entry bei Kauf zum aktuellen Kurs · vorbelegt (im Minus) mit dem Betrag, der den Abstand Entry → Kurs um 30 % verkleinert">Nachkauf</div><div class="pc-v pc-nkv">${nkCell(t, d, nkIn[t.symbol])}</div></div>
             </div>
           </div>
         </div>`;
@@ -261,7 +285,7 @@ function squarify(items, box, out) {
 /* ════ Ende der übernommenen Abschnitte ════ */
 
 /* = renderPortfolioPerf der Merkliste, als HTML-Funktion */
-function perfHtml(allPortfolio, filter, cardSort) {
+function perfHtml(allPortfolio, filter, cardSort, nkIn) {
   const positions = allPortfolio.filter(t => t.position_value != null);
   if (!allPortfolio.length) return `<div class="tcard__empty">Keine Portfolio-Positionen vorhanden.</div>`;
   const assetTypes = [...new Set(positions.map(t => t.asset_type).filter(Boolean))].sort();
@@ -294,7 +318,7 @@ function perfHtml(allPortfolio, filter, cardSort) {
       </div>
       <div class="pf-treemap-wrap">${_pfTreemapSVG(positions, filter)}</div>
     </div>
-    ${positions.length ? pfCards(positions, cardSort) : ""}
+    ${positions.length ? pfCards(positions, cardSort, nkIn) : ""}
     ${assetSplit}
     ${positions.length ? pfWaterfall(positions) : ""}
 `;
@@ -418,7 +442,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   document.body.style.overflow = 'hidden';
   const $ = (id) => root.getElementById(id);
 
-  const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, cs: { key: 'wert', dir: -1 }, busy: false, err: '' };
+  const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, cs: { key: 'wert', dir: -1 }, nk: {}, busy: false, err: '' };
   let rows = [];
 
   function meta() {
@@ -437,8 +461,8 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   }
   function render() {
     rows = portfolioRows(S.tickers, { live, fx: getFx?.() ?? null });
-    for (const r of rows) Object.assign(r, { an: null, fair: null }, extra?.(r) ?? {});
-    $('perf').innerHTML = perfHtml(rows, S.tm, S.cs);
+    for (const r of rows) Object.assign(r, { an: null, fair: null, biasSvg: null, biasTip: '' }, extra?.(r) ?? {});
+    $('perf').innerHTML = perfHtml(rows, S.tm, S.cs, S.nk);
     if (S.tab === 'archive') $('archive').innerHTML = archiveHtml(S.tickers, S.sort);
     meta();
   }
@@ -475,7 +499,8 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   function calc(sym) {
     const r = rows.find((x) => x.symbol === sym);
     if (!r || !onCalc) return;
-    onCalc(r, { pct: cardData(r).nkPct });
+    const d = cardData(r), amt = parseEur(S.nk[sym]);
+    onCalc(r, { pct: amt != null && d.wert ? amt / d.wert * 100 : d.nkPct });
   }
   function onKey(e) {
     if (e.key !== 'Escape' || host.hidden) return;
@@ -484,7 +509,19 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   }
   document.addEventListener('keydown', onKey);
 
+  /* Nachkauf-Feld: nur das Ergebnis neben dem Feld neu zeichnen (ein render() nähme den Fokus). */
+  root.addEventListener('input', (e) => {
+    const inp = e.target.closest?.('[data-nk]');
+    if (!inp) return;
+    const sym = inp.dataset.nk;
+    S.nk[sym] = inp.value;
+    const r = rows.find((x) => x.symbol === sym);
+    const out = [...root.querySelectorAll('[data-nkres]')].find((el) => el.dataset.nkres === sym);
+    if (r && out) out.innerHTML = nkResHtml(cardData(r), parseEur(inp.value));
+  });
+  root.addEventListener('focusin', (e) => { if (e.target.matches?.('[data-nk]')) e.target.select(); });
   root.addEventListener('click', (e) => {
+    if (e.target.closest('.pc-nkin')) return;                   // Feld antippen öffnet nicht das Detail-Sheet
     const calcBtn = e.target.closest('[data-calc]');
     if (calcBtn) { calc(calcBtn.dataset.calc); return; }
     const srt = e.target.closest('[data-pc-sort]');
@@ -505,6 +542,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     if (symEl) openSym(symEl.getAttribute('data-sym'));
   });
   root.addEventListener('keydown', (e) => {
+    if (e.target.matches?.('[data-nk]')) { if (e.key === 'Enter') e.target.blur(); return; }
     const card = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-card]');
     if (card && !e.target.closest('[data-calc]')) { e.preventDefault(); openSym(card.dataset.card); }
   });

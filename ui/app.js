@@ -2,9 +2,9 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261202a';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261204a';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261103f';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261201a';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261204a';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -17,7 +17,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261119f';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261203b';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261204a';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -27,7 +27,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261202a';
+import { renderControlModal } from './components/control-modal.js?v=20261204a';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -45,7 +45,7 @@ import { isMarketWeekend } from './lib/market-hours.js?v=20261201a';
 import { checkTradeRepublic } from './lib/tr-check.js?v=20260807a';
 import { autoFetchPlan } from './lib/detail-autofetch.js?v=20260918a';
 import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?v=20261026b';
-import { promptUrl } from './lib/quick-take-prompt.js?v=20261125b';
+import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261127b';
 import { buildLinks } from './lib/link-builder.js';
@@ -55,7 +55,8 @@ import { icons } from './lib/icons.js?v=20261103f';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261202e';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261204a';
+import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
@@ -774,7 +775,16 @@ async function openPortfolio() {
     live: (t) => { for (const k of keysOf(t)) { const q = lsBy.get(k); if (q) return { price: q.price, at: q.checked_at }; } return null; },
     getFx: resolveFxRate,
     toast,
-    extra: (row) => portfolioTargetsEur(row.keys.map((k) => candBy.get(k)).find(Boolean), row.price),
+    extra: (row) => {
+      const c = row.keys.map((k) => candBy.get(k)).find(Boolean);
+      const out = portfolioTargetsEur(c, row.price);
+      const b = c ? computeBias(c.tv_data) : null;   // kleiner Bias-Ring oben rechts auf der Karte
+      if (b) Object.assign(out, {
+        biasSvg: biasRingSVG(b, { size: 24, icon: b.sign > 0 ? icons.bull : icons.bear }),
+        biasTip: `Bias ${b.score > 0 ? '+' : ''}${b.score} · ${biasLabel(b.score)}`,
+      });
+      return out;
+    },
     onCalc: (row, { pct }) => openNachkaufModal({
       symbol: row.symbol, mk_entry: row.entry_price_manual, mk_shares: row.entry_shares,
       ls_quote: row.price != null ? { price: row.price } : null,

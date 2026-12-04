@@ -29,7 +29,7 @@ import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
 import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261127b';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
-import { chatUrl } from '../lib/quick-take-prompt.js?v=20261125b';
+import { chatUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
 import { walkTrades, sortedTrades } from '../lib/portfolio-calc.js?v=20261201a';
 

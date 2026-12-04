@@ -165,7 +165,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   `.row-etf`; „Aktie" steht dort bewusst nicht (Normalfall). Die Symbol-Spalte
   endet nach Symbol + TV-Icon, die zweite Zeile wird an der Kante abgeschnitten. Die Spalte **„S200Ø"**
   (Standard nach „Bias", Trade nach „TrdR") zeigt das Ø-Wachstum der SMA200 je
-  Monat plus Richtungspfeil für den letzten Monat (`sma-trend.js`). Daneben (Standard nach „S200Ø", Preis nach „SMA200") steht **„%S200"** (`S200D_COL`): Abstand des LS-Kurses (sonst TV-Schluss) zur SMA200 in %, sortiert nach Abstand (`smaDistPct`). In der Standard-Ansicht nach „52W“ steht **„ΔATH“** (`ATH_COL`, `lib/ath-distance.js`, seit 27.11.2026): Abstand TV-Schluss zum Allzeithoch `high_all` in %, grün ab −5 %, rot ab −40 %. In der Score-Ansicht nach „Trend“ **„Umkehr“** (`smaReversal`, siehe SMA Trend Strength), danach (seit 02.12.2026) **„Res↑“** (`lib/res-break.js` `resBreak1d`): Kurs (TV-Schluss) seit dem Vortagesschluss (Schluss ÷ (1 + Tagesveränderung)) mehr als 0,5 % über einer Resistance von gestern — Cluster-Zonen um den Vortagesschluss plus Einzel-Levels mit Gewicht ≥ 1,5 (SMA50/100/200, R1/R2 1M, DeMark R1), ohne rollierende Hochs (H1M…ATH, Donchian, BB↑: sie schliessen den heutigen Tag ein und liegen nie unter dem Kurs); manuelles `range_override.res` zuerst; gemeldet wird das höchste gebrochene Level, Wert = Abstand darüber. Hält einen Handelstag (abends und am Morgen danach). Daneben (Standard nach „%S200“) **„SMA-T“** (`SMTS_COL`): SMA Trend Strength Score 0–100 (siehe unten), Farbe = Trendstatus, „~“ = kürzere Historie, zweite Zeile SMA200-Steigung · Separation SMA20–SMA200. Das Monitor-Modal (`dashboard-modal.js`) zeigt dazu die Matrix-Spalten „S200↑/S200↓“ und die Färbung „SMA200“ aus `lib/sma200-extremes.js` — dieselbe Rechnung (TV-Schluss gegen TV-SMA200) nutzt der Monitor-Bericht für `sma200_far_above/_below`.
+  Monat plus Richtungspfeil für den letzten Monat (`sma-trend.js`). Daneben (Standard nach „S200Ø", Preis nach „SMA200") steht **„%S200"** (`S200D_COL`): Abstand des LS-Kurses (sonst TV-Schluss) zur SMA200 in %, sortiert nach Abstand (`smaDistPct`). In der Standard-Ansicht nach „52W“ steht **„ΔATH“** (`ATH_COL`, `lib/ath-distance.js`, seit 27.11.2026): Abstand TV-Schluss zum Allzeithoch `high_all` in %, grün ab −5 %, rot ab −40 %. In der Score-Ansicht nach „Trend“ **„Umkehr“** (`smaReversal`, siehe SMA Trend Strength), danach (seit 02.12.2026) **„Res↑“** (`lib/res-break.js` `resBreak1d`): Kurs (TV-Schluss) seit dem Vortagesschluss (Schluss ÷ (1 + Tagesveränderung)) mehr als 0,5 % über einer Resistance von gestern — Cluster-Zonen um den Vortagesschluss plus Einzel-Levels mit Gewicht ≥ 1,5 (SMA50/100/200, R1/R2 1M, DeMark R1), ohne rollierende Hochs (H1M…ATH, Donchian, BB↑: sie schliessen den heutigen Tag ein und liegen nie unter dem Kurs); manuelles `range_override.res` zuerst; gemeldet wird das höchste gebrochene Level, Wert = Abstand darüber. Hält einen Handelstag (abends und am Morgen danach). In der Standard-Ansicht nach „SMA-T“ (seit 04.12.2026) **„Setup“** (`setupMixCell`, Schlüssel `setup_mix`): Setup-Icon der Trade-Spalte plus SMA-Trendumkehr kompakt (↗/↘ Wert ab ±25, blass = früh), zweite Zeile Auslöser GC/DC · 20↑50 · S20↑ · Res↑; sortiert nach Setup-Rang, dann Umkehr. Daneben (Standard nach „%S200“) **„SMA-T“** (`SMTS_COL`): SMA Trend Strength Score 0–100 (siehe unten), Farbe = Trendstatus, „~“ = kürzere Historie, zweite Zeile SMA200-Steigung · Separation SMA20–SMA200. Das Monitor-Modal (`dashboard-modal.js`) zeigt dazu die Matrix-Spalten „S200↑/S200↓“ und die Färbung „SMA200“ aus `lib/sma200-extremes.js` — dieselbe Rechnung (TV-Schluss gegen TV-SMA200) nutzt der Monitor-Bericht für `sma200_far_above/_below`.
 - `candidate-detail.js` – per-candidate detail sheet (TV data, links, notes,
   AI-enrichment, range viz). Swipe-to-dismiss; reopens the modal it came from.
   Sechs Tabs (Perf. · Trend · Prog. · Trade · Fund. · News). Preise stehen **immer zuerst in EUR** (seit 25.11.2026, `displayInfo`: USD- und EUR-Titel mit Wechselkurs → EUR, der €/$-Knopf schaltet auf USD; ohne Kurs bleibt die Heimatwährung). Die Badges **Sektor** und **Sub-Sektor** im Kopf (seit 25.11.2026) öffnen alle Titel dieser Gruppe im **aktiven Bucket** (Watchlist, Archiv, „Watch + Archiv“ …) als Trefferliste (Aktion `showGroup` in `app.js` → `showPinnedInList`); ein Modal, aus dem das Sheet kam, wird dabei geschlossen (`returnClose`). Der Stift in der Toolbar
@@ -218,8 +218,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   gefiltert auf ≥ 2,5 × den Median der absoluten Tagesbewegung des Titels,
   damit keine ereignislosen Tage in der Liste landen.
 - **KI-Knöpfe** in der Detail-Toolbar (neben ✨): Claude, ChatGPT und Perplexity, je ein Link mit
-  `?q=…` und derselben kurzen Ersteinschätzung (Fazit, Momentum, Einordnung, Wettbewerb, Größe
-  plus Kennzahlen), gebaut von `lib/quick-take-prompt.js` (`chatUrl`). `q` ist nirgends offiziell
+  `?q=…` und derselben kurzen Ersteinschätzung (Fazit, Momentum, Einordnung, Wettbewerb, Größe, seit 04.12.2026
+  **laufendes Quartal**: können sich die Zahlen bis zum nächsten Bericht durch Meldungen/Branche deutlich ändern, Abschluss
+  „Quartal: stabil | Aufwärtsrisiko | Abwärtsrisiko“; plus Kennzahlen inkl. nächstem Berichtstermin), gebaut von `lib/quick-take-prompt.js` (`chatUrl`). `q` ist nirgends offiziell
   dokumentiert. Claude füllt nur vor, Perplexity startet sofort, ChatGPT ist laut Quellen unklar.
   Gemini kennt den Parameter im normalen Chat nicht und ist deshalb nicht dabei. Die Logos liegen in `lib/ai-logos.js`. Eigene Datei,
   weil `research-prompt.js` in die Netlify-Funktion `research` gebündelt wird.
@@ -238,7 +239,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Discovery-Tokens gemappt). Reiter **Performance** (Gesamt + Treemap mit ETF/Stock-Pillen, **Positionen als Karten**, ETF/Aktie
   Split, P/L je Position) und **Archiv** (realisierte Verkäufe, sortierbar, CSV). **Karten** (seit 02.12.2026, ersetzen
   „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen): Stil „Tresor“, Farben 1:1 aus der Merkliste
-  hell und dunkel (Tokens `--pc-*` in `portfolio-modal.css`, Theme über `data-theme` am Host, gespiegelt per MutationObserver), je Position Kürzel + Name, Kurs, P/L %/abs, Stück · Entry ·
+  hell und dunkel (Tokens `--pc-*` in `portfolio-modal.css`, Theme über `data-theme` am Host, gespiegelt per MutationObserver), je Position Kürzel + Name, Kurs, P/L %/abs, kleiner Bias-Ring oben rechts (`biasSvg` aus `extra` in `app.js`, CSS in `portfolio-modal.css`), Stück · Entry ·
   Wert (Stück × Entry) · Analysten Ø · Fair (beide EUR, `portfolioTargetsEur` in `app.js` aus dem passenden
   Discovery-Titel; grün = über dem Kurs, rot = darunter, `vsCls`) · Nachkauf; schmaler senkrechter Farbbalken links in derselben Farbe wie die Treemap-Kachel (`pfPerfFill`:
   P/L grün/rot, Deckkraft 0,2 + |P/L %|/20), sortierbar nach Gesamtwert oder Performance. **Zuordnung:** Merkliste-Titel über Symbol,
@@ -249,7 +250,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (alte und neue Firmennamen, z. B. „Sivers IMA“ ↔ „Sivers Semiconductors“); auch das Detail-Sheet beim Tippen auf eine Karte
   sucht so. Sicherster Weg bleibt das Merkliste-Symbol im Detail-Sheet (Stift) des Discovery-Titels.
   `applyMerklisteEntries` nimmt Name und Namenswort ebenfalls als Rückfall, damit ★-Einstand und Stern-Schutz der
-  Auto-Rotation auch am anderen Listing hängen. **Nachkauf** (nur im Minus) = EUR-Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert
+  Auto-Rotation auch am anderen Listing hängen. **Nachkauf** ist seit 04.12.2026 ein Eingabefeld (EUR-Betrag → neuer Ø-Entry zum aktuellen Kurs sofort darunter, Eingaben je Symbol bis zum Schliessen in `S.nk`; der Rechner übernimmt den Betrag), vorbelegt im Minus mit dem EUR-Betrag zum aktuellen Kurs, der den Abstand Entry → Kurs um 30 % verkleinert
   (`PC_GAP`; Betrag = 0,3/0,7 × Stück × Kurs, neuer Ø in Klammern). Tippen öffnet direkt das Detail-Sheet des Titels; das Rechner-Icon öffnet
   `nachkauf-modal.js` (Option `pct` = dieser Anteil vorbelegt, `layer` über dem Portfolio-Fenster).
   **Nur lesen:** Die Merkliste bleibt das Trading-Tagebuch (Trades, Archiv, Ziele); gelesen wird ihr `main`-Blob über
@@ -618,7 +619,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   mit `analyst.available:false`. Scanner: `recommendation_buy` = nur Strong Buy, `_over` = Buy,
   `_under` = Sell, `_sell` = Strong Sell, `mark` 1 bis 3 (Gewichte 1/1,5/2/2,5/3). Nicht im
   Score: Der Backtest zeigt keine verlässliche Nachdrift (`docs/ANALYST_BACKTEST.md`).
-  Spalte **„Ana"** (Standard nach „Dauer"): Saldo der letzten 30 Tage aus diesem Blob
+  Spalte **„Ana"** (Standard nach „Dauer", danach seit 04.12.2026 **„PTØ%"** und **„Fair%"**: Analysten-Konsensziel bzw. Reverse-DCF nur als Abstand zum Kurs, LS sonst TV-Schluss, grün = Ziel über dem Kurs, rot = darunter, Zelle leicht getönt; Sortierschlüssel `tv_pt`/`tv_fair` wie in der Trade-Ansicht): Saldo der letzten 30 Tage aus diesem Blob
   (`netBalance`, nicht-aufzählbar als `analyst_30d`, `loadAnalystEvents` in `app.js`).
 - **Tagesauswertung „Marktbriefing“:** Claude-Artefakt https://claude.ai/artifact/KH7R1DGvxGsoyHbSemtmLY
   (db-Collection `briefings`, Dokument-ID = Handelstag) **und** in der App über den
