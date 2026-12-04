@@ -2,7 +2,7 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261204a';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261204b';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261103f';
 import { CandidateDetail } from './components/candidate-detail.js?v=20261204a';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
@@ -27,7 +27,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261204a';
+import { renderControlModal } from './components/control-modal.js?v=20261204b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -51,11 +51,12 @@ import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261127b';
 import { buildLinks } from './lib/link-builder.js';
 import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
-import { icons } from './lib/icons.js?v=20261103f';
+import { icons } from './lib/icons.js?v=20261204b';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
 import { openPortfolioModal } from './components/portfolio-modal.js?v=20261204a';
+import { viewStart, viewEnd, STALE_DAYS } from './lib/view-tracker.js?v=20261204b';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 
@@ -932,6 +933,7 @@ function renderFilterbar() {
       ? `<button class="filter-star filter-dup${uiState.fDup === 'yes' ? ' is-active' : ''}" id="dup-toggle" aria-pressed="${uiState.fDup === 'yes'}" title="Nur Werte, die bereits in einem anderen Bucket liegen (Dubletten) – wählt sie direkt für Bulk-Aktionen aus">⧉</button>`
       : ''}
     <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>
+    <button class="filter-star filter-unseen${candidateList?.filters.unseen === 'yes' ? ' is-active' : ''}" id="unseen-toggle" aria-pressed="${candidateList?.filters.unseen === 'yes'}" title="Nur Titel, die du auf diesem Gerät noch nie oder seit über ${STALE_DAYS} Tagen nicht im Detail angesehen hast">${icons.eyeOff}</button>
     <button class="filter-star${uiState.fAlerts === 'active' ? ' is-active' : ''}" id="alerts-toggle" aria-pressed="${uiState.fAlerts === 'active'}" title="Nur Ticker mit aktiven Alerts anzeigen">🔔</button>`;
 
   // Multi-Select-Buttons in der bisherigen Reihenfolge anhängen.
@@ -1014,6 +1016,14 @@ function renderFilterbar() {
     btn.setAttribute('aria-pressed', String(on));
   });
 
+  fb.querySelector('#unseen-toggle')?.addEventListener('click', () => {
+    const on = candidateList.filters.unseen !== 'yes';
+    candidateList.setFilter('unseen', on ? 'yes' : '');   // bewusst nicht gemerkt (transient wie Dubletten)
+    const btn = fb.querySelector('#unseen-toggle');
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+
   fb.querySelector('#alerts-toggle').addEventListener('click', () => {
     const on = uiState.fAlerts !== 'active';
     uiState.fAlerts = on ? 'active' : '';
@@ -1086,12 +1096,15 @@ function updateScrim() {
 
 function openDetailSheet() {
   detailSheetOpen = true;
+  // Auch beim erneuten Öffnen desselben Titels zählen (detailOpened feuert nur beim Titelwechsel).
+  if (candidateDetail?.candidate) viewStart(candidateDetail.candidate, () => candidateList?.renderRowsSoon());
   document.getElementById('detail-sheet').classList.add('is-open');
   updateScrim();
 }
 
 function closeDetailSheet() {
   detailSheetOpen = false;
+  viewEnd();
   document.getElementById('detail-sheet').classList.remove('is-open');
   updateScrim();
   // If the sheet was opened from the Monitor dashboard, restore it (X or swipe).
@@ -2348,6 +2361,8 @@ async function handleAction(action, candidate, extras = {}) {
      Sheet geöffnet; die Ladezustände stehen in den Tabs selbst. Fehler landen
      in der Konsole, nicht auf dem Bildschirm. */
   if (action === 'detailOpened') {
+    // Ansichts-Zähler (nur Gerät): zählt nach 3 s, Tönung der Zeile zieht danach nach.
+    viewStart(candidate, () => candidateList?.renderRowsSoon());
     const backendUrl = localStorage.getItem('discovery_backend_url');
     const secret     = localStorage.getItem('discovery_secret');
     const c = candidate;

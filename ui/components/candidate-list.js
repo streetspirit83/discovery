@@ -32,6 +32,7 @@ import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } 
 import { smaTrendScore, TREND_STATUS, SMA_TS, smaReversal, REV } from '../lib/sma-trend-score.js?v=20261127b';
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
+import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261204b';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -272,6 +273,15 @@ function sinceCell(c) {
   return `<span class="since-cell" title="${SINCE_FULL.format(t)}"><span class="since-date">${DATE_DMY.format(t)}</span>`
     + `<span class="since-sub">${SINCE_TIME.format(t)} \u00b7 ${timeAgo(c.first_discovered_at)}</span></span>`;
 }
+// Meta-Ansicht „Gesehen“: wie oft das Detail-Sheet auf diesem Gerät offen war (≥ 3 s), darunter vor wie vielen Tagen.
+function seenCell(c) {
+  const v = viewInfo(c);
+  if (!v) return '<span class="since-cell" title="Auf diesem Gerät noch nie im Detail geöffnet"><span class="since-date seen-never">nie</span></span>';
+  const d = Math.floor((Date.now() - v.last) / 86400000);
+  const ago = d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} T`;
+  return `<span class="since-cell" title="${v.n}× geöffnet · zuletzt ${SINCE_FULL.format(new Date(v.last))} · nur dieses Gerät"><span class="since-date">${v.n}×</span>`
+    + `<span class="since-sub${d > STALE_DAYS ? ' seen-stale' : ''}">${ago}</span></span>`;
+}
 function getLatestSignal(c) {
   if (!c.sources?.length) return '';
   return c.sources[c.sources.length - 1].info_snippet ?? '';
@@ -324,6 +334,7 @@ function sortValue(c, col) {
     case 'name':      return c.name ? c.name.toLowerCase() : null;
     case 'sector':    return c.sector ? c.sector.toLowerCase() : null;
     case 'sub_sector':return c.sub_sector ? c.sub_sector.toLowerCase() : null;
+    case 'seen':      return viewInfo(c)?.last ?? 0;
     case 'discovered':return c.first_discovered_at ? new Date(c.first_discovered_at).getTime() : null;
     case 'state':     return STATE_ORDER.indexOf(c.workspace_state);
     case 'sources':   return c.sources.length;
@@ -961,6 +972,7 @@ VIEWS.meta = [
   { key:'sub_sector',  label:'Sub-Sektor',     title:'Sub-Sektor (TradingView-Industry-Klassifikation) \u00b7 sortierbar', num:false, fmt:c=>`<span class="sector-cell">${c.sub_sector ?? '—'}</span>` },
   { key:'sources',     label:'Quellen',        title:'Signal-Quellen', num:false, fmt:c=>renderSourceBadges(c.sources) },
   { key:'links',       label:'Links',          title:'Externe Links', num:false, fmt:c=>`<div class="link-cluster">${chipLink(tvChartUrl(c) ?? c.links?.tradingview,TV_LOGO,'TradingView-Chart','link-chip--tv')}${chipLink(c.links?.stocktwits,ST_LOGO,'StockTwits','link-chip--st')}${chipLink(c.links?.yahoo,YH_LOGO,'Yahoo Finance','link-chip--yahoo')}</div>` },
+  { key:'seen',        label:'Gesehen',        title:`Wie oft du das Detail-Sheet geöffnet hast (mind. 3 s, nur auf diesem Gerät) · darunter der letzte Aufruf · sortiert nach dem letzten Aufruf · getönte Zeilen = nie bzw. seit über ${STALE_DAYS} Tagen nicht angesehen`, num:false, fmt:seenCell },
   { key:'discovered',  label:'Seit',           title:'In der Discovery App seit (erstmals entdeckt, first_discovered_at) \u00b7 zweite Zeile: Uhrzeit und Alter \u00b7 sortierbar', num:false, fmt:sinceCell },
   { key:'signal_text', label:'Letztes Signal', title:'Letztes Signal aus den Quellen', num:false, fmt:c=>`<span class="signal-text">${getLatestSignal(c)}</span>` },
   { key:'currency',    label:'Wä',        title:'Börsenwährung', num:false, fmt:c=>`<span class="currency-tag">${nativeCurrency(c)}</span>` },
@@ -978,7 +990,7 @@ export class CandidateList {
     this.candidates        = [];
     // Mehrfachauswahl-Filter (sector/capSize/score/tr/lsTrend) sind Arrays;
     // Toggles (broker/alerts/dup) und state bleiben String.
-    this.filters           = { state: '', sector: [], mega: [], capSize: [], broker: '', score: [], tr: [], alerts: '', lsTrend: [], dup: '', search: '', watch: '', seg: '' };
+    this.filters           = { state: '', sector: [], mega: [], capSize: [], broker: '', score: [], tr: [], alerts: '', lsTrend: [], dup: '', search: '', watch: '', seg: '', unseen: '' };
     this.sort              = { column: 'discovered', direction: 'desc' };
     this.selected          = new Set();
     this.showSelectedOnly  = false;
@@ -1228,7 +1240,7 @@ export class CandidateList {
   }
 
   getFiltered() {
-    const { state, sector, capSize, broker, score, tr, alerts, lsTrend: fTrend, dup, search, mega, watch, seg } = this.filters;
+    const { state, sector, capSize, broker, score, tr, alerts, lsTrend: fTrend, dup, search, mega, watch, seg, unseen } = this.filters;
     // Stern oder Auge aktiv → alle markierten Titel, ohne Sektor-Trennung.
     const fSeg = seg && broker !== 'star' && watch !== 'yes' ? seg : '';
     // Dropdown-Filter sind Mehrfachauswahl (Arrays): OR innerhalb eines
@@ -1245,6 +1257,7 @@ export class CandidateList {
       if (this.showSelectedOnly && !this.selected.has(c.id))    return false;
       if (search && !matchesSearch(c, search))                  return false; // Topbar-Suche
       if (dup === 'yes' && !this.dupMap?.has(dupKey(c)))        return false; // nur Dubletten
+      if (unseen === 'yes' && seenState(c) === 'seen')          return false; // nur nie/lange nicht angesehen
       if (watch === 'yes' && !c.watch_flag)                     return false; // nur Watch-Label
       if (alerts === 'active' && !(Array.isArray(c.alerts) && c.alerts.some((a) => a && a.enabled !== false))) return false;
       if (fTrendV.length) {
@@ -1623,7 +1636,8 @@ export class CandidateList {
       // ohne das Label lesen zu müssen. Welcher Marker bei mehreren gewinnt,
       // entscheidet die Reihenfolge der CSS-Regeln (row-etf steht dort vor
       // is-selected/row-dup), nicht die Reihenfolge hier im String.
-      tr.className = `candidate-row state-${c.workspace_state}${isEtfRow ? ' row-etf' : ''}${isSelected ? ' is-selected' : ''}${dupBucket ? ' row-dup' : ''}`;
+      const seen = seenState(c);
+      tr.className = `candidate-row state-${c.workspace_state}${isEtfRow ? ' row-etf' : ''}${seen === 'never' ? ' row-unseen' : seen === 'stale' ? ' row-stale' : ''}${isSelected ? ' is-selected' : ''}${dupBucket ? ' row-dup' : ''}`;
       if (dupBucket) tr.title = `Bereits in ${dupBucket}`;
       tr.dataset.id = c.id;
       tr.setAttribute('tabindex', '0');

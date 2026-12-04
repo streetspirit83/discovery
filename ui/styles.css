@@ -339,6 +339,19 @@ td.col-anchor, th.col-anchor { box-shadow:inset 0 -1px 0 var(--border), inset -1
    bei gleicher Spezifität gewinnen. */
 .candidate-row.row-etf td { background:var(--etf-tint); }
 .candidate-row.row-etf:hover td { background:var(--etf-tint-2); }
+/* Ansichts-Zähler (lib/view-tracker.js): nie geöffnet = kräftiger, seit > 30 Tagen nicht = blasser.
+   Steht nach ETF und vor Auswahl/Dublette, damit diese bei gleicher Spezifität gewinnen. Der Balken links
+   bleibt auch über getönten Zellen (Heat, PTØ%) sichtbar. */
+.candidate-row.row-unseen td { background:color-mix(in srgb, var(--ai) 7%, var(--surface)); }
+.candidate-row.row-unseen:hover td { background:color-mix(in srgb, var(--ai) 12%, var(--surface)); }
+.candidate-row.row-stale td { background:color-mix(in srgb, var(--ai) 3.5%, var(--surface)); }
+.candidate-row.row-stale:hover td { background:color-mix(in srgb, var(--ai) 8%, var(--surface)); }
+.candidate-row.row-unseen td.col-check { box-shadow:inset 3px 0 0 var(--ai); }
+.candidate-row.row-stale td.col-check { box-shadow:inset 3px 0 0 color-mix(in srgb, var(--ai) 45%, transparent); }
+.seen-never { color:var(--ai); font-weight:var(--fw-bold); }
+.seen-stale { color:var(--ai); }
+.filter-unseen svg { width:16px; height:16px; }
+.filter-unseen.is-active { background:var(--ai-weak); border-color:var(--ai); color:var(--ai); }
 .candidate-row.is-active td { background:var(--accent-weak); }
 .candidate-row.is-selected td,
 .candidate-row.selected td { background:var(--accent-weak); }

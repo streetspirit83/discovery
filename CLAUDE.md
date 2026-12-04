@@ -193,6 +193,12 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   scharf), Preis-Alert → `moveAlert` (neue Schwelle, aktiv, `created_at` neu, Richtung nach Lage zum LS-Kurs). Der Knopf „Sup/Res" in der Level-Leiste schaltet den Range-Alarm (Aktion `rangeAlarm`,
   `lib/range-alarm.js`, gemeinsam mit Modal und Server). Manuelle Levels setzt das Alert-Fenster. Im Archiv gibt es keinen Alarm, dort prüft
   `check-alerts` nicht. Geänderte Levels zieht `check-alerts` bei jedem Lauf nach.
+- **Ansichts-Zähler** (`lib/view-tracker.js`, seit 04.12.2026, **nur Gerät**: localStorage `discovery_views`
+  {"SYM:BÖRSE": [Anzahl, letzter Zeitpunkt]}, kein Blob — Web, Handy und APK zählen getrennt): eine Öffnung zählt erst nach
+  3 s offenem Detail-Sheet (`viewStart` in `openDetailSheet` und bei `detailOpened` fürs Wischen, `viewEnd` beim Schliessen).
+  Tabelle: Zeilen nie geöffnet = `row-unseen` (Tönung `--ai` 7 % + Balken links), seit > 30 Tagen nicht = `row-stale` (blasser);
+  Auswahl und Dublette gewinnen. Filter-Knopf **„Ungesehen“** (Lucide eyeOff, `#unseen-toggle`, Filter `unseen`, transient);
+  Meta-Ansicht Spalte **„Gesehen“** (Anzahl, darunter vor X Tagen, sortiert nach letztem Aufruf).
 - `alert-modal.js` – alert triage overview (opened from the Home/🔔 nav slot;
   it replaced the former Intra-Day modal). `intraday-modal.js` still exists but is
   **no longer imported** (dead code).
