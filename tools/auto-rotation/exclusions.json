@@ -1,0 +1,22 @@
+{
+  "_hinweis": "Ausgeschlossene Sub-Sektoren (TradingView-Feld industry = sub_sector am Titel). Gilt für alle Buckets: Treffer werden gelöscht und gesperrt (Tombstone), geschützte Titel (Stern/Auge/Alarm) nur im Bericht markiert. Namen exakt wie bei TradingView (Gross-/Kleinschreibung egal). Liste einfach ergänzen.",
+  "groups": {
+    "Fossile Energien": [
+      "Integrated Oil",
+      "Oil & Gas Production",
+      "Oil Refining/Marketing",
+      "Oil & Gas Pipelines",
+      "Oilfield Services/Equipment",
+      "Contract Drilling",
+      "Gas Distributors",
+      "Coal"
+    ],
+    "Alkohol": [
+      "Beverages: Alcoholic"
+    ],
+    "Hotel- und Gastgewerbe": [
+      "Hotels/Resorts/Cruise lines",
+      "Restaurants"
+    ]
+  }
+}

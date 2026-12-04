@@ -1,0 +1,228 @@
+/* Portfolio — Portfolio-Ansicht der Merkliste 1:1 (Shadow DOM, siehe portfolio-modal.js).
+   Der Block „aus merkliste-app/styles.css“ ist unverändert kopiert. Davor: Fenster-Rahmen und die
+   Merkliste-Tokens, auf die Discovery-Tokens gemappt (Farben erben aus der App, Dark-Mode inklusive). */
+:host{all:initial;position:fixed;inset:0;z-index:1100;display:block}
+:host([hidden]){display:none}
+[hidden]{display:none!important}
+:host{
+  --surface: var(--surface-3);
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --fs-h: 22px; --fs-b: 14px; --fs-l: 11px; --fs-m: 14px;
+  --fw-h: 700; --fw-b: 700; --fw-l: 300; --fw-m: 700;
+  --r: 8px;
+}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;background:none}
+svg{flex-shrink:0}
+.pm-root{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:var(--fs-b);line-height:1.4;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.pm-head{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--border)}
+.pm-bar{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:var(--s-2);padding:var(--s-2) var(--s-3) 0;min-height:44px}
+.pm-tabs{max-width:760px;margin:0 auto;border-bottom:none;min-height:40px;padding:0 var(--s-3)}
+.pm-title{font-weight:var(--fw-h);font-size:16px;margin-right:var(--s-1)}
+.pm-meta{flex:1;min-width:0;font-size:var(--fs-l);color:var(--muted);font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm-ico{width:32px;height:32px;display:inline-grid;place-items:center;border:1px solid var(--border);border-radius:var(--r);color:var(--text);cursor:pointer;text-decoration:none;flex-shrink:0}
+.pm-ico svg{width:16px;height:16px}
+.pm-ico:hover{border-color:var(--text)}
+.pm-ico[aria-busy="true"] svg{animation:pm-spin 1s linear infinite}
+@keyframes pm-spin{to{transform:rotate(360deg)}}
+.pm-main{max-width:760px;margin:0 auto;padding:var(--s-2) var(--s-3) 48px}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .dim{color:var(--muted)}
+[data-sym]{cursor:pointer}
+.pf-mom-tval{font-family:var(--font-mono);color:var(--text)}
+.btn-text svg{width:14px;height:14px}
+.arch-scroll{overflow-x:auto}
+.arch-table td{white-space:nowrap}
+.arch-table td:nth-child(2){max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.pf-section:first-child{margin-top:var(--s-2)}
+
+
+/* ── Positionen als Karten (seit 02.12.2026, Stil „Tresor“) ──
+   Farben 1:1 aus merkliste-app/styles.css (:root und [data-theme="dark"]); Karte wie dort `.tcard`.
+   Das Theme spiegelt portfolio-modal.js als `data-theme` an den Host. */
+:host{
+  --pc-bg:#FFFFFF; --pc-line:#D9D7D7; --pc-text:#00171F; --pc-muted:#6b7378;
+  --pc-pos:#348535; --pc-neg:#EF4242; --pc-accent:#00A8E8;
+  --pc-pos-weak:rgba(52,133,53,.12); --pc-neg-weak:rgba(239,66,66,.12);
+  --pc-shadow:0 2px 6px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.08);
+  --pc-shadow-h:0 6px 20px rgba(0,0,0,.18),0 2px 5px rgba(0,0,0,.10);
+  --pc-fs-l:13px; --pc-fs-v:15px;
+}
+:host([data-theme="dark"]){
+  --pc-bg:#242f4c; --pc-line:#3b4b75; --pc-text:#f1f5f9; --pc-muted:#94a3b8;
+  --pc-pos:#3fb950; --pc-neg:#f85149; --pc-accent:#6366f1;
+  --pc-pos-weak:rgba(63,185,80,.16); --pc-neg-weak:rgba(248,81,73,.16);
+  --pc-shadow:0 2px 8px rgba(0,0,0,.40),0 1px 3px rgba(0,0,0,.28);
+  --pc-shadow-h:0 6px 22px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35);
+}
+.pc-dir{display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid var(--border);border-radius:var(--r);cursor:pointer;color:var(--text)}
+.pc-dir svg{width:12px;height:12px}
+.pc-list{display:flex;flex-direction:column;gap:var(--s-2)}
+.pc-row{position:relative;overflow:hidden;background:var(--pc-bg);color:var(--pc-text);border:1px solid var(--pc-line);border-radius:var(--r);cursor:pointer;
+  box-shadow:var(--pc-shadow);transition:box-shadow .15s ease,transform .15s ease,border-color .15s;-webkit-tap-highlight-color:transparent}
+.pc-row:hover{box-shadow:var(--pc-shadow-h);transform:translateY(-2px)}
+.pc-row:focus-visible{outline:none;border-color:var(--pc-accent)}
+.pc-row:active{transform:none}
+.pc-bar{position:absolute;top:0;bottom:0;left:0;width:6px;pointer-events:none}
+.pc-body{position:relative;padding:12px var(--s-3) 12px calc(var(--s-3) + 6px)}
+.pc-top{display:flex;align-items:center;gap:var(--s-3);min-width:0}
+.pc-id{display:flex;flex-direction:column;min-width:0;flex:0 1 170px}
+.pc-sym{font-weight:var(--fw-h);font-size:17px;letter-spacing:-.01em;line-height:1.2}
+.pc-name{font-size:var(--pc-fs-l);color:var(--pc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.pc-px{font-family:var(--font-mono);font-size:24px;font-weight:var(--fw-m);font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+.pc-pill{font-family:var(--font-mono);font-size:14px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pc-pill.pos{background:var(--pc-pos-weak)} .pc-pill.neg{background:var(--pc-neg-weak)}
+.pc-pl{font-family:var(--font-mono);font-size:var(--pc-fs-v);margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pc-row .pos{color:var(--pc-pos)} .pc-row .neg{color:var(--pc-neg)}
+.pc-calc{display:inline-grid;place-items:center;width:32px;height:32px;flex-shrink:0;border:1px solid var(--pc-line);border-radius:var(--r);color:var(--pc-accent);cursor:pointer;background:var(--pc-bg)}
+.pc-calc:hover{border-color:var(--pc-accent)}
+.pc-calc svg{width:16px;height:16px}
+.pc-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--s-2);margin-top:var(--s-2);padding-top:var(--s-2);border-top:1px solid var(--pc-line)}
+.pc-lbl{font-size:var(--pc-fs-l);font-weight:var(--fw-l);color:var(--pc-muted);letter-spacing:.04em;text-transform:uppercase;line-height:1.3}
+.pc-v{font-family:var(--font-mono);font-size:var(--pc-fs-v);font-variant-numeric:tabular-nums;line-height:1.35}
+.pc-sub{font-size:var(--pc-fs-l);color:var(--pc-muted);white-space:nowrap}
+.pc-nw{white-space:nowrap}
+.pc-nkv{color:var(--pc-accent);font-weight:var(--fw-m)}
+.pc-nkin{display:inline-flex;align-items:center;gap:2px;max-width:100%;border:1px solid var(--pc-line);border-radius:6px;padding:0 6px;background:var(--pc-bg);cursor:text}
+.pc-nkin:focus-within{border-color:var(--pc-accent)}
+.pc-nkin input{width:5.5em;min-width:0;border:0;outline:0;background:transparent;color:var(--pc-accent);font:inherit;font-weight:var(--fw-m);text-align:right;padding:2px 0}
+.pc-nkin span{color:var(--pc-muted);font-size:var(--pc-fs-l)}
+.pc-nkres{display:block;line-height:1.3}
+.pc-bias{display:inline-grid;place-items:center;flex-shrink:0;opacity:.85}
+.pc-bias svg{width:24px;height:24px;display:block}
+.pc-bias .bias-ring--pos{color:var(--pc-pos)} .pc-bias .bias-ring--neg{color:var(--pc-neg)} .pc-bias .bias-ring--flat{color:var(--pc-muted)}
+.pc-bias .bias-seg{stroke:currentColor}
+.pc-bias .bias-seg--up{stroke:var(--pc-pos)} .pc-bias .bias-seg--dn{stroke:var(--pc-neg)} .pc-bias .bias-seg--flat{stroke:var(--pc-muted);opacity:.25}
+@media (max-width:520px){
+  .pc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pc-top{gap:var(--s-2);flex-wrap:wrap} .pc-id{flex:1 1 100%;order:0} .pc-px{font-size:22px}
+}
+
+/* ── aus merkliste-app/styles.css ── */
+.btn-text {
+  height: 32px; padding: 0 var(--s-3);
+  border-radius: var(--r);
+  font-size: var(--fs-l); font-weight: var(--fw-b);
+  letter-spacing: 0.04em; text-transform: uppercase;
+  border: 1px solid var(--border);
+  display: inline-flex; align-items: center; gap: 6px;
+  flex: 0 0 auto;
+  transition: background .12s ease, border-color .12s ease;
+}
+.btn-text:hover:not(:disabled) { background: var(--surface); border-color: var(--text); }
+.btn-text__label { display: inline; }
+.fpill { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 14px; padding: 2px 10px; font-size: 11px; cursor: pointer; white-space: nowrap; font-family: var(--font-sans); transition: all .15s; }
+.fpill:hover { border-color: var(--accent); }
+.fpill.is-active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.fpill--tag { font-family: var(--font-mono); }
+.fpill--tag.is-active { background: #1063C9; border-color: #1063C9; color: #fff; }
+[data-theme="dark"] .fpill--tag.is-active { background: #1063C9; border-color: #1063C9; color: #e6edf3; }
+.fpill--clear { background: transparent; border-color: var(--neg); color: var(--neg); font-weight: 700; padding: 2px 8px; }
+.fpill--clear:hover { background: var(--neg); color: #fff; }
+.fpill--sel { border-color: var(--text); color: var(--text); font-weight: 700; }
+.fpill--sel.is-active { background: var(--text); color: var(--bg); border-color: var(--text); }
+.fpill-sep { width: 1px; height: 16px; background: var(--border); flex-shrink: 0; }
+.tcard__empty {
+  border: 1px dashed var(--border);
+  border-radius: var(--r);
+  padding: var(--s-4);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-l);
+  text-align: center;
+}
+
+/* ── Portfolio Performance View ── */
+.pf-summary { display: flex; gap: var(--s-4); padding: var(--s-3) 0 var(--s-4); flex-wrap: wrap; }
+.pf-summary__kpi { display: flex; flex-direction: column; gap: 2px; }
+.pf-summary__label { font-size: var(--fs-l); font-weight: var(--fw-b); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.pf-summary__val { font-family: var(--font-mono); font-size: 20px; font-weight: var(--fw-h); }
+.pf-treemap-wrap { border-radius: var(--r); overflow: hidden; margin-bottom: var(--s-4); background: var(--surface); }
+.pf-treemap { display: block; width: 100%; height: auto; }
+/* ── Portfolio chart sections ── */
+.pf-section { margin-top: var(--s-5); }
+.pf-section__title { font-family: var(--font-sans); font-size: var(--fs-l); font-weight: var(--fw-b); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: var(--s-2); display: flex; align-items: center; gap: var(--s-2); }
+.pf-section__pills { display: inline-flex; gap: 4px; margin-left: auto; }
+
+/* Sektor Pie */
+/* ETF/Aktie Stacked Bar */
+.pf-sbar { display: flex; width: 100%; height: 36px; border-radius: 8px; overflow: hidden; margin-bottom: var(--s-2); }
+.pf-sbar__seg { height: 100%; transition: opacity .15s; }
+.pf-sbar__seg:hover { opacity: .8; }
+.pf-sbar__legends { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+.pf-sbar__leg { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.pf-sbar__dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.pf-sbar__lbl { font-weight: 600; }
+.pf-sbar__pct { font-family: var(--font-mono); }
+.pf-sbar__val { font-family: var(--font-mono); font-size: 11px; }
+
+/* P/L Waterfall */
+.pf-waterfall { display: flex; flex-direction: column; gap: 5px; }
+.pf-wf-row { display: grid; grid-template-columns: 54px 1fr 52px; align-items: center; gap: 6px; }
+.pf-wf-sym { font-family: var(--font-sans); font-weight: var(--fw-h); font-size: var(--fs-l); }
+.pf-wf-track { height: 10px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+.pf-wf-bar { height: 100%; border-radius: 3px; }
+.pf-wf-bar.pos { background: var(--pos); opacity: .7; }
+.pf-wf-bar.neg { background: var(--neg); opacity: .7; }
+.pf-wf-val { font-family: var(--font-mono); font-size: var(--fs-l); text-align: right; }
+
+/* 21-day momentum vs. target */
+.pf-mom { display: flex; flex-direction: column; gap: 6px; }
+.pf-mom-note { font-family: var(--font-sans); font-weight: var(--fw-b); font-size: 10px; text-transform: none; letter-spacing: 0; color: var(--muted); margin-left: auto; }
+.pf-mom-row { display: grid; grid-template-columns: 54px 1fr 52px 78px; align-items: center; gap: 6px; }
+.pf-mom-sym { font-family: var(--font-sans); font-weight: var(--fw-h); font-size: var(--fs-l); }
+.pf-mom-track { position: relative; height: 12px; background: var(--surface); border-radius: 3px; }
+.pf-mom-bar { position: absolute; top: 0; height: 100%; border-radius: 3px; }
+.pf-mom-bar.pos { background: var(--pos); opacity: .75; }
+.pf-mom-bar.neg { background: var(--neg); opacity: .75; }
+.pf-mom-bar--muted { background: var(--muted); opacity: .35; }
+.pf-mom-zero { position: absolute; top: -1px; bottom: -1px; width: 1px; background: var(--neg); opacity: .55; }
+.pf-mom-marker { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); opacity: .7; border-radius: 1px; }
+.pf-mom-val { font-family: var(--font-mono); font-size: var(--fs-l); text-align: right; }
+.pf-mom-target { font-family: var(--font-sans); font-size: var(--fs-l); color: var(--muted); display: flex; align-items: center; gap: 3px; justify-content: flex-end; white-space: nowrap; }
+.pf-mom-target-lbl { font-size: 10px; }
+.pf-mom-input { width: 34px; font-family: var(--font-mono); font-size: var(--fs-l); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 1px 3px; text-align: center; color: var(--text); }
+
+/* RSI-Sentiment scatter */
+.pf-scatter-wrap { width: 100%; background: var(--surface); border-radius: var(--r); padding: var(--s-1) 0; }
+
+/* Strategy Split */
+.pf-split { display: flex; align-items: flex-start; gap: var(--s-3); }
+.pf-split__donut { flex-shrink: 0; }
+.pf-split__detail { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); min-width: 0; }
+.pf-split__row { display: flex; align-items: center; gap: var(--s-2); }
+.pf-split__lbl { font-family: var(--font-sans); font-weight: var(--fw-b); font-size: var(--fs-l); width: 72px; flex-shrink: 0; }
+.pf-split__bars { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pf-split__bar-wrap { display: flex; align-items: center; gap: 6px; }
+.pf-split__bar-wrap--target { opacity: .6; }
+.pf-split__bar { height: 8px; border-radius: 2px; min-width: 2px; flex-shrink: 0; }
+.pf-split__bar--target { opacity: .4; }
+.pf-split__pct { font-family: var(--font-mono); font-size: var(--fs-l); white-space: nowrap; flex-shrink: 0; }
+.pf-split__pct--target { font-family: var(--font-sans); font-size: var(--fs-l); color: var(--muted); display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.pf-split__diff { font-family: var(--font-mono); font-size: var(--fs-l); flex-shrink: 0; }
+.pf-split__input { width: 34px; font-family: var(--font-mono); font-size: var(--fs-l); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 1px 3px; text-align: center; color: var(--text); }
+/* ── Portfolio bar (replaces subbar in portfolio view) ── */
+.pfbar {
+  display: flex; align-items: center; gap: var(--s-2);
+  padding: 0 var(--s-2);
+  border-bottom: 1px solid var(--surface);
+  background: var(--bg);
+  min-height: var(--subbar-h);
+}
+.pf-tab {
+  appearance: none; -webkit-appearance: none;
+  padding: 4px 14px; border-radius: var(--r);
+  font-size: var(--fs-l); font-weight: var(--fw-b); text-transform: uppercase; letter-spacing: .04em;
+  border: 1px solid var(--border); color: var(--muted); background: transparent; cursor: pointer;
+}
+.pf-tab.is-active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ── Archive table ── */
+.arch-summary { display: flex; align-items: center; gap: var(--s-3); padding: 0 0 var(--s-2); font-family: var(--font-mono); font-size: var(--fs-l); }
+.arch-table { width: 100%; border-collapse: collapse; font-size: var(--fs-l); font-family: var(--font-mono); }
+.arch-table th { text-align: left; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 4px var(--s-2); border-bottom: 1px solid var(--border); font-weight: var(--fw-b); }
+.arch-table td { padding: 6px var(--s-2); border-bottom: 1px solid var(--surface); vertical-align: middle; }
+.arch-table tbody tr:hover td { background: var(--surface); }
+.sym-strong { font-family: var(--font-sans); font-weight: var(--fw-h); font-size: var(--fs-b); }
+.an-empty { text-align: center; color: var(--muted); padding: var(--s-4); font-size: 13px; }
