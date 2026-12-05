@@ -8,6 +8,7 @@ Web-App mit Watchlist, Monitor-Dashboard, Alarmen und automatischer Rotation.
 - Backend: Netlify Functions + Netlify Blobs (`netlify-backend/`)
 - Automatik: GitHub Actions (`.github/workflows/`, `adapters/`, `tools/`)
 
-**Einrichtung: siehe [SETUP.md](SETUP.md).** Jede Instanz ist komplett eigenständig — eigene Daten, eigene Schlüssel.
+**Einrichtung: [SETUP.md](SETUP.md)** — Schritt für Schritt, wahlweise mit einem KI-Assistenten, der die Technik
+übernimmt ([AI_SETUP.md](AI_SETUP.md)), oder von Hand. Jede Instanz ist komplett eigenständig — eigene Daten, eigene Schlüssel.
 
 Kein Anlageberatungs-Tool; alle Signale sind Recherche-Hilfen.

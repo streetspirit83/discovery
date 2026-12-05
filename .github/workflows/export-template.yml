@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: 20
       - name: Blanko-Fassung bauen
+        env:
+          TEMPLATE_REPO: ${{ vars.TEMPLATE_REPO }}
         run: node tools/template/make-blank.mjs "$RUNNER_TEMP/blank"
       - name: In das Vorlage-Repo schieben
         env:

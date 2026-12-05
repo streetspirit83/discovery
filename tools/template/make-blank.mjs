@@ -16,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = resolve(process.argv[2] || '/tmp/discovery-blank');
+// Öffentliches Vorlage-Repo, auf das SETUP.md / AI_SETUP.md verweisen (Export-Workflow setzt es aus vars.TEMPLATE_REPO).
+const TEMPLATE_REPO = process.env.TEMPLATE_REPO || 'streetspirit83/discovery-blank';
 
 /* Nicht in die Blanko-Fassung */
 const SKIP = [
@@ -144,14 +146,36 @@ for (const f of files.filter((x) => TEXT.test(x) && !x.endsWith('scrape-proxy.js
     .replace(/0B_5gQxQZ0ZHQ[A-Za-z0-9_-]+|1V9z1QYbwgWhAx[A-Za-z0-9_-]+/g, '<ordner-id>');
   if (s !== src) write(f, s);
 }
-write('README.md', readFileSync(join(ROOT, 'tools/template/README.blank.md'), 'utf8'));
-write('SETUP.md', readFileSync(join(ROOT, 'tools/template/SETUP.blank.md'), 'utf8'));
+// Eigene Dateien der Vorlage (README, SETUP, AI_SETUP, Setup-Check) aus tools/template/extra/ — {{TEMPLATE_REPO}} ersetzt.
+const EXTRA = join(ROOT, 'tools/template/extra');
+const copyExtra = (rel = '') => {
+  for (const e of readdirSync(join(EXTRA, rel), { withFileTypes: true })) {
+    const r = join(rel, e.name);
+    if (e.isDirectory()) { copyExtra(r); continue; }
+    mkdirSync(dirname(join(OUT, r)), { recursive: true });
+    write(r, readFileSync(join(EXTRA, r), 'utf8').replaceAll('{{TEMPLATE_REPO}}', TEMPLATE_REPO));
+  }
+};
+copyExtra();
+
+// CLAUDE.md: Einstieg für KI-Assistenten in einer frischen Instanz; Davids Push-Freigabe gilt hier nicht.
+patch('CLAUDE.md', '# Discovery Workspace – Claude Code Notes\n',
+  '# Discovery Workspace – Claude Code Notes\n\n' +
+  '## Neue Instanz einrichten\n' +
+  'Will der Nutzer die App einrichten (oder fehlen Backend/Secrets noch), folge **`AI_SETUP.md`** Schritt für Schritt ' +
+  'und prüfe am Ende mit `node tools/setup/check.mjs`. Secrets nie im Chat abfragen oder ausgeben.\n');
+patch('CLAUDE.md', /### Always promote finished work to `main` yourself — don't ask\n[\s\S]*?(?=\nPushing to `main`)/,
+  '### Änderungen an `main`\nVor einem Push auf `main` den Nutzer fragen, ausser er hat das ausdrücklich dauerhaft freigegeben.\n');
+
+// Abschnitt über diesen Generator gehört nicht in die Vorlage.
+patch('CLAUDE.md', /\n## Blanko-Vorlage für andere Nutzer[\s\S]*$/, '\n');
 
 /* ── 5. Prüfung: keine Reste ────────────────────────────────────────────── */
 const left = execSync(
   `grep -rnIE "streetspirit83|merkliste-app\\.netlify|disc-alerts-q4w8r2v|0B_5gQxQZ0ZHQ|1V9z1QYbwgWhAx" . --exclude-dir=.git || true`,
   { cwd: OUT, encoding: 'utf8' }).trim();
 // Erlaubt: Proxy-Allowlist (schadet nicht) — alles andere ist ein Fehler.
-const bad = left.split('\n').filter((l) => l && !l.includes('scrape-proxy.js'));
+const RESIDUE = /streetspirit83|merkliste-app\.netlify|disc-alerts-q4w8r2v|0B_5gQxQZ0ZHQ|1V9z1QYbwgWhAx/;
+const bad = left.split('\n').filter((l) => l && !l.includes('scrape-proxy.js') && RESIDUE.test(l.replaceAll(TEMPLATE_REPO, '')));
 if (bad.length) { console.error('Persönliche Reste gefunden:\n' + bad.join('\n')); process.exit(1); }
 console.log(`Blanko-Fassung: ${files.length} Dateien → ${OUT}`);
