@@ -199,11 +199,22 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   ≤ 3 % voll, 8 % → 0) · Rücksetzer 20 (8–25 % unter dem 3M-Hoch voll, ab 4 % steigend, bis 35 % fallend) · Fairer Kurs 10
   und Analystenziel 10 (über dem Kurs, voll ab +10 %). Pflichten: über SMA200, RSI ≤ 60, Unterstützung ≤ 8 %, ≥ 4 % unter
   dem 3M-Hoch, kein Lauf am Allzeithoch (Kurs und Monatshoch ≤ 3 % unter `high_all`). Stufen stark ≥ 75 · gut ≥ 60 ·
-  nahe ≥ 45, nur mit allen Pflichten. Alle Schwellen in `QE`. Anzeige: Spalte **„Q-Einst.“** (Standard nach „Fair%“,
-  `qEntryTd`, Sortierschlüssel `q_entry`: bestandene zuerst, dann Punkte; zweite Zeile Stufe bzw. erste verfehlte Pflicht),
+  nahe ≥ 45, nur mit allen Pflichten. Alle Schwellen in `QE`. Anzeige: Spalte **„QE“** (Standard direkt nach „Setup“,
+  seit 05.12.2026 kompakter Ring: Bogen = Punkte, Farbe = Stufe, grau = Pflicht verfehlt, Zahl in der Mitte, Bausteine im
+  Tooltip; `qEntryTd`, CSS `.qe-ring`, Sortierschlüssel `q_entry`: bestandene zuerst, dann Punkte),
   Detail-Sheet › Trend Block **„Qualitäts-Einstieg“** vor SMA Trend Strength (`renderQEntryBlock`: Kennzahlen, Pflichten
   als Pillen, Balken je Baustein, nur Prozente) und Monitor › Dynamik › Setup-Matrix Zeile **„Q-Einstieg“** (`SIGNAL_ROWS`,
   ab Stufe „nahe“; Trefferliste dann nach Q-Punkten sortiert, `Q nn` vorn in der Zeile).
+- **Sektor-Entwicklung** (seit 05.12.2026, Detail-Sheet › Trend nach dem Qualitäts-Einstieg, `renderSectorBlock`): Logik
+  `lib/sector-context.js` (rein): `peerStats` = Median 1W/1M/3M/6M (`perf_w/perf_1m/perf_3m/perf_6m`) für Sub-Sektor und Sektor
+  aus **allen** Buckets (Dubletten einmal, ohne den Titel selbst) plus Rang im Sub-Sektor nach 3M; `sectorEtf` = US-Branchen-ETF
+  (SPDR je TV-Sektor, Sub-Sektoren mit eigenem ETF wie SMH/IBB/IGV/IHI/ITA/KRE gehen vor; Miscellaneous ohne);
+  `etfRelation` = Korrelation und Beta der Tagesrenditen über 60 (und 120) gemeinsame Handelstage aus `swing_analysis.ohlc`
+  gegen die ETF-Kurse, relative Stärke 1W–6M, Linie 6M (beide = 100); `sectorVerdict` = eng ≥ 0,6 · mittel ≥ 0,3 · lose.
+  ETF-Kurse: `lib/sector-etf-fetch.js` (Yahoo chart v8 über die scrape-proxy, **eine Runde je ETF und Sitzung**, Fehler
+  2 min gesperrt). Geladen über Aktion `sectorContext` in `app.js`, sobald der Trend-Tab offen ist (`maybeLoadSector`, auch nach
+  Wischen und wenn Kerzen nachkommen), Ergebnis nur im Speicher (`_sc`, nicht-aufzählbar). Für Nicht-US-Titel ist der US-ETF nur
+  eine Näherung (Hinweis im Block).
 - **Ansichts-Zähler** (`lib/view-tracker.js`, seit 04.12.2026, **nur Gerät**: localStorage `discovery_views`
   {"SYM:BÖRSE": [Anzahl, letzter Zeitpunkt]}, kein Blob — Web, Handy und APK zählen getrennt): eine Öffnung zählt erst nach
   3 s offenem Detail-Sheet (`viewStart` in `openDetailSheet` und bei `detailOpened` fürs Wischen, `viewEnd` beim Schliessen).

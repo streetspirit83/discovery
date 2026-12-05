@@ -779,20 +779,21 @@ function fairPctTd(c) {
     'Kein fairer Kurs (negativer FCF oder fehlende TV-Daten)');
 }
 
-/* Standard-Spalte „Q-Einst.“ (lib/quality-entry.js): Punkte 0–100, Farbe = Stufe (stark/gut grün, nahe Warnfarbe,
-   Pflicht verfehlt = blass), zweite Zeile Stufe bzw. erste verfehlte Pflicht. Sortiert: bestandene zuerst, dann Punkte. */
+/* Standard-Spalte „QE“ (Qualitäts-Einstieg, lib/quality-entry.js) direkt nach „Setup“: kompakter Ring, Bogen =
+   Punkte 0–100, Farbe = Stufe (stark/gut grün, nahe Warnfarbe), grau = eine Pflicht verfehlt, Zahl in der Mitte.
+   Bausteine und verfehlte Pflichten im Tooltip, ausführlich im Detail-Sheet › Trend. Sortiert: bestandene zuerst. */
 const QE_TONE = { strong: '--pos', good: '--pos', near: '--warn', none: '--muted' };
 function qEntryTd(c) {
   const q = qualityEntry(c);
   if (!q) return '<td class="num"><span class="muted-dash" title="Braucht TV-Schluss und SMA200">—</span></td>';
-  const miss = q.gates.find((g) => !g.ok);
-  const sub = q.level !== 'none' ? QE_LEVEL[q.level].label : miss ? `✗ ${miss.label}` : 'unter 45';
   const tip = [`Q-Einstieg ${q.score}/100 · ${q.level !== 'none' ? QE_LEVEL[q.level].label : 'kein Einstieg'}`,
     ...q.parts.map((p) => `${p.label} ${fmtNum(p.pts, 0)}/${p.max}: ${p.note}`),
     ...q.gates.filter((g) => !g.ok).map((g) => `Pflicht verfehlt: ${g.label}`)].join('\n');
-  const bg = q.level === 'strong' || q.level === 'good'
-    ? ` style="background:color-mix(in srgb, var(--pos) ${q.level === 'strong' ? 18 : 10}%, transparent)"` : '';
-  return `<td class="num"${bg}><span class="smts${q.level === 'none' ? ' qe--off' : ''}" style="--smts-c:var(${QE_TONE[q.level]})" title="${tip}"><span class="smts__v">${q.score}</span><span class="smts__s">${sub}</span></span></td>`;
+  const R = 10, C = 2 * Math.PI * R, arc = (C * q.score) / 100;
+  return `<td class="num qe-td"><span class="qe-ring qe-ring--${q.level}" style="--qe-c:var(${QE_TONE[q.level]})" title="${tip}">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="qe-ring__track" cx="13" cy="13" r="${R}"/>
+      <circle class="qe-ring__arc" cx="13" cy="13" r="${R}" stroke-dasharray="${arc.toFixed(1)} ${C.toFixed(1)}"/></svg>
+    <span class="qe-ring__v">${q.score}</span></span></td>`;
 }
 
 /* Standard-Spalte „Setup": Setup-Icon aus der Trade-Ansicht + Umkehr-Signal (Score-Ansicht) kompakt,
@@ -1339,7 +1340,7 @@ export class CandidateList {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
       //   Bewegung : LS \u00b7 LS\u0394 \u00b7 ATRP \u00b7 \u03941T \u00b7 PerfW \u00b7 \u00d8Gr/M \u00b7 52W
       //              (heute \u2192 5T \u2192 6M \u2192 1J)
-      //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 %S200 \u00b7 SMA-T \u00b7 Setup \u00b7 Dauer \u00b7 Ana \u00b7 PT\u00d8% \u00b7 Fair% \u00b7 Q-Einst.
+      //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 %S200 \u00b7 SMA-T \u00b7 Setup \u00b7 QE \u00b7 Dauer \u00b7 Ana \u00b7 PT\u00d8% \u00b7 Fair%
       //              (Bias hat die fr\u00fchere \u201eSignal"-Spalte ersetzt \u2014
       //              es sagt dasselbe gerichtet und umfassender; die Momentum-
       //              Ampel f\u00fcr sich steht weiter in der Score-Ansicht)
@@ -1367,11 +1368,11 @@ export class CandidateList {
       cols += this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title);
       cols += this.thNum(SMTS_COL.key, SMTS_COL.label, SMTS_COL.title);
       cols += this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr');
+      cols += this.thNum('q_entry', 'QE', 'Qualitäts-Einstieg 0–100: intakter Aufwärtstrend (über SMA200) im ruhigen Rücksetzer · Trend 20 · RSI 35–55 20 · Nähe SMA50/Unterstützung 20 · Abstand zum 3M-Hoch 8–25 % 20 · fairer Kurs 10 · Analystenziel 10 über dem Kurs · Pflicht: über SMA200, RSI ≤ 60, Unterstützung ≤ 8 % darunter, ≥ 4 % unter 3M-Hoch, kein Lauf am Allzeithoch · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · Ring = Punkte, Farbe = Stufe, grau = Pflicht verfehlt · Details im Tooltip und im Trend-Tab · sortiert: bestandene zuerst');
       cols += this.thNum('trend_age', 'Dauer', 'Trenddauer in Tagen · gemessen aus der zwischengespeicherten TD-Historie, wenn vorhanden (dann fett) · sonst Tages-Aroon (max. 14 Tage) bzw. „≥…" als Untergrenze aus dem Performance-Fenster · sortierbar nach Tagen');
       cols += this.thNum('analyst_net', 'Ana', 'Analysten, letzte 30 Tage: Hoch- plus Abstufungen und Kurszieländerungen nach oben / unten \u00b7 sortiert nach dem Saldo \u00b7 erfasst für Augen-Titel und Tages-Movers ab dem Monitor-Lauf \u00b7 sonst leer');
       cols += this.thNum('tv_pt', 'PTØ%', 'Analysten-Konsensziel Ø (TradingView, sonst Yahoo) als Abstand zum Kurs (LS, sonst TV-Schluss) · grün = Ziel über dem Kurs, rot = darunter · Zielpreis im Tooltip · sortiert nach Potenzial');
       cols += this.thNum('tv_fair', 'Fair%', 'Fairer Kurs (Reverse-DCF, wie Fund.-Tab) als Abstand zum Kurs · grün = fairer Kurs über dem Kurs, rot = darunter · Kurs und Annahmen im Tooltip · sortiert nach Auf-/Abschlag');
-      cols += this.thNum('q_entry', 'Q-Einst.', 'Qualitäts-Einstieg 0–100: intakter Aufwärtstrend (über SMA200) im ruhigen Rücksetzer · Trend 20 · RSI 35–55 20 · Nähe SMA50/Unterstützung 20 · Abstand zum 3M-Hoch 8–25 % 20 · fairer Kurs 10 · Analystenziel 10 über dem Kurs · Pflicht: über SMA200, RSI ≤ 60, Unterstützung ≤ 8 % darunter, ≥ 4 % unter 3M-Hoch, kein Lauf am Allzeithoch · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · Details im Tooltip und im Trend-Tab · sortiert: bestandene zuerst');
       cols += this.thNum('tv_roic', 'ROIC', 'Return on Invested Capital (FY) \u00b7 Zell-T\u00f6nung: gr\u00fcn ab 10% (voll ab 25%), rot unter 0%', 'col-group-start');
       cols += this.thNum('tv_div', 'Div%', 'Dividendenrendite \u00b7 Zell-T\u00f6nung gr\u00fcn ab Aussch\u00fcttung, voll ab 5% \u00b7 keine Dividende = keine T\u00f6nung');
       cols += this.thNum('tv_ebitda', 'EBITDA', 'EBITDA \u00b7 Zell-T\u00f6nung nach EBITDA-YoY-Wachstum (voll bei \u00b125%), rot bei negativem EBITDA');
@@ -1626,10 +1627,10 @@ export class CandidateList {
           `<td class="num">${renderSma200Trend(c)}</td>` +
           `<td class="num">${S200D_COL.fmt(c)}</td>` +
           `<td class="num">${SMTS_COL.fmt(c)}</td>` +
-          `<td class="num">${setupMixCell(c)}</td>` +
+          `<td class="num">${setupMixCell(c)}</td>` + qEntryTd(c) +
           `<td class="num">${renderTrendAge(c)}</td>` +
           `<td class="num">${analystNetCell(c)}</td>` +
-          ptPctTd(c) + fairPctTd(c) + qEntryTd(c) +
+          ptPctTd(c) + fairPctTd(c) +
           `<td class="num col-group-start"${roicTint(tv)}>${roicCell(c)}</td>` +
           `<td class="num"${divTint(tv)}>${divCell(c)}</td>` +
           `<td class="num"${ebitdaTint(tv)}>${ebitdaCell(c)}</td>` +

@@ -29,6 +29,7 @@ import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
 import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261127b';
 import { qualityEntry, QE, QE_LEVEL } from '../lib/quality-entry.js?v=20261204q';
+import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261205s';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { chatUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
@@ -1270,6 +1271,67 @@ function renderQEntryBlock(c) {
     Keine Kaufempfehlung.</p>`;
 }
 
+/* Sektor-Entwicklung (lib/sector-context.js, geladen über Aktion `sectorContext` in app.js beim Öffnen des
+   Trend-Tabs): Aktie gegen Sub-Sektor- und Sektor-Median aus dem eigenen Bestand und gegen den Branchen-ETF
+   (Korrelation/Beta der Tagesrenditen über 60 Tage, relative Stärke, Linie 6M). Nur Prozente. */
+function sectorLineSVG(line, w = 600, h = 130) {
+  if (!line?.length) return '';
+  const vals = line.flatMap((p) => [p.s, p.e]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.08 || 1;
+  const x = (i) => (i / (line.length - 1)) * w;
+  const y = (v) => h - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * h;
+  const path = (k) => line.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p[k]).toFixed(1)}`).join(' ');
+  return `<svg class="sc-line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Aktie gegen Branchen-ETF, 6 Monate, Start = 100">
+    <line class="sc-line__base" x1="0" y1="${y(100).toFixed(1)}" x2="${w}" y2="${y(100).toFixed(1)}"/>
+    <path class="sc-line__etf" d="${path('e')}"/>
+    <path class="sc-line__stock" d="${path('s')}"/>
+  </svg>`;
+}
+
+function renderSectorBlock(c) {
+  const head = '<h4 class="pv-subhead">Sektor-Entwicklung</h4>';
+  if (!c.sector) return `${head}<p class="tb-hint">Kein Sektor hinterlegt (ETF oder ohne TV-Daten).</p>`;
+  const sc = c._sc;
+  if (!sc) return `${head}<p class="tb-hint">${c._sc_loading ? 'Lade Branchenvergleich …' : 'Branchenvergleich wird beim Öffnen des Tabs geladen.'}</p>`;
+  if (sc.error) return `${head}<p class="tb-hint is-warn">${sc.error}</p>`;
+  const { peers, etf, rel } = sc;
+  const pct = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${fmtN(Math.abs(v), 1)}%`);
+  const cls = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
+  const v = sectorVerdict(rel, peers);
+
+  const stats = `<div class="tb-stats">
+    ${trendStat('Korrelation 60T', rel?.corr60 == null ? '—' : fmtN(rel.corr60, 2), v.tie ? `${v.tie} an der Branche` : 'kein ETF-Vergleich')}
+    ${trendStat('Beta 60T', rel?.beta60 == null ? '—' : fmtN(rel.beta60, 2), rel?.beta60 == null ? '' : rel.beta60 > 1.2 ? 'schwankt stärker' : rel.beta60 < 0.8 ? 'schwankt schwächer' : 'wie die Branche')}
+    ${trendStat('Rel. Stärke 3M', `<span class="${cls(v.rs3)}">${v.rs3 == null ? '—' : `${v.rs3 >= 0 ? '+' : '−'}${fmtN(Math.abs(v.rs3), 1)} pp`}</span>`, v.lead ? `${v.lead} als ${rel ? 'ETF' : 'Sub-Sektor'}` : '')}
+    ${trendStat('Rang Sub-Sektor', peers.rank ? `${peers.rank.pos} / ${peers.rank.n}` : '—', peers.rank ? 'nach 3M im Bestand' : 'keine Peers im Bestand')}
+  </div>`;
+
+  const row = (label, n, get) => `<tr><th>${label}${n != null ? ` <span class="muted">· ${n}</span>` : ''}</th>${
+    SC_HORIZONS.map((h) => { const x = get(h.key); return `<td class="num ${cls(x)}">${pct(x)}</td>`; }).join('')}</tr>`;
+  const table = `<table class="sc-table">
+    <thead><tr><th></th>${SC_HORIZONS.map((h) => `<th class="num">${h.label}</th>`).join('')}</tr></thead>
+    <tbody>
+      ${row(`<b>${c.symbol}</b>`, null, (k) => peers.self[k])}
+      ${peers.sub.name && peers.sub.n ? row(peers.sub.name, peers.sub.n, (k) => peers.sub.med[k]) : ''}
+      ${row(peers.sec.name, peers.sec.n, (k) => peers.sec.med[k])}
+      ${rel ? row(etf.sym, null, (k) => rel.etfPerf[k]) : ''}
+    </tbody></table>`;
+
+  const chart = rel?.line?.length ? `<div class="sc-chart">${sectorLineSVG(rel.line)}
+      <div class="sc-legend"><span class="sc-key sc-key--stock">${c.symbol}</span><span class="sc-key sc-key--etf">${etf.sym}</span>
+      <span class="muted">6 Monate, Start = 100 · Stand ${rel.asOf}</span></div></div>` : '';
+
+  const etfNote = !etf ? 'Für diesen Sektor ist kein Branchen-ETF hinterlegt.'
+    : rel ? `Vergleich mit ${etf.label} über ${rel.days} gemeinsame Handelstage${isUsTicker(c) ? '' : ' (US-ETF als Näherung für einen Nicht-US-Titel)'}.`
+    : sc.etfError ? `${etf.label}: ${sc.etfError}.`
+    : sc.bars ? `${etf.label}: zu wenige gemeinsame Handelstage.` : `${etf.label}: erst mit geladenen Tageskerzen (Perf.-Chart).`;
+  const read = v.tie === 'eng' ? 'Der Kurs folgt vor allem der Branche: Sektorwende = Kurswende, Einzelnachrichten wirken schwächer.'
+    : v.tie === 'lose' ? 'Der Kurs läuft weitgehend eigenständig: titelspezifische Treiber (Zahlen, Nachrichten) dominieren.'
+    : v.tie === 'mittel' ? 'Branche und Einzeltitel wirken beide auf den Kurs.' : '';
+  return `${head}${stats}${table}${chart}
+    <p class="tb-hint">${read} Peers = alle Titel desselben Sub-Sektors bzw. Sektors in Watchlist, Archiv, Export und Inbox (Median, Zahl hinter dem Namen). ${etfNote}</p>`;
+}
+
 function renderTrendTab(c) {
   const tv = c.tv_data;
   const b = tv ? computeBias(tv) : null;
@@ -1277,7 +1339,7 @@ function renderTrendTab(c) {
     // Die Retail-Stimmung hängt nicht an den TV-Daten — sie bleibt auch ohne
     // berechenbares Bias sichtbar, sonst wäre der Tab hier komplett leer.
     return `<p class="pv-empty">Kein Bias berechenbar – „TV Daten" in der Subbar laden.</p>`
-      + renderQEntryBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
+      + renderQEntryBlock(c) + renderSectorBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
   }
 
   const age  = b.neutral ? null : trendAge(tv, b.sign);
@@ -1384,7 +1446,7 @@ function renderTrendTab(c) {
      Das Regime-Segment im Ring sagt nur „Kurs über/unter der SMA200"; hier
      steht, ob die Linie selbst steigt, fällt oder liegt und wie schnell.
      Quelle sind dieselben Tageskerzen wie oben (analysis.sma). */
-  const smaBlock = renderQEntryBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
+  const smaBlock = renderQEntryBlock(c) + renderSectorBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
 
   /* 6 · Fragilität */
   const frag = fragilityItems(c, tv, bars);
@@ -2969,6 +3031,18 @@ export class CandidateDetail {
     // Der Forecast-Chart entsteht erst hier: vorher ist sein Panel versteckt und
     // damit 0 px breit (siehe initForecastChart).
     if (tab === 'forecast') this.initForecastChart();
+    if (tab === 'trend') this.maybeLoadSector();
+  }
+
+  /* Sektor-Block im Trend-Tab: einmal je Titel laden, erneut wenn inzwischen Tageskerzen da sind
+     (der ETF-Vergleich braucht swing_analysis.ohlc) oder der Stand älter als 30 min ist. */
+  maybeLoadSector() {
+    const c = this.candidate;
+    if (!c || this.activeTab !== 'trend' || c._sc_loading || !c.sector) return;
+    const sc = c._sc;
+    const stale = !sc || Date.now() - sc.at > 30 * 60000
+      || (!sc.rel && !sc.etfError && (c.swing_analysis?.ohlc?.length ?? 0) > (sc.bars ?? 0));
+    if (stale) this.onAction?.('sectorContext', c);
   }
 
   render() {
@@ -3211,6 +3285,8 @@ export class CandidateDetail {
     this.el.querySelector('#st-load')?.addEventListener('pointerup', () => {
       this.onAction?.('stSentiment', c);
     });
+    // Sektor-Block: nachladen, sobald der Trend-Tab offen ist (auch nach Wischen und wenn Kerzen eintreffen).
+    queueMicrotask(() => this.maybeLoadSector());
 
     // FMP-Zweitmeinung (nur US-Titel, 250 Anfragen/Tag) — ebenfalls on demand.
     this.el.querySelector('#fmp-load')?.addEventListener('pointerup', () => {

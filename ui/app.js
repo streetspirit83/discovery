@@ -2,9 +2,9 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261204q';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261205s';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261103f';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261204q';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261205s';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -27,7 +27,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261204q';
+import { renderControlModal } from './components/control-modal.js?v=20261205s';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -59,6 +59,8 @@ import { openPortfolioModal } from './components/portfolio-modal.js?v=20261204a'
 import { viewStart, viewEnd, STALE_DAYS } from './lib/view-tracker.js?v=20261204b';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
+import { peerStats, etfRelation, sectorEtf } from './lib/sector-context.js?v=20261205s';
+import { fetchEtfBars } from './lib/sector-etf-fetch.js?v=20261205s';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
 const luc = (d, s = 20) =>
@@ -2056,6 +2058,39 @@ async function handleAction(action, candidate, extras = {}) {
       candidate.st_sentiment = { error: err.message, checked_at: new Date().toISOString() };
     }
     candidate._st_loading = false;
+    rerender();
+    return;
+  }
+
+  // Trend-Tab: Sektor-Entwicklung (lib/sector-context.js). Peers aus allen geladenen Buckets (kein Netz),
+  // dazu die Tageskurse des Branchen-ETF (eine Proxy-Runde je ETF und Sitzung, lib/sector-etf-fetch.js).
+  // Nur im Speicher (`_sc`, nicht-aufzählbar): Peers und ETF ändern sich täglich.
+  if (action === 'sectorContext') {
+    if (candidate._sc_loading) return;
+    const rerender = () => { if (candidateDetail.candidate?.id === candidate.id) candidateDetail.render(); };
+    const hide = (k, v) => Object.defineProperty(candidate, k, { value: v, writable: true, configurable: true, enumerable: false });
+    hide('_sc_loading', true);
+    try {
+      const universe = [];
+      for (const b of ['watch', 'archive', 'export', 'inbox']) {
+        const blob = await ensureBlob(b).catch(() => null);
+        universe.push(...(blob?.candidates ?? []));
+      }
+      const peers = peerStats(candidate, universe);
+      const etf = sectorEtf(candidate);
+      let rel = null, etfError = null;
+      if (etf && !useMock) {
+        const r = await fetchEtfBars(etf.sym, {
+          backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret'),
+        });
+        if (r.error) etfError = r.error;
+        else rel = etfRelation(candidate.swing_analysis?.ohlc, r.bars);
+      }
+      hide('_sc', { peers, etf, rel, etfError, bars: candidate.swing_analysis?.ohlc?.length ?? 0, at: Date.now() });
+    } catch (err) {
+      hide('_sc', { error: err.message, at: Date.now() });
+    }
+    hide('_sc_loading', false);
     rerender();
     return;
   }
