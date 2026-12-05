@@ -917,3 +917,10 @@ The user has given standing permission to push to `main`. When a unit of work is
 5. Fast-forward the feature branch back to `main` so the next round starts clean.
 
 Pushing to `main` triggers both deploys (GitHub Pages UI + Netlify backend), so batch Netlify-touching changes first (see "Netlify deploys cost credits").
+
+## Blanko-Vorlage für andere Nutzer (seit 05.12.2026)
+`tools/template/make-blank.mjs` erzeugt eine bereinigte Kopie (ohne Merkliste, ntfy-Topic, Drive-Ordner, Repo-/App-URLs,
+Android-ID, Ausschlussliste; geplante Actions erst mit Repo-Variable `DISCOVERY_ENABLED=true`; README/SETUP aus
+`tools/template/*.blank.md`). Das Live-Repo bleibt unverändert. Jede Ersetzung muss greifen, sonst bricht das Skript ab —
+wer eine der dort gepatchten Zeilen ändert, passt `make-blank.mjs` mit an. Export per Hand: Workflow
+`export-template.yml` (Variable `TEMPLATE_REPO`, Secret `TEMPLATE_PUSH_TOKEN`).

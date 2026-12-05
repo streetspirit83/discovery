@@ -1,0 +1,38 @@
+name: Blanko-Vorlage exportieren
+
+# Erzeugt die Blanko-Fassung (tools/template/make-blank.mjs) und schiebt sie in ein separates Vorlage-Repo.
+# Läuft nur von Hand. Berührt weder dieses Repo noch Netlify-Daten.
+# Einmalig: leeres Repo anlegen (z. B. <name>/discovery-blank, in den Settings als „Template repository“ markieren),
+# Repo-Variable TEMPLATE_REPO = <name>/discovery-blank, Secret TEMPLATE_PUSH_TOKEN = fine-grained PAT nur für dieses
+# Ziel-Repo mit „Contents: read & write“ und „Workflows: read & write“.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Blanko-Fassung bauen
+        run: node tools/template/make-blank.mjs "$RUNNER_TEMP/blank"
+      - name: In das Vorlage-Repo schieben
+        env:
+          TOKEN: ${{ secrets.TEMPLATE_PUSH_TOKEN }}
+          REPO: ${{ vars.TEMPLATE_REPO }}
+        run: |
+          test -n "$TOKEN" && test -n "$REPO" || { echo "::error::TEMPLATE_REPO / TEMPLATE_PUSH_TOKEN fehlen"; exit 1; }
+          cd "$RUNNER_TEMP/blank"
+          git init -q -b main
+          git config user.name "discovery-template-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Blanko-Vorlage aus ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" main
+          echo "✓ Vorlage aktualisiert: https://github.com/${REPO}"
