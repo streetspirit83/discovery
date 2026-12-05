@@ -215,6 +215,15 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   2 min gesperrt). Geladen über Aktion `sectorContext` in `app.js`, sobald der Trend-Tab offen ist (`maybeLoadSector`, auch nach
   Wischen und wenn Kerzen nachkommen), Ergebnis nur im Speicher (`_sc`, nicht-aufzählbar). Für Nicht-US-Titel ist der US-ETF nur
   eine Näherung (Hinweis im Block).
+- **Sektor-Korrelation in Liste und Monitor** (seit 05.12.2026, `lib/sector-corr.js`): dieselbe Rechnung wie der Trend-Block
+  (`etfRelation`, r der Tagesrenditen über 60 T gegen den Branchen-ETF), synchron je Titel gecacht; ETF-Kurse lädt
+  `loadSectorCorr` in `app.js` beim Bucket-Laden (drei parallel, eine Runde je ETF und Sitzung, geteilt mit dem Detail-Sheet).
+  Nur Titel mit `swing_analysis.ohlc`. Spalte **„Sek-r“** (Standard nach „ØGr/M“, `SECCORR_COL`: r, blau = eng ≥ 0,6, blass = lose
+  < 0,3, zweite Zeile ETF · rel. Stärke 3M, sortiert nach r) und Monitor › Dynamik Karte **„Sektor-Korr.“** (`components/sector-corr-map.js`,
+  Schlüssel `scr`: x = r, y = rel. Stärke 1M/3M/6M, Farbe = Mega-Cluster, Bereiche eng·vorn / eng·hinkt / eigene Stärke / eigene Schwäche,
+  filtert wie die übrigen Karten).
+- **Marker-Band links** (seit 05.12.2026, CSS `row-eye`/`row-star` an der Checkbox-Zelle, wo vorher nur der Ungesehen-Balken stand):
+  Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt.
 - **Ansichts-Zähler** (`lib/view-tracker.js`, seit 04.12.2026, **nur Gerät**: localStorage `discovery_views`
   {"SYM:BÖRSE": [Anzahl, letzter Zeitpunkt]}, kein Blob — Web, Handy und APK zählen getrennt): eine Öffnung zählt erst nach
   3 s offenem Detail-Sheet (`viewStart` in `openDetailSheet` und bei `detailOpened` fürs Wischen, `viewEnd` beim Schliessen).

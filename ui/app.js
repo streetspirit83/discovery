@@ -2,7 +2,7 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261205s';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261205t';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261103f';
 import { CandidateDetail } from './components/candidate-detail.js?v=20261205s';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
@@ -17,7 +17,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261119f';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261204q';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261205t';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -27,7 +27,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261205s';
+import { renderControlModal } from './components/control-modal.js?v=20261205t';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -61,6 +61,7 @@ import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=202
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 import { peerStats, etfRelation, sectorEtf } from './lib/sector-context.js?v=20261205s';
 import { fetchEtfBars } from './lib/sector-etf-fetch.js?v=20261205s';
+import { loadSectorEtfs } from './lib/sector-corr.js?v=20261205t';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
 const luc = (d, s = 20) =>
@@ -627,6 +628,15 @@ async function loadEurBasis(cands, blobType) {
   }
   candidateList.renderRowsSoon();
   if (candidateDetail.candidate && due.includes(candidateDetail.candidate)) candidateDetail.render();
+}
+
+/* Sektor-Korrelation (lib/sector-corr.js): ETF-Kurse im Hintergrund, eine Proxy-Runde je ETF und Sitzung. */
+async function loadSectorCorr(cands) {
+  if (useMock) return;
+  const backendUrl = localStorage.getItem('discovery_backend_url'), secret = localStorage.getItem('discovery_secret');
+  if (!backendUrl || !secret) return;
+  try { if (await loadSectorEtfs(cands, { backendUrl, secret })) candidateList.renderRowsSoon(); }
+  catch (err) { console.warn('[sector-corr]', err.message); }
 }
 
 // ── Tagessieger-Abzeichen: neueste Einträge `picks` im market-Blob ───────────
@@ -1462,6 +1472,7 @@ async function switchBlob(blobType) {
     if (blobType !== 'inbox' && blobType !== 'archive') candidateList.setDupMap(null);
   });
   loadEurBasis(allBlobs[blobType].candidates, blobType);
+  loadSectorCorr(allBlobs[blobType].candidates);    // ETF-Kurse für Spalte „Sek-r“ und Monitor-Karte
   refreshDupMarkers();                               // fire & forget
   if (blobType === 'inbox') autoTrCheckNewInbox();   // fire & forget
 }
@@ -2086,6 +2097,7 @@ async function handleAction(action, candidate, extras = {}) {
         if (r.error) etfError = r.error;
         else rel = etfRelation(candidate.swing_analysis?.ohlc, r.bars);
       }
+      if (rel) loadSectorCorr([candidate]);        // Kerzen + ETF da → Spalte „Sek-r“ füllt sich
       hide('_sc', { peers, etf, rel, etfError, bars: candidate.swing_analysis?.ohlc?.length ?? 0, at: Date.now() });
     } catch (err) {
       hide('_sc', { error: err.message, at: Date.now() });

@@ -13,6 +13,7 @@ import { fetchLsQuote } from '../lib/ls-intraday.js?v=20261026a';
 import { normalizeExchange } from '../lib/exchange-map.js';
 import { megaClusterOf } from '../lib/sector-clusters.js?v=20260807a';
 import { atrpCellHTML, ls10CellHTML, ls10Series } from '../lib/spark.js?v=20261103f';
+import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261205t';
 import { rangeInputs, rangeView, rangeTrend } from '../lib/range-levels.js?v=20261104a';
 import { levelAlarm } from '../lib/range-alarm.js?v=20261104b';
 import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
@@ -378,6 +379,7 @@ function sortValue(c, col) {
     // 10T-LS-Sparkline: sortiert nach dem Zuwachs über das Fenster, nicht nach
     // der Kurvenform — „höchster Zuwachs zuerst" ist die Frage dahinter.
     case 'ls10':        return ls10Series(c)?.chgPct ?? null;
+    case 'sec_corr':    return sectorCorr(c)?.r ?? null;
     case 'tv_pt':       return ptUpsidePct(c);
     case 'tv_fair':     { const f = fairPriceDisp(c); return f?.upside != null ? f.upside * 100 : null; }
     case 'currency':    return nativeCurrency(c);
@@ -703,6 +705,21 @@ const S200D_COL = {
   key: 'tv_sma200_dist', label: '%S200', num: true,
   title: 'Abstand des LS-Kurses zur SMA 200 in % (ohne LS-Kurs: TV-Schluss) · positiv = Kurs über der Linie · sortiert nach Abstand',
   fmt: (c) => { const d = smaDistPct(c, c.tv_data?.sma200); return `<span class="${posNegClass(d)}">${d == null ? '—' : (d >= 0 ? '+' : '−') + fmtNum(Math.abs(d), 1) + '%'}</span>`; },
+};
+
+/* Sektor-Korrelation (lib/sector-corr.js, seit 05.12.2026), Standard nach „ØGr/M“: Korrelation der Tagesrenditen
+   gegen den Branchen-ETF über 60 Handelstage, Farbe = Bindung; zweite Zeile ETF · relative Stärke 3M. */
+const CORR_TONE = { eng: '--series-1', mittel: '--text', lose: '--muted' };
+const SECCORR_COL = {
+  key: 'sec_corr', label: 'Sek-r', num: true,
+  title: 'Sektor-Korrelation: Korrelation der Tagesrenditen gegen den Branchen-ETF (SPDR/iShares, wie Trend-Tab › Sektor-Entwicklung) über 60 Handelstage · blau = eng (≥ 0,6), normal = mittel (≥ 0,3), blass = lose · zweite Zeile: ETF · relative Stärke 3M (Titel − ETF) · braucht gespeicherte Tageskerzen (einmal Detail-Sheet oder Watch Ranges öffnen) · für Nicht-US-Titel nur eine Näherung · sortiert nach Korrelation',
+  fmt: (c) => {
+    const v = sectorCorr(c);
+    if (!v) return '<span class="muted-dash" title="Braucht Tageskerzen und einen Branchen-ETF (ETF-Kurse laden im Hintergrund)">—</span>';
+    const t = corrTie(v.r), rs = v.rel?.perf_3m;
+    const tip = `${v.etf.label} · r 60T ${fmtNum(v.r, 2)}${v.r120 != null ? ` · r 120T ${fmtNum(v.r120, 2)}` : ''}${v.beta != null ? ` · Beta ${fmtNum(v.beta, 2)}` : ''} · Bindung ${t}${rs != null ? ` · rel. Stärke 3M ${rs >= 0 ? '+' : '−'}${fmtNum(Math.abs(rs), 1)} %` : ''}`;
+    return `<span class="smts" style="--smts-c:var(${CORR_TONE[t]})" title="${tip}"><span class="smts__v">${v.r < 0 ? '−' : ''}${fmtNum(Math.abs(v.r), 2)}</span><span class="smts__s">${v.etf.sym} · <span class="${posNegClass(rs)}">${rs == null ? '—' : `${rs >= 0 ? '+' : '−'}${fmtNum(Math.abs(rs), 0)}%`}</span></span></span>`;
+  },
 };
 
 /* SMA Trend Strength Score 0–100 (lib/sma-trend-score.js). Standard nach „%S200“.
@@ -1338,7 +1355,7 @@ export class CandidateList {
 
     if (this.viewMode === 'standard') {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
-      //   Bewegung : LS \u00b7 LS\u0394 \u00b7 ATRP \u00b7 \u03941T \u00b7 PerfW \u00b7 \u00d8Gr/M \u00b7 52W
+      //   Bewegung : LS \u00b7 LS\u0394 \u00b7 ATRP \u00b7 \u03941T \u00b7 PerfW \u00b7 10T \u00b7 \u00d8Gr/M \u00b7 Sek-r \u00b7 52W
       //              (heute \u2192 5T \u2192 6M \u2192 1J)
       //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 %S200 \u00b7 SMA-T \u00b7 Setup \u00b7 QE \u00b7 Dauer \u00b7 Ana \u00b7 PT\u00d8% \u00b7 Fair%
       //              (Bias hat die fr\u00fchere \u201eSignal"-Spalte ersetzt \u2014
@@ -1357,6 +1374,7 @@ export class CandidateList {
       cols += this.thNum('tv_perfw', 'PerfW', 'Perf.W \u2013 rollierend ~5 Handelstage');
       cols += this.thNum('ls10', '10T', '10-Tage-Verlauf aus den LS-Nacht-Snapshots + heutigem Live-Kurs \u00b7 Referenzlinie = Kurs vor zehn Tagen \u00b7 sortiert nach dem Zuwachs \u00fcber das Fenster');
       cols += this.thNum('tv_growth6m', '\u00d8Gr/M', '\u00d8 monatliche Growth Rate der letzten 6 Monate (geometrisch aus Perf.6M) \u00b7 dieselbe Kennzahl wie in der \u201eScore\u201c-Ansicht');
+      cols += this.thNum(SECCORR_COL.key, SECCORR_COL.label, SECCORR_COL.title);
       cols += this.thNum('range52', '52W', 'Position des aktuellen Kurses in der 52-Wochen-Spanne (Tief \u2026 Hoch)');
       cols += this.thNum(ATH_COL.key, ATH_COL.label, ATH_COL.title);
       cols += this.thNum('range_sup', 'Sup', 'N\u00e4chster Support wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he', 'col-group-start');
@@ -1617,6 +1635,7 @@ export class CandidateList {
           heatPctTd(tv?.perf_w) +
           `<td class="num">${ls10CellHTML(c, fmtNum, convFromEur())}</td>` +
           heatPctTd(monthlyGrowthRate(tv?.perf_6m, 6)) +
+          `<td class="num">${SECCORR_COL.fmt(c)}</td>` +
           `<td class="num">${render52wRange(tv)}</td>` +
           `<td class="num">${ATH_COL.fmt(c)}</td>` +
           `<td class="num col-group-start rg-s">${rangeLevelCell(c, 'sup', archived)}</td>` +
@@ -1657,7 +1676,7 @@ export class CandidateList {
       // entscheidet die Reihenfolge der CSS-Regeln (row-etf steht dort vor
       // is-selected/row-dup), nicht die Reihenfolge hier im String.
       const seen = seenState(c);
-      tr.className = `candidate-row state-${c.workspace_state}${isEtfRow ? ' row-etf' : ''}${seen === 'never' ? ' row-unseen' : seen === 'stale' ? ' row-stale' : ''}${isSelected ? ' is-selected' : ''}${dupBucket ? ' row-dup' : ''}`;
+      tr.className = `candidate-row state-${c.workspace_state}${isEtfRow ? ' row-etf' : ''}${seen === 'never' ? ' row-unseen' : seen === 'stale' ? ' row-stale' : ''}${c.in_portfolio ? ' row-star' : ''}${c.watch_flag ? ' row-eye' : ''}${isSelected ? ' is-selected' : ''}${dupBucket ? ' row-dup' : ''}`;
       if (dupBucket) tr.title = `Bereits in ${dupBucket}`;
       tr.dataset.id = c.id;
       tr.setAttribute('tabindex', '0');

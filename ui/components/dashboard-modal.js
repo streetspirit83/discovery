@@ -21,7 +21,7 @@
  *               Ganz oben eine Karte mit Umschalter (seit 02.12.2026 sechs Karten, gemerkt in localStorage
  *               `discovery_dyn_map`): RSI · Sentiment (rsi-sentiment-map.js) · ATH-Map (ath-map.js) · Trend (trend-map.js,
  *               Trend Map + Scanner) · EPS/Wachstum (Scatter + %S200-Quintile aus setup-matrix.js) · Umkehr
- *               (umkehr-map.js) · Kursziele (target-map.js). Ausschnitt, Legende und Filter jeder Karte filtern alle
+ *               (umkehr-map.js) · Kursziele (target-map.js) · Sektor-Korr. (sector-corr-map.js, seit 05.12.2026). Ausschnitt, Legende und Filter jeder Karte filtern alle
  *               übrigen Grafiken und bleiben beim Umschalten stehen (Pille „Filter aktiv“, × hebt auf).
  *               Ganz oben die fünf Mega-Cluster-Icons: Filter für alle Grafiken des Reiters
  *               (= Drill-down auf den Cluster, nochmal tippen = alle). Ganz unten die
@@ -60,6 +60,7 @@ import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-m
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
+import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 
@@ -99,7 +100,7 @@ function stamp(iso) {
 const DYN_SIDE_KEY = 'discovery_dyn_side';
 const MAP_VIEW_KEY = 'discovery_dyn_map';
 /* Karten im Umschalter ganz oben (Reihenfolge der Knöpfe). */
-const MAP_VIEWS = [['rsm', 'RSI · Sentiment'], ['ath', 'ATH-Map'], ['trend', 'Trend'], ['eps', 'EPS/Wachstum'], ['umk', 'Umkehr'], ['pt', 'Kursziele']];
+const MAP_VIEWS = [['rsm', 'RSI · Sentiment'], ['ath', 'ATH-Map'], ['trend', 'Trend'], ['eps', 'EPS/Wachstum'], ['umk', 'Umkehr'], ['pt', 'Kursziele'], ['scr', 'Sektor-Korr.']];
 function storedMapView() {
   try { const v = localStorage.getItem(MAP_VIEW_KEY); return MAP_VIEWS.some(([k]) => k === v) ? v : 'rsm'; } catch { return 'rsm'; }
 }
@@ -111,7 +112,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const filtered = !!universe && universe.length !== candidates.length;
   const all = universe ?? candidates;
   const state = { rkList: 'momentum', rkSub: 'live', sig: null,
-    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), rev: defaultRevState(), mapView: storedMapView() };
+    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), scr: defaultScrState(), rev: defaultRevState(), mapView: storedMapView() };
   const rk = { tab: 'dynamics', data: null, err: null, loading: false };
   // Dynamik: Drill-down-Pfad über die Perspektive `cluster` (Mega-Cluster → Sektor → Sub-Sektor).
   const base = withData(candidates);
@@ -317,6 +318,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       html: (l) => umkMapHtml(l, state.umk), clear: () => clearZs(state.umk.zs) },
     pt: { label: 'Kursziel-Map', active: () => zsOn(state.pt.zs), ids: (sc) => ptVisibleIds(sc, state.pt),
       html: (l) => ptMapHtml(l, state.pt), clear: () => clearZs(state.pt.zs) },
+    scr: { label: 'Sektor-Korrelation', active: () => zsOn(state.scr.zs), ids: (sc) => scrVisibleIds(sc, state.scr),
+      html: (l) => scrMapHtml(l, state.scr), clear: () => clearZs(state.scr.zs) },
   };
   const FILTER_MAPS = Object.keys(MAPS).filter((k) => !MAPS[k].setup);
   const inter = (a, b) => (!a ? b : !b ? a : new Set([...a].filter((x) => b.has(x))));
@@ -438,7 +441,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
      Farbe = Liste. Rechteck ziehen zoomt, die Tabelle darunter zeigt den Ausschnitt. */
   const RK_TONE = { momentum: '--series-1', solid: '--series-3', growth: '--series-7', pullback: '--series-4', breakout: '--series-2' };
   const RK_SHORT = Object.fromEntries(RANK_SEGS.map((sg) => [sg.key, sg.label]));
-  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs, umk: state.umk.zs, pt: state.pt.zs };
+  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs, umk: state.umk.zs, pt: state.pt.zs, scr: state.scr.zs };
   let rkPts = null;
   function rankPoints() {
     if (rkPts) return rkPts;
@@ -648,6 +651,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (athMapClick(e, state.ath)) { renderDynamics(); return; }
     if (umkMapClick(e, state.umk)) { renderDynamics(); return; }
     if (ptMapClick(e, state.pt)) { renderDynamics(); return; }
+    if (scrMapClick(e, state.scr)) { renderDynamics(); return; }
     const mapClr = e.target.closest('[data-map-clear]');
     if (mapClr) { MAPS[mapClr.dataset.mapClear]?.clear(); renderDynamics(); return; }
     const mapBtn = e.target.closest('[data-map-view]');
