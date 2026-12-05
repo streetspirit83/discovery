@@ -51,7 +51,11 @@ Chat: Nutzer erzeugt ein Passwort mit ≥ 40 Zeichen (nur Buchstaben und Ziffern
    - `DISCOVERY_UI_URL` = `<UI>`
    - `DISC_NTFY_TOPIC` = `<TOPIC>`
 4. **„Deploy“**. Nach 1–2 Minuten steht oben die Adresse (`https://….netlify.app`) → das ist `BACKEND`.
-   Optional unter „Project configuration → Change project name“ einen sprechenden Namen wählen.
+5. **Projekt öffentlich machen — Pflicht.** Neue Netlify-Konten legen Projekte *privat* an (nur mit Netlify-Login
+   erreichbar). Dann kommen weder die App noch GitHub an das Backend. Nach dem ersten erfolgreichen Deploy auf
+   **„Make public“** klicken (alternativ: Project configuration → General → Visitor access → Project visibility →
+   Public). Im selben Dialog kann man das Projekt umbenennen — das ändert die Adresse, also danach `BACKEND` neu notieren.
+   Sicher bleibt es trotzdem: Ohne das Secret beantwortet das Backend keine Anfrage.
 
 Hat der Nutzer die Variablen erst nach dem Deploy gesetzt: **Deploys → „Trigger deploy“ → „Deploy project“**.
 Mit Netlify-CLI geht Punkt 3 auch so (nach `netlify login` und `netlify link` im Repo-Ordner):
@@ -96,17 +100,32 @@ Nach ein paar Minuten liegen Titel in der Inbox.
 
 ## Schritt 7 — Prüfen
 ```bash
-node tools/setup/check.mjs --backend "<BACKEND>" --secret "$SECRET" --ui "<UI>" --repo <GH_USER>/<REPO>
+node tools/setup/check.mjs --backend "<BACKEND>" --secret "$SECRET" --ui "<UI>" --repo <GH_USER>/<REPO> --topic "<TOPIC>"
 ```
 Alle Punkte ✓ → weiter. Bei ✗ steht der Hinweis zur Behebung direkt darunter.
 Ohne Terminal: Nutzer öffnet `<UI>`, trägt Backend-URL und Secret ein (Schritt 8) und meldet, ob die Inbox lädt.
 
 ## Schritt 8 — App verbinden (Nutzer macht es selbst)
 `<UI>` öffnen → Zahnrad **Einstellungen** → „Backend-URL“ = `<BACKEND>`, „Secret“ = das Secret → Speichern.
-Auf dem Handy dasselbe; dort im Chrome-Menü „App installieren“. Für Push-Alarme die App **ntfy** installieren
-und das Topic `<TOPIC>` abonnieren.
+Auf dem Handy dasselbe; dort im Chrome-Menü „App installieren“.
+
+## Schritt 9 — Push-Alarme (ntfy)
+1. App **ntfy** installieren (Play Store / App Store, kostenlos, kein Konto nötig).
+2. In ntfy auf **„+“** → Topic `<TOPIC>` eintragen (exakt wie in Netlify `DISC_NTFY_TOPIC`) → „Subscribe“.
+3. Android: ntfy die Benachrichtigungen erlauben und unter Einstellungen des Handys **Akku-Optimierung für ntfy
+   ausschalten** — sonst kommen Alarme verspätet oder nur beim Öffnen der App.
+4. Test: `node tools/setup/check.mjs … --topic <TOPIC>` schickt eine Test-Nachricht (im Chat: Nutzer öffnet
+   `https://ntfy.sh/<TOPIC>` im Browser, tippt „Test“ ins Nachrichtenfeld und sendet).
+5. Alarme selbst legt man in der App an (Glocke in der Tabellenzeile). Geprüft wird werktags alle 20 Minuten.
+   Das Topic ist wie ein Passwort: Wer es kennt, kann mitlesen — darum zufällig und nicht weitergeben.
+
+## Kosten im Blick (Netlify Free)
+Netlify Free hat ein Monatsbudget an Credits; jeder Produktions-Deploy und jeder Backend-Aufruf zieht davon ab.
+Ist es aufgebraucht, pausiert das Backend bis zum Monatsende. Normale Nutzung passt hinein. Erkläre dem Nutzer:
+Verbrauch unter Netlify → Team → Usage ansehen; den Live-Ticker im Monitor nur bei Bedarf laufen lassen;
+nicht ohne Grund ins Repo pushen (jeder Push = neuer Deploy).
 
 ## Abschluss
-Fasse in 4–5 Zeilen zusammen: App-Adresse, Backend-Adresse, ntfy-Topic, wo das Secret liegt (nur beim Nutzer),
+Fasse in 4–5 Zeilen zusammen: App-Adresse, Backend-Adresse (öffentlich gemacht), ntfy-Topic (Test-Push angekommen?), wo das Secret liegt (nur beim Nutzer),
 dass die Auto-Rotation im Probelauf startet (Monitor → Reiter „Rotation“ → scharf schalten, wenn gewünscht).
 Hinweis: Die App ist ein Recherche-Werkzeug, keine Anlageberatung.

@@ -93,6 +93,10 @@ patch('netlify-backend/netlify/functions/check-alerts.js',
 patch('netlify-backend/netlify/functions/check-alerts.js',
   "async function fetchMerklisteMap() {\n",
   "async function fetchMerklisteMap() {\n  if (!MERKLISTE_BLOB_URL) return null;\n");
+patch('netlify-backend/netlify/functions/lib/notify.js',
+  "export async function sendNtfy(topic, { title, message, pushColor = null, priority = null, click = null, actions = null }) {\n",
+  "export async function sendNtfy(topic, { title, message, pushColor = null, priority = null, click = null, actions = null }) {\n" +
+  "  if (!topic) { console.warn('[ntfy] DISC_NTFY_TOPIC fehlt – Push übersprungen'); return false; }\n");
 patch('netlify-backend/netlify/functions/lib/push-composer.js',
   "export const DISCOVERY_URL = 'https://streetspirit83.github.io/discovery/';",
   "export const DISCOVERY_URL = process.env.DISCOVERY_UI_URL || '';");

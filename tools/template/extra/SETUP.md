@@ -35,7 +35,7 @@ Kann deine KI keine Webseiten öffnen, lade **AI_SETUP.md** aus der Vorlage heru
 anzumelden, und sagt dir, wann du im Browser etwas anklicken sollst. Am Ende lässt sie einen Prüflauf laufen,
 der jeden Punkt mit ✓ oder ✗ meldet.
 
-**A4. App verbinden** — siehe Schritt 6 unten. Fertig.
+**A4. App verbinden und Push-Alarme einrichten** — siehe Schritt 6 und 7 unten. Fertig.
 
 ---
 
@@ -63,8 +63,12 @@ Passwort-Manager. Speichere es dort als **„Discovery Secret“**. Du brauchst 
    | `DISC_NTFY_TOPIC` | ein ausgedachter, schwer erratbarer Name, z. B. `disc-anna-7k2p9x4q` |
 
 5. **„Deploy“** klicken und 1–2 Minuten warten.
-6. Oben steht jetzt deine Adresse, z. B. `https://lustiger-name-123.netlify.app` — notieren, das ist deine
-   **Backend-Adresse**. (Unter „Project configuration → Change project name“ kannst du sie umbenennen.)
+6. **Wichtig — öffentlich machen:** Neue Netlify-Projekte sind zunächst *privat* (nur mit Netlify-Login erreichbar),
+   dann kann deine App das Backend nicht erreichen. Klick nach dem Deploy auf **„Make public“**. Findest du den Knopf
+   nicht: Project configuration → General → Visitor access → Project visibility → **Public**.
+   Keine Sorge: Ohne dein Secret beantwortet das Backend trotzdem keine Anfrage.
+7. Oben steht jetzt deine Adresse, z. B. `https://lustiger-name-123.netlify.app` — notieren, das ist deine
+   **Backend-Adresse**. (Beim „Make public“ kannst du das Projekt auch umbenennen; dann gilt die neue Adresse.)
 
 ### Schritt 4 — Oberfläche einschalten
 1. In deinem GitHub-Repo: **Settings → Pages** → bei „Source“ **„GitHub Actions“** wählen.
@@ -84,17 +88,30 @@ Im Repo: **Settings → Secrets and variables → Actions**.
 3. Erste Daten holen: **Actions** → **„Adapter – TradingView Screener“** → **„Run workflow“**. Nach ein paar Minuten
    liegen Titel in deiner Inbox.
 
-### Schritt 6 — App verbinden (gilt auch für Weg A)
+### Schritt 6 — App verbinden (gilt auch für Weg A, ebenso Schritt 7)
 1. Deine App öffnen: `https://DEIN-GITHUB-NAME.github.io/discovery/`
 2. **Zahnrad (Einstellungen)** → „Backend-URL“ = Backend-Adresse, „Secret“ = Discovery Secret → **Speichern**.
 3. Auf dem Handy dieselbe Adresse in Chrome öffnen, gleich einstellen, dann im Menü **„App installieren“**.
-4. Push-Alarme: in der App **ntfy** auf „+“ tippen und dein Topic aus Schritt 3 abonnieren.
 
 Die Einstellungen bleiben nur auf dem jeweiligen Gerät — auf jedem Gerät einmal eintragen.
+
+### Schritt 7 — Push-Alarme aufs Handy (ntfy)
+1. App **ntfy** installieren (Play Store / App Store, kostenlos, ohne Konto).
+2. In ntfy auf **„+“** tippen, dein Topic aus Schritt 3 eintragen (exakt gleich geschrieben) → „Subscribe“.
+3. Android: ntfy Benachrichtigungen erlauben und in den Handy-Einstellungen die **Akku-Optimierung für ntfy
+   ausschalten** — sonst kommen Alarme verspätet oder erst beim Öffnen der App.
+4. Testen: im Browser `https://ntfy.sh/DEIN-TOPIC` öffnen, unten „Test“ eintippen und senden — die Nachricht muss
+   aufs Handy kommen.
+5. Alarme legst du in der Discovery App an (Glocke in der Tabellenzeile). Geprüft wird werktags alle 20 Minuten.
+
+Dein Topic ist wie ein Passwort: Wer den Namen kennt, kann deine Alarme mitlesen. Darum zufällig wählen und nicht teilen.
 
 ---
 
 ## Gut zu wissen
+- **Netlify-Kosten:** Der kostenlose Plan hat ein monatliches Credit-Budget. Jeder Deploy (also jede Änderung am
+  Repo) und jeder Backend-Aufruf zählt. Normale Nutzung passt hinein; den Live-Ticker im Monitor nur bei Bedarf laufen
+  lassen. Verbrauch: Netlify → Team → Usage. Ist das Budget aufgebraucht, pausiert das Backend bis zum Monatsende.
 - **Auto-Rotation** (wählt täglich die besten 50 Titel für die Watchlist) startet im **Probelauf** und verschiebt
   nichts. Scharf schalten: Monitor → Reiter „Rotation“.
 - **Optional:** kostenloser Key von twelvedata.com für US-Kerzencharts (in der App unter Einstellungen und als
@@ -105,13 +122,14 @@ Die Einstellungen bleiben nur auf dem jeweiligen Gerät — auf jedem Gerät ein
 ## Wenn etwas hakt
 | Problem | Lösung |
 |---|---|
+| App lädt nichts, Prüfung meldet „privat“ | Netlify-Projekt öffentlich machen (Schritt 3, Punkt 6) |
 | App zeigt „Backend nicht erreichbar“ | Backend-Adresse ohne `/api` am Ende eintragen; in Netlify unter „Deploys“ prüfen, ob der letzte Deploy grün ist |
 | „Unauthorized“ / 401 | Secret in App, Netlify und GitHub vergleichen. Nach Änderung in Netlify: Deploys → „Trigger deploy“ |
 | App-Adresse zeigt 404 | Schritt 4 wiederholen (Pages-Quelle „GitHub Actions“, dann Workflow starten) |
 | Inbox bleibt leer | Actions → Lauf des Adapters öffnen; rot = Secrets aus Schritt 5 prüfen |
-| Keine Push-Nachrichten | `DISC_NTFY_TOPIC` in Netlify und in der ntfy-App exakt gleich? |
+| Keine Push-Nachrichten | Topic in Netlify (`DISC_NTFY_TOPIC`) und in ntfy exakt gleich? Akku-Optimierung für ntfy aus? Nach Ändern der Variable in Netlify: Deploys → „Trigger deploy“ |
 
 Mit Terminal prüft ein Befehl alles auf einmal:
-`node tools/setup/check.mjs --backend <Backend-Adresse> --secret <Secret> --ui <App-Adresse>`
+`node tools/setup/check.mjs --backend <Backend-Adresse> --secret <Secret> --ui <App-Adresse> --topic <ntfy-Topic>`
 
 Hinweis: Die App ist ein Recherche-Werkzeug, keine Anlageberatung.

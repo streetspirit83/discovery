@@ -3,10 +3,10 @@
  * check.mjs — prüft, ob eine Discovery-Instanz vollständig eingerichtet ist.
  *
  *   node tools/setup/check.mjs --backend https://mein-discovery.netlify.app --secret <DISCOVERY_SECRET> \
- *        [--ui https://<name>.github.io/<repo>/] [--repo <name>/<repo>]
+ *        [--ui https://<name>.github.io/<repo>/] [--repo <name>/<repo>] [--topic <ntfy-Topic>]
  *
- * Alternativ über Umgebungsvariablen DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, DISCOVERY_UI_URL, GH_REPO.
- * Ändert nichts, liest nur. Gibt je Punkt ✓ / ✗ / – (übersprungen) mit einem Hinweis zur Behebung aus.
+ * Alternativ über Umgebungsvariablen DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, DISCOVERY_UI_URL, GH_REPO, NTFY_TOPIC.
+ * Ändert nichts, liest nur — einzige Ausnahme: mit --topic geht eine Test-Push-Nachricht an ntfy. Gibt je Punkt ✓ / ✗ / – (übersprungen) mit einem Hinweis zur Behebung aus.
  */
 import { execSync } from 'node:child_process';
 
@@ -15,6 +15,7 @@ const BACKEND = (arg('backend') || process.env.DISCOVERY_BACKEND_URL || '').repl
 const SECRET = arg('secret') || process.env.DISCOVERY_SECRET || '';
 const UI = arg('ui') || process.env.DISCOVERY_UI_URL || '';
 const REPO = arg('repo') || process.env.GH_REPO || '';
+const TOPIC = arg('topic') || process.env.NTFY_TOPIC || '';
 
 let fails = 0;
 const ok = (m) => console.log(`✓ ${m}`);
@@ -39,7 +40,8 @@ if (!BACKEND || !SECRET) {
 } else {
   try {
     const r = await post('/api/storage', { op: 'read', blob_type: 'inbox' });
-    if (r.status === 401) bad('Backend erreichbar, Secret falsch', 'DISCOVERY_SECRET in Netlify und hier vergleichen; nach Änderung in Netlify neu deployen');
+    if (r.json == null) bad(`Netlify-Projekt ist privat oder Adresse falsch (HTTP ${r.status}, keine JSON-Antwort)`, 'Netlify → Projekt → „Make public“ (bzw. Project configuration → General → Visitor access → Project visibility: Public)');
+    else if (r.status === 401) bad('Backend erreichbar, Secret falsch', 'DISCOVERY_SECRET in Netlify und hier vergleichen; nach Änderung in Netlify neu deployen');
     else if (r.status === 404) bad('Backend antwortet 404', 'Netlify-Deploy prüfen: Basisordner netlify-backend, Deploy erfolgreich?');
     else if (r.json?.ok) ok(`Backend + Secret ok (Inbox: ${r.json.data?.candidates?.length ?? 0} Titel)`);
     else bad(`Backend-Fehler (HTTP ${r.status})`, 'Netlify → Deploys → Function-Logs „storage“ ansehen');
@@ -62,7 +64,20 @@ if (!BACKEND || !SECRET) {
   } catch (e) { bad(`Proxy-Fehler (${e.message})`, 'Netlify-Deploy prüfen'); }
 }
 
-/* 3. Oberfläche */
+/* 3. Push-Nachrichten (ntfy) */
+if (!TOPIC) skip('Push nicht geprüft (--topic <dein ntfy-Topic> schickt eine Test-Nachricht)');
+else {
+  try {
+    const res = await fetch('https://ntfy.sh/', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: TOPIC, title: 'Discovery: Test-Push', message: 'Wenn du das liest, kommen deine Alarme an. ✓', priority: 4 }),
+    });
+    if (res.ok) ok(`Test-Push an „${TOPIC}“ gesendet — ist er auf dem Handy angekommen?`);
+    else bad(`ntfy antwortet HTTP ${res.status}`, 'Topic-Name prüfen (nur Buchstaben, Ziffern, - und _)');
+  } catch (e) { bad(`ntfy nicht erreichbar (${e.message})`, 'Internetverbindung prüfen'); }
+}
+
+/* 4. Oberfläche */
 if (!UI) skip('Oberfläche nicht geprüft (--ui https://<name>.github.io/<repo>/)');
 else {
   try {
@@ -73,7 +88,7 @@ else {
   } catch (e) { bad(`Oberfläche nicht erreichbar (${e.message})`, 'GitHub Pages aktivieren (SETUP.md, Schritt 4)'); }
 }
 
-/* 4. GitHub-Secrets/Variablen (nur mit gh CLI) */
+/* 5. GitHub-Secrets/Variablen (nur mit gh CLI) */
 let gh = false;
 try { execSync('gh auth status', { stdio: 'ignore' }); gh = true; } catch { /* kein gh */ }
 if (!gh || !REPO) skip('GitHub-Secrets nicht geprüft (braucht gh CLI und --repo <name>/<repo>)');
