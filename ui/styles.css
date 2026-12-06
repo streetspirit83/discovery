@@ -167,6 +167,10 @@ svg { display:block; }
 }
 .mode-badge--mock { color:var(--warn); border-color:var(--warn); }
 .mode-badge--live { color:var(--pos); border-color:var(--pos); }
+button.mode-badge { cursor:pointer; font:inherit; font-size:var(--fs-1); }
+/* Aktiv: Live-Spalten eingeblendet. */
+.mode-badge.is-active { background:var(--pos); border-color:var(--pos); color:var(--bg); }
+.mode-badge--mock.is-active { background:var(--warn); border-color:var(--warn); }
 
 /* ─ Subbar (segmented view toggle) ─ */
 .subbar {
@@ -378,7 +382,7 @@ input[type="checkbox"] { width:18px; height:18px; accent-color:var(--accent); cu
 .sym-cell__top { display:flex; align-items:center; gap:var(--s-1); flex-wrap:nowrap; }
 .sym-strong { font-weight:var(--fw-bold); font-size:var(--fs-4); }
 /* Exchange as a small plain sub-line under the symbol */
-.exch-tag--sub { background:none; border:none; padding:0; font-size:10px;
+.sym-cell__sub .exch-tag--sub { background:none; border:none; padding:0; font-size:10px;
   color:var(--muted); letter-spacing:.02em; }
 /* Zweite Zeile der Symbol-Zelle: Börse + Instrumententyp nebeneinander. */
 .sym-bell { display:inline-flex; align-items:center; background:none; border:0; padding:0; color:var(--muted); cursor:pointer; flex:0 0 auto; }

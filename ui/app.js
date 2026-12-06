@@ -2,7 +2,7 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261206a';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261206b';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261103f';
 import { CandidateDetail } from './components/candidate-detail.js?v=20261205s';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
@@ -27,7 +27,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261206a';
+import { renderControlModal } from './components/control-modal.js?v=20261206b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -97,7 +97,7 @@ const UI_KEY = 'discovery.ui.v1';
 const uiState = (() => {
   // Dropdown-Filter (fCap/fSector/fScore/fTr/fLsTrend) sind Mehrfachauswahl →
   // Arrays. fBroker/fAlerts/fDup bleiben Toggles (String).
-  const def = { view: 'standard', bucket: 'inbox', theme: 'light', fState: '', fCap: [], fSector: [], fMega: [], fBroker: '', fScore: [], fTr: [], fAlerts: '', fLsTrend: [], fDup: '', fSeg: '', currency: 'USD' };
+  const def = { view: 'standard', bucket: 'inbox', theme: 'light', fState: '', fCap: [], fSector: [], fMega: [], fBroker: '', fScore: [], fTr: [], fAlerts: '', fLsTrend: [], fDup: '', fSeg: '', currency: 'USD', liveCols: false };
   let s;
   try { s = { ...def, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }; }
   catch { s = { ...def }; }
@@ -824,12 +824,21 @@ async function openPortfolio() {
 function updateMockBadge() {
   const badge = document.getElementById('mode-badge');
   if (!badge) return;
-  if (useMock) {
-    badge.textContent = 'Mock';
-    badge.className = 'mode-badge mode-badge--mock';
-  } else {
-    badge.textContent = 'Live';
-    badge.className = 'mode-badge mode-badge--live';
+  // Seit 06.12.2026 ein Schalter: blendet in der Standard-Ansicht LS · LSΔ · ATRP ein.
+  const on = !!uiState.liveCols;
+  badge.textContent = useMock ? 'Mock' : 'Live';
+  badge.className = `mode-badge ${useMock ? 'mode-badge--mock' : 'mode-badge--live'}${on ? ' is-active' : ''}`;
+  badge.setAttribute('aria-pressed', String(on));
+  badge.title = on ? 'Live-Spalten ausblenden (LS · LSΔ · ATRP)' : 'Live-Spalten einblenden: LS-Kurs, LSΔ und ATRP in der Standard-Ansicht';
+  candidateList?.setLiveCols(on);
+  if (!badge.dataset.bound) {
+    badge.dataset.bound = '1';
+    badge.addEventListener('click', () => {
+      uiState.liveCols = !uiState.liveCols;
+      saveUiState();
+      if (uiState.liveCols && uiState.view !== 'standard') toast('Live-Spalten erscheinen in der Standard-Ansicht', 'info', 2500);
+      updateMockBadge();
+    });
   }
 }
 
@@ -1496,9 +1505,11 @@ const SECTOR_ICONS = { tech: 'cpu', health: 'heartPulse', consumer: 'shoppingCar
 function renderSegbar() {
   const box = document.getElementById('sector-btns');
   if (!box) return;
-  const on = currentBlobType === 'all';
-  box.hidden = !on;
-  candidateList.setSegment(on ? (uiState.fSeg ?? '') : '');
+  // Seit 06.12.2026 ausgeblendet: die Sektor-Icons sind aus der Subleiste raus, der Filter ruht.
+  const on = false;
+  box.hidden = true;
+  box.innerHTML = '';
+  candidateList.setSegment('');
   if (!on) return;
   const cands = allBlobs.all?.candidates ?? [];
   const overridden = uiState.fBroker === 'star' || candidateList.filters.watch === 'yes';

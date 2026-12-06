@@ -129,7 +129,8 @@ jedes Objekt als **nicht-aufzählbares `_bucket`** (landet nie im Blob) und zeig
 sie als W/A-Label in der Symbol-Zelle. Schreibzugriffe mit `blob_type 'all'`
 leitet `routeAll()` in `app.js` (Proxy um den Storage-Client) an den echten
 Bucket des Titels weiter; nach Verschieben/Löschen baut `rebuildAllView()` die
-Sicht aus frisch gelesenen Blobs neu. In der Subleiste stehen dann **fünf
+Sicht aus frisch gelesenen Blobs neu. Die fünf Sektor-Buttons der Subleiste sind seit 06.12.2026 ausgeblendet (`renderSegbar` leert `#sector-btns`, der
+Segment-Filter ruht). Früher standen dort **fünf
 Sektor-Buttons** (`#sector-btns`, je Mega-Cluster ein Lucide-Icon: cpu ·
 heartPulse · shoppingCart · factory · landmark): Einfachauswahl, nochmal tippen =
 wieder alle (`uiState.fSeg`, `segmentOf` in `candidate-list.js`). ETFs/Titel ohne
@@ -220,6 +221,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   < 0,3, zweite Zeile ETF · rel. Stärke 3M, sortiert nach r) und Monitor › Dynamik Karte **„Sektor-Korr.“** (`components/sector-corr-map.js`,
   Schlüssel `scr`: x = r, y = rel. Stärke 1M/3M/6M, Farbe = Mega-Cluster, Bereiche eng·vorn / eng·hinkt / eigene Stärke / eigene Schwäche,
   filtert wie die übrigen Karten).
+- **Live-Schalter** (seit 06.12.2026): Das frühere Modus-Label „Live“/„Mock“ rechts in der Subleiste (`#mode-badge`) ist ein
+  Knopf (`updateMockBadge` in `app.js`, `uiState.liveCols`, gemerkt): aktiv blendet er in der Standard-Ansicht **LS · LSΔ · ATRP**
+  direkt nach „Name“ ein (`candidateList.setLiveCols`), sonst fehlen die drei Spalten.
 - **Marker-Band links** (seit 05.12.2026, CSS `row-eye`/`row-star` an der Checkbox-Zelle, wo vorher nur der Ungesehen-Balken stand):
   Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt.
 - **Ansichts-Zähler** (`lib/view-tracker.js`, seit 04.12.2026, **nur Gerät**: localStorage `discovery_views`

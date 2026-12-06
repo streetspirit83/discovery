@@ -1037,7 +1037,8 @@ export class CandidateList {
     this.viewMode          = 'standard';
     this.bucket            = 'inbox'; // aktiver Blob (Watch-Label nur im Watch-Bucket)
     this.dupMap            = null;   // "EXCH:SYMBOL" → Bucket-Name (Dup-Marker)
-    this.portfolioColsOn   = false;  // Entry/P/L/P/Labs sichtbar? (★-Filter, Standard-View)
+    this.portfolioColsOn   = false;
+    this.liveCols          = false;  // LS/LSΔ/ATRP nur mit aktivem „Live“-Schalter (seit 06.12.2026)  // Entry/P/L/P/Labs sichtbar? (★-Filter, Standard-View)
 
     this.thead     = document.getElementById('candidate-thead');
     this.tbody     = document.getElementById('candidate-tbody');
@@ -1245,6 +1246,14 @@ export class CandidateList {
   }
 
   /** Sektor-Leiste (Watch + Archiv): '' = alle, sonst Mega-Cluster-Key oder 'none'. */
+  /** Live-Spalten (LS · LSΔ · ATRP) in der Standard-Ansicht ein/aus — Schalter „Live“ in der Subleiste. */
+  setLiveCols(on) {
+    on = !!on;
+    if (this.liveCols === on) return;
+    this.liveCols = on;
+    if (this.viewMode === 'standard') { this.renderThead(); this.renderRows(); }
+  }
+
   setSegment(key) {
     if (this.filters.seg === key) return;
     this.filters.seg = key;
@@ -1358,7 +1367,7 @@ export class CandidateList {
 
     if (this.viewMode === 'standard') {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
-      //   Bewegung : LS \u00b7 LS\u0394 \u00b7 ATRP \u00b7 \u03941T \u00b7 PerfW \u00b7 \u00d8Gr/M \u00b7 Sek-r \u00b7 52W
+      //   Bewegung : [LS \u00b7 LS\u0394 \u00b7 ATRP nur mit \u201eLive\u201c-Schalter] \u00b7 \u03941T \u00b7 PerfW \u00b7 \u00d8Gr/M \u00b7 Sek-r \u00b7 52W
       //              (heute \u2192 5T \u2192 6M \u2192 1J)
       //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 %S200 \u00b7 SMA-T \u00b7 Setup \u00b7 QE \u00b7 Dauer \u00b7 Ana \u00b7 PT\u00d8% \u00b7 Fair%
       //              (Bias hat die fr\u00fchere \u201eSignal"-Spalte ersetzt \u2014
@@ -1370,9 +1379,9 @@ export class CandidateList {
       //              DOM, per CSS nur bei aktivem \u2605-Filter sichtbar \u2014 so bleiben
       //              Header und Zellen parit\u00e4tisch)
       cols += this.th('name', 'Name', 'title="Firmenname"');
-      cols += this.thNum('ls_price', 'LS', 'Lang & Schwarz Echtzeitkurs (Handelsplatz Trade Republic, EUR) \u00b7 \u201eLS-Kurs\u201c-Button in der Subbar');
-      cols += this.thNum('ls_chg', 'LS\u0394', 'Lang & Schwarz Ver\u00e4nderung vs. Vortag');
-      cols += this.thNum('atrp', 'ATRP', 'Average True Range % (Tagesvolatilit\u00e4t) \u00b7 Balken = heutige Bewegung vs. typische ATR-Spanne \u00b7 Sortierung nach aktueller Spread (heutige Bewegung \u00f7 ATR)');
+      if (this.liveCols) cols += this.thNum('ls_price', 'LS', 'Lang & Schwarz Echtzeitkurs (Handelsplatz Trade Republic, EUR) \u00b7 \u201eLS-Kurs\u201c-Button in der Subbar');
+      if (this.liveCols) cols += this.thNum('ls_chg', 'LS\u0394', 'Lang & Schwarz Ver\u00e4nderung vs. Vortag');
+      if (this.liveCols) cols += this.thNum('atrp', 'ATRP', 'Average True Range % (Tagesvolatilit\u00e4t) \u00b7 Balken = heutige Bewegung vs. typische ATR-Spanne \u00b7 Sortierung nach aktueller Spread (heutige Bewegung \u00f7 ATR)');
       cols += this.thNum('tv_chg1d', '\u03941T', 'Ver\u00e4nderung heute (1 Tag) laut TradingView-Schlusskursen \u2013 LS\u0394 daneben ist der Live-Stand von Lang & Schwarz');
       cols += this.thNum('tv_perfw', 'PerfW', 'Perf.W \u2013 rollierend ~5 Handelstage');
       cols += this.thNum('tv_growth6m', '\u00d8Gr/M', '\u00d8 monatliche Growth Rate der letzten 6 Monate (geometrisch aus Perf.6M) \u00b7 dieselbe Kennzahl wie in der \u201eScore\u201c-Ansicht');
@@ -1627,9 +1636,9 @@ export class CandidateList {
         // Reihenfolge MUSS mit renderThead() (Standard-Zweig) übereinstimmen.
         dataCols =
           `<td class="col-name-fit">${nameCell(c)}</td>` +
-          `<td class="num">${lsPriceCell(c)}</td>` +
-          `<td class="num">${lsChgCell(c)}</td>` +
-          `<td class="num">${atrpCellHTML(c, fmtNum)}</td>` +
+          (this.liveCols
+            ? `<td class="num">${lsPriceCell(c)}</td><td class="num">${lsChgCell(c)}</td><td class="num">${atrpCellHTML(c, fmtNum)}</td>`
+            : '') +
           heatPctTd(tv?.change_1d) +
           heatPctTd(tv?.perf_w) +
           heatPctTd(monthlyGrowthRate(tv?.perf_6m, 6)) +
