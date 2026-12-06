@@ -1,3 +1,4 @@
+import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
@@ -724,6 +725,19 @@ const SECCORR_COL = {
 
 /* SMA Trend Strength Score 0–100 (lib/sma-trend-score.js). Standard nach „%S200“.
    Kompakt: Score + Pfeil der SMA200-Steigung, Steigung und Separation nur im Tooltip. „~“ = kürzere Historie. */
+/* Spalte → Reiter im Detail-Sheet (Zuordnung wie im Chat vom 06.12.2026 abgestimmt). */
+const DETAIL_CHART_KEYS = new Set(['range_sup', 'range_pos', 'range_res']);
+const DETAIL_TAB_BY_KEY = {
+  ls_price: 'performance', ls_chg: 'performance', atrp: 'performance', tv_chg1d: 'performance',
+  tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
+  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend',
+  trend_age: 'trend', sec_corr: 'trend',
+  tv_pt: 'forecast', tv_fair: 'forecast',
+  setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
+  tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental',
+  analyst_net: 'news',
+};
+
 const SMTS_COL = {
   key: 'sma_ts', label: 'SMA-T', num: true,
   title: `SMA Trend Strength 0–100 aus SMA20/50/100/200, alles prozentual: Alignment ${SMA_TS.W.align} · Slope (20 T) ${SMA_TS.W.slope} · Separation SMA20–SMA200 ${SMA_TS.W.sep} · Stabilität (bullische Struktur in 20 T) ${SMA_TS.W.stab} · Farbe = Trendstatus (grün stark ≥ ${SMA_TS.STRONG} mit steigender SMA50, rot < ${SMA_TS.WEAK} oder fallende SMA50) · ~ = kürzere Historie, auf verfügbare Punkte normiert · Pfeil = Richtung der SMA200 (20 T) · Steigung und Separation im Tooltip · sortiert nach Score`,
@@ -1061,6 +1075,19 @@ export class CandidateList {
     });
   }
 
+  /** Spalte → Ziel im Detail-Sheet (seit 06.12.2026). Schlüssel = Sortierschlüssel des Spaltenkopfs,
+   *  gilt damit für alle Ansichten. Ohne Treffer bleibt es beim gewohnten Öffnen. */
+  detailTargetFor(target) {
+    const td = target.closest('td');
+    if (!td) return null;
+    const th = this.thead?.rows?.[0]?.cells?.[td.cellIndex];
+    const key = th?.querySelector('[data-sort]')?.dataset.sort;
+    if (!key) return null;
+    if (DETAIL_CHART_KEYS.has(key)) return { chart: true };
+    const tab = DETAIL_TAB_BY_KEY[key] ?? (/^(tv_)?perf/.test(key) ? 'performance' : null);
+    return tab ? { tab } : null;
+  }
+
   setData(candidates) {
     this.candidates = candidates;
     this.selected.clear();
@@ -1288,7 +1315,7 @@ export class CandidateList {
   }
 
   getFiltered() {
-    const { state, sector, capSize, broker, score, tr, alerts, lsTrend: fTrend, dup, search, mega, watch, seg, unseen } = this.filters;
+    const { state, sector, capSize, broker, score, tr, alerts, lsTrend: fTrend, dup, search, mega, watch, seg, unseen, color } = this.filters;
     // Stern oder Auge aktiv → alle markierten Titel, ohne Sektor-Trennung.
     const fSeg = seg && broker !== 'star' && watch !== 'yes' ? seg : '';
     // Dropdown-Filter sind Mehrfachauswahl (Arrays): OR innerhalb eines
@@ -1307,6 +1334,7 @@ export class CandidateList {
       if (dup === 'yes' && !this.dupMap?.has(dupKey(c)))        return false; // nur Dubletten
       if (unseen === 'yes' && seenState(c) === 'seen')          return false; // nur nie/lange nicht angesehen
       if (watch === 'yes' && !c.watch_flag)                     return false; // nur Watch-Label
+      if (Array.isArray(color) && color.length && !color.includes(c.color_tag ?? 'none')) return false; // Farbmarkierung
       if (alerts === 'active' && !(Array.isArray(c.alerts) && c.alerts.some((a) => a && a.enabled !== false))) return false;
       if (fTrendV.length) {
         const t = lsTrend(c);
@@ -1685,10 +1713,12 @@ export class CandidateList {
       // Watchlist hellblau, Archiv grau. Auge/Stern gewinnen (CSS-Reihenfolge).
       const rowBucket = c._bucket ?? this.bucket;
       const bktCls = seen === 'never' ? '' : rowBucket === 'watch' ? ' row-bw' : rowBucket === 'archive' ? ' row-ba' : '';
-      tr.className = `candidate-row state-${c.workspace_state}${isEtfRow ? ' row-etf' : ''}${seen === 'never' ? ' row-unseen' : seen === 'stale' ? ' row-stale' : ''}${bktCls}${c.in_portfolio ? ' row-star' : ''}${c.watch_flag ? ' row-eye' : ''}${isSelected ? ' is-selected' : ''}${dupBucket ? ' row-dup' : ''}`;
+      tr.className = `candidate-row state-${c.workspace_state}${isEtfRow ? ' row-etf' : ''}${seen === 'never' ? ' row-unseen' : seen === 'stale' ? ' row-stale' : ''}${bktCls}${colorTagOf(c) ? ' row-ct' : ''}${c.in_portfolio ? ' row-star' : ''}${c.watch_flag ? ' row-eye' : ''}${isSelected ? ' is-selected' : ''}${dupBucket ? ' row-dup' : ''}`;
       if (dupBucket) tr.title = `Bereits in ${dupBucket}`;
       tr.dataset.id = c.id;
       tr.setAttribute('tabindex', '0');
+      const ct = colorTagOf(c);
+      if (ct) tr.style.setProperty('--ct', ct.color);
       tr.setAttribute('role', 'button');
       tr.setAttribute('aria-label', `${c.symbol} ${c.name}, ${STATE_LABELS[c.workspace_state] ?? ''}`);
       tr.innerHTML = `
@@ -1701,14 +1731,40 @@ export class CandidateList {
       // open the detail sheet.
       tr.addEventListener('pointerup', (e) => {
         if (e.target.closest('input, button, a, .tr-check')) return;
-        // Sup/Res führen direkt ins Alert-Fenster, passende Seite vorgewählt.
-        const level = e.target.closest('[data-level]')?.dataset.level;
-        if (level) { this.onAction?.('openTrigger', c, { side: level }); return; }
-        this.onSelect?.(c);
+        if (this._longPressed) { this._longPressed = false; return; }
+        // Seit 06.12.2026: die Spalte entscheidet, welcher Reiter im Detail-Sheet aufgeht
+        // (Sup · Range · Res → großer Chart mit Levels und Alerts).
+        this.onSelect?.(c, this.detailTargetFor(e.target));
       });
       tr.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onSelect?.(c); }
       });
+
+      // Farbmarkierung: lange auf die Symbolzelle drücken (Handy) bzw. Rechtsklick (Desktop).
+      const anchorTd = tr.querySelector('td.col-anchor');
+      if (anchorTd) {
+        let lpTimer = null, lpX = 0, lpY = 0;
+        const clearLp = () => { clearTimeout(lpTimer); lpTimer = null; };
+        anchorTd.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          lpX = e.clientX; lpY = e.clientY;
+          clearLp();
+          lpTimer = setTimeout(() => {
+            lpTimer = null;
+            this._longPressed = true;
+            setTimeout(() => { this._longPressed = false; }, 900);
+            navigator.vibrate?.(15);
+            this.onAction?.('colorTag', c, { anchor: anchorTd });
+          }, 500);
+        });
+        anchorTd.addEventListener('pointermove', (e) => { if (lpTimer && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 8) clearLp(); });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => anchorTd.addEventListener(t, clearLp));
+        anchorTd.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          if (this._longPressed) return;   // Handy: Long-Press hat das Fenster schon geöffnet
+          this.onAction?.('colorTag', c, { anchor: anchorTd });
+        });
+      }
 
       // Checkbox
       tr.querySelector('.row-check').addEventListener('change', (e) => {

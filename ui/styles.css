@@ -360,6 +360,7 @@ td.col-anchor, th.col-anchor { box-shadow:inset 0 -1px 0 var(--border), inset -1
    Ersetzt an derselben Stelle den Ungesehen-Balken; die Zeilentönung für ungesehen bleibt. */
 .candidate-row.row-bw td.col-check { box-shadow:inset 3px 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
 .candidate-row.row-ba td.col-check { box-shadow:inset 3px 0 0 color-mix(in srgb, var(--muted) 55%, transparent); }
+.candidate-row.row-ct td.col-check { box-shadow:inset 4px 0 0 var(--ct); }
 .candidate-row.row-eye td.col-check { box-shadow:inset 3px 0 0 var(--accent); }
 .candidate-row.row-star td.col-check { box-shadow:inset 3px 0 0 #ca8a04; }
 .candidate-row.row-star.row-eye td.col-check { box-shadow:inset 3px 0 0 #ca8a04, inset 6px 0 0 var(--accent); }
@@ -2483,7 +2484,16 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 .filterbar .subnav-alert { width:32px; height:32px; margin-right:0; border-radius:var(--r-pill); background:var(--surface-3); }
 .filterbar .subnav-alert svg { width:16px; height:16px; }
 /* Knöpfe rechtsbündig (seit 06.12.2026): alles nach der Auswahl-Pille rückt an den rechten Rand. */
-.filterbar #alerts-toggle { margin-left:auto; }
+.filterbar > #pill-selected-wrap { margin-right:auto; }
+.fms-dot { flex:none; width:12px; height:12px; border-radius:50%; }
+/* Farbmarkierung: Symbolzelle ohne Text-Auswahl/Kontextmenü beim langen Drücken. */
+.candidate-row td.col-anchor { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.ct-pop { position:fixed; z-index:1200; display:flex; gap:var(--s-2); align-items:center; padding:var(--s-2) var(--s-3);
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--r-pill); box-shadow:0 6px 24px rgba(0,0,0,.18); }
+.ct-pop__sw { width:28px; height:28px; border-radius:50%; border:2px solid transparent; cursor:pointer; padding:0; }
+.ct-pop__sw.is-on { border-color:var(--text); box-shadow:0 0 0 2px var(--surface) inset; }
+.ct-pop__none { width:28px; height:28px; border-radius:50%; border:1px dashed var(--muted); background:none; color:var(--muted);
+  cursor:pointer; display:grid; place-items:center; font-size:14px; padding:0; }
 #subnav-watch.is-active { background:var(--accent-weak); border-color:var(--accent); color:var(--accent); }
 /* Sektor-Buttons (nur Watch + Archiv): Einfachauswahl, aktiver Button wie das Auge. */
 .sector-btns { display:inline-flex; flex-shrink:0; padding-left:.4rem; border-left:1px solid var(--border); }

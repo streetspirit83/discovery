@@ -17,7 +17,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261204a', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261206h', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -115,18 +115,30 @@ function pfCards(positions, sort, nkIn = {}) {
         return `<div class="pc-row" data-card="${esc(t.symbol)}" role="button" tabindex="0" aria-label="${esc(t.symbol)} im Detail-Sheet öffnen">
           <div class="pc-bar" style="background:${pfPerfFill(plp)}" title="${signedNum(plp, 1, " %")} · Wert ${w} % der grössten Position"></div>
           <div class="pc-body">
+            <!-- Aufteilung seit 06.12.2026: links Symbol · Name · Kurswert, rechts oben LS-Kurs + Tages-%,
+                 darunter Einstand und Performance. -->
             <div class="pc-top">
-              <div class="pc-id"><span class="pc-sym">${esc(t.symbol)}</span><span class="pc-name">${esc(t.name || "")}</span></div>
-              <span class="pc-px" title="${t.price_src === "LS" ? "LS-Kurs (EUR)" : "Kurs aus der Merkliste"}">${numFmt(d.price)}</span>
-              <span class="pc-pill ${signCls(plp)}">${signedNum(plp, 1, " %")}</span>
-              <span class="pc-pl ${signCls(pl)}">${signedNum(pl, 0, " €")}</span>
-              ${t.biasSvg ? `<span class="pc-bias" title="${esc(t.biasTip || 'Bias')}">${t.biasSvg}</span>` : ''}
-              <button class="pc-calc" type="button" data-calc="${esc(t.symbol)}" aria-label="Nachkauf-Rechner ${esc(t.symbol)}" title="Nachkauf-Rechner">${icons.calculator}</button>
+              <div class="pc-id">
+                <span class="pc-symrow"><span class="pc-sym">${esc(t.symbol)}</span>${t.biasSvg ? `<span class="pc-bias" title="${esc(t.biasTip || 'Bias')}">${t.biasSvg}</span>` : ''}</span>
+                <span class="pc-name">${esc(t.name || "")}</span>
+                <span class="pc-tot" title="Kurswert: Stück × aktueller Kurs">${d.sh != null && d.price != null ? numFmt(d.sh * d.price, 0) + " €" : "—"}</span>
+              </div>
+              <div class="pc-right">
+                <div class="pc-r1">
+                  <span class="pc-px" title="${t.price_src === "LS" ? "LS-Kurs (EUR)" : "Kurs aus der Merkliste"}">${numFmt(d.price)}</span>
+                  <span class="pc-day ${signCls(t.dayChg)}" title="Veränderung heute (LS, Live)">${t.dayChg != null ? signedNum(t.dayChg, 1, " %") : "—"}</span>
+                </div>
+                <div class="pc-r2">
+                  <span class="pc-entry" title="Einstand (Ø Entry)">${numFmt(d.entry)}</span>
+                  <span class="pc-pill ${signCls(plp)}">${signedNum(plp, 1, " %")}</span>
+                  <span class="pc-pl ${signCls(pl)}">${signedNum(pl, 0, " €")}</span>
+                  <button class="pc-calc" type="button" data-calc="${esc(t.symbol)}" aria-label="Nachkauf-Rechner ${esc(t.symbol)}" title="Nachkauf-Rechner">${icons.calculator}</button>
+                </div>
+              </div>
             </div>
             <div class="pc-grid">
               <div><div class="pc-lbl">Stück</div><div class="pc-v">${d.sh != null ? numFmt(d.sh, d.sh % 1 ? 2 : 0) : "—"}</div></div>
-              <div><div class="pc-lbl">Entry</div><div class="pc-v">${numFmt(d.entry)}</div></div>
-              <div><div class="pc-lbl">Wert</div><div class="pc-v">${d.wert != null ? numFmt(d.wert, 0) + " €" : "—"}</div></div>
+              <div><div class="pc-lbl" title="Einsatz: Stück × Einstand">Einsatz</div><div class="pc-v">${d.wert != null ? numFmt(d.wert, 0) + " €" : "—"}</div></div>
               <div><div class="pc-lbl">Analyst Ø</div><div class="pc-v ${vsCls(t.an, d.price)}" title="${vsTip(t.an, d.price)}">${numFmt(t.an)}</div></div>
               <div><div class="pc-lbl">Fair</div><div class="pc-v ${vsCls(t.fair, d.price)}" title="${vsTip(t.fair, d.price)}">${numFmt(t.fair)}</div></div>
               <div><div class="pc-lbl" title="EUR-Betrag eintragen: neuer Ø-Entry bei Kauf zum aktuellen Kurs · vorbelegt (im Minus) mit dem Betrag, der den Abstand Entry → Kurs um 30 % verkleinert">Nachkauf</div><div class="pc-v pc-nkv">${nkCell(t, d, nkIn[t.symbol])}</div></div>

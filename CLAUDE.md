@@ -226,6 +226,14 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   SVG lokal in `app.js`) ganz rechts; keine Dropdowns mehr (auch Mega/Sectors entfallen). Auge und Kontrolle sind dieselben Elemente wie früher in der Subleiste,
   `renderFilterbar` hängt sie nach jedem Neuaufbau wieder ein (`fbMoved`). Gespeicherte Werte der entfallenen Dropdowns
   (Score · Size · TR · LS-Trend · Mega · Sectors) werden beim Laden geleert.
+- **Farbmarkierung** (seit 06.12.2026, `lib/color-tags.js`): langes Drücken (500 ms) bzw. Rechtsklick auf die Symbolzelle öffnet
+  `openColorTagPicker` in `app.js` (sechs Farben ohne Blau/Grau/Gold, ✕ entfernt). Gespeichert als `color_tag` am Kandidaten
+  (Blob, alle Geräte), Streifen links `row-ct` mit `--ct`; Auge/Stern gewinnen, die Farbe schlägt Bucket- und Ungesehen-Streifen.
+  Filter-Dropdown **„Farbe“** (`filter-color`, `uiState.fColor`, Filter `color`, Option `none` = ohne Farbe) links vor den Knöpfen.
+- **Spalte → Detail-Reiter** (seit 06.12.2026): Tippen auf eine Zelle öffnet das Detail-Sheet im passenden Reiter
+  (`detailTargetFor` + `DETAIL_TAB_BY_KEY` in `candidate-list.js`, nach Sortierschlüssel, gilt in allen Ansichten);
+  **Sup · Range · Res** öffnen den großen 1J-Chart mit Levels und Alerts (`candidateDetail.openChartFull`, statt des Alert-Fensters).
+  Symbol, Name und Score öffnen wie bisher.
 - **Ansichts-Dropdown** (seit 06.12.2026): Standard · Trade · Score · Meta · Preis · Fundamental als `<select id="view-select">`
   rechts neben dem Live-Schalter (`renderSubbar`); die frühere Segment-Leiste `#view-switch` trägt nur noch den €/$-Knopf.
 - **Live-Schalter** (seit 06.12.2026): Das frühere Modus-Label „Live“/„Mock“ rechts in der Subleiste (`#mode-badge`) ist ein
@@ -286,7 +294,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Abschnitte aus `merkliste-app/app.js` übernommen, CSS unverändert im Shadow DOM, Merkliste-Tokens in `:host` auf die
   Discovery-Tokens gemappt). Reiter **Performance** (Gesamt + Treemap mit ETF/Stock-Pillen, **Positionen als Karten**, ETF/Aktie
   Split, P/L je Position) und **Archiv** (realisierte Verkäufe, sortierbar, CSV). **Karten** (seit 02.12.2026, ersetzen
-  „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen): Stil „Tresor“, Farben 1:1 aus der Merkliste
+  „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen): seit 06.12.2026 aufgeteilt: links Symbol (+ Bias-Ring) · Name · Kurswert (Stück × Kurs), rechts oben LS-Kurs + Tages-% (`dayChg` aus
+  `ls_quote.change_pct` über `extra`), darunter Einstand · P/L % · P/L € · Rechner; im Raster Stück · Einsatz · Analyst Ø · Fair · Nachkauf.
+  Stil „Tresor“, Farben 1:1 aus der Merkliste
   hell und dunkel (Tokens `--pc-*` in `portfolio-modal.css`, Theme über `data-theme` am Host, gespiegelt per MutationObserver), je Position Kürzel + Name, Kurs, P/L %/abs, kleiner Bias-Ring oben rechts (`biasSvg` aus `extra` in `app.js`, CSS in `portfolio-modal.css`), Stück · Entry ·
   Wert (Stück × Entry) · Analysten Ø · Fair (beide EUR, `portfolioTargetsEur` in `app.js` aus dem passenden
   Discovery-Titel; grün = über dem Kurs, rot = darunter, `vsCls`) · Nachkauf; schmaler senkrechter Farbbalken links in derselben Farbe wie die Treemap-Kachel (`pfPerfFill`:

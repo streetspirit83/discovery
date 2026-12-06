@@ -3018,6 +3018,20 @@ export class CandidateDetail {
     this.onClose?.();
   }
 
+  /** Großer Chart (1J mit Levels und Alerts) direkt öffnen — Ziel der Spalten Sup · Range · Res.
+   *  Kerzen kommen evtl. erst nach dem Öffnen; deshalb ein paar Versuche, bis der Vollbild-Knopf da ist. */
+  openChartFull() {
+    const id = this.candidate?.id;
+    this.setTab('performance');
+    if (this.chartHorizon !== '1J') { this.chartHorizon = '1J'; this.horizonPicked = true; this.render(); }
+    const tryIt = (n) => {
+      if (!this.candidate || this.candidate.id !== id || this.chartFs) return;
+      if (this._chartWrap?.querySelector('#chart-fs-btn')) this.enterChartFs();
+      else if (n > 0) setTimeout(() => tryIt(n - 1), 400);
+    };
+    requestAnimationFrame(() => tryIt(10));
+  }
+
   setTab(tab) {
     this.activeTab = tab;
     this.el.querySelectorAll('.detail-tabs .tab-btn').forEach((b) => {

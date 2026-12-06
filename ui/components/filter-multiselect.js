@@ -59,7 +59,7 @@ export function filterMultiSelect({ id, label, title = '', options, selected = [
     pop.innerHTML = options.map((o) => `
       <label class="fms-opt">
         <input type="checkbox" value="${esc(o.value)}"${values.has(o.value) ? ' checked' : ''}>
-        <span>${esc(o.label)}</span>
+        ${o.color ? `<span class="fms-dot" style="background:${esc(o.color)}"></span>` : ''}<span>${esc(o.label)}</span>
       </label>`).join('');
 
     // Unter dem Button verankern; am rechten Viewport-Rand nach links ausweichen.

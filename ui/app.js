@@ -2,9 +2,10 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261206c';
-import { filterMultiSelect } from './components/filter-multiselect.js?v=20261103f';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261205s';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261206h';
+import { filterMultiSelect } from './components/filter-multiselect.js?v=20261206h';
+import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261206h';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -27,7 +28,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261206c';
+import { renderControlModal } from './components/control-modal.js?v=20261206h';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -55,7 +56,7 @@ import { icons } from './lib/icons.js?v=20261204b';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261204a';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261206h';
 import { viewStart, viewEnd, STALE_DAYS } from './lib/view-tracker.js?v=20261204b';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
@@ -97,7 +98,7 @@ const UI_KEY = 'discovery.ui.v1';
 const uiState = (() => {
   // Dropdown-Filter (fCap/fSector/fScore/fTr/fLsTrend) sind Mehrfachauswahl →
   // Arrays. fBroker/fAlerts/fDup bleiben Toggles (String).
-  const def = { view: 'standard', bucket: 'inbox', theme: 'light', fState: '', fCap: [], fSector: [], fMega: [], fBroker: '', fScore: [], fTr: [], fAlerts: '', fLsTrend: [], fDup: '', fSeg: '', currency: 'USD', liveCols: false };
+  const def = { view: 'standard', bucket: 'inbox', theme: 'light', fState: '', fCap: [], fSector: [], fMega: [], fBroker: '', fScore: [], fTr: [], fAlerts: '', fLsTrend: [], fDup: '', fSeg: '', currency: 'USD', liveCols: false, fColor: [] };
   let s;
   try { s = { ...def, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }; }
   catch { s = { ...def }; }
@@ -793,7 +794,8 @@ async function openPortfolio() {
     extra: (row) => {
       const c = row.keys.map((k) => candBy.get(k)).find(Boolean);
       const out = portfolioTargetsEur(c, row.price);
-      const b = c ? computeBias(c.tv_data) : null;   // kleiner Bias-Ring oben rechts auf der Karte
+      out.dayChg = c?.ls_quote?.change_pct ?? null;  // Tages-% neben dem LS-Kurs (seit 06.12.2026)
+      const b = c ? computeBias(c.tv_data) : null;   // kleiner Bias-Ring neben dem Symbol
       if (b) Object.assign(out, {
         biasSvg: biasRingSVG(b, { size: 24, icon: b.sign > 0 ? icons.bull : icons.bear }),
         biasTip: `Bias ${b.score > 0 ? '+' : ''}${b.score} · ${biasLabel(b.score)}`,
@@ -956,6 +958,7 @@ function renderFilterbar() {
   // Reihenfolge seit 06.12.2026, rechtsbündig: 🔔 · Ungesehen · ⧉ · Auge · ★ · Filter-Trichter (Kontrolle) ganz rechts
   fb.innerHTML = `
     <span id="pill-selected-wrap"></span>
+    <span id="fb-color-slot"></span>
     <button class="filter-star${uiState.fAlerts === 'active' ? ' is-active' : ''}" id="alerts-toggle" aria-pressed="${uiState.fAlerts === 'active'}" title="Nur Ticker mit aktiven Alerts anzeigen">🔔</button>
     <button class="filter-star filter-unseen${candidateList?.filters.unseen === 'yes' ? ' is-active' : ''}" id="unseen-toggle" aria-pressed="${candidateList?.filters.unseen === 'yes'}" title="Nur Titel, die du auf diesem Gerät noch nie oder seit über ${STALE_DAYS} Tagen nicht im Detail angesehen hast">${icons.eyeOff}</button>
     ${(currentBlobType === 'inbox' || currentBlobType === 'archive')
@@ -964,6 +967,14 @@ function renderFilterbar() {
     <span id="fb-watch-slot"></span>
     <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>
     <span id="fb-control-slot"></span>`;
+
+  // Farbfilter (seit 06.12.2026): Dropdown links vor den Knöpfen.
+  fb.querySelector('#fb-color-slot').replaceWith(filterMultiSelect({
+    id: 'filter-color', label: 'Farbe', title: 'Nach eigener Farbmarkierung filtern (lange auf das Symbol drücken zum Markieren)',
+    options: [...COLOR_TAGS.map((t) => ({ value: t.key, label: t.label, color: t.color })), { value: 'none', label: 'ohne Farbe' }],
+    selected: uiState.fColor ?? [],
+    onChange: (vals) => { uiState.fColor = vals; saveUiState(); candidateList.setFilter('color', vals); },
+  }));
 
   for (const [id, el] of [['#fb-watch-slot', fbMoved.watch], ['#fb-control-slot', fbMoved.control]]) {
     const slot = fb.querySelector(id);
@@ -1857,6 +1868,57 @@ async function saveProfile(candidate, profile) {
   catch (err) { console.warn('[profile] speichern fehlgeschlagen:', err.message); }
 }
 
+/* Farbmarkierung (seit 06.12.2026): kleines Fenster an der Symbolzelle, Farbe tippen = speichern
+   (`color_tag` im Blob, gilt auf allen Geräten), ✕ = Markierung entfernen. */
+function openColorTagPicker(candidate, anchor) {
+  document.querySelector('.ct-pop')?.remove();
+  const pop = document.createElement('div');
+  pop.className = 'ct-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', `Farbe für ${candidate.symbol}`);
+  pop.innerHTML = COLOR_TAGS.map((t) =>
+    `<button type="button" class="ct-pop__sw${candidate.color_tag === t.key ? ' is-on' : ''}" data-ct="${t.key}" style="background:${t.color}" title="${t.label}" aria-label="${t.label}"></button>`).join('')
+    + `<button type="button" class="ct-pop__none" data-ct="" title="Farbe entfernen" aria-label="Farbe entfernen">✕</button>`;
+  document.body.appendChild(pop);
+  const r = anchor?.getBoundingClientRect() ?? { left: 16, bottom: 120, top: 100 };
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let top = r.bottom + 6;
+  if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+  pop.style.top = `${top}px`;
+  pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - pw - 8))}px`;
+
+  const close = () => {
+    pop.remove();
+    document.removeEventListener('pointerdown', onDown, true);
+    document.removeEventListener('keydown', onKey);
+  };
+  const onDown = (e) => { if (!pop.contains(e.target)) close(); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  // Erst nach dem Loslassen des langen Drucks scharf schalten, sonst schliesst es sofort wieder.
+  setTimeout(() => {
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+  }, 0);
+
+  pop.querySelectorAll('[data-ct]').forEach((b) => b.addEventListener('click', async () => {
+    const prev = candidate.color_tag ?? null;
+    const next = b.dataset.ct || null;
+    close();
+    if (prev === next) return;
+    candidate.color_tag = next;
+    candidateList.renderRows();
+    if (!useMock) {
+      try {
+        await storageClient.updateCandidate(currentBlobType, candidate.id, { color_tag: next });
+      } catch (err) {
+        toast(`Speichern fehlgeschlagen: ${err.message}`, 'error');
+        candidate.color_tag = prev;
+        candidateList.renderRows();
+      }
+    }
+  }));
+}
+
 async function handleAction(action, candidate, extras = {}) {
   const blob = allBlobs[currentBlobType];
   if (!blob) return;
@@ -2276,6 +2338,11 @@ async function handleAction(action, candidate, extras = {}) {
     } catch (err) {
       toast(`Dossier-Start fehlgeschlagen (${err.message}) — der tägliche Lauf holt es nach`, 'error', 6000);
     }
+    return;
+  }
+
+  if (action === 'colorTag') {
+    openColorTagPicker(candidate, extras?.anchor);
     return;
   }
 
@@ -2949,9 +3016,11 @@ async function init() {
 
   // Init components
   candidateList = new CandidateList({
-    onSelect: (candidate) => {
+    onSelect: (candidate, target) => {
       candidateDetail.show(candidate);
+      if (target?.tab) candidateDetail.setTab(target.tab);
       openDetailSheet();
+      if (target?.chart) candidateDetail.openChartFull();
     },
     onAction: handleAction,
     onBulkAction: handleBulkAction,
@@ -2983,6 +3052,7 @@ async function init() {
     state:   '',
     sector:  uiState.fSector ?? [],
     mega:    uiState.fMega ?? [],
+    color:   uiState.fColor ?? [],
     capSize: uiState.fCap    ?? [],
     broker:  uiState.fBroker ?? '',
     score:   uiState.fScore  ?? [],
