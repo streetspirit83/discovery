@@ -225,7 +225,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Knopf (`updateMockBadge` in `app.js`, `uiState.liveCols`, gemerkt): aktiv blendet er in der Standard-Ansicht **LS · LSΔ · ATRP**
   direkt nach „Name“ ein (`candidateList.setLiveCols`), sonst fehlen die drei Spalten.
 - **Marker-Band links** (seit 05.12.2026, CSS `row-eye`/`row-star` an der Checkbox-Zelle, wo vorher nur der Ungesehen-Balken stand):
-  Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt.
+  Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt. Seit 06.12.2026
+  zusätzlich die Bucket-Farbe nach dem ersten Öffnen (`row-bw` Watchlist hellblau, `row-ba` Archiv grau, Auge/Stern gewinnen); die
+  W/A-Labels und das ETF-Label in der Symbol-Zelle sind dafür entfallen (ETF-Zeilen behalten die Tönung `.row-etf`).
 - **Ansichts-Zähler** (`lib/view-tracker.js`, seit 04.12.2026, **nur Gerät**: localStorage `discovery_views`
   {"SYM:BÖRSE": [Anzahl, letzter Zeitpunkt]}, kein Blob — Web, Handy und APK zählen getrennt): eine Öffnung zählt erst nach
   3 s offenem Detail-Sheet (`viewStart` in `openDetailSheet` und bei `detailOpened` fürs Wischen, `viewEnd` beim Schliessen).

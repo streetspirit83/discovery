@@ -354,6 +354,8 @@ td.col-anchor, th.col-anchor { box-shadow:inset 0 -1px 0 var(--border), inset -1
 .candidate-row.row-stale td.col-check { box-shadow:inset 3px 0 0 color-mix(in srgb, var(--ai) 45%, transparent); }
 /* Marker-Band links (seit 05.12.2026): Auge = blau, Stern = gold, beides = gold aussen + blau innen.
    Ersetzt an derselben Stelle den Ungesehen-Balken; die Zeilentönung für ungesehen bleibt. */
+.candidate-row.row-bw td.col-check { box-shadow:inset 3px 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
+.candidate-row.row-ba td.col-check { box-shadow:inset 3px 0 0 color-mix(in srgb, var(--muted) 55%, transparent); }
 .candidate-row.row-eye td.col-check { box-shadow:inset 3px 0 0 var(--accent); }
 .candidate-row.row-star td.col-check { box-shadow:inset 3px 0 0 #ca8a04; }
 .candidate-row.row-star.row-eye td.col-check { box-shadow:inset 3px 0 0 #ca8a04, inset 6px 0 0 var(--accent); }

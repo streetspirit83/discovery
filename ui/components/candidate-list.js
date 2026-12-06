@@ -1587,8 +1587,6 @@ export class CandidateList {
         </div>
         <div class="sym-cell__sub">
           <span class="exch-tag exch-tag--sub">${c.exchange}</span>
-          ${typeTag(c)}
-          ${bucketTag(c)}
         </div>
       </div>`;
 
@@ -1683,7 +1681,11 @@ export class CandidateList {
       // entscheidet die Reihenfolge der CSS-Regeln (row-etf steht dort vor
       // is-selected/row-dup), nicht die Reihenfolge hier im String.
       const seen = seenState(c);
-      tr.className = `candidate-row state-${c.workspace_state}${isEtfRow ? ' row-etf' : ''}${seen === 'never' ? ' row-unseen' : seen === 'stale' ? ' row-stale' : ''}${c.in_portfolio ? ' row-star' : ''}${c.watch_flag ? ' row-eye' : ''}${isSelected ? ' is-selected' : ''}${dupBucket ? ' row-dup' : ''}`;
+      // Bucket-Farbe im linken Streifen (seit 06.12.2026, ersetzt die W/A-Labels): erst nach dem ersten Öffnen,
+      // Watchlist hellblau, Archiv grau. Auge/Stern gewinnen (CSS-Reihenfolge).
+      const rowBucket = c._bucket ?? this.bucket;
+      const bktCls = seen === 'never' ? '' : rowBucket === 'watch' ? ' row-bw' : rowBucket === 'archive' ? ' row-ba' : '';
+      tr.className = `candidate-row state-${c.workspace_state}${isEtfRow ? ' row-etf' : ''}${seen === 'never' ? ' row-unseen' : seen === 'stale' ? ' row-stale' : ''}${bktCls}${c.in_portfolio ? ' row-star' : ''}${c.watch_flag ? ' row-eye' : ''}${isSelected ? ' is-selected' : ''}${dupBucket ? ' row-dup' : ''}`;
       if (dupBucket) tr.title = `Bereits in ${dupBucket}`;
       tr.dataset.id = c.id;
       tr.setAttribute('tabindex', '0');
