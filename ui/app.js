@@ -108,7 +108,7 @@ const uiState = (() => {
   s.fCap = toArr(s.fCap); s.fSector = toArr(s.fSector); s.fMega = toArr(s.fMega); s.fScore = toArr(s.fScore);
   s.fTr = toArr(s.fTr); s.fLsTrend = toArr(s.fLsTrend);
   // Seit 06.12.2026 ohne Dropdowns Score · Size · TR · LS-Trend: alte gespeicherte Auswahl darf nicht unsichtbar weiterfiltern.
-  s.fScore = []; s.fCap = []; s.fTr = []; s.fLsTrend = [];
+  s.fScore = []; s.fCap = []; s.fTr = []; s.fLsTrend = []; s.fMega = []; s.fSector = [];
   // Start immer mit der ★-Liste (Portfolio); abschalten gilt nur für die laufende Sitzung.
   s.fBroker = 'star';
   return s;
@@ -951,39 +951,22 @@ let fbMoved = null;
 function renderFilterbar() {
   const fb = document.getElementById('filterbar');
   fbMoved ??= { watch: document.getElementById('subnav-watch'), control: document.getElementById('subnav-control') };
-  const sectors = candidateList ? candidateList.getSectors() : [];
 
-  // Toggles bleiben Buttons; die Dropdowns sind jetzt Mehrfachauswahl-Popover.
+  // Reihenfolge seit 06.12.2026 (umgekehrt): 🔔 · Ungesehen · ⧉ · Kontrolle · Auge · ★
   fb.innerHTML = `
     <span id="pill-selected-wrap"></span>
-    <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>
-    <span id="fb-moved-slot"></span>
+    <button class="filter-star${uiState.fAlerts === 'active' ? ' is-active' : ''}" id="alerts-toggle" aria-pressed="${uiState.fAlerts === 'active'}" title="Nur Ticker mit aktiven Alerts anzeigen">🔔</button>
+    <button class="filter-star filter-unseen${candidateList?.filters.unseen === 'yes' ? ' is-active' : ''}" id="unseen-toggle" aria-pressed="${candidateList?.filters.unseen === 'yes'}" title="Nur Titel, die du auf diesem Gerät noch nie oder seit über ${STALE_DAYS} Tagen nicht im Detail angesehen hast">${icons.eyeOff}</button>
     ${(currentBlobType === 'inbox' || currentBlobType === 'archive')
       ? `<button class="filter-star filter-dup${uiState.fDup === 'yes' ? ' is-active' : ''}" id="dup-toggle" aria-pressed="${uiState.fDup === 'yes'}" title="Nur Werte, die bereits in einem anderen Bucket liegen (Dubletten) – wählt sie direkt für Bulk-Aktionen aus">⧉</button>`
       : ''}
-    <button class="filter-star filter-unseen${candidateList?.filters.unseen === 'yes' ? ' is-active' : ''}" id="unseen-toggle" aria-pressed="${candidateList?.filters.unseen === 'yes'}" title="Nur Titel, die du auf diesem Gerät noch nie oder seit über ${STALE_DAYS} Tagen nicht im Detail angesehen hast">${icons.eyeOff}</button>
-    <button class="filter-star${uiState.fAlerts === 'active' ? ' is-active' : ''}" id="alerts-toggle" aria-pressed="${uiState.fAlerts === 'active'}" title="Nur Ticker mit aktiven Alerts anzeigen">🔔</button>`;
+    <span id="fb-moved-slot"></span>
+    <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>`;
 
   const slot = fb.querySelector('#fb-moved-slot');
-  [fbMoved.watch, fbMoved.control].forEach((el) => el && slot.before(el));
+  [fbMoved.control, fbMoved.watch].forEach((el) => el && slot.before(el));
   slot.remove();
 
-  // Multi-Select-Buttons in der bisherigen Reihenfolge anhängen.
-  const mkFilter = (cfg) => fb.appendChild(filterMultiSelect(cfg));
-  // Seit 06.12.2026 gibt es die Sektor-Leiste nicht mehr: Mega/Sectors gelten in allen Buckets.
-  const segView = false;
-  if (!segView) mkFilter({
-    id: 'filter-mega', label: 'Mega', title: 'Filter nach Mega-Cluster (5 Sektor-Gruppen, Mehrfachauswahl)',
-    options: MEGA_CLUSTERS.map((m) => ({ value: m.key, label: m.label })),
-    selected: uiState.fMega,
-    onChange: (v) => { uiState.fMega = v; saveUiState(); candidateList.setFilter('mega', v); },
-  });
-  if (!segView) mkFilter({
-    id: 'filter-sector', label: 'Sectors', title: 'Filter nach Sektor (Mehrfachauswahl)',
-    options: [{ value: '__no_sector__', label: '— Ohne Sektor' }, ...sectors.map((s) => ({ value: s, label: s }))],
-    selected: uiState.fSector,
-    onChange: (v) => { uiState.fSector = v; saveUiState(); candidateList.setFilter('sector', v); },
-  });
 
   fb.querySelector('#dup-toggle')?.addEventListener('click', () => {
     const on = uiState.fDup !== 'yes';
