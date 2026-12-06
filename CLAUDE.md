@@ -221,6 +221,8 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   < 0,3, zweite Zeile ETF · rel. Stärke 3M, sortiert nach r) und Monitor › Dynamik Karte **„Sektor-Korr.“** (`components/sector-corr-map.js`,
   Schlüssel `scr`: x = r, y = rel. Stärke 1M/3M/6M, Farbe = Mega-Cluster, Bereiche eng·vorn / eng·hinkt / eigene Stärke / eigene Schwäche,
   filtert wie die übrigen Karten).
+- **Ansichts-Dropdown** (seit 06.12.2026): Standard · Trade · Score · Meta · Preis · Fundamental als `<select id="view-select">`
+  rechts neben dem Live-Schalter (`renderSubbar`); die frühere Segment-Leiste `#view-switch` trägt nur noch den €/$-Knopf.
 - **Live-Schalter** (seit 06.12.2026): Das frühere Modus-Label „Live“/„Mock“ rechts in der Subleiste (`#mode-badge`) ist ein
   Knopf (`updateMockBadge` in `app.js`, `uiState.liveCols`, gemerkt): aktiv blendet er in der Standard-Ansicht **LS · LSΔ · ATRP**
   direkt nach „Name“ ein (`candidateList.setLiveCols`), sonst fehlen die drei Spalten.

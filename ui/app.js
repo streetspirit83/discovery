@@ -877,11 +877,22 @@ function renderSubbar() {
     { key: 'price',        label: 'Preis' },
     { key: 'fundamentals', label: 'Fundamental' },
   ];
+  // Ansichten seit 06.12.2026 als Dropdown rechts neben dem Live-Schalter (#view-select); die Leiste trägt nur noch €/$.
   const vs = document.getElementById('view-switch');
+  const sel = document.getElementById('view-select');
+  if (sel) {
+    sel.innerHTML = tabs.map(({ key, label }) => `<option value="${key}"${uiState.view === key ? ' selected' : ''}>${label}</option>`).join('');
+    sel.value = uiState.view;
+    if (!sel.dataset.wired) {
+      sel.dataset.wired = '1';
+      sel.addEventListener('change', () => {
+        uiState.view = sel.value;
+        saveUiState();
+        candidateList.setViewMode(uiState.view);
+      });
+    }
+  }
   vs.innerHTML =
-    tabs.map(({ key, label }) =>
-      `<button class="seg-btn${uiState.view === key ? ' seg-btn--active' : ''}" data-view="${key}" role="tab" aria-selected="${uiState.view === key}">${label}</button>`
-    ).join('') +
     `<button class="seg-btn seg-btn--currency" id="currency-toggle" title="Preisanzeige USD/EUR umschalten (nur USD↔EUR wird umgerechnet)">${uiState.currency === 'EUR' ? '€ EUR' : '$ USD'}</button>`;
   vs.querySelector('#currency-toggle').addEventListener('click', () => {
     uiState.currency = uiState.currency === 'EUR' ? 'USD' : 'EUR';
@@ -891,17 +902,6 @@ function renderSubbar() {
       toast('Kein EUR/USD-Kurs verfügbar – Kurs in Einstellungen eintragen oder TV Daten laden', 'error', 4500);
     }
     candidateList.setDisplayCurrency(uiState.currency);
-  });
-  vs.querySelectorAll('.seg-btn[data-view]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      uiState.view = btn.dataset.view;
-      saveUiState();
-      candidateList.setViewMode(uiState.view);
-      vs.querySelectorAll('.seg-btn').forEach((b) => {
-        b.classList.toggle('seg-btn--active', b.dataset.view === uiState.view);
-        b.setAttribute('aria-selected', String(b.dataset.view === uiState.view));
-      });
-    });
   });
 
   // Sub-nav alert button (static element) — wire once.
