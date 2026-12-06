@@ -12,7 +12,7 @@ import { checkTradeRepublic } from '../lib/tr-check.js?v=20260807a';
 import { fetchLsQuote } from '../lib/ls-intraday.js?v=20261026a';
 import { normalizeExchange } from '../lib/exchange-map.js';
 import { megaClusterOf } from '../lib/sector-clusters.js?v=20260807a';
-import { atrpCellHTML, ls10CellHTML, ls10Series } from '../lib/spark.js?v=20261103f';
+import { atrpCellHTML, ls10Series } from '../lib/spark.js?v=20261103f';
 import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261205t';
 import { rangeInputs, rangeView, rangeTrend } from '../lib/range-levels.js?v=20261104a';
 import { levelAlarm } from '../lib/range-alarm.js?v=20261104b';
@@ -723,17 +723,20 @@ const SECCORR_COL = {
 };
 
 /* SMA Trend Strength Score 0–100 (lib/sma-trend-score.js). Standard nach „%S200“.
-   Zweite Zeile: Steigung SMA200 über 20 Handelstage · Separation SMA20–SMA200. „~“ = kürzere Historie. */
+   Kompakt: Score + Pfeil der SMA200-Steigung, Steigung und Separation nur im Tooltip. „~“ = kürzere Historie. */
 const SMTS_COL = {
   key: 'sma_ts', label: 'SMA-T', num: true,
-  title: `SMA Trend Strength 0–100 aus SMA20/50/100/200, alles prozentual: Alignment ${SMA_TS.W.align} · Slope (20 T) ${SMA_TS.W.slope} · Separation SMA20–SMA200 ${SMA_TS.W.sep} · Stabilität (bullische Struktur in 20 T) ${SMA_TS.W.stab} · Farbe = Trendstatus (grün stark ≥ ${SMA_TS.STRONG} mit steigender SMA50, rot < ${SMA_TS.WEAK} oder fallende SMA50) · ~ = kürzere Historie, auf verfügbare Punkte normiert · zweite Zeile: SMA200-Steigung · Separation · sortiert nach Score`,
+  title: `SMA Trend Strength 0–100 aus SMA20/50/100/200, alles prozentual: Alignment ${SMA_TS.W.align} · Slope (20 T) ${SMA_TS.W.slope} · Separation SMA20–SMA200 ${SMA_TS.W.sep} · Stabilität (bullische Struktur in 20 T) ${SMA_TS.W.stab} · Farbe = Trendstatus (grün stark ≥ ${SMA_TS.STRONG} mit steigender SMA50, rot < ${SMA_TS.WEAK} oder fallende SMA50) · ~ = kürzere Historie, auf verfügbare Punkte normiert · Pfeil = Richtung der SMA200 (20 T) · Steigung und Separation im Tooltip · sortiert nach Score`,
   fmt: (c) => {
     const t = smaTrendScore(c);
     if (!t) return '<span class="muted-dash" title="Braucht SMA20/50/200 aus den TV-Daten">—</span>';
     const sp = (v, d = 1) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), d)}`);
     const st = TREND_STATUS[t.status];
     const tip = `${st?.label ?? ''} · Alignment ${Math.round(t.parts.align)}/${SMA_TS.W.align} · Slope ${t.parts.slope == null ? '—' : Math.round(t.parts.slope)}/${SMA_TS.W.slope} · Separation ${Math.round(t.parts.sep)}/${SMA_TS.W.sep} · Stabilität ${t.parts.stab == null ? '—' : Math.round(t.parts.stab)}/${SMA_TS.W.stab}${t.partial ? ` · Historie ${t.histDays} T${t.extrapolated ? ', Steigung hochgerechnet' : ''}` : ''}${t.src ? ` · ${t.src}` : ''}`;
-    return `<span class="smts" style="--smts-c:var(${st?.tone ?? '--text'})" title="${tip}"><span class="smts__v">${t.partial ? '~' : ''}${t.score}</span><span class="smts__s">${sp(t.slopes[200], 2)}% · ${sp(t.sep)}%</span></span>`;
+    // Kompakt (seit 06.12.2026): nur Score + Pfeil der SMA200-Steigung; Steigung und Separation im Tooltip.
+    const s200 = t.slopes[200];
+    const arr = s200 == null ? '' : `<span class="smts__dir ${s200 > 0 ? 'pos' : s200 < 0 ? 'neg' : ''}">${s200 > 0 ? '↗' : s200 < 0 ? '↘' : '→'}</span>`;
+    return `<span class="smts smts--compact" style="--smts-c:var(${st?.tone ?? '--text'})" title="${tip} · SMA200-Steigung ${sp(s200, 2)}% · Separation ${sp(t.sep)}%"><span class="smts__v">${t.partial ? '~' : ''}${t.score}${arr}</span></span>`;
   },
 };
 
@@ -1355,7 +1358,7 @@ export class CandidateList {
 
     if (this.viewMode === 'standard') {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
-      //   Bewegung : LS \u00b7 LS\u0394 \u00b7 ATRP \u00b7 \u03941T \u00b7 PerfW \u00b7 10T \u00b7 \u00d8Gr/M \u00b7 Sek-r \u00b7 52W
+      //   Bewegung : LS \u00b7 LS\u0394 \u00b7 ATRP \u00b7 \u03941T \u00b7 PerfW \u00b7 \u00d8Gr/M \u00b7 Sek-r \u00b7 52W
       //              (heute \u2192 5T \u2192 6M \u2192 1J)
       //   Qualit\u00e4t : Score \u00b7 Bias \u00b7 S200\u00d8 \u00b7 %S200 \u00b7 SMA-T \u00b7 Setup \u00b7 QE \u00b7 Dauer \u00b7 Ana \u00b7 PT\u00d8% \u00b7 Fair%
       //              (Bias hat die fr\u00fchere \u201eSignal"-Spalte ersetzt \u2014
@@ -1372,7 +1375,6 @@ export class CandidateList {
       cols += this.thNum('atrp', 'ATRP', 'Average True Range % (Tagesvolatilit\u00e4t) \u00b7 Balken = heutige Bewegung vs. typische ATR-Spanne \u00b7 Sortierung nach aktueller Spread (heutige Bewegung \u00f7 ATR)');
       cols += this.thNum('tv_chg1d', '\u03941T', 'Ver\u00e4nderung heute (1 Tag) laut TradingView-Schlusskursen \u2013 LS\u0394 daneben ist der Live-Stand von Lang & Schwarz');
       cols += this.thNum('tv_perfw', 'PerfW', 'Perf.W \u2013 rollierend ~5 Handelstage');
-      cols += this.thNum('ls10', '10T', '10-Tage-Verlauf aus den LS-Nacht-Snapshots + heutigem Live-Kurs \u00b7 Referenzlinie = Kurs vor zehn Tagen \u00b7 sortiert nach dem Zuwachs \u00fcber das Fenster');
       cols += this.thNum('tv_growth6m', '\u00d8Gr/M', '\u00d8 monatliche Growth Rate der letzten 6 Monate (geometrisch aus Perf.6M) \u00b7 dieselbe Kennzahl wie in der \u201eScore\u201c-Ansicht');
       cols += this.thNum(SECCORR_COL.key, SECCORR_COL.label, SECCORR_COL.title);
       cols += this.thNum('range52', '52W', 'Position des aktuellen Kurses in der 52-Wochen-Spanne (Tief \u2026 Hoch)');
@@ -1573,9 +1575,6 @@ export class CandidateList {
         <div class="sym-cell__top">
           <span class="sym-strong">${c.symbol}</span>
           ${c.daily_pick ? `<span class="pick-badge" title="Tagessieger ${DATE_DM_SHORT.format(new Date(`${c.daily_pick.day}T12:00:00`))} · Platz ${c.daily_pick.rank ?? '–'}" aria-label="Tagessieger">${icons.trophy}</span>` : ''}
-          ${chipLink(tvChartUrl(c) ?? links.tradingview, TV_LOGO, 'TradingView-Chart', 'link-chip--tv')}
-          ${alertBell(c)}
-          ${c.enrichment ? `<span class="ai-badge" title="AI Enrichment">${icons.sparkles}</span>` : ''}
         </div>
         <div class="sym-cell__sub">
           <span class="exch-tag exch-tag--sub">${c.exchange}</span>
@@ -1633,7 +1632,6 @@ export class CandidateList {
           `<td class="num">${atrpCellHTML(c, fmtNum)}</td>` +
           heatPctTd(tv?.change_1d) +
           heatPctTd(tv?.perf_w) +
-          `<td class="num">${ls10CellHTML(c, fmtNum, convFromEur())}</td>` +
           heatPctTd(monthlyGrowthRate(tv?.perf_6m, 6)) +
           `<td class="num">${SECCORR_COL.fmt(c)}</td>` +
           `<td class="num">${render52wRange(tv)}</td>` +
@@ -2449,14 +2447,6 @@ function rangeBarCell(c) {
 }
 
 /* Glocke am Symbol: nur bei aktivem Alarm, farbig sobald einer ausgelöst ist. */
-function alertBell(c) {
-  const n = Array.isArray(c.alerts) ? c.alerts.filter((a) => a && a.enabled !== false).length : 0;
-  if (!n) return '';
-  const fired = candidateTriggeredCount(c);
-  const title = fired ? `${fired} von ${n} Alarmen ausgelöst` : `${n} ${n === 1 ? 'Alarm' : 'Alarme'} aktiv`;
-  return `<button class="sym-bell${fired ? ' sym-bell--fired' : ''}" data-action="openTrigger" title="${title}" aria-label="${title}">${icons.bell}</button>`;
-}
-
 /* Analysten-Saldo, Spalte „Ana": kommt aus dem Blob `analyst`, nur im Speicher am Titel. */
 function analystNetCell(c) {
   const a = c.analyst_30d;

@@ -378,7 +378,7 @@ input[type="checkbox"] { width:18px; height:18px; accent-color:var(--accent); cu
 .sym-cell__top { display:flex; align-items:center; gap:var(--s-1); flex-wrap:nowrap; }
 .sym-strong { font-weight:var(--fw-bold); font-size:var(--fs-4); }
 /* Exchange as a small plain sub-line under the symbol */
-.exch-tag--sub { background:none; border:none; padding:0; font-size:var(--fs-1);
+.exch-tag--sub { background:none; border:none; padding:0; font-size:10px;
   color:var(--muted); letter-spacing:.02em; }
 /* Zweite Zeile der Symbol-Zelle: Börse + Instrumententyp nebeneinander. */
 .sym-bell { display:inline-flex; align-items:center; background:none; border:0; padding:0; color:var(--muted); cursor:pointer; flex:0 0 auto; }
@@ -3470,6 +3470,9 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smts { display:inline-flex; flex-direction:column; align-items:flex-end; line-height:1.15; font-variant-numeric:tabular-nums; }
 .smts__v { font-weight:var(--fw-bold); font-size:var(--fs-2); color:var(--smts-c, var(--text)); }
 .smts__s { font-size:12px; color:var(--muted); white-space:nowrap; }
+/* SMA-T kompakt: eine Zeile, Pfeil klein dahinter. */
+.smts--compact .smts__v { font-size:var(--fs-1); white-space:nowrap; }
+.smts__dir { font-size:11px; margin-left:2px; font-weight:var(--fw-reg); }
 .smts-bars { display:flex; flex-direction:column; gap:var(--s-1); margin:var(--s-2) 0; }
 .smts-bar { display:grid; grid-template-columns:84px minmax(40px, 1fr) 12em; align-items:center; gap:var(--s-2); font-size:var(--fs-1); }
 .smts-bar__track { height:8px; border-radius:var(--r-pill); background:var(--surface-3); overflow:hidden; }
@@ -3514,7 +3517,7 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 }
 .smrev--pos { color:var(--pos); }
 .smrev--neg { color:var(--neg); }
-.smrev--muted { color:var(--muted); font-weight:var(--fw-regular, 400); }
+.smrev--muted { color:var(--muted); font-weight:var(--fw-reg); }
 .smrev--early { opacity:.75; }
 /* Monitor › Dynamik: ATH-Map (components/ath-map.js) */
 .am-head, .am-row { grid-template-columns:minmax(0, 1fr) 62px 62px 46px; }
