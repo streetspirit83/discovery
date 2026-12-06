@@ -2479,6 +2479,9 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
   background:var(--surface); color:var(--muted); cursor:pointer; flex-shrink:0; margin-right:.4rem; }
 .subnav-alert:hover { background:var(--surface-3); color:var(--text); }
 .subnav-alert[hidden] { display:none; }
+/* Auge + Kontrolle in der Filterleiste: Form wie die übrigen Filter-Knöpfe. */
+.filterbar .subnav-alert { width:32px; height:32px; margin-right:0; border-radius:var(--r-pill); background:var(--surface-3); }
+.filterbar .subnav-alert svg { width:16px; height:16px; }
 #subnav-watch.is-active { background:var(--accent-weak); border-color:var(--accent); color:var(--accent); }
 /* Sektor-Buttons (nur Watch + Archiv): Einfachauswahl, aktiver Button wie das Auge. */
 .sector-btns { display:inline-flex; flex-shrink:0; padding-left:.4rem; border-left:1px solid var(--border); }

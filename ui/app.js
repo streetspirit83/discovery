@@ -107,6 +107,8 @@ const uiState = (() => {
   const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
   s.fCap = toArr(s.fCap); s.fSector = toArr(s.fSector); s.fMega = toArr(s.fMega); s.fScore = toArr(s.fScore);
   s.fTr = toArr(s.fTr); s.fLsTrend = toArr(s.fLsTrend);
+  // Seit 06.12.2026 ohne Dropdowns Score · Size · TR · LS-Trend: alte gespeicherte Auswahl darf nicht unsichtbar weiterfiltern.
+  s.fScore = []; s.fCap = []; s.fTr = []; s.fLsTrend = [];
   // Start immer mit der ★-Liste (Portfolio); abschalten gilt nur für die laufende Sitzung.
   s.fBroker = 'star';
   return s;
@@ -943,36 +945,33 @@ function renderSubbar() {
   updateAlertBadge();
 }
 
+// Auge (Watch-Filter) und Kontrolle wohnen seit 06.12.2026 in der Filterleiste; die Elemente bleiben dieselben
+// (Listener aus renderSubbar), renderFilterbar hängt sie nach jedem Neuaufbau wieder ein.
+let fbMoved = null;
 function renderFilterbar() {
   const fb = document.getElementById('filterbar');
+  fbMoved ??= { watch: document.getElementById('subnav-watch'), control: document.getElementById('subnav-control') };
   const sectors = candidateList ? candidateList.getSectors() : [];
 
   // Toggles bleiben Buttons; die Dropdowns sind jetzt Mehrfachauswahl-Popover.
   fb.innerHTML = `
     <span id="pill-selected-wrap"></span>
+    <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>
+    <span id="fb-moved-slot"></span>
     ${(currentBlobType === 'inbox' || currentBlobType === 'archive')
       ? `<button class="filter-star filter-dup${uiState.fDup === 'yes' ? ' is-active' : ''}" id="dup-toggle" aria-pressed="${uiState.fDup === 'yes'}" title="Nur Werte, die bereits in einem anderen Bucket liegen (Dubletten) – wählt sie direkt für Bulk-Aktionen aus">⧉</button>`
       : ''}
-    <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>
     <button class="filter-star filter-unseen${candidateList?.filters.unseen === 'yes' ? ' is-active' : ''}" id="unseen-toggle" aria-pressed="${candidateList?.filters.unseen === 'yes'}" title="Nur Titel, die du auf diesem Gerät noch nie oder seit über ${STALE_DAYS} Tagen nicht im Detail angesehen hast">${icons.eyeOff}</button>
     <button class="filter-star${uiState.fAlerts === 'active' ? ' is-active' : ''}" id="alerts-toggle" aria-pressed="${uiState.fAlerts === 'active'}" title="Nur Ticker mit aktiven Alerts anzeigen">🔔</button>`;
 
+  const slot = fb.querySelector('#fb-moved-slot');
+  [fbMoved.watch, fbMoved.control].forEach((el) => el && slot.before(el));
+  slot.remove();
+
   // Multi-Select-Buttons in der bisherigen Reihenfolge anhängen.
   const mkFilter = (cfg) => fb.appendChild(filterMultiSelect(cfg));
-  mkFilter({
-    id: 'filter-score', label: 'Score', title: 'Filter nach Overall-Score (Mehrfachauswahl)',
-    options: [
-      { value: '80', label: 'Score ≥ 80' },
-      { value: '70', label: 'Score 70–79' },
-      { value: '60', label: 'Score 60–69' },
-      { value: '40', label: 'Score 40–59' },
-      { value: '0',  label: 'Score < 40' },
-    ],
-    selected: uiState.fScore,
-    onChange: (v) => { uiState.fScore = v; saveUiState(); candidateList.setFilter('score', v); },
-  });
-  // Watch + Archiv: dort ist die Sektor-Leiste (Einfachauswahl) der einzige Sektor-Filter.
-  const segView = currentBlobType === 'all';
+  // Seit 06.12.2026 gibt es die Sektor-Leiste nicht mehr: Mega/Sectors gelten in allen Buckets.
+  const segView = false;
   if (!segView) mkFilter({
     id: 'filter-mega', label: 'Mega', title: 'Filter nach Mega-Cluster (5 Sektor-Gruppen, Mehrfachauswahl)',
     options: MEGA_CLUSTERS.map((m) => ({ value: m.key, label: m.label })),
@@ -984,36 +983,6 @@ function renderFilterbar() {
     options: [{ value: '__no_sector__', label: '— Ohne Sektor' }, ...sectors.map((s) => ({ value: s, label: s }))],
     selected: uiState.fSector,
     onChange: (v) => { uiState.fSector = v; saveUiState(); candidateList.setFilter('sector', v); },
-  });
-  mkFilter({
-    id: 'filter-cap', label: 'Size', title: 'Filter nach Marktkapitalisierung (Mehrfachauswahl)',
-    options: [
-      { value: 'micro', label: 'Micro' },
-      { value: 'small', label: 'Small' },
-      { value: 'mid',   label: 'Mid' },
-      { value: 'large', label: 'Large' },
-    ],
-    selected: uiState.fCap,
-    onChange: (v) => { uiState.fCap = v; saveUiState(); candidateList.setFilter('capSize', v); },
-  });
-  mkFilter({
-    id: 'filter-tr', label: 'TR', title: 'Filter nach Trade-Republic-Handelbarkeit (Mehrfachauswahl)',
-    options: [
-      { value: 'no',        label: '✗ nicht handelbar' },
-      { value: 'yes',       label: '✓ handelbar' },
-      { value: 'unchecked', label: '? ungeprüft' },
-    ],
-    selected: uiState.fTr,
-    onChange: (v) => { uiState.fTr = v; saveUiState(); candidateList.setFilter('tr', v); },
-  });
-  mkFilter({
-    id: 'filter-lstrend', label: 'LS-Trend', title: 'Filter nach LS-10T-Trend (Regressionsgerade durch die Tages-Schlusskurse; Mehrfachauswahl)',
-    options: [
-      { value: 'pos',     label: '↗ Trend positiv' },
-      { value: 'crossUp', label: '⤴ Kurs kreuzt Trend' },
-    ],
-    selected: uiState.fLsTrend,
-    onChange: (v) => { uiState.fLsTrend = v; saveUiState(); candidateList.setFilter('lsTrend', v); },
   });
 
   fb.querySelector('#dup-toggle')?.addEventListener('click', () => {
