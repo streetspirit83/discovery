@@ -919,7 +919,8 @@ function renderSubbar() {
   const controlBtn = document.getElementById('subnav-control');
   if (controlBtn && !controlBtn.dataset.wired) {
     controlBtn.dataset.wired = '1';
-    document.getElementById('subnav-control-icon').innerHTML = icons.sliders;
+    // Lucide „funnel“ (lokal, damit icons.js samt Import-Kaskade unverändert bleibt).
+    document.getElementById('subnav-control-icon').innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></svg>';
     controlBtn.addEventListener('pointerup', () => {
       renderControlModal({
         candidates: allBlobs[currentBlobType]?.candidates ?? [],
@@ -952,7 +953,7 @@ function renderFilterbar() {
   const fb = document.getElementById('filterbar');
   fbMoved ??= { watch: document.getElementById('subnav-watch'), control: document.getElementById('subnav-control') };
 
-  // Reihenfolge seit 06.12.2026 (umgekehrt): 🔔 · Ungesehen · ⧉ · Kontrolle · Auge · ★
+  // Reihenfolge seit 06.12.2026, rechtsbündig: 🔔 · Ungesehen · ⧉ · Auge · ★ · Filter-Trichter (Kontrolle) ganz rechts
   fb.innerHTML = `
     <span id="pill-selected-wrap"></span>
     <button class="filter-star${uiState.fAlerts === 'active' ? ' is-active' : ''}" id="alerts-toggle" aria-pressed="${uiState.fAlerts === 'active'}" title="Nur Ticker mit aktiven Alerts anzeigen">🔔</button>
@@ -960,12 +961,15 @@ function renderFilterbar() {
     ${(currentBlobType === 'inbox' || currentBlobType === 'archive')
       ? `<button class="filter-star filter-dup${uiState.fDup === 'yes' ? ' is-active' : ''}" id="dup-toggle" aria-pressed="${uiState.fDup === 'yes'}" title="Nur Werte, die bereits in einem anderen Bucket liegen (Dubletten) – wählt sie direkt für Bulk-Aktionen aus">⧉</button>`
       : ''}
-    <span id="fb-moved-slot"></span>
-    <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>`;
+    <span id="fb-watch-slot"></span>
+    <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>
+    <span id="fb-control-slot"></span>`;
 
-  const slot = fb.querySelector('#fb-moved-slot');
-  [fbMoved.control, fbMoved.watch].forEach((el) => el && slot.before(el));
-  slot.remove();
+  for (const [id, el] of [['#fb-watch-slot', fbMoved.watch], ['#fb-control-slot', fbMoved.control]]) {
+    const slot = fb.querySelector(id);
+    if (el) slot.before(el);
+    slot.remove();
+  }
 
 
   fb.querySelector('#dup-toggle')?.addEventListener('click', () => {

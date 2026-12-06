@@ -2482,6 +2482,8 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 /* Auge + Kontrolle in der Filterleiste: Form wie die übrigen Filter-Knöpfe. */
 .filterbar .subnav-alert { width:32px; height:32px; margin-right:0; border-radius:var(--r-pill); background:var(--surface-3); }
 .filterbar .subnav-alert svg { width:16px; height:16px; }
+/* Knöpfe rechtsbündig (seit 06.12.2026): alles nach der Auswahl-Pille rückt an den rechten Rand. */
+.filterbar #alerts-toggle { margin-left:auto; }
 #subnav-watch.is-active { background:var(--accent-weak); border-color:var(--accent); color:var(--accent); }
 /* Sektor-Buttons (nur Watch + Archiv): Einfachauswahl, aktiver Button wie das Auge. */
 .sector-btns { display:inline-flex; flex-shrink:0; padding-left:.4rem; border-left:1px solid var(--border); }

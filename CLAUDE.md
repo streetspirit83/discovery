@@ -221,8 +221,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   < 0,3, zweite Zeile ETF · rel. Stärke 3M, sortiert nach r) und Monitor › Dynamik Karte **„Sektor-Korr.“** (`components/sector-corr-map.js`,
   Schlüssel `scr`: x = r, y = rel. Stärke 1M/3M/6M, Farbe = Mega-Cluster, Bereiche eng·vorn / eng·hinkt / eigene Stärke / eigene Schwäche,
   filtert wie die übrigen Karten).
-- **Filterleiste** (seit 06.12.2026): nur Knöpfe, Reihenfolge 🔔 · Ungesehen · ⧉ · Kontrolle (`#subnav-control`) · Auge
-  (`#subnav-watch`, nur Watch/„Watch + Archiv“) · ★; keine Dropdowns mehr (auch Mega/Sectors entfallen). Auge und Kontrolle sind dieselben Elemente wie früher in der Subleiste,
+- **Filterleiste** (seit 06.12.2026): nur Knöpfe, rechtsbündig (`#alerts-toggle` mit `margin-left:auto`), Reihenfolge
+  🔔 · Ungesehen · ⧉ · Auge (`#subnav-watch`, nur Watch/„Watch + Archiv“) · ★ · Kontrolle (`#subnav-control`, Lucide-Trichter,
+  SVG lokal in `app.js`) ganz rechts; keine Dropdowns mehr (auch Mega/Sectors entfallen). Auge und Kontrolle sind dieselben Elemente wie früher in der Subleiste,
   `renderFilterbar` hängt sie nach jedem Neuaufbau wieder ein (`fbMoved`). Gespeicherte Werte der entfallenen Dropdowns
   (Score · Size · TR · LS-Trend · Mega · Sectors) werden beim Laden geleert.
 - **Ansichts-Dropdown** (seit 06.12.2026): Standard · Trade · Score · Meta · Preis · Fundamental als `<select id="view-select">`
