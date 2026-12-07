@@ -17,7 +17,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261207a', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261207b', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -80,7 +80,7 @@ function nkResHtml(d, amt) {
   const r = nkResult(d, amt);
   if (!r) return d.price > 0 && d.entry != null && d.sh ? '<span class="pc-sub">Betrag in €</span>' : '';
   const chg = (r.newE / d.entry - 1) * 100;
-  return `<span class="pc-sub" title="${numFmt(r.add, r.add < 10 ? 2 : 0)} Stück zu ${numFmt(d.price)} · Ø ${signedNum(chg, 1, ' %')}">Ø ${numFmt(r.newE)}</span>`;
+  return `<span class="pc-sub" title="${numFmt(r.add, r.add < 10 ? 2 : 0)} Stück zu ${numFmt(d.price)} · Ø ${signedNum(chg, 1, ' %')}">→ Ø ${numFmt(r.newE)}</span>`;
 }
 function nkCell(t, d, typed) {
   if (!(d.price > 0) || d.entry == null || !d.sh) return "—";
@@ -138,10 +138,10 @@ function pfCards(positions, sort, nkIn = {}) {
               <div><div class="pc-lbl" title="Einsatz: Stück × Einstand">Einsatz</div><div class="pc-v">${d.wert != null ? numFmt(d.wert, 0) + " €" : "—"}</div></div>
               <div><div class="pc-lbl">Analyst Ø</div><div class="pc-v ${vsCls(t.an, d.price)}" title="${vsTip(t.an, d.price)}">${numFmt(t.an)}</div></div>
               <div><div class="pc-lbl">Fair</div><div class="pc-v ${vsCls(t.fair, d.price)}" title="${vsTip(t.fair, d.price)}">${numFmt(t.fair)}</div></div>
-            </div>
-            <div class="pc-nkrow">
-              <span class="pc-lbl" title="EUR-Betrag eintragen: neuer Ø-Entry bei Kauf zum aktuellen Kurs · vorbelegt (im Minus) mit dem Betrag, der den Abstand Entry → Kurs um 30 % verkleinert">Nachkauf</span>
-              <span class="pc-nk pc-nkv">${nkCell(t, d, nkIn[t.symbol])}<button class="pc-calc" type="button" data-calc="${esc(t.symbol)}" aria-label="Nachkauf-Rechner ${esc(t.symbol)}" title="Nachkauf-Rechner">${icons.calculator}</button></span>
+              <!-- Nachkauf als zweite Rasterzeile (07.12.2026): Feld bündig unter „Einsatz“, neuer Ø dahinter, Rechner rechts. -->
+              <div class="pc-lbl pc-nklbl" title="EUR-Betrag eintragen: neuer Ø-Entry bei Kauf zum aktuellen Kurs · vorbelegt (im Minus) mit dem Betrag, der den Abstand Entry → Kurs um 30 % verkleinert">Nachkauf</div>
+              <div class="pc-nkcell pc-nkv">${nkCell(t, d, nkIn[t.symbol])}</div>
+              <div class="pc-nkcalc"><button class="pc-calc" type="button" data-calc="${esc(t.symbol)}" aria-label="Nachkauf-Rechner ${esc(t.symbol)}" title="Nachkauf-Rechner">${icons.calculator}</button></div>
             </div>
           </div>
         </div>`;

@@ -295,9 +295,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Discovery-Tokens gemappt). Reiter **Performance** (Gesamt + Treemap mit ETF/Stock-Pillen, **Positionen als Karten**, ETF/Aktie
   Split, P/L je Position) und **Archiv** (realisierte Verkäufe, sortierbar, CSV). **Karten** (seit 02.12.2026, ersetzen
   „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen): seit 07.12.2026 Variante A: links Symbol + Bias-Ring (26 px) · Name · Kurswert (Stück × Kurs) mit Wertsteigerung € daneben;
-  rechts ein Raster `.pc-quote` mit LS-Kurs und Einstand (Ø) bündig untereinander (16 px), daneben Tages-% (`dayChg` aus
-  `ls_quote.change_pct` über `extra`) bzw. P/L-Pille; darunter vier Kennzahlen (Stück · Einsatz · Analyst Ø · Fair) in einer Zeile
-  und die Zeile Nachkauf mit Eingabefeld und Rechner-Knopf daneben (`.pc-nkrow`).
+  rechts ein Raster `.pc-quote` (unten bündig, knapp über der Linie) mit LS-Kurs und Einstand (Ø, weiß) untereinander (16 px), daneben
+  Tages-% (`dayChg` aus `ls_quote.change_pct` über `extra`) und P/L-Pille in gleicher Breite; darunter vier Kennzahlen (Stück · Einsatz ·
+  Analyst Ø · Fair) und als zweite Rasterzeile Nachkauf: Feld bündig unter „Einsatz“, „→ Ø neu“ dahinter, Rechner rechts (`.pc-nkcell`, `.pc-nkcalc`).
   Stil „Tresor“, Farben 1:1 aus der Merkliste
   hell und dunkel (Tokens `--pc-*` in `portfolio-modal.css`, Theme über `data-theme` am Host, gespiegelt per MutationObserver), je Position Kürzel + Name, Kurs, P/L %/abs, kleiner Bias-Ring oben rechts (`biasSvg` aus `extra` in `app.js`, CSS in `portfolio-modal.css`), Stück · Entry ·
   Wert (Stück × Entry) · Analysten Ø · Fair (beide EUR, `portfolioTargetsEur` in `app.js` aus dem passenden
