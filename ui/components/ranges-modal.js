@@ -74,7 +74,7 @@ const r4n = (x) => (x == null ? null : r4(x));
  *   loader.canCandles(c) → bool · loader.isUs(c) → bool (TwelveData, gedrosselt)
  *   loader.candles(c) / loader.eurBasis(c) → Promise<{ ok, error?, msg? }> (schreiben selbst in den Blob)
  */
-export function openRangesModal({ getCandidates, getFx, persist, refreshLs, onOpenCandidate, loader = null } = {}) {
+export function openRangesModal({ getCandidates, getFx, persist, refreshLs, onOpenCandidate, loader = null, autoLs = true } = {}) {
   if (document.getElementById('ranges-modal-host')) return null;
 
   const host = document.createElement('div');
@@ -441,7 +441,7 @@ export function openRangesModal({ getCandidates, getFx, persist, refreshLs, onOp
   }
   // Beim Öffnen: LS-Kurse aller Titel holen — keine Kerzen, kein TwelveData.
   async function autoLoad() {
-    if (!refreshLs || S.ls.run) return;
+    if (!refreshLs || !autoLs || S.ls.run) return;
     const cands = S.items.map((it) => it.c);
     S.ls = { run: true, done: 0, total: cands.length, at: null, err: '' }; syncBtn();
     try {

@@ -99,7 +99,7 @@ Worker (`window.Capacitor`). Eine neue UI-Fassung kommt erst mit einem neuen APK
   in `app.js`, 0,9 s entprellt) holt die App still die LS-Kurse, sobald die Liste gefiltert ist (weniger Titel als der
   Bucket: Filter, Suche, ★/Auge, Trefferliste) und sich die Auswahl seit dem letzten Abruf geändert hat — nur Kurse
   älter als 2 min, älteste zuerst, höchstens 120 je Runde, über `refreshLsFor` (Wellen von 6, ISIN-Nachschlag, Treffer
-  gespeichert, Fehlversuch behält den alten Kurs). Wartet auf den Blob-Abgleich. Ersetzt das frühere
+  gespeichert, Fehlversuch behält den alten Kurs). Wartet auf den Blob-Abgleich. **Nur mit aktivem Live-Schalter** (seit 07.12.2026, `uiState.liveCols`): ist er aus, holt die App nie automatisch LS-Kurse — weder Filter-Abruf noch Detail-Sheet beim Öffnen (`plan.ls = false`), Monitor-Live-Ticker samt erster Runde (`liveOn`) oder Watch-Ranges beim Öffnen (`autoLs`); Einschalten stösst den Filter-Abruf sofort an. Knöpfe, die LS ausdrücklich laden, bleiben. Ersetzt das frühere
   `refreshStarLsOnLoad`. Wartet höchstens ~15 s auf einen laufenden Abgleich. Anzeige: Label unten links (`#ls-status`,
   `lsStatus`: „LS-Kurse · n/N“ mit drehendem Icon, danach kurz „LS aktualisiert · n/N“), der LS-Wert pulsiert beim
   Laden (`_fetching`) und leuchtet nach dem Treffer kurz auf (`_flash`, `.ls-flash`); beide Marken sind nicht-aufzählbar.
@@ -240,7 +240,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   rechts neben dem Live-Schalter (`renderSubbar`); die frühere Segment-Leiste `#view-switch` trägt nur noch den €/$-Knopf.
 - **Live-Schalter** (seit 06.12.2026): Das frühere Modus-Label „Live“/„Mock“ rechts in der Subleiste (`#mode-badge`) ist ein
   Knopf (`updateMockBadge` in `app.js`, `uiState.liveCols`, gemerkt): aktiv blendet er in der Standard-Ansicht **LS · LSΔ · ATRP**
-  direkt nach „Name“ ein (`candidateList.setLiveCols`), sonst fehlen die drei Spalten.
+  direkt nach „Name“ ein (`candidateList.setLiveCols`), sonst fehlen die drei Spalten. Er steuert zugleich jeden automatischen LS-Abruf (siehe Startzeit › LS).
 - **Marker-Band links** (seit 05.12.2026, CSS `row-eye`/`row-star` an der Checkbox-Zelle, wo vorher nur der Ungesehen-Balken stand):
   Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt. Seit 06.12.2026
   zusätzlich die Bucket-Farbe nach dem ersten Öffnen (`row-bw` Watchlist hellblau, `row-ba` Archiv grau, Auge/Stern gewinnen); die

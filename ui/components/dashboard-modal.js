@@ -106,7 +106,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -173,6 +173,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (lv.failed.size && !lv.running) notes.push(`${[...lv.failed.keys()].filter((id) => set.some((c) => c.id === id)).length} ohne neuen Kurs (ⓘ)`);
     if (blank.length) notes.push(`${blank.length} ohne LS-Kurs`);
     if (lv.note) notes.push(lv.note);
+    if (onRefreshLs && !liveOn()) notes.push('Live-Schalter aus: kein automatischer LS-Abruf, Knopf lädt von Hand');
     const pct = lv.total ? Math.round((lv.done / lv.total) * 100) : 0;
     return `<div class="md-ctl">
         <div class="lv-filter" role="group" aria-label="Mega-Cluster">${filter}</div>
@@ -249,7 +250,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (lv.timer || !onRefreshLs) return;
     lv.timer = setInterval(() => {
       if (closed) { clearInterval(lv.timer); return; }
-      if (!lv.tick || lv.running || isMarketWeekend() || rk.tab !== 'live' || overlay.style.display === 'none' || document.visibilityState !== 'visible') return;
+      if (!lv.tick || lv.running || !liveOn() || isMarketWeekend() || rk.tab !== 'live' || overlay.style.display === 'none' || document.visibilityState !== 'visible') return;
       if (lv.nextAt && Date.now() >= lv.nextAt) refreshLive(true);
     }, 1000);
   }
@@ -257,7 +258,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     renderLive();
     if (!onRefreshLs) return;
     startTicker();
-    if (!lv.last && !lv.running && !isMarketWeekend()) refreshLive(true);   // erste Runde gleich beim Öffnen (nicht Sa/So)
+    if (!lv.last && !lv.running && liveOn() && !isMarketWeekend()) refreshLive(true);   // erste Runde gleich beim Öffnen (nicht Sa/So)
   }
 
   function pulseBody() {

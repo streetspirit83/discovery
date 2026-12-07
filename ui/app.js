@@ -18,12 +18,12 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261119f';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261205t';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261207e';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
 import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261126a';
-import { openRangesModal } from './components/ranges-modal.js?v=20261104b';
+import { openRangesModal } from './components/ranges-modal.js?v=20261207e';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
@@ -307,6 +307,7 @@ let lsFilterSig = '';
 let lsFilterBusy = false;
 function scheduleFilteredLs() {
   if (useMock || !candidateList) return;
+  if (!uiState.liveCols) return;                 // Live-Schalter aus: nie automatisch LS holen
   if (isMarketWeekend()) return;                 // Sa/So: Börsen zu, kein automatischer Abruf
   clearTimeout(lsFilterTimer);
   lsFilterTimer = setTimeout(runFilteredLs, 900);
@@ -842,6 +843,7 @@ function updateMockBadge() {
       saveUiState();
       if (uiState.liveCols && uiState.view !== 'standard') toast('Live-Spalten erscheinen in der Standard-Ansicht', 'info', 2500);
       updateMockBadge();
+      if (uiState.liveCols) scheduleFilteredLs();   // eingeschaltet: gefilterte Liste gleich holen
     });
   }
 }
@@ -2468,6 +2470,7 @@ async function handleAction(action, candidate, extras = {}) {
       hasTdKey: !!localStorage.getItem('discovery_twelvedata_key'),
       hasYahooSymbol: !!yahooSymbol(c),
     });
+    if (!uiState.liveCols) plan.ls = false;      // Live-Schalter aus: kein LS-Kurs beim Öffnen
     if (plan.skip) return;
     c._auto_at = Date.now();
     c._auto_busy = true;
@@ -3145,6 +3148,7 @@ async function init() {
     loadCharts().then(() => openRangesModal({
       getCandidates: async () => (await ensureBlob('watch'))?.candidates ?? [],
       getFx: resolveFxRate,
+      autoLs: !!uiState.liveCols,            // LS beim Öffnen nur mit Live-Schalter
       persist: canWrite
         ? async (id, patch) => { await storageClient.updateCandidate('watch', id, patch); afterWrite(); }
         : async () => afterWrite(),
@@ -3359,6 +3363,7 @@ async function init() {
       bucket: currentBlobType,
       loadRankings,
       onRefreshLs: (ids, opts) => refreshLsFor(ids, opts),
+      liveOn: () => !!uiState.liveCols,      // Ticker/erste Runde nur mit Live-Schalter
       onOpenHit: (hit, ctrl) => openBriefingHit(hit, ctrl),
       onSetRotationMode: (mode) => setRotationMode(mode),
       // Gruppen-Auswahl im Monitor: Titel auswählen, „nur Auswahl“ an → Bulk-Leiste.
