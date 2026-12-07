@@ -1,4 +1,5 @@
 import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261207a';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
@@ -1274,6 +1275,14 @@ export class CandidateList {
 
   /** Sektor-Leiste (Watch + Archiv): '' = alle, sonst Mega-Cluster-Key oder 'none'. */
   /** Live-Spalten (LS · LSΔ · ATRP) in der Standard-Ansicht ein/aus — Schalter „Live“ in der Subleiste. */
+  /** Sichtbare Spalten der Standard-Ansicht in Reihenfolge — Layout „live“ mit aktivem Live-Schalter, sonst „standard“. */
+  stdCols() { return visibleColumns(this.liveCols ? 'live' : 'standard'); }
+
+  /** Spalten-Editor hat das Layout geändert → neu zeichnen. */
+  refreshColumns() {
+    if (this.viewMode === 'standard') { this.renderThead(); this.renderRows(); }
+  }
+
   setLiveCols(on) {
     on = !!on;
     if (this.liveCols === on) return;
@@ -1406,36 +1415,46 @@ export class CandidateList {
       //   Portfolio: Entry \u00b7 P/L \u00b7 P/Labs \u00b7 \u2605           (col-portfolio: immer im
       //              DOM, per CSS nur bei aktivem \u2605-Filter sichtbar \u2014 so bleiben
       //              Header und Zellen parit\u00e4tisch)
-      cols += this.th('name', 'Name', 'title="Firmenname"');
-      if (this.liveCols) cols += this.thNum('ls_price', 'LS', 'Lang & Schwarz Echtzeitkurs (Handelsplatz Trade Republic, EUR) \u00b7 \u201eLS-Kurs\u201c-Button in der Subbar');
-      if (this.liveCols) cols += this.thNum('ls_chg', 'LS\u0394', 'Lang & Schwarz Ver\u00e4nderung vs. Vortag');
-      if (this.liveCols) cols += this.thNum('atrp', 'ATRP', 'Average True Range % (Tagesvolatilit\u00e4t) \u00b7 Balken = heutige Bewegung vs. typische ATR-Spanne \u00b7 Sortierung nach aktueller Spread (heutige Bewegung \u00f7 ATR)');
-      cols += this.thNum('tv_chg1d', '\u03941T', 'Ver\u00e4nderung heute (1 Tag) laut TradingView-Schlusskursen \u2013 LS\u0394 daneben ist der Live-Stand von Lang & Schwarz');
-      cols += this.thNum('tv_perfw', 'PerfW', 'Perf.W \u2013 rollierend ~5 Handelstage');
-      cols += this.thNum('tv_growth6m', '\u00d8Gr/M', '\u00d8 monatliche Growth Rate der letzten 6 Monate (geometrisch aus Perf.6M) \u00b7 dieselbe Kennzahl wie in der \u201eScore\u201c-Ansicht');
-      cols += this.thNum(SECCORR_COL.key, SECCORR_COL.label, SECCORR_COL.title);
-      cols += this.thNum('range52', '52W', 'Position des aktuellen Kurses in der 52-Wochen-Spanne (Tief \u2026 Hoch)');
-      cols += this.thNum(ATH_COL.key, ATH_COL.label, ATH_COL.title);
-      cols += this.thNum('range_sup', 'Sup', 'N\u00e4chster Support wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he', 'col-group-start');
-      cols += this.thNum('range_pos', 'Range', 'Position des Kurses zwischen Support und Resistance \u00b7 Pfeil: 5-Tage-Trend ab \u00b11 % \u00b7 rot/gr\u00fcn: Bruch oder Ausbruch');
-      cols += this.thNum('range_res', 'Res', 'N\u00e4chste Resistance wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he', 'rg-r');
-      cols += this.thNum('tv_overall_score', 'Score', 'Overall Score 0\u2013100 \u00b7 alle weiteren Scores in der \u201eScore\u201c-Ansicht, Metadaten in \u201eMeta\u201c', 'col-group-start');
-      cols += this.thNum('bias', 'Bias', 'Markt-Bias \u2212100\u2026+100 aus drei Ebenen: Regime (SMA200 \u00b7 Golden/Death-Cross \u00b7 Weekly-EMA-Stack, 40%) \u00b7 Trend (Daily-EMA-Stack \u00b7 ADX\u00d7DI \u00b7 Aroon \u00b7 Perf.1M, 35%) \u00b7 Momentum (PerfW \u00b7 \u03941T \u00b7 MACD \u00b7 RSI, 25%) \u00b7 Volumen verst\u00e4rkt oder d\u00e4mpft, dreht aber nie \u00b7 Ring = ein Segment je Ebene, zweite Zeile = Trendalter');
-      cols += this.thNum('sma200_trend', SMA200_COL.label, SMA200_COL.title);
-      cols += this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title);
-      cols += this.thNum(SMTS_COL.key, SMTS_COL.label, SMTS_COL.title);
-      cols += this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr');
-      cols += this.thNum('q_entry', 'QE', 'Qualitäts-Einstieg 0–100: intakter Aufwärtstrend (über SMA200) im ruhigen Rücksetzer · Trend 20 · RSI 35–55 20 · Nähe SMA50/Unterstützung 20 · Abstand zum 3M-Hoch 8–25 % 20 · fairer Kurs 10 · Analystenziel 10 über dem Kurs · Pflicht: über SMA200, RSI ≤ 60, Unterstützung ≤ 8 % darunter, ≥ 4 % unter 3M-Hoch, kein Lauf am Allzeithoch · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · Ring = Punkte, Farbe = Stufe, grau = Pflicht verfehlt · Details im Tooltip und im Trend-Tab · sortiert: bestandene zuerst');
-      cols += this.thNum('trend_age', 'Dauer', 'Trenddauer in Tagen · gemessen aus der zwischengespeicherten TD-Historie, wenn vorhanden (dann fett) · sonst Tages-Aroon (max. 14 Tage) bzw. „≥…" als Untergrenze aus dem Performance-Fenster · sortierbar nach Tagen');
-      cols += this.thNum('analyst_net', 'Ana', 'Analysten, letzte 30 Tage: Hoch- plus Abstufungen und Kurszieländerungen nach oben / unten \u00b7 sortiert nach dem Saldo \u00b7 erfasst für Augen-Titel und Tages-Movers ab dem Monitor-Lauf \u00b7 sonst leer');
-      cols += this.thNum('tv_pt', 'PTØ%', 'Analysten-Konsensziel Ø (TradingView, sonst Yahoo) als Abstand zum Kurs (LS, sonst TV-Schluss) · grün = Ziel über dem Kurs, rot = darunter · Zielpreis im Tooltip · sortiert nach Potenzial');
-      cols += this.thNum('tv_fair', 'Fair%', 'Fairer Kurs (Reverse-DCF, wie Fund.-Tab) als Abstand zum Kurs · grün = fairer Kurs über dem Kurs, rot = darunter · Kurs und Annahmen im Tooltip · sortiert nach Auf-/Abschlag');
-      cols += this.thNum('tv_roic', 'ROIC', 'Return on Invested Capital (FY) \u00b7 Zell-T\u00f6nung: gr\u00fcn ab 10% (voll ab 25%), rot unter 0%', 'col-group-start');
-      cols += this.thNum('tv_div', 'Div%', 'Dividendenrendite \u00b7 Zell-T\u00f6nung gr\u00fcn ab Aussch\u00fcttung, voll ab 5% \u00b7 keine Dividende = keine T\u00f6nung');
-      cols += this.thNum('tv_ebitda', 'EBITDA', 'EBITDA \u00b7 Zell-T\u00f6nung nach EBITDA-YoY-Wachstum (voll bei \u00b125%), rot bei negativem EBITDA');
-      cols += this.thNum('mk_entry', 'Entry', 'Entry: manueller Entry-Preis aus dem Merkliste-Portfolio (EUR) \u00b7 Zuordnung \u00fcber Symbol \u00b7 leer wenn nicht im Portfolio', 'col-portfolio col-group-start');
-      cols += this.thNum('mk_pl', 'P/L', 'Gewinn/Verlust in Prozent: (LS-Kurs \u2212 Entry) / Entry \u00b7 braucht LS-Kurs + Entry', 'col-portfolio');
-      cols += this.thNum('mk_pl_abs', 'P/Labs', 'Gewinn/Verlust absolut in Anzeigew\u00e4hrung: (LS-Kurs \u2212 Entry) \u00d7 St\u00fcckzahl \u00b7 braucht zus\u00e4tzlich eine St\u00fcckzahl aus der Merkliste', 'col-portfolio');
+      // Reihenfolge und Auswahl seit 07.12.2026 frei (Spalten-Editor, lib/column-config.js), getrennt für
+      // „Standard“ und „Live“ (Live-Schalter). Trenner (col-group-start) an jedem Gruppenwechsel.
+      const H = {
+      name: () => this.th('name', 'Name', 'title="Firmenname"'),
+      ls_price: () => this.thNum('ls_price', 'LS', 'Lang & Schwarz Echtzeitkurs (Handelsplatz Trade Republic, EUR) \u00b7 \u201eLS-Kurs\u201c-Button in der Subbar'),
+      ls_chg: () => this.thNum('ls_chg', 'LS\u0394', 'Lang & Schwarz Ver\u00e4nderung vs. Vortag'),
+      atrp: () => this.thNum('atrp', 'ATRP', 'Average True Range % (Tagesvolatilit\u00e4t) \u00b7 Balken = heutige Bewegung vs. typische ATR-Spanne \u00b7 Sortierung nach aktueller Spread (heutige Bewegung \u00f7 ATR)'),
+      tv_chg1d: () => this.thNum('tv_chg1d', '\u03941T', 'Ver\u00e4nderung heute (1 Tag) laut TradingView-Schlusskursen \u2013 LS\u0394 daneben ist der Live-Stand von Lang & Schwarz'),
+      tv_perfw: () => this.thNum('tv_perfw', 'PerfW', 'Perf.W \u2013 rollierend ~5 Handelstage'),
+      tv_growth6m: () => this.thNum('tv_growth6m', '\u00d8Gr/M', '\u00d8 monatliche Growth Rate der letzten 6 Monate (geometrisch aus Perf.6M) \u00b7 dieselbe Kennzahl wie in der \u201eScore\u201c-Ansicht'),
+      sec_corr: () => this.thNum(SECCORR_COL.key, SECCORR_COL.label, SECCORR_COL.title),
+      range52: () => this.thNum('range52', '52W', 'Position des aktuellen Kurses in der 52-Wochen-Spanne (Tief \u2026 Hoch)'),
+      ath_dist: () => this.thNum(ATH_COL.key, ATH_COL.label, ATH_COL.title),
+      range_sup: () => this.thNum('range_sup', 'Sup', 'N\u00e4chster Support wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he'),
+      range_pos: () => this.thNum('range_pos', 'Range', 'Position des Kurses zwischen Support und Resistance \u00b7 Pfeil: 5-Tage-Trend ab \u00b11 % \u00b7 rot/gr\u00fcn: Bruch oder Ausbruch'),
+      range_res: () => this.thNum('range_res', 'Res', 'N\u00e4chste Resistance wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he', 'rg-r'),
+      tv_overall_score: () => this.thNum('tv_overall_score', 'Score', 'Overall Score 0\u2013100 \u00b7 alle weiteren Scores in der \u201eScore\u201c-Ansicht, Metadaten in \u201eMeta\u201c'),
+      bias: () => this.thNum('bias', 'Bias', 'Markt-Bias \u2212100\u2026+100 aus drei Ebenen: Regime (SMA200 \u00b7 Golden/Death-Cross \u00b7 Weekly-EMA-Stack, 40%) \u00b7 Trend (Daily-EMA-Stack \u00b7 ADX\u00d7DI \u00b7 Aroon \u00b7 Perf.1M, 35%) \u00b7 Momentum (PerfW \u00b7 \u03941T \u00b7 MACD \u00b7 RSI, 25%) \u00b7 Volumen verst\u00e4rkt oder d\u00e4mpft, dreht aber nie \u00b7 Ring = ein Segment je Ebene, zweite Zeile = Trendalter'),
+      sma200_trend: () => this.thNum('sma200_trend', SMA200_COL.label, SMA200_COL.title),
+      s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),
+      sma_t: () => this.thNum(SMTS_COL.key, SMTS_COL.label, SMTS_COL.title),
+      setup_mix: () => this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr'),
+      q_entry: () => this.thNum('q_entry', 'QE', 'Qualitäts-Einstieg 0–100: intakter Aufwärtstrend (über SMA200) im ruhigen Rücksetzer · Trend 20 · RSI 35–55 20 · Nähe SMA50/Unterstützung 20 · Abstand zum 3M-Hoch 8–25 % 20 · fairer Kurs 10 · Analystenziel 10 über dem Kurs · Pflicht: über SMA200, RSI ≤ 60, Unterstützung ≤ 8 % darunter, ≥ 4 % unter 3M-Hoch, kein Lauf am Allzeithoch · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · Ring = Punkte, Farbe = Stufe, grau = Pflicht verfehlt · Details im Tooltip und im Trend-Tab · sortiert: bestandene zuerst'),
+      trend_age: () => this.thNum('trend_age', 'Dauer', 'Trenddauer in Tagen · gemessen aus der zwischengespeicherten TD-Historie, wenn vorhanden (dann fett) · sonst Tages-Aroon (max. 14 Tage) bzw. „≥…" als Untergrenze aus dem Performance-Fenster · sortierbar nach Tagen'),
+      analyst_net: () => this.thNum('analyst_net', 'Ana', 'Analysten, letzte 30 Tage: Hoch- plus Abstufungen und Kurszieländerungen nach oben / unten \u00b7 sortiert nach dem Saldo \u00b7 erfasst für Augen-Titel und Tages-Movers ab dem Monitor-Lauf \u00b7 sonst leer'),
+      tv_pt: () => this.thNum('tv_pt', 'PTØ%', 'Analysten-Konsensziel Ø (TradingView, sonst Yahoo) als Abstand zum Kurs (LS, sonst TV-Schluss) · grün = Ziel über dem Kurs, rot = darunter · Zielpreis im Tooltip · sortiert nach Potenzial'),
+      tv_fair: () => this.thNum('tv_fair', 'Fair%', 'Fairer Kurs (Reverse-DCF, wie Fund.-Tab) als Abstand zum Kurs · grün = fairer Kurs über dem Kurs, rot = darunter · Kurs und Annahmen im Tooltip · sortiert nach Auf-/Abschlag'),
+      tv_roic: () => this.thNum('tv_roic', 'ROIC', 'Return on Invested Capital (FY) \u00b7 Zell-T\u00f6nung: gr\u00fcn ab 10% (voll ab 25%), rot unter 0%'),
+      tv_div: () => this.thNum('tv_div', 'Div%', 'Dividendenrendite \u00b7 Zell-T\u00f6nung gr\u00fcn ab Aussch\u00fcttung, voll ab 5% \u00b7 keine Dividende = keine T\u00f6nung'),
+      tv_ebitda: () => this.thNum('tv_ebitda', 'EBITDA', 'EBITDA \u00b7 Zell-T\u00f6nung nach EBITDA-YoY-Wachstum (voll bei \u00b125%), rot bei negativem EBITDA'),
+      mk_entry: () => this.thNum('mk_entry', 'Entry', 'Entry: manueller Entry-Preis aus dem Merkliste-Portfolio (EUR) \u00b7 Zuordnung \u00fcber Symbol \u00b7 leer wenn nicht im Portfolio', 'col-portfolio'),
+      mk_pl: () => this.thNum('mk_pl', 'P/L', 'Gewinn/Verlust in Prozent: (LS-Kurs \u2212 Entry) / Entry \u00b7 braucht LS-Kurs + Entry', 'col-portfolio'),
+      mk_pl_abs: () => this.thNum('mk_pl_abs', 'P/Labs', 'Gewinn/Verlust absolut in Anzeigew\u00e4hrung: (LS-Kurs \u2212 Entry) \u00d7 St\u00fcckzahl \u00b7 braucht zus\u00e4tzlich eine St\u00fcckzahl aus der Merkliste', 'col-portfolio'),
+      };
+      let prevGrp = null;
+      for (const id of this.stdCols()) {
+        const grp = COLUMN_BY_ID.get(id)?.group;
+        cols += withGroupStart(H[id](), prevGrp != null && grp !== prevGrp);
+        prevGrp = grp;
+      }
       cols += this.thNum('star', '\u2605', 'Im Portfolio (Benchmark-Marker)');
       cols += `<th class="num">Aktion</th>`;
     } else {
@@ -1603,6 +1622,8 @@ export class CandidateList {
     }
     this.emptyState.style.display = 'none';
 
+    const stdIds = this.viewMode === 'standard' ? this.stdCols() : [];
+    const stdBreaks = stdIds.map((id, i) => i > 0 && COLUMN_BY_ID.get(id)?.group !== COLUMN_BY_ID.get(stdIds[i - 1])?.group);
     const buildRow = (c) => {
       const tv    = c.tv_data;
       const links = c.links ?? {};
@@ -1659,36 +1680,40 @@ export class CandidateList {
       let dataCols;
       const archived = this.bucket === 'archive' || c._bucket === 'archive';
       if (this.viewMode === 'standard') {
-        // Reihenfolge MUSS mit renderThead() (Standard-Zweig) übereinstimmen.
-        dataCols =
-          `<td class="col-name-fit">${nameCell(c)}</td>` +
-          (this.liveCols
-            ? `<td class="num">${lsPriceCell(c)}</td><td class="num">${lsChgCell(c)}</td><td class="num">${atrpCellHTML(c, fmtNum)}</td>`
-            : '') +
-          heatPctTd(tv?.change_1d) +
-          heatPctTd(tv?.perf_w) +
-          heatPctTd(monthlyGrowthRate(tv?.perf_6m, 6)) +
-          `<td class="num">${SECCORR_COL.fmt(c)}</td>` +
-          `<td class="num">${render52wRange(tv)}</td>` +
-          `<td class="num">${ATH_COL.fmt(c)}</td>` +
-          `<td class="num col-group-start rg-s">${rangeLevelCell(c, 'sup', archived)}</td>` +
-          `<td class="rg-b">${rangeBarCell(c)}</td>` +
-          `<td class="rg-r">${rangeLevelCell(c, 'res', archived)}</td>` +
-          `<td class="num col-group-start">${renderOverallScore(liveOverallScore(tv))}</td>` +
-          `<td class="num">${renderBias(c)}</td>` +
-          `<td class="num">${renderSma200Trend(c)}</td>` +
-          `<td class="num">${S200D_COL.fmt(c)}</td>` +
-          `<td class="num">${SMTS_COL.fmt(c)}</td>` +
-          `<td class="num">${setupMixCell(c)}</td>` + qEntryTd(c) +
-          `<td class="num">${renderTrendAge(c)}</td>` +
-          `<td class="num">${analystNetCell(c)}</td>` +
-          ptPctTd(c) + fairPctTd(c) +
-          `<td class="num col-group-start"${roicTint(tv)}>${roicCell(c)}</td>` +
-          `<td class="num"${divTint(tv)}>${divCell(c)}</td>` +
-          `<td class="num"${ebitdaTint(tv)}>${ebitdaCell(c)}</td>` +
-          `<td class="num col-portfolio col-group-start">${renderMkEntry(c)}</td>` +
-          `<td class="num col-portfolio">${renderPL(c)}</td>` +
-          `<td class="num col-portfolio">${renderPLabs(c)}</td>` +
+        // Reihenfolge kommt wie im Kopf aus stdCols() (Spalten-Editor); Trenner an jedem Gruppenwechsel.
+        const C = {
+          name: () => `<td class="col-name-fit">${nameCell(c)}</td>`,
+          ls_price: () => `<td class="num">${lsPriceCell(c)}</td>`,
+          ls_chg: () => `<td class="num">${lsChgCell(c)}</td>`,
+          atrp: () => `<td class="num">${atrpCellHTML(c, fmtNum)}</td>`,
+          tv_chg1d: () => heatPctTd(tv?.change_1d),
+          tv_perfw: () => heatPctTd(tv?.perf_w),
+          tv_growth6m: () => heatPctTd(monthlyGrowthRate(tv?.perf_6m, 6)),
+          sec_corr: () => `<td class="num">${SECCORR_COL.fmt(c)}</td>`,
+          range52: () => `<td class="num">${render52wRange(tv)}</td>`,
+          ath_dist: () => `<td class="num">${ATH_COL.fmt(c)}</td>`,
+          range_sup: () => `<td class="num rg-s">${rangeLevelCell(c, 'sup', archived)}</td>`,
+          range_pos: () => `<td class="rg-b">${rangeBarCell(c)}</td>`,
+          range_res: () => `<td class="rg-r">${rangeLevelCell(c, 'res', archived)}</td>`,
+          tv_overall_score: () => `<td class="num">${renderOverallScore(liveOverallScore(tv))}</td>`,
+          bias: () => `<td class="num">${renderBias(c)}</td>`,
+          sma200_trend: () => `<td class="num">${renderSma200Trend(c)}</td>`,
+          s200_dist: () => `<td class="num">${S200D_COL.fmt(c)}</td>`,
+          sma_t: () => `<td class="num">${SMTS_COL.fmt(c)}</td>`,
+          setup_mix: () => `<td class="num">${setupMixCell(c)}</td>`,
+          q_entry: () => qEntryTd(c),
+          trend_age: () => `<td class="num">${renderTrendAge(c)}</td>`,
+          analyst_net: () => `<td class="num">${analystNetCell(c)}</td>`,
+          tv_pt: () => ptPctTd(c),
+          tv_fair: () => fairPctTd(c),
+          tv_roic: () => `<td class="num"${roicTint(tv)}>${roicCell(c)}</td>`,
+          tv_div: () => `<td class="num"${divTint(tv)}>${divCell(c)}</td>`,
+          tv_ebitda: () => `<td class="num"${ebitdaTint(tv)}>${ebitdaCell(c)}</td>`,
+          mk_entry: () => `<td class="num col-portfolio">${renderMkEntry(c)}</td>`,
+          mk_pl: () => `<td class="num col-portfolio">${renderPL(c)}</td>`,
+          mk_pl_abs: () => `<td class="num col-portfolio">${renderPLabs(c)}</td>`,
+        };
+        dataCols = stdIds.map((id, i) => withGroupStart(C[id](), stdBreaks[i])).join('') +
           starTd + actionTd;
       } else {
         // Watch + Archiv: Archiv-Zeilen haben kein Watch-Label/Dossier → leere Zellen halten die Spalten.
@@ -2412,6 +2437,16 @@ function heatStyle(v) {
 }
 // Performance/change columns that get the heat-strip background in data views.
 const HEAT_KEYS = new Set(['tv_chg1d','tv_chg1w','tv_chg1m','tv_perfw','tv_perf1m','tv_perf3m','tv_perf6m','tv_growth6m']);
+/** Trenner-Klasse in das erste <th>/<td> eines Zell-Strings einsetzen (Spalten-Editor, seit 07.12.2026). */
+function withGroupStart(html, on) {
+  if (!on) return html;
+  const m = /^(\s*<t[hd])([^>]*)>/.exec(html);
+  if (!m) return html;
+  const attrs = m[2];
+  const next = /class="/.test(attrs) ? attrs.replace('class="', 'class="col-group-start ') : `${attrs} class="col-group-start"`;
+  return html.replace(m[0], `${m[1]}${next}>`);
+}
+
 function heatPctTd(v) {
   return `<td class="num"${heatStyle(v)}><span class="${posNegClass(v)}">${fmtPct(v)}</span></td>`;
 }

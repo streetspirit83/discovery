@@ -2,8 +2,9 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261206h';
-import { filterMultiSelect } from './components/filter-multiselect.js?v=20261206h';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261207g';
+import { colorFilter } from './components/color-filter.js?v=20261207a';
+import { openColumnEditor } from './components/column-editor.js?v=20261207a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
 import { CandidateDetail } from './components/candidate-detail.js?v=20261207f';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
@@ -28,7 +29,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261206h';
+import { renderControlModal } from './components/control-modal.js?v=20261207g';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -895,7 +896,22 @@ function renderSubbar() {
         uiState.view = sel.value;
         saveUiState();
         candidateList.setViewMode(uiState.view);
+        const cb = document.getElementById('cols-btn');
+        if (cb) cb.hidden = uiState.view !== 'standard';
       });
+    }
+  }
+  // Spalten-Editor (seit 07.12.2026): nur für die Standard-Ansicht, öffnet im Layout des Live-Schalters.
+  const colsBtn = document.getElementById('cols-btn');
+  if (colsBtn) {
+    colsBtn.hidden = uiState.view !== 'standard';
+    if (!colsBtn.dataset.wired) {
+      colsBtn.dataset.wired = '1';
+      colsBtn.innerHTML = icons.sliders;
+      colsBtn.addEventListener('click', () => openColumnEditor({
+        layout: uiState.liveCols ? 'live' : 'standard',
+        onChange: () => candidateList.refreshColumns(),
+      }));
     }
   }
   vs.innerHTML =
@@ -970,10 +986,8 @@ function renderFilterbar() {
     <button class="filter-star${uiState.fBroker === 'star' ? ' is-active' : ''}" id="portfolio-toggle" aria-pressed="${uiState.fBroker === 'star'}" title="Nur Portfolio-Ticker (★) anzeigen">★</button>
     <span id="fb-control-slot"></span>`;
 
-  // Farbfilter (seit 06.12.2026): Dropdown links vor den Knöpfen.
-  fb.querySelector('#fb-color-slot').replaceWith(filterMultiSelect({
-    id: 'filter-color', label: 'Farbe', title: 'Nach eigener Farbmarkierung filtern (lange auf das Symbol drücken zum Markieren)',
-    options: [...COLOR_TAGS.map((t) => ({ value: t.key, label: t.label, color: t.color })), { value: 'none', label: 'ohne Farbe' }],
+  // Farbfilter (seit 07.12.2026): Punkt statt Dropdown, Auswahl über Ring an den Farbtupfern.
+  fb.querySelector('#fb-color-slot').replaceWith(colorFilter({
     selected: uiState.fColor ?? [],
     onChange: (vals) => { uiState.fColor = vals; saveUiState(); candidateList.setFilter('color', vals); },
   }));

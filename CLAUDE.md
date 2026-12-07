@@ -230,8 +230,11 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (Score · Size · TR · LS-Trend · Mega · Sectors) werden beim Laden geleert.
 - **Farbmarkierung** (seit 06.12.2026, `lib/color-tags.js`): langes Drücken (500 ms) bzw. Rechtsklick auf die Symbolzelle öffnet
   `openColorTagPicker` in `app.js` (sechs Farben ohne Blau/Grau/Gold, ✕ entfernt). Gespeichert als `color_tag` am Kandidaten
-  (Blob, alle Geräte), Streifen links `row-ct` mit `--ct`; Auge/Stern gewinnen, die Farbe schlägt Bucket- und Ungesehen-Streifen.
-  Filter-Dropdown **„Farbe“** (`filter-color`, `uiState.fColor`, Filter `color`, Option `none` = ohne Farbe) links vor den Knöpfen.
+  (Blob, alle Geräte), Streifen links `row-ct` mit `--ct`; seit 07.12.2026 schlägt die Farbe das Auge, der Stern bleibt aussen gold
+  (Stern + Farbe: gold aussen, Farbe innen); die Farbe schlägt auch Bucket- und Ungesehen-Streifen.
+  Farbfilter (seit 07.12.2026 `components/color-filter.js`, `#filter-color`, `uiState.fColor`, Filter `color`, `none` = ohne Farbe) links vor
+  den Knöpfen: ein Punkt statt Text, weiß ohne Auswahl, sonst in der gewählten Farbe (mehrere = Tortenstücke); die Leiste zeigt
+  Farbtupfer, gewählte tragen einen Ring statt Häkchen, ✕ hebt auf.
 - **Spalte → Detail-Reiter** (seit 06.12.2026): Tippen auf eine Zelle öffnet das Detail-Sheet im passenden Reiter
   (`detailTargetFor` + `DETAIL_TAB_BY_KEY` in `candidate-list.js`, nach Sortierschlüssel, gilt in allen Ansichten);
   **Sup · Range · Res** öffnen den großen 1J-Chart mit Levels und Alerts (`candidateDetail.openChartFull`, statt des Alert-Fensters).
@@ -240,7 +243,15 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   rechts neben dem Live-Schalter (`renderSubbar`); die frühere Segment-Leiste `#view-switch` trägt nur noch den €/$-Knopf.
 - **Live-Schalter** (seit 06.12.2026): Das frühere Modus-Label „Live“/„Mock“ rechts in der Subleiste (`#mode-badge`) ist ein
   Knopf (`updateMockBadge` in `app.js`, `uiState.liveCols`, gemerkt): aktiv blendet er in der Standard-Ansicht **LS · LSΔ · ATRP**
-  direkt nach „Name“ ein (`candidateList.setLiveCols`), sonst fehlen die drei Spalten. Er steuert zugleich jeden automatischen LS-Abruf (siehe Startzeit › LS).
+  ein (`candidateList.setLiveCols`): seit 07.12.2026 schaltet er zwischen den Spalten-Layouts „standard“ und „live“ um.
+- **Spalten-Editor** (seit 07.12.2026, `components/column-editor.js`, Logik `lib/column-config.js`): Knopf `#cols-btn` (Lucide sliders)
+  rechts neben dem Ansichten-Dropdown, nur in der Standard-Ansicht. Zwei Reiter Standard/Live, je Spalte Schalter, Griff zum Ziehen
+  (nur der Griff, `touch-action:none`, Listener am Dokument, weil das Umhängen im DOM eine Pointer-Capture löst) und ↑/↓; gilt sofort,
+  **nur Gerät** (localStorage `discovery_std_cols` {standard|live: {order, off}}). Ausgeliefert: Standard ohne LS · LSΔ · ATRP und ohne
+  Sup · Range · Res; Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. Symbol, ★ und Aktion sind fest. Kopf und Zellen der
+  Standard-Ansicht entstehen aus denselben Maps (`H` in `renderThead`, `C` in `renderRows`) über `stdCols()`; Trenner `col-group-start`
+  an jedem Gruppenwechsel (`withGroupStart`). **Neue Standard-Spalte:** in `STD_COLUMNS` und in beiden Maps eintragen, sie erscheint
+  bei allen gespeicherten Layouts hinten. Er steuert zugleich jeden automatischen LS-Abruf (siehe Startzeit › LS).
 - **Marker-Band links** (seit 05.12.2026, CSS `row-eye`/`row-star` an der Checkbox-Zelle, wo vorher nur der Ungesehen-Balken stand):
   Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt. Seit 06.12.2026
   zusätzlich die Bucket-Farbe nach dem ersten Öffnen (`row-bw` Watchlist hellblau, `row-ba` Archiv grau, Auge/Stern gewinnen); die

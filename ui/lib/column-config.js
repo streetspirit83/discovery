@@ -1,0 +1,96 @@
+/**
+ * Spaltenreihenfolge der Standardtabelle (seit 07.12.2026), getrennt für „Standard“ und „Live“
+ * (Live = Live-Schalter aktiv). Reine Logik plus localStorage, **nur Gerät** (wie die Spaltenbreiten).
+ *
+ * Gespeichert je Layout: { order: [id…], off: [id…] }. Unbekannte (neu ausgelieferte) Spalten hängt
+ * `resolveLayout` hinten an, sichtbar nach Vorgabe; nicht mehr vorhandene IDs fallen weg.
+ * Symbol, ★ und Aktion sind fest und stehen nicht in dieser Liste.
+ */
+
+const KEY = 'discovery_std_cols';
+
+/** Alle konfigurierbaren Spalten der Standardtabelle, in der ausgelieferten Reihenfolge. */
+export const STD_COLUMNS = [
+  { id: 'name',             label: 'Name',    group: 'move',      desc: 'Firmenname' },
+  { id: 'ls_price',         label: 'LS',      group: 'move',      desc: 'Lang & Schwarz Echtzeitkurs (EUR)' },
+  { id: 'ls_chg',           label: 'LSΔ',     group: 'move',      desc: 'LS-Veränderung zum Vortag' },
+  { id: 'atrp',             label: 'ATRP',    group: 'move',      desc: 'Tagesbewegung gegen typische ATR-Spanne' },
+  { id: 'tv_chg1d',         label: 'Δ1T',     group: 'move',      desc: 'Veränderung heute (TradingView)' },
+  { id: 'tv_perfw',         label: 'PerfW',   group: 'move',      desc: 'Performance ~5 Handelstage' },
+  { id: 'tv_growth6m',      label: 'ØGr/M',   group: 'move',      desc: 'Ø Monatswachstum der letzten 6 Monate' },
+  { id: 'sec_corr',         label: 'Sek-r',   group: 'move',      desc: 'Korrelation zum Branchen-ETF' },
+  { id: 'range52',          label: '52W',     group: 'move',      desc: 'Lage in der 52-Wochen-Spanne' },
+  { id: 'ath_dist',         label: 'ΔATH',    group: 'move',      desc: 'Abstand zum Allzeithoch' },
+  { id: 'range_sup',        label: 'Sup',     group: 'range',     desc: 'Nächster Support (Watch Ranges)' },
+  { id: 'range_pos',        label: 'Range',   group: 'range',     desc: 'Kurs zwischen Support und Resistance' },
+  { id: 'range_res',        label: 'Res',     group: 'range',     desc: 'Nächste Resistance (Watch Ranges)' },
+  { id: 'tv_overall_score', label: 'Score',   group: 'quality',   desc: 'Overall Score 0–100' },
+  { id: 'bias',             label: 'Bias',    group: 'quality',   desc: 'Markt-Bias −100…+100' },
+  { id: 'sma200_trend',     label: 'S200Ø',   group: 'quality',   desc: 'Ø-Wachstum der SMA200 je Monat' },
+  { id: 's200_dist',        label: '%S200',   group: 'quality',   desc: 'Abstand zur SMA200' },
+  { id: 'sma_t',            label: 'SMA-T',   group: 'quality',   desc: 'SMA Trend Strength 0–100' },
+  { id: 'setup_mix',        label: 'Setup',   group: 'quality',   desc: 'Setup und SMA-Trendumkehr' },
+  { id: 'q_entry',          label: 'QE',      group: 'quality',   desc: 'Qualitäts-Einstieg 0–100' },
+  { id: 'trend_age',        label: 'Dauer',   group: 'quality',   desc: 'Trenddauer in Tagen' },
+  { id: 'analyst_net',      label: 'Ana',     group: 'quality',   desc: 'Analysten-Saldo 30 Tage' },
+  { id: 'tv_pt',            label: 'PTØ%',    group: 'quality',   desc: 'Analysten-Konsensziel zum Kurs' },
+  { id: 'tv_fair',          label: 'Fair%',   group: 'quality',   desc: 'Fairer Kurs (Reverse-DCF) zum Kurs' },
+  { id: 'tv_roic',          label: 'ROIC',    group: 'substance', desc: 'Return on Invested Capital' },
+  { id: 'tv_div',           label: 'Div%',    group: 'substance', desc: 'Dividendenrendite' },
+  { id: 'tv_ebitda',        label: 'EBITDA',  group: 'substance', desc: 'EBITDA, Tönung nach Wachstum' },
+  { id: 'mk_entry',         label: 'Entry',   group: 'portfolio', desc: 'Einstand (nur mit ★-Filter sichtbar)' },
+  { id: 'mk_pl',            label: 'P/L',     group: 'portfolio', desc: 'Gewinn/Verlust % (nur mit ★-Filter)' },
+  { id: 'mk_pl_abs',        label: 'P/Labs',  group: 'portfolio', desc: 'Gewinn/Verlust absolut (nur mit ★-Filter)' },
+];
+const ALL_IDS = STD_COLUMNS.map((c) => c.id);
+export const COLUMN_BY_ID = new Map(STD_COLUMNS.map((c) => [c.id, c]));
+
+const LIVE_ONLY = ['ls_price', 'ls_chg', 'atrp'];
+const RANGE = ['range_sup', 'range_pos', 'range_res'];
+
+/** Ausgelieferte Layouts: Standard ohne LS- und S/R-Spalten, Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. */
+export const DEFAULT_LAYOUTS = {
+  standard: { order: [...ALL_IDS], off: [...LIVE_ONLY, ...RANGE] },
+  live: {
+    order: [...LIVE_ONLY, ...RANGE, ...ALL_IDS.filter((id) => !LIVE_ONLY.includes(id) && !RANGE.includes(id))],
+    off: ['name'],
+  },
+};
+
+function loadAll() {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; }
+}
+
+/** Gespeichertes Layout bereinigt: { order, off } mit allen bekannten IDs genau einmal. */
+export function resolveLayout(name, stored = loadAll()[name]) {
+  const def = DEFAULT_LAYOUTS[name] ?? DEFAULT_LAYOUTS.standard;
+  if (!stored || !Array.isArray(stored.order)) return { order: [...def.order], off: [...def.off] };
+  const seen = new Set();
+  const order = stored.order.filter((id) => COLUMN_BY_ID.has(id) && !seen.has(id) && seen.add(id));
+  const knownOff = new Set((stored.off ?? []).filter((id) => COLUMN_BY_ID.has(id)));
+  for (const id of def.order) {
+    if (seen.has(id)) continue;
+    order.push(id);                         // neue Spalte → hinten, Sichtbarkeit nach Vorgabe
+    if (def.off.includes(id)) knownOff.add(id);
+  }
+  return { order, off: order.filter((id) => knownOff.has(id)) };
+}
+
+/** Sichtbare Spalten in Reihenfolge. */
+export function visibleColumns(name) {
+  const { order, off } = resolveLayout(name);
+  const o = new Set(off);
+  return order.filter((id) => !o.has(id));
+}
+
+export function saveLayout(name, layout) {
+  const all = loadAll();
+  all[name] = { order: [...layout.order], off: [...layout.off] };
+  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {}
+}
+
+export function resetLayout(name) {
+  const all = loadAll();
+  delete all[name];
+  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {}
+}
