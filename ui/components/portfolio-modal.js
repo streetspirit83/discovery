@@ -19,7 +19,7 @@ import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=202612
 import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261207a';
 import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261127b';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261207h', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261207k', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -411,24 +411,68 @@ function relDay(d) {
   if (d === -1) return 'gestern';
   return d > 0 ? `in ${d} T` : `vor ${-d} T`;
 }
+const MONTH = (t) => new Date(t).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+/* Kalender: je Monat mit Terminen ein kleines Monatsraster (Mo–So, heute umrandet, Tage mit Zahlen gefüllt,
+   vergangene blass), darunter die Termine des Monats als Liste mit Datum, Symbolen und Abstand. */
+function monthGrid(y, m, byDay, today) {
+  const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+  const lead = (first.getDay() + 6) % 7;
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<span class="pi-mg__d is-blank"></span>');
+  for (let d = 1; d <= days; d++) {
+    const t = new Date(y, m, d).getTime(), ev = byDay.get(t);
+    const cls = ['pi-mg__d', ev ? (ev[0].kind === 'past' ? 'has-past' : 'has-ev') : '', t === today ? 'is-today' : '', t < today ? 'is-before' : ''].filter(Boolean).join(' ');
+    cells.push(`<span class="${cls}"${ev ? ` title="${esc(ev.map((e) => e.sym).join(', '))}"` : ''}>${d}${ev && ev.length > 1 ? `<i>${ev.length}</i>` : ''}</span>`);
+  }
+  return `<div class="pi-mg"><div class="pi-mg__wd">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((w) => `<span>${w}</span>`).join('')}</div>
+    <div class="pi-mg__grid">${cells.join('')}</div></div>`;
+}
 function calendarHtml(events) {
   if (!events.length) return `<div class="pi-empty">Keine Quartalszahlen in den nächsten 90 Tagen bekannt.</div>`;
-  const days = new Map();
-  for (const e of events) { if (!days.has(e.day)) days.set(e.day, []); days.get(e.day).push(e); }
-  return `<div class="pi-cal">${[...days].map(([day, list]) => {
-    const d = new Date(day), past = list[0].kind === 'past', soon = !past && list[0].inDays <= 7;
-    return `<div class="pi-cal__row${past ? ' is-past' : ''}${soon ? ' is-soon' : ''}">
-      <div class="pi-cal__date"><b>${d.getDate()}</b><span>${WD[d.getDay()]} · ${d.toLocaleDateString('de-DE', { month: 'short' })}</span></div>
-      <div class="pi-cal__syms">${list.map((e) => `<button class="pi-sym" data-sym="${esc(e.sym)}" title="${esc(e.name ?? e.sym)}">${esc(e.sym)}</button>`).join('')}</div>
-      <div class="pi-cal__rel">${past ? 'berichtet' : ''} ${relDay(list[0].inDays)}</div>
-    </div>`;
-  }).join('')}</div>`;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const byDay = new Map();
+  for (const e of events) { if (!byDay.has(e.day)) byDay.set(e.day, []); byDay.get(e.day).push(e); }
+  const months = new Map();
+  for (const [day, list] of byDay) {
+    const d = new Date(day), k = `${d.getFullYear()}-${d.getMonth()}`;
+    if (!months.has(k)) months.set(k, { y: d.getFullYear(), m: d.getMonth(), days: [] });
+    months.get(k).days.push([day, list]);
+  }
+  return `<div class="pi-cal">${[...months.values()].map(({ y, m, days }) => `<div class="pi-month">
+      <div class="pi-month__head">${esc(MONTH(new Date(y, m, 1)))}<span>${((n) => `${n} Termin${n === 1 ? '' : 'e'}`)(days.reduce((n, [, l]) => n + l.length, 0))}</span></div>
+      <div class="pi-month__body">
+        ${monthGrid(y, m, byDay, today.getTime())}
+        <div class="pi-agenda">${days.map(([day, list]) => {
+          const d = new Date(day), past = list[0].kind === 'past', soon = !past && list[0].inDays <= 7;
+          return `<div class="pi-ag${past ? ' is-past' : ''}${soon ? ' is-soon' : ''}">
+            <div class="pi-ag__date"><b>${d.getDate()}.</b><span>${WD[d.getDay()]}</span></div>
+            <div class="pi-ag__syms">${list.map((e) => `<button class="pi-sym" data-sym="${esc(e.sym)}" title="${esc(e.name ?? e.sym)}">${esc(e.sym)}</button>`).join('')}</div>
+            <div class="pi-ag__rel">${past ? 'berichtet · ' : ''}${relDay(list[0].inDays)}</div>
+          </div>`;
+        }).join('')}</div>
+      </div>
+    </div>`).join('')}</div>`;
 }
+/* Signale: eine Karte je Titel, links ein Balken in der Tendenz (mehr bullisch = grün, mehr bärisch = rot),
+   Kopf mit Symbol, Name und Zähler ▲/▼, darunter die Chips nach Gruppe (Setup · Bullisch · Bärisch · Extreme). */
+const SIG_GROUPS = [['info', 'Setup'], ['pos', 'Bullisch'], ['neg', 'Bärisch'], ['warn', 'Extrem']];
 function signalsHtml(sigs, nTitles) {
   if (!sigs.length) return `<div class="pi-empty">Aktuell keine Chart-Signale bei den ${nTitles} Titeln.</div>`;
-  return `<div class="pi-sig">${sigs.map((s) => `<div class="pi-sig__row">
-      <button class="pi-sym" data-sym="${esc(s.sym)}" title="${esc(s.name ?? s.sym)}">${esc(s.sym)}</button>
-      <div class="pi-chips">${s.chips.map((ch) => `<span class="pi-chip pi-chip--${ch.tone}" title="${esc(ch.tip ?? '')}">${esc(ch.label)}</span>`).join('')}</div>
+  const rows = sigs.map((s) => {
+    const up = s.chips.filter((c) => c.tone === 'pos').length, dn = s.chips.filter((c) => c.tone === 'neg').length;
+    return { s, up, dn, net: up - dn };
+  }).sort((a, b) => b.net - a.net || (b.up + b.dn) - (a.up + a.dn) || a.s.sym.localeCompare(b.s.sym));
+  return `<div class="pi-sig">${rows.map(({ s, up, dn, net }) => `<div class="pi-sc pi-sc--${net > 0 ? 'pos' : net < 0 ? 'neg' : 'flat'}">
+      <div class="pi-sc__head">
+        <button class="pi-sym" data-sym="${esc(s.sym)}">${esc(s.sym)}</button>
+        <span class="pi-sc__name">${esc(s.name ?? '')}</span>
+        <span class="pi-sc__cnt">${up ? `<b class="pos">▲${up}</b>` : ''}${dn ? `<b class="neg">▼${dn}</b>` : ''}</span>
+      </div>
+      ${SIG_GROUPS.map(([tone, label]) => {
+        const chips = s.chips.filter((c) => c.tone === tone);
+        return chips.length ? `<div class="pi-sc__grp"><span class="pi-sc__lbl">${label}</span><div class="pi-chips">${chips.map((ch) =>
+          `<span class="pi-chip pi-chip--${ch.tone}" title="${esc(ch.tip ?? '')}">${esc(ch.label)}</span>`).join('')}</div></div>` : '';
+      }).join('')}
     </div>`).join('')}</div>`;
 }
 function newsDay(iso) {
@@ -437,14 +481,15 @@ function newsDay(iso) {
   const day = t.toDateString() === new Date().toDateString() ? 'heute' : t.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
   return (t.getHours() || t.getMinutes()) ? `${day} ${t.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : day;
 }
-const NEWS_MAX = 80;
+const NEWS_STEP = 15;
 function newsHtml(I) {
   const all = [];
   for (const [sym, items] of I.news) for (const it of items ?? []) all.push({ sym, it });
   all.sort((a, b) => String(b.it.date ?? '').localeCompare(String(a.it.date ?? '')));
   const counts = new Map();
   for (const x of all) counts.set(x.sym, (counts.get(x.sym) ?? 0) + 1);
-  const shown = (I.filter ? all.filter((x) => x.sym === I.filter) : all).slice(0, NEWS_MAX);
+  const pool = I.filter ? all.filter((x) => x.sym === I.filter) : all;
+  const shown = pool.slice(0, I.limit);
   const pills = [`<button class="fpill${!I.filter ? ' is-active' : ''}" data-pi-filter="">Alle</button>`,
     ...[...counts].sort((a, b) => a[0].localeCompare(b[0])).map(([sym, n]) =>
       `<button class="fpill${I.filter === sym ? ' is-active' : ''}" data-pi-filter="${esc(sym)}">${esc(sym)} <span class="dim">${n}</span></button>`)].join('');
@@ -465,16 +510,17 @@ function newsHtml(I) {
   return `<div class="pi-filter">${pills}</div>
     <div class="pi-status">${status}${!I.busy && I.total ? ` <button class="btn-text pi-reload" data-pi-reload>${icons.refreshCw} Aktualisieren</button>` : ''}</div>
     ${rows || (I.busy ? '' : `<div class="pi-empty">${I.total ? 'Keine News gefunden.' : 'Keine Portfolio-Titel im Workspace.'}</div>`)}
+    ${pool.length > shown.length ? `<button class="pi-more" data-pi-more>Weitere ${Math.min(NEWS_STEP, pool.length - shown.length)} von ${pool.length - shown.length} zeigen</button>` : ''}
     ${I.errors ? `<div class="pi-empty">${I.errors} Abrufe ohne Antwort</div>` : ''}`;
 }
 function infoHtml(items, I) {
   const ev = earningsEvents(items);
   const sigs = portfolioSignals(items);
   const missing = items.filter((x) => !x.c).length;
-  return `<div class="pf-section"><div class="pf-section__title">Quartalszahlen</div>${calendarHtml(ev)}</div>
+  return `<div class="pf-section"><div class="pf-section__title">News</div><div id="pi-news">${newsHtml(I)}</div></div>
+    <div class="pf-section"><div class="pf-section__title">Quartalszahlen</div>${calendarHtml(ev)}</div>
     <div class="pf-section"><div class="pf-section__title">Chart-Signale</div>${signalsHtml(sigs, items.filter((x) => x.c).length)}
-      ${missing ? `<div class="pi-empty">${missing} Position${missing > 1 ? 'en' : ''} ohne Discovery-Titel</div>` : ''}</div>
-    <div class="pf-section"><div class="pf-section__title">News</div><div id="pi-news">${newsHtml(I)}</div></div>`;
+      ${missing ? `<div class="pi-empty">${missing} Position${missing > 1 ? 'en' : ''} ohne Discovery-Titel</div>` : ''}</div>`;
 }
 
 const stampTxt = (iso) => {
@@ -541,7 +587,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, cs: { key: 'wert', dir: -1 }, nk: {}, busy: false, err: '' };
   let rows = [];
   /* Reiter Info: News je Symbol, geladen beim ersten Öffnen (Wellen von 4), danach aus dem Cache der Quellen. */
-  const I = { news: new Map(), filter: '', busy: false, done: 0, total: 0, errors: 0, loaded: false };
+  const I = { news: new Map(), filter: '', limit: NEWS_STEP, busy: false, done: 0, total: 0, errors: 0, loaded: false };
   const items = () => (infoItems ? infoItems(rows) : []);
   function renderInfo() { if (S.tab === 'info') $('info').innerHTML = infoHtml(items(), I); }
   function renderNews() { const el = $('pi-news'); if (el) el.innerHTML = newsHtml(I); }
@@ -653,7 +699,8 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     const tabBtn = e.target.closest('.pf-tab');
     if (tabBtn) { switchTab(tabBtn.dataset.pftab); return; }
     const pf = e.target.closest('[data-pi-filter]');
-    if (pf) { I.filter = pf.dataset.piFilter; renderNews(); return; }
+    if (pf) { I.filter = pf.dataset.piFilter; I.limit = NEWS_STEP; renderNews(); return; }
+    if (e.target.closest('[data-pi-more]')) { I.limit += NEWS_STEP; renderNews(); return; }
     if (e.target.closest('[data-pi-reload]')) { loadAllNews(true); return; }
     const tm = e.target.closest('[data-pf-tm]');
     if (tm) { S.tm = tm.dataset.pfTm; render(); return; }

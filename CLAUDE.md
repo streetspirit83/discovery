@@ -306,12 +306,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Slot „Portfolio“ der unteren Leiste, vorher ein Link zur Merkliste): die Portfolio-Ansicht der Merkliste **1:1** (Code der
   Abschnitte aus `merkliste-app/app.js` übernommen, CSS unverändert im Shadow DOM, Merkliste-Tokens in `:host` auf die
   Discovery-Tokens gemappt). Reiter **Performance** (Gesamt + Treemap mit ETF/Stock-Pillen, **Positionen als Karten**, ETF/Aktie
-  Split, P/L je Position) und **Archiv** (realisierte Verkäufe, sortierbar, CSV). Seit 07.12.2026 dritter Reiter **Info** (`infoHtml` in `portfolio-modal.js`,
-  Logik `lib/portfolio-signals.js`): **Quartalszahlen** (TV `earnings_next_date` ≤ 90 Tage, dazu `earnings_last_date` der letzten 7 Tage blass;
-  eine Zeile je Tag), **Chart-Signale** je Titel als Chips (`portfolioSignals`: Spalten von `signalColumns` wie im Monitor, Setup, Umkehr,
+  Split, P/L je Position) und **Archiv** (realisierte Verkäufe, sortierbar, CSV). Seit 07.12.2026 ist alles im Fenster per `zoom:1.3` (`.pm-bar,.pm-tabs,.pm-main`) 30 % grösser; auf dem Handy (≤ 640 px) stehen
+  die Karten deshalb gestapelt (Kurs-Block unter der Kennung, Kennzahlen 2 × 2, Nachkauf eigene Zeile). Dritter Reiter **Info** (`infoHtml` in `portfolio-modal.js`,
+  Logik `lib/portfolio-signals.js`): Reihenfolge News · Quartalszahlen · Signale. **Quartalszahlen** (TV `earnings_next_date` ≤ 90 Tage, dazu `earnings_last_date` der letzten 7 Tage blass;
+  je Monat eine Karte mit Monatsraster Mo–So, Termintage gefüllt, heute umrandet, daneben/darunter die Termine), **Chart-Signale** als Karte je Titel (Balken links = Tendenz, ▲/▼-Zähler, Chips nach Setup · Bullisch · Bärisch · Extrem) (`portfolioSignals`: Spalten von `signalColumns` wie im Monitor, Setup, Umkehr,
   Golden/Death Cross ≤ 15 T, Res gebrochen, Q-Einstieg) und **News** als ein Stream aller Positionen (`loadNews` aus `app.js`: dieselben
   Quellen, Caches und Felder `company_news`/`tv_news` wie der News-Tab, je Titel ≤ 15, Wellen von 4 beim ersten Öffnen, Filter je Symbol,
-  höchstens 80 Meldungen). Kandidat je Position über `infoItems` (`candBy`, sonst `anyBy`). **Karten** (seit 02.12.2026, ersetzen
+  erst 15 Meldungen, „Weitere … zeigen“ je 15). Kandidat je Position über `infoItems` (`candBy`, sonst `anyBy`). **Karten** (seit 02.12.2026, ersetzen
   „Performance vs. Ziel“; „RSI · Sentiment Matrix“ und „Strategie-Mix“ sind entfallen): seit 07.12.2026 Variante A: links Symbol + Bias-Ring (26 px) · Name · Kurswert (Stück × Kurs) mit Wertsteigerung € daneben;
   rechts ein Raster `.pc-quote` (unten bündig, knapp über der Linie) mit LS-Kurs und Einstand (Ø, weiß) untereinander (16 px), daneben
   Tages-% (`dayChg` aus `ls_quote.change_pct` über `extra`) und P/L-Pille in gleicher Breite; darunter vier Kennzahlen (Stück · Einsatz ·

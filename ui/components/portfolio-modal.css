@@ -28,6 +28,8 @@ svg{flex-shrink:0}
 .pm-ico[aria-busy="true"] svg{animation:pm-spin 1s linear infinite}
 @keyframes pm-spin{to{transform:rotate(360deg)}}
 .pm-main{max-width:760px;margin:0 auto;padding:var(--s-2) var(--s-3) 48px}
+/* Seit 07.12.2026: alles im Fenster 30 % grösser (Schrift, Karten, Info-Reiter); zoom skaliert Layout und Schrift gemeinsam. */
+.pm-bar,.pm-tabs,.pm-main{zoom:1.3}
 .pos{color:var(--pos)} .neg{color:var(--neg)} .dim{color:var(--muted)}
 [data-sym]{cursor:pointer}
 .pf-mom-tval{font-family:var(--font-mono);color:var(--text)}
@@ -115,6 +117,20 @@ svg{flex-shrink:0}
 @media (max-width:520px){
   .pc-grid{gap:4px}
   .pc-top{gap:var(--s-2)} .pc-id{flex:1 1 auto;min-width:0}
+}
+/* Seit 07.12.2026 (Zoom 1,3): auf dem Handy bleibt nur ~320 px Layoutbreite — Kurs-Block unter die Kennung,
+   Kennzahlen einzeilig, Nachkauf in eigener Zeile (Label · Feld + neuer Ø · Rechner). */
+@media (max-width:640px){
+  .pc-top{flex-wrap:wrap;row-gap:6px}
+  .pc-id{flex:1 1 100%}
+  .pc-quote{margin-left:0;width:100%;grid-template-columns:auto 1fr auto;justify-items:start}
+  .pc-quote .pc-day,.pc-quote .pc-pill{justify-self:end}
+  .pc-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+  .pc-v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pc-nklbl{grid-column:1 / -1}
+  .pc-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px}
+  .pc-nkcell{grid-column:1;flex-wrap:wrap;row-gap:2px}
+  .pc-nkcalc{grid-column:2}
 }
 
 
@@ -252,28 +268,54 @@ svg{flex-shrink:0}
   border-radius:var(--r-pill,999px);background:var(--surface-2);color:var(--text);cursor:pointer;white-space:nowrap}
 .pi-sym:hover{border-color:var(--text)}
 .pi-sym--sm{font-size:11px;padding:1px 6px}
-/* Kalender: eine Zeile je Tag, Datumsblock links */
-.pi-cal{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:var(--surface-2)}
-.pi-cal__row{display:flex;align-items:center;gap:var(--s-3);padding:6px var(--s-3);border-top:1px solid var(--border)}
-.pi-cal__row:first-child{border-top:none}
-.pi-cal__row.is-past{opacity:.55}
-.pi-cal__row.is-soon .pi-cal__date b{color:var(--accent)}
-.pi-cal__date{flex:none;width:54px;display:flex;flex-direction:column;line-height:1.1}
-.pi-cal__date b{font-size:18px;font-weight:700;font-family:var(--font-mono)}
-.pi-cal__date span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.pi-cal__syms{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px}
-.pi-cal__rel{flex:none;font-size:var(--fs-l);color:var(--muted);white-space:nowrap}
-/* Signale: Symbol + Chips */
-.pi-sig{display:flex;flex-direction:column;gap:6px}
-.pi-sig__row{display:flex;align-items:flex-start;gap:var(--s-2)}
-.pi-sig__row>.pi-sym{flex:none;min-width:58px;text-align:center}
+/* Kalender: je Monat Raster + Terminliste */
+.pi-cal{display:flex;flex-direction:column;gap:var(--s-3)}
+.pi-month{border:1px solid var(--border);border-radius:var(--r);background:var(--surface-2);overflow:hidden}
+.pi-month__head{display:flex;align-items:baseline;justify-content:space-between;padding:8px var(--s-3);font-weight:700;font-size:15px;
+  border-bottom:1px solid var(--border);background:var(--surface-3)}
+.pi-month__head span{font-weight:400;font-size:var(--fs-l);color:var(--muted)}
+.pi-month__body{display:flex;gap:var(--s-3);padding:var(--s-3);flex-wrap:wrap}
+.pi-mg{flex:0 0 auto;width:196px}
+.pi-mg__wd,.pi-mg__grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.pi-mg__wd span{font-size:9px;text-align:center;color:var(--muted);text-transform:uppercase}
+.pi-mg__d{position:relative;aspect-ratio:1;display:grid;place-items:center;font-size:11px;font-family:var(--font-mono);border-radius:6px;color:var(--text)}
+.pi-mg__d.is-before{color:var(--muted);opacity:.6}
+.pi-mg__d.is-today{box-shadow:inset 0 0 0 1.5px var(--text);font-weight:700}
+.pi-mg__d.has-ev{background:var(--accent);color:#fff;font-weight:700;opacity:1}
+.pi-mg__d.has-past{background:color-mix(in srgb,var(--accent) 30%,transparent);opacity:1}
+.pi-mg__d i{position:absolute;top:-3px;right:-3px;min-width:12px;height:12px;border-radius:6px;background:var(--text);color:var(--bg);
+  font-size:8px;font-style:normal;display:grid;place-items:center;padding:0 2px}
+.pi-agenda{flex:1 1 180px;min-width:0;display:flex;flex-direction:column}
+.pi-ag{display:flex;align-items:center;gap:var(--s-2);padding:5px 0;border-top:1px solid var(--border)}
+.pi-ag:first-child{border-top:none;padding-top:0}
+.pi-ag.is-past{opacity:.55}
+.pi-ag__date{flex:none;width:44px;display:flex;align-items:baseline;gap:4px}
+.pi-ag__date b{font-size:16px;font-family:var(--font-mono)}
+.pi-ag__date span{font-size:10px;color:var(--muted);text-transform:uppercase}
+.pi-ag.is-soon .pi-ag__date b{color:var(--accent)}
+.pi-ag__syms{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px}
+.pi-ag__rel{flex:none;font-size:var(--fs-l);color:var(--muted);white-space:nowrap}
+/* Signale: Karte je Titel */
+.pi-sig{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--s-2)}
+.pi-sc{position:relative;border:1px solid var(--border);border-radius:var(--r);background:var(--surface-2);padding:8px var(--s-3) 8px calc(var(--s-3) + 4px);
+  display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.pi-sc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--muted);opacity:.4}
+.pi-sc--pos::before{background:var(--pos);opacity:1} .pi-sc--neg::before{background:var(--neg);opacity:1}
+.pi-sc__head{display:flex;align-items:center;gap:var(--s-2);min-width:0}
+.pi-sc__name{flex:1;min-width:0;font-size:var(--fs-l);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pi-sc__cnt{flex:none;display:flex;gap:6px;font-size:12px;font-family:var(--font-mono)}
+.pi-sc__grp{display:flex;align-items:flex-start;gap:var(--s-2)}
+.pi-sc__lbl{flex:none;width:52px;font-size:9px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding-top:4px}
+.pi-more{display:block;width:100%;margin-top:var(--s-2);padding:8px;border:1px dashed var(--border);border-radius:var(--r);
+  font-size:var(--fs-l);color:var(--muted);cursor:pointer;background:none}
+.pi-more:hover{border-color:var(--text);color:var(--text)}
 .pi-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
-.pi-chip{font-size:11px;line-height:1.3;padding:2px 7px;border-radius:var(--r-pill,999px);white-space:nowrap;
+.pi-chip{font-size:11px;line-height:1.3;padding:2px 7px;border-radius:999px;white-space:nowrap;
   border:1px solid transparent;background:var(--surface-3);color:var(--text)}
 .pi-chip--pos{background:color-mix(in srgb,var(--pos) 14%,transparent);color:var(--pos)}
 .pi-chip--neg{background:color-mix(in srgb,var(--neg) 14%,transparent);color:var(--neg)}
 .pi-chip--warn{background:color-mix(in srgb,var(--warn,#d97706) 16%,transparent);color:var(--warn,#d97706)}
-.pi-chip--info{border-color:var(--border);background:none;color:var(--muted)}
+.pi-chip--info{border-color:var(--border);background:none;color:var(--text)}
 /* News-Stream */
 .pi-filter{display:flex;gap:4px;overflow-x:auto;padding-bottom:var(--s-2);scrollbar-width:none}
 .pi-filter::-webkit-scrollbar{display:none}
