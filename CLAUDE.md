@@ -306,8 +306,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Slot „Portfolio“ der unteren Leiste, vorher ein Link zur Merkliste): die Portfolio-Ansicht der Merkliste **1:1** (Code der
   Abschnitte aus `merkliste-app/app.js` übernommen, CSS unverändert im Shadow DOM, Merkliste-Tokens in `:host` auf die
   Discovery-Tokens gemappt). Reiter **Performance** (Gesamt + Treemap mit ETF/Stock-Pillen, **Positionen als Karten**, ETF/Aktie
-  Split, P/L je Position) und **Archiv** (realisierte Verkäufe, sortierbar, CSV). Seit 07.12.2026 ist alles im Fenster per `zoom:1.3` (`.pm-bar,.pm-tabs,.pm-main`) 30 % grösser; auf dem Handy (≤ 640 px) stehen
-  die Karten deshalb gestapelt (Kurs-Block unter der Kennung, Kennzahlen 2 × 2, Nachkauf eigene Zeile). Dritter Reiter **Info** (`infoHtml` in `portfolio-modal.js`,
+  Split, P/L je Position) und **Archiv** (realisierte Verkäufe, sortierbar, CSV). Seit 07.12.2026 ist alles im Fenster per `zoom:1.3` (`.pm-bar,.pm-tabs,.pm-main`) 30 % grösser, **ausser den Karten**
+  (`.pc-list{zoom:.7693}` hebt es auf; Layout Variante A unverändert, Schrift ~10 % grösser bei enger gesetzten Zeilen, Kartenhöhe gemessen
+  171 px statt 173 px auf 412 px Breite; Wertsteigerung € neben dem Kurswert 14,5 px). Dritter Reiter **Info** (`infoHtml` in `portfolio-modal.js`,
   Logik `lib/portfolio-signals.js`): Reihenfolge News · Quartalszahlen · Signale. **Quartalszahlen** (TV `earnings_next_date` ≤ 90 Tage, dazu `earnings_last_date` der letzten 7 Tage blass;
   je Monat eine Karte mit Monatsraster Mo–So, Termintage gefüllt, heute umrandet, daneben/darunter die Termine), **Chart-Signale** als Karte je Titel (Balken links = Tendenz, ▲/▼-Zähler, Chips nach Setup · Bullisch · Bärisch · Extrem) (`portfolioSignals`: Spalten von `signalColumns` wie im Monitor, Setup, Umkehr,
   Golden/Death Cross ≤ 15 T, Res gebrochen, Q-Einstieg) und **News** als ein Stream aller Positionen (`loadNews` aus `app.js`: dieselben

@@ -19,7 +19,7 @@ import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=202612
 import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261207a';
 import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261127b';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261207k', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261207m', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */

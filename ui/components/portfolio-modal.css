@@ -118,20 +118,20 @@ svg{flex-shrink:0}
   .pc-grid{gap:4px}
   .pc-top{gap:var(--s-2)} .pc-id{flex:1 1 auto;min-width:0}
 }
-/* Seit 07.12.2026 (Zoom 1,3): auf dem Handy bleibt nur ~320 px Layoutbreite — Kurs-Block unter die Kennung,
-   Kennzahlen einzeilig, Nachkauf in eigener Zeile (Label · Feld + neuer Ø · Rechner). */
-@media (max-width:640px){
-  .pc-top{flex-wrap:wrap;row-gap:6px}
-  .pc-id{flex:1 1 100%}
-  .pc-quote{margin-left:0;width:100%;grid-template-columns:auto 1fr auto;justify-items:start}
-  .pc-quote .pc-day,.pc-quote .pc-pill{justify-self:end}
-  .pc-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
-  .pc-v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pc-nklbl{grid-column:1 / -1}
-  .pc-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px}
-  .pc-nkcell{grid-column:1;flex-wrap:wrap;row-gap:2px}
-  .pc-nkcalc{grid-column:2}
-}
+/* Karten ohne den Fenster-Zoom (Kehrwert von 1,3), Schrift dafür ~10 % grösser bei gleicher Höhe (seit 07.12.2026). */
+.pc-list{zoom:.7693}
+.pc-sym{font-size:19px;line-height:1.1}
+.pc-name{font-size:14px;line-height:1.15}
+.pc-tot{font-size:16.5px}
+.pc-totrow{margin-top:1px}
+.pc-totrow .pc-pl{font-size:14.5px}
+.pc-quote{row-gap:2px}
+.pc-quote .pc-px,.pc-entry{font-size:17.5px;line-height:1.05}
+.pc-quote .pc-day,.pc-quote .pc-pill{font-size:13px}
+.pc-grid{gap:4px var(--s-2)}
+.pc-lbl{font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-v{font-size:16px;line-height:1.2}
+
 
 
 /* ── aus merkliste-app/styles.css ── */
