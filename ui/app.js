@@ -5,7 +5,7 @@
 import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261206h';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261206h';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261206h';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261207c';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -1870,7 +1870,7 @@ async function saveProfile(candidate, profile) {
 
 /* Farbmarkierung (seit 06.12.2026): kleines Fenster an der Symbolzelle, Farbe tippen = speichern
    (`color_tag` im Blob, gilt auf allen Geräten), ✕ = Markierung entfernen. */
-function openColorTagPicker(candidate, anchor) {
+function openColorTagPicker(candidate, anchor, onPicked) {
   document.querySelector('.ct-pop')?.remove();
   const pop = document.createElement('div');
   pop.className = 'ct-pop';
@@ -1907,6 +1907,7 @@ function openColorTagPicker(candidate, anchor) {
     if (prev === next) return;
     candidate.color_tag = next;
     candidateList.renderRows();
+    onPicked?.(COLOR_TAGS.find((t) => t.key === next) ?? null);
     if (!useMock) {
       try {
         await storageClient.updateCandidate(currentBlobType, candidate.id, { color_tag: next });
@@ -2342,7 +2343,7 @@ async function handleAction(action, candidate, extras = {}) {
   }
 
   if (action === 'colorTag') {
-    openColorTagPicker(candidate, extras?.anchor);
+    openColorTagPicker(candidate, extras?.anchor, extras?.onPicked);
     return;
   }
 

@@ -6,6 +6,7 @@ import {
 } from '../lib/price-viz.js?v=20260807a';
 import { liveOverallScore, liveHealthScore } from '../lib/dashboard-metrics.js?v=20261103h';
 import { icons } from '../lib/icons.js?v=20261103f';
+import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { detectBottomSignal, detectBreakoutSetup, detectBreakdownRisk, MIN_SNAPSHOTS, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
@@ -3141,6 +3142,7 @@ export class CandidateDetail {
       })()}
 
       <div class="detail-state">
+        <button class="btn btn-sm btn-secondary detail-state__icon" id="detail-delete" title="Titel endgültig löschen" aria-label="${c.symbol} löschen">${icons.trash}</button>
         ${c.workspace_state !== 'promoted' && c.workspace_state !== 'imported'
           ? `<button class="btn btn-sm btn-success" id="detail-promote">${icons.check} <span class="btn__label">Promoten</span></button>`
           : ''}
@@ -3148,6 +3150,7 @@ export class CandidateDetail {
           ? `<button class="btn btn-sm btn-danger" id="detail-dismiss">${icons.xMark} <span class="btn__label">Ablehnen</span></button>`
           : ''}
         <button class="btn btn-sm btn-secondary" id="detail-export">${icons.download} <span class="btn__label">Export</span></button>
+        <button class="btn btn-sm btn-secondary detail-state__icon detail-color" id="detail-color" title="Farbmarkierung wählen" aria-label="Farbmarkierung wählen"><span class="ct-dot${colorTagOf(c) ? '' : ' ct-dot--none'}" style="${colorTagOf(c) ? `background:${colorTagOf(c).color}` : ''}"></span>${icons.chevronDown}</button>
       </div>
 
       <div class="detail-section detail-section--notes">
@@ -3220,6 +3223,18 @@ export class CandidateDetail {
     this.el.querySelector('#detail-export')?.addEventListener('pointerup', () => {
       this.onAction?.('export', c);
     });
+
+    // Löschen (Papierkorb) und Farbmarkierung (seit 07.12.2026) — beide über die Aktionen der Tabelle.
+    this.el.querySelector('#detail-delete')?.addEventListener('pointerup', () => this.onAction?.('delete', c));
+    const colorBtn = this.el.querySelector('#detail-color');
+    colorBtn?.addEventListener('click', () => this.onAction?.('colorTag', c, {
+      anchor: colorBtn,
+      onPicked: (t) => {
+        const dot = colorBtn.querySelector('.ct-dot');
+        dot.style.background = t?.color ?? '';
+        dot.classList.toggle('ct-dot--none', !t);
+      },
+    }));
 
     this.el.querySelector('#detail-prev')?.addEventListener('pointerup', () => this.navigate(-1));
     this.el.querySelector('#detail-next')?.addEventListener('pointerup', () => this.navigate(1));
