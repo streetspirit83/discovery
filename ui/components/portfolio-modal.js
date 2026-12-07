@@ -16,8 +16,10 @@
  */
 import { icons } from '../lib/icons.js?v=20261123a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
+import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261207a';
+import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261127b';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261207b', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261207h', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -397,6 +399,84 @@ function exportArchiveCsv(tickers) {
   return true;
 }
 
+/* ════ Reiter „Info“ (seit 07.12.2026): Termine · Chart-Signale · News der Portfolio-Titel ════
+   Termine und Signale rechnet lib/portfolio-signals.js aus den Discovery-Kandidaten (dieselben Rechnungen wie
+   Monitor und Tabelle), die News kommen aus denselben Quellen wie der News-Tab im Detail-Sheet (ROIC + TradingView,
+   `loadNews` aus app.js, je Titel gecacht) und laufen hier als ein Stream, neueste zuerst. */
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const ddmm = (t) => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+function relDay(d) {
+  if (d === 0) return 'heute';
+  if (d === 1) return 'morgen';
+  if (d === -1) return 'gestern';
+  return d > 0 ? `in ${d} T` : `vor ${-d} T`;
+}
+function calendarHtml(events) {
+  if (!events.length) return `<div class="pi-empty">Keine Quartalszahlen in den nächsten 90 Tagen bekannt.</div>`;
+  const days = new Map();
+  for (const e of events) { if (!days.has(e.day)) days.set(e.day, []); days.get(e.day).push(e); }
+  return `<div class="pi-cal">${[...days].map(([day, list]) => {
+    const d = new Date(day), past = list[0].kind === 'past', soon = !past && list[0].inDays <= 7;
+    return `<div class="pi-cal__row${past ? ' is-past' : ''}${soon ? ' is-soon' : ''}">
+      <div class="pi-cal__date"><b>${d.getDate()}</b><span>${WD[d.getDay()]} · ${d.toLocaleDateString('de-DE', { month: 'short' })}</span></div>
+      <div class="pi-cal__syms">${list.map((e) => `<button class="pi-sym" data-sym="${esc(e.sym)}" title="${esc(e.name ?? e.sym)}">${esc(e.sym)}</button>`).join('')}</div>
+      <div class="pi-cal__rel">${past ? 'berichtet' : ''} ${relDay(list[0].inDays)}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+function signalsHtml(sigs, nTitles) {
+  if (!sigs.length) return `<div class="pi-empty">Aktuell keine Chart-Signale bei den ${nTitles} Titeln.</div>`;
+  return `<div class="pi-sig">${sigs.map((s) => `<div class="pi-sig__row">
+      <button class="pi-sym" data-sym="${esc(s.sym)}" title="${esc(s.name ?? s.sym)}">${esc(s.sym)}</button>
+      <div class="pi-chips">${s.chips.map((ch) => `<span class="pi-chip pi-chip--${ch.tone}" title="${esc(ch.tip ?? '')}">${esc(ch.label)}</span>`).join('')}</div>
+    </div>`).join('')}</div>`;
+}
+function newsDay(iso) {
+  const t = new Date(iso ?? '');
+  if (Number.isNaN(+t)) return '';
+  const day = t.toDateString() === new Date().toDateString() ? 'heute' : t.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  return (t.getHours() || t.getMinutes()) ? `${day} ${t.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : day;
+}
+const NEWS_MAX = 80;
+function newsHtml(I) {
+  const all = [];
+  for (const [sym, items] of I.news) for (const it of items ?? []) all.push({ sym, it });
+  all.sort((a, b) => String(b.it.date ?? '').localeCompare(String(a.it.date ?? '')));
+  const counts = new Map();
+  for (const x of all) counts.set(x.sym, (counts.get(x.sym) ?? 0) + 1);
+  const shown = (I.filter ? all.filter((x) => x.sym === I.filter) : all).slice(0, NEWS_MAX);
+  const pills = [`<button class="fpill${!I.filter ? ' is-active' : ''}" data-pi-filter="">Alle</button>`,
+    ...[...counts].sort((a, b) => a[0].localeCompare(b[0])).map(([sym, n]) =>
+      `<button class="fpill${I.filter === sym ? ' is-active' : ''}" data-pi-filter="${esc(sym)}">${esc(sym)} <span class="dim">${n}</span></button>`)].join('');
+  const status = I.busy ? `<span class="pi-load"></span> News ${I.done}/${I.total}` : I.total ? `${all.length} Meldungen · ${I.total} Titel` : '';
+  const rows = shown.map(({ sym, it }) => {
+    const act = it.analyst ? ANALYST_ACTIONS[it.analyst.action] : null;
+    const href = it.origin === 'tv' ? it.search_url : it.url;
+    const quiet = it.analyst?.action === 'reiterate';
+    return `<article class="pi-news${quiet ? ' is-quiet' : ''}">
+      <div class="pi-news__meta"><button class="pi-sym pi-sym--sm" data-sym="${esc(sym)}">${esc(sym)}</button>
+        <span>${newsDay(it.date)}${it.source ? ` · ${esc(it.source)}` : ''}</span>
+        ${act ? `<span class="pi-tag${act.tone ? ` pi-tag--${act.tone}` : ''}">${esc(act.label)}</span>` : ''}
+        ${it.source_url ? `<a class="pi-src" href="${esc(it.source_url)}" target="_blank" rel="noopener" title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
+      </div>
+      <div class="pi-news__title">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(it.title)}</a>` : esc(it.title)}</div>
+    </article>`;
+  }).join('');
+  return `<div class="pi-filter">${pills}</div>
+    <div class="pi-status">${status}${!I.busy && I.total ? ` <button class="btn-text pi-reload" data-pi-reload>${icons.refreshCw} Aktualisieren</button>` : ''}</div>
+    ${rows || (I.busy ? '' : `<div class="pi-empty">${I.total ? 'Keine News gefunden.' : 'Keine Portfolio-Titel im Workspace.'}</div>`)}
+    ${I.errors ? `<div class="pi-empty">${I.errors} Abrufe ohne Antwort</div>` : ''}`;
+}
+function infoHtml(items, I) {
+  const ev = earningsEvents(items);
+  const sigs = portfolioSignals(items);
+  const missing = items.filter((x) => !x.c).length;
+  return `<div class="pf-section"><div class="pf-section__title">Quartalszahlen</div>${calendarHtml(ev)}</div>
+    <div class="pf-section"><div class="pf-section__title">Chart-Signale</div>${signalsHtml(sigs, items.filter((x) => x.c).length)}
+      ${missing ? `<div class="pi-empty">${missing} Position${missing > 1 ? 'en' : ''} ohne Discovery-Titel</div>` : ''}</div>
+    <div class="pf-section"><div class="pf-section__title">News</div><div id="pi-news">${newsHtml(I)}</div></div>`;
+}
+
 const stampTxt = (iso) => {
   if (!iso) return '';
   const d = new Date(iso); if (isNaN(d)) return '';
@@ -413,9 +493,11 @@ const stampTxt = (iso) => {
  * @param {(row:{symbol:string, keys:string[]}, ctrl:object) => void} [opts.onOpenSymbol]  Detail-Sheet öffnen
  * @param {(row:object) => ({an?:number|null, fair?:number|null})} [opts.extra]  Analysten Ø und fairer Kurs (EUR)
  * @param {(row:object, opt:{pct:number|null}) => void} [opts.onCalc]  Nachkauf-Rechner öffnen
+ * @param {(rows:object[]) => Array<{sym:string, name?:string, c:object|null}>} [opts.infoItems]  Discovery-Kandidaten der Positionen (Reiter Info)
+ * @param {(c:object, force:boolean) => Promise<object[]>} [opts.loadNews]  News eines Titels (ROIC + TV, gemischt)
  * @param {(msg:string, kind?:string) => void} [opts.toast]
  */
-export function openPortfolioModal({ loadTickers, live = null, getFx = null, onOpenSymbol = null, extra = null, onCalc = null, toast = null } = {}) {
+export function openPortfolioModal({ loadTickers, live = null, getFx = null, onOpenSymbol = null, extra = null, onCalc = null, infoItems = null, loadNews = null, toast = null } = {}) {
   const existing = document.getElementById('portfolio-modal-host');
   if (existing) { existing.hidden = false; return null; }
   const host = document.createElement('div');
@@ -437,11 +519,13 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     <div class="pfbar pm-tabs">
       <button class="pf-tab is-active" data-pftab="perf">Performance</button>
       <button class="pf-tab" data-pftab="archive">Archiv</button>
+      <button class="pf-tab" data-pftab="info">Info</button>
     </div>
   </header>
   <main class="pm-main">
     <div id="perf"><div class="tcard__empty">Merkliste wird geladen …</div></div>
     <div id="archive" hidden></div>
+    <div id="info" hidden></div>
   </main>
 </div>`;
   document.body.appendChild(host);
@@ -456,6 +540,27 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
 
   const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, cs: { key: 'wert', dir: -1 }, nk: {}, busy: false, err: '' };
   let rows = [];
+  /* Reiter Info: News je Symbol, geladen beim ersten Öffnen (Wellen von 4), danach aus dem Cache der Quellen. */
+  const I = { news: new Map(), filter: '', busy: false, done: 0, total: 0, errors: 0, loaded: false };
+  const items = () => (infoItems ? infoItems(rows) : []);
+  function renderInfo() { if (S.tab === 'info') $('info').innerHTML = infoHtml(items(), I); }
+  function renderNews() { const el = $('pi-news'); if (el) el.innerHTML = newsHtml(I); }
+  async function loadAllNews(force = false) {
+    if (!loadNews || I.busy) return;
+    const list = items().filter((x) => x.c);
+    Object.assign(I, { busy: true, done: 0, total: list.length, errors: 0, loaded: true });
+    if (force) I.news.clear();
+    renderNews();
+    for (let i = 0; i < list.length; i += 4) {
+      await Promise.all(list.slice(i, i + 4).map(async ({ sym, c }) => {
+        try { I.news.set(sym, await loadNews(c, force)); } catch { I.errors++; }
+        I.done++;
+      }));
+      if (host.isConnected) renderNews();
+    }
+    I.busy = false;
+    if (host.isConnected) renderNews();
+  }
 
   function meta() {
     const n = rows.length;
@@ -476,6 +581,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     for (const r of rows) Object.assign(r, { an: null, fair: null, biasSvg: null, biasTip: '' }, extra?.(r) ?? {});
     $('perf').innerHTML = perfHtml(rows, S.tm, S.cs, S.nk);
     if (S.tab === 'archive') $('archive').innerHTML = archiveHtml(S.tickers, S.sort);
+    renderInfo();
     meta();
   }
   async function load(force = false) {
@@ -487,6 +593,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     } catch (err) { S.err = `Merkliste: ${err.message}`; }
     S.busy = false;
     render();
+    if (S.tab === 'info' && !I.loaded && rows.length) loadAllNews(false);
   }
 
   function switchTab(tab) {
@@ -494,7 +601,9 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     root.querySelectorAll('.pf-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.pftab === tab));
     $('perf').hidden = tab !== 'perf';
     $('archive').hidden = tab !== 'archive';
+    $('info').hidden = tab !== 'info';
     if (tab === 'archive') $('archive').innerHTML = archiveHtml(S.tickers, S.sort);
+    if (tab === 'info') { renderInfo(); if (!I.loaded && rows.length) loadAllNews(false); }
   }
 
   function close() {
@@ -543,6 +652,9 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     if (card) { openSym(card.dataset.card); return; }
     const tabBtn = e.target.closest('.pf-tab');
     if (tabBtn) { switchTab(tabBtn.dataset.pftab); return; }
+    const pf = e.target.closest('[data-pi-filter]');
+    if (pf) { I.filter = pf.dataset.piFilter; renderNews(); return; }
+    if (e.target.closest('[data-pi-reload]')) { loadAllNews(true); return; }
     const tm = e.target.closest('[data-pf-tm]');
     if (tm) { S.tm = tm.dataset.pfTm; render(); return; }
     const th = e.target.closest('th[data-archcol]');

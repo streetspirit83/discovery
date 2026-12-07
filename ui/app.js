@@ -37,7 +37,7 @@ import { fetchTVEnrichment, fetchFxRate, fetchMarketIndicators, EXCHANGE_CURRENC
 import { fetchIndexRows } from './lib/tv-indices.js?v=20261023a';
 import { trackSignals } from './lib/signal-tracker.js?v=20261103h';
 import { fetchCompanyProfile, fetchCompanyNews, fetchLatestTranscript, compactProfile, cachedCompanyProfile } from './lib/company-profile.js?v=20261101b';
-import { fetchTvNews, buildTvNews } from './lib/tv-news.js?v=20261127b';
+import { fetchTvNews, buildTvNews, mergeNews } from './lib/tv-news.js?v=20261127b';
 import { netBalance } from './lib/analyst-events.js?v=20261127b';
 import { fetchStocktwitsSentiment } from './lib/stocktwits-sentiment.js?v=20260818a';
 import { fetchFmpValuation } from './lib/fmp-valuation.js?v=20260818a';
@@ -57,7 +57,7 @@ import { icons } from './lib/icons.js?v=20261204b';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261207b';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261207h';
 import { viewStart, viewEnd, STALE_DAYS } from './lib/view-tracker.js?v=20261204b';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
@@ -793,6 +793,23 @@ async function openPortfolio() {
     live: (t) => { for (const k of keysOf(t)) { const q = lsBy.get(k); if (q) return { price: q.price, at: q.checked_at }; } return null; },
     getFx: resolveFxRate,
     toast,
+    // Reiter Info (seit 07.12.2026): Kandidat je Position, News wie im Detail-Sheet (ROIC + TV, gleiche Caches/Felder).
+    infoItems: (rows) => rows.map((r) => ({
+      sym: r.symbol, name: r.name,
+      c: r.keys.map((k) => candBy.get(k) ?? anyBy.get(k)).find(Boolean) ?? null,
+    })),
+    loadNews: async (c, force) => {
+      const auth = { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') };
+      const keep = (field, value) => Object.defineProperty(c, field, { value, enumerable: false, writable: true, configurable: true });
+      const get = async (field, fetcher) => {
+        if (!force && c[field] && !c[field].error) return;
+        try { keep(field, await fetcher(c, auth, { force })); }
+        catch (err) { keep(field, { error: true, message: err.message }); }
+      };
+      await Promise.all([get('company_news', fetchCompanyNews), get('tv_news', fetchTvNews)]);
+      if (c.company_news?.error && c.tv_news?.error) throw new Error(c.tv_news.message);
+      return mergeNews(c.company_news?.items, c.tv_news?.items, 15);
+    },
     extra: (row) => {
       const c = row.keys.map((k) => candBy.get(k)).find(Boolean);
       const out = portfolioTargetsEur(c, row.price);
