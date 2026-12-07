@@ -613,7 +613,7 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
     const barSrc = c.swing_analysis?.source === 'yahoo' ? 'Yahoo'
       : c.swing_analysis?.source === 'twelvedata' ? 'TwelveData'
       : isUsTicker(c) ? 'TwelveData' : 'Yahoo';
-    const head = want1J ? `1 Jahr Tageskerzen (${barSrc})` : `10-Tage-Verlauf + Volumen (LS)${hasLive ? ' · heute live' : ''}`;
+    const head = want1J ? '' : `10-Tage-Verlauf + Volumen (LS)${hasLive ? ' · heute live' : ''}`;
 
     // Kerzen da, aber ihre Währung lässt sich nicht in die Anzeigewährung
     // bringen (wir haben nur USD↔EUR). Ohne diesen Zweig führte der Ladebutton
@@ -3103,18 +3103,6 @@ export class CandidateDetail {
             })()}</h2>
           <p class="detail-name">${c.tv_data?.description ?? c.name}</p>
           ${c.isin ? `<small class="isin isin--copy" id="detail-isin" role="button" tabindex="0" title="ISIN kopieren">ISIN: ${c.isin} ${icons.clipboard}</small>` : ''}
-          <div class="detail-tags">
-            ${(() => {
-              const cl = classifyCluster(c.tv_data);
-              return cl
-                ? `<span class="cluster-badge cluster-badge--${cl.key}" title="Trade-Cluster: ATRP ${fmtNum(c.tv_data?.atrp, 1)}% · MCap ${formatMarketCap(c.tv_data?.market_cap)} · ATR-Mult ${cl.atrMult} · Gewinnziel +${cl.gainPct}% · Vol-Basis ØV${cl.volBasis}">${cl.label}</span>`
-                : `<span class="tag tag--ph" title="Trade-Cluster braucht TV-Daten (ATRP/MCap)">Cluster</span>`;
-            })()}
-            ${[['sector', 'Sektor'], ['sub_sector', 'Sub-Sektor']].map(([f, l]) => c[f]
-              ? `<button type="button" class="tag tag--group" data-group-field="${f}" data-group-value="${escProfile(c[f])}"
-                  title="Alle Titel im ${l} „${escProfile(c[f])}“ in der Tabelle zeigen (aktiver Bucket)">${escProfile(c[f])}</button>`
-              : '').join('')}
-          </div>
         </div>
         <div class="detail-header-right">
           <div class="detail-score-stack">
@@ -3127,6 +3115,12 @@ export class CandidateDetail {
               : ''}
           </div>
           <button class="icon-btn" id="detail-close" aria-label="Schließen">${icons.xMark}</button>
+        </div>
+        <div class="detail-tags">
+            ${[['sector', 'Sektor'], ['sub_sector', 'Sub-Sektor']].map(([f, l]) => c[f]
+              ? `<button type="button" class="tag tag--group" data-group-field="${f}" data-group-value="${escProfile(c[f])}"
+                  title="Alle Titel im ${l} „${escProfile(c[f])}“ in der Tabelle zeigen (aktiver Bucket)">${escProfile(c[f])}</button>`
+              : '').join('')}
         </div>
       </div>
 

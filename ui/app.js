@@ -5,7 +5,7 @@
 import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261206h';
 import { filterMultiSelect } from './components/filter-multiselect.js?v=20261206h';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261207c';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261207f';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';

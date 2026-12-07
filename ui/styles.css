@@ -2162,9 +2162,12 @@ body.has-chart-fs { overflow:hidden; }
 .detail-title { min-width:0; }
 /* Cluster/Sector tags: one line, no wrap (STYLEGUIDE.md §5). If too narrow the
    row pans horizontally, but without a visible scrollbar/frame. */
+.sheet--detail .sheet__header { flex-wrap:wrap; }
+/* Seit 07.12.2026 eigene Zeile über die volle Kopfbreite, ohne Trade-Cluster-Badge. */
 .detail-tags {
-  display:flex; flex-wrap:wrap; gap:var(--s-1); margin-top:var(--s-2);   /* seit 07.12.2026 umbrechend: Sub-Sektor immer ganz sichtbar */
+  flex-basis:100%; display:flex; flex-wrap:nowrap; gap:var(--s-1); margin-top:var(--s-2); min-width:0; overflow-x:auto; scrollbar-width:none;
 }
+.detail-tags .tag--group:last-child { flex-shrink:1; min-width:0; }
 .detail-tags::-webkit-scrollbar { display:none; }
 .detail-tags .tag { flex-shrink:0; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .tag--ph { background:var(--surface-3); border:1px dashed var(--border); color:var(--muted); }
