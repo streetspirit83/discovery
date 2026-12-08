@@ -224,7 +224,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (`etfRelation`, r der Tagesrenditen über 60 T gegen den Branchen-ETF), synchron je Titel gecacht; ETF-Kurse lädt
   `loadSectorCorr` in `app.js` beim Bucket-Laden (drei parallel, eine Runde je ETF und Sitzung, geteilt mit dem Detail-Sheet).
   Nur Titel mit `swing_analysis.ohlc`. Spalte **„Sek-r“** (Standard nach „ØGr/M“, `SECCORR_COL`: r, blau = eng ≥ 0,6, blass = lose
-  < 0,3, zweite Zeile ETF · rel. Stärke 3M, sortiert nach r) und Monitor › Dynamik Karte **„Sektor-Korr.“** (`components/sector-corr-map.js`,
+  < 0,3, zweite Zeile ETF · rel. Stärke 3M; seit 08.12.2026 sortiert der Kopf im Kreis r ↓ „Sek-r eng“ · r ↑ „Sek-r lose“ · „Leader“ (rel. Stärke 3M ↓, Schlüssel `sec_rs`) · „Nachz.“) und Monitor › Dynamik Karte **„Sektor-Korr.“** (`components/sector-corr-map.js`,
   Schlüssel `scr`: x = r, y = rel. Stärke 1M/3M/6M, Farbe = Mega-Cluster, Bereiche eng·vorn / eng·hinkt / eigene Stärke / eigene Schwäche,
   filtert wie die übrigen Karten).
 - **Filterleiste** (seit 06.12.2026): nur Knöpfe, rechtsbündig (`#alerts-toggle` mit `margin-left:auto`), Reihenfolge

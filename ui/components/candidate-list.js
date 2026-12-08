@@ -382,6 +382,7 @@ function sortValue(c, col) {
     // der Kurvenform — „höchster Zuwachs zuerst" ist die Frage dahinter.
     case 'ls10':        return ls10Series(c)?.chgPct ?? null;
     case 'sec_corr':    return sectorCorr(c)?.r ?? null;
+    case 'sec_rs':      return sectorCorr(c)?.rel?.perf_3m ?? null;   // Leader/Nachzügler: rel. Stärke 3M gegen den ETF
     case 'tv_pt':       return ptUpsidePct(c);
     case 'tv_fair':     { const f = fairPriceDisp(c); return f?.upside != null ? f.upside * 100 : null; }
     case 'currency':    return nativeCurrency(c);
@@ -732,7 +733,7 @@ const DETAIL_TAB_BY_KEY = {
   ls_price: 'performance', ls_chg: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
   bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend',
-  trend_age: 'trend', sec_corr: 'trend',
+  trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend',
   tv_pt: 'forecast', tv_fair: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
   tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental',
@@ -1256,11 +1257,23 @@ export class CandidateList {
 
   setSort(column) {
     const textCols = new Set(['symbol', 'name']);
+    /* Sek-r (seit 08.12.2026): ein Kopf, vier Sortierungen im Kreis — r ↓ (engste zuerst) · r ↑ (schwächste) ·
+       Leader (rel. Stärke 3M ↓) · Nachzügler (↑). */
+    if ((column === 'sec_corr' || column === 'sec_rs') && (this.sort.column === 'sec_corr' || this.sort.column === 'sec_rs')) {
+      const ring = [['sec_corr', 'desc'], ['sec_corr', 'asc'], ['sec_rs', 'desc'], ['sec_rs', 'asc']];
+      const i = ring.findIndex(([c, d]) => c === this.sort.column && d === this.sort.direction);
+      [this.sort.column, this.sort.direction] = ring[(i + 1) % ring.length];
+      this.renderThead();
+      this.renderRows();
+      return;
+    }
     if (this.sort.column === column) {
       this.sort.direction = this.sort.direction === 'asc' ? 'desc' : 'asc';
     } else {
+      const wasSec = this.sort.column === 'sec_corr' || this.sort.column === 'sec_rs';
       this.sort.column    = column;
       this.sort.direction = textCols.has(column) || column === 'range_sup' || column === 'range_res' ? 'asc' : 'desc';
+      if (wasSec || column === 'sec_corr') this.renderThead();   // Sek-r-Kopf trägt die Sortierart im Label
     }
     this.renderRows();
   }
@@ -1436,7 +1449,11 @@ export class CandidateList {
       tv_chg1d: () => this.thNum('tv_chg1d', '\u03941T', 'Ver\u00e4nderung heute (1 Tag) laut TradingView-Schlusskursen \u2013 LS\u0394 daneben ist der Live-Stand von Lang & Schwarz'),
       tv_perfw: () => this.thNum('tv_perfw', 'PerfW', 'Perf.W \u2013 rollierend ~5 Handelstage'),
       tv_growth6m: () => this.thNum('tv_growth6m', '\u00d8Gr/M', '\u00d8 monatliche Growth Rate der letzten 6 Monate (geometrisch aus Perf.6M) \u00b7 dieselbe Kennzahl wie in der \u201eScore\u201c-Ansicht'),
-      sec_corr: () => this.thNum(SECCORR_COL.key, SECCORR_COL.label, SECCORR_COL.title),
+      sec_corr: () => {
+        const rs = this.sort.column === 'sec_rs', on = rs || this.sort.column === 'sec_corr';
+        const lbl = !on ? SECCORR_COL.label : rs ? (this.sort.direction === 'desc' ? 'Leader' : 'Nachz.') : (this.sort.direction === 'desc' ? 'Sek-r eng' : 'Sek-r lose');
+        return this.thNum(rs ? 'sec_rs' : SECCORR_COL.key, lbl, `${SECCORR_COL.title} · Kopf mehrfach tippen: r ↓ engste · r ↑ schwächste · Leader (rel. Stärke 3M ↓) · Nachzügler`);
+      },
       range52: () => this.thNum('range52', '52W', 'Position des aktuellen Kurses in der 52-Wochen-Spanne (Tief \u2026 Hoch)'),
       ath_dist: () => this.thNum(ATH_COL.key, ATH_COL.label, ATH_COL.title),
       range_sup: () => this.thNum('range_sup', 'Sup', 'N\u00e4chster Support wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he'),
