@@ -194,6 +194,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   scharf), Preis-Alert → `moveAlert` (neue Schwelle, aktiv, `created_at` neu, Richtung nach Lage zum LS-Kurs). Der Knopf „Sup/Res" in der Level-Leiste schaltet den Range-Alarm (Aktion `rangeAlarm`,
   `lib/range-alarm.js`, gemeinsam mit Modal und Server). Manuelle Levels setzt das Alert-Fenster. Im Archiv gibt es keinen Alarm, dort prüft
   `check-alerts` nicht. Geänderte Levels zieht `check-alerts` bei jedem Lauf nach.
+- **Trend-Band im Detail** (Perf.-Tab unter dem Chart, `priceBandHorizontalSVG` in `lib/price-viz.js`, seit 08.12.2026 HTML statt SVG,
+  feste Höhe ~60 px): Schiene 52W-Tief → 52W-Hoch (+16 % ATH-Kappe), Bollinger-Fläche, Cluster-Zonen, Level-Striche, Kurs als Punkt.
+  Interaktiv per Delegation im Modul (`hbandAt`): Maus = hover, Touch = tippen/ziehen (`.pv-hb` ist von der Sheet-Wischgeste ausgenommen);
+  Ablesezeile oben zeigt nächstes Level · Wert · Abstand zum Kurs, dazu die Zone unter dem Zeiger; ohne Zeiger „Kurs …“.
 - **Qualitäts-Einstieg** (`lib/quality-entry.js`, seit 04.12.2026, reine Logik, rechnet in TV-Währung): Score 0–100 für
   den ruhigen Rücksetzer im intakten Aufwärtstrend — Trend 20 (Kurs über SMA200, voll mit SMA50 > SMA200) · RSI 20
   (35–55 voll, 30/60 → 0) · Support 20 (nächste Unterstützung darunter: SMA50, SMA100, Swing-Zonen ≥ 2 Berührungen,

@@ -6,7 +6,7 @@ import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js
 import { colorFilter } from './components/color-filter.js?v=20261207a';
 import { openColumnEditor } from './components/column-editor.js?v=20261208b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261207f';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261208d';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -1163,7 +1163,7 @@ function initSheetSwipe(el, { onPrev, onNext } = {}) {
     if (!el.classList.contains('is-open') || e.touches.length !== 1) return;
     // Don't hijack gestures that start inside the interactive Lightweight chart —
     // let it pan/zoom (horizontal drag would otherwise trigger prev/next).
-    if (e.target.closest?.('.ls-chart')) { dragging = false; return; }
+    if (e.target.closest?.('.ls-chart, .pv-hb')) { dragging = false; return; }
     startX = e.touches[0].clientX; startY = e.touches[0].clientY;
     dx = 0; dragging = true; decided = false; horizontal = false;
     el.style.transition = 'none';

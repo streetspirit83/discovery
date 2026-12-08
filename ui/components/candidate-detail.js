@@ -3,7 +3,7 @@ import { loadCharts } from '../lib/lwc-loader.js?v=20261107b';
 import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
-} from '../lib/price-viz.js?v=20260807a';
+} from '../lib/price-viz.js?v=20261208d';
 import { liveOverallScore, liveHealthScore } from '../lib/dashboard-metrics.js?v=20261103h';
 import { icons } from '../lib/icons.js?v=20261103f';
 import { colorTagOf } from '../lib/color-tags.js?v=20261206h';

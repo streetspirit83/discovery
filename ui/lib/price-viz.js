@@ -165,84 +165,115 @@ export function priceBandHorizontalSVG(tv, clusters = null) {
     return `<p class="pv-empty">Keine 52‑Wochen-Kursdaten – „TV Daten" laden.</p>`;
   }
 
-  // Compact band: no level labels above (all values live in the Kurs-Daten
-  // table below), so the bar sits near the top and the chart stays narrow.
-  const W = 320, H = 52, padL = 8, padR = 8;
-  const barTop = 8, barH = 18, barBottom = barTop + barH;
+  /* Seit 08.12.2026 HTML statt SVG: feste, schmale Höhe unabhängig von der Breite (das SVG wuchs mit der
+     Breite und wurde auf dem Desktop ~180 px hoch). Positionen in %, interaktiv über `bindHBand` (Maus:
+     hover, Touch: tippen/ziehen) mit einer Ablesezeile oben: Level · Kurs · Abstand zum Kurs. */
   const hasCap = ath != null && ath > hi52;
-  const usable = W - padL - padR;
-  const capW = hasCap ? usable * 0.16 : 0;
-  const mainLeft = padL, mainRight = W - padR - capW, mainSpan = hi52 - lo52;
-  const lft = padL + 2, rgt = W - padR - 2;
-
-  const xOf = (v) => {
+  const CAP = hasCap ? 0.16 : 0;                 // Anteil der Breite für 52W-Hoch → ATH
+  const pct = (v) => {
     if (v == null) return null;
-    if (v <= hi52) return mainLeft + clamp01((v - lo52) / mainSpan) * (mainRight - mainLeft);
-    return hasCap ? mainRight + clamp01((v - hi52) / (ath - hi52)) * capW : mainRight;
+    const p = v <= hi52 ? clamp01((v - lo52) / (hi52 - lo52)) * (1 - CAP)
+      : hasCap ? (1 - CAP) + clamp01((v - hi52) / (ath - hi52)) * CAP : 1;
+    return (p * 100).toFixed(2);
   };
 
   const raw = [
-    ['ATH', ath, 'anchor'], ['52W-H', hi52, 'anchor'],
-    ['R2', tv.pivot_r2, 'resist'], ['R1', tv.pivot_r1, 'resist'],
-    ['Donch↑', tv.donch_ch20_upper_1m, 'resist'], ['BB↑', tv.bb_upper, 'band'],
-    ['SMA20', tv.sma20, 'ma'], ['SMA50', tv.sma50, 'ma'], ['SMA100', tv.sma100, 'ma'], ['SMA200', tv.sma200, 'ma'],
-    ['BB↓', tv.bb_lower, 'band'], ['Donch↓', tv.donch_ch20_lower_1m, 'support'],
-    ['S1', tv.pivot_s1, 'support'], ['S2', tv.pivot_s2, 'support'],
-    ['52W-T', lo52, 'anchor'],
+    ['ATH', ath, 'anchor'], ['52W-Hoch', hi52, 'anchor'],
+    ['Pivot R2', tv.pivot_r2, 'resist'], ['Pivot R1', tv.pivot_r1, 'resist'],
+    ['Donchian ↑', tv.donch_ch20_upper_1m, 'resist'], ['Bollinger ↑', tv.bb_upper, 'band'],
+    ['SMA 20', tv.sma20, 'ma'], ['SMA 50', tv.sma50, 'ma'], ['SMA 100', tv.sma100, 'ma'], ['SMA 200', tv.sma200, 'ma'],
+    ['Bollinger ↓', tv.bb_lower, 'band'], ['Donchian ↓', tv.donch_ch20_lower_1m, 'support'],
+    ['Pivot S1', tv.pivot_s1, 'support'], ['Pivot S2', tv.pivot_s2, 'support'],
+    ['52W-Tief', lo52, 'anchor'],
   ].filter(([, v]) => v != null);
 
-  // Vertical ticks for every level (hover shows name + value).
-  const ticks = raw.map(([name, v, type]) => {
-    const x = xOf(v);
-    return `<line x1="${x.toFixed(1)}" y1="${barTop}" x2="${x.toFixed(1)}" y2="${barBottom}"
-      class="pv-tick pv-tick--${type}"><title>${esc(name)}: ${fmt(v)}</title></line>`;
+  const ticks = raw.map(([name, v, type]) =>
+    `<i class="pv-hb__tick pv-hb__tick--${type}" style="left:${pct(v)}%" data-n="${esc(name)}" data-v="${v}" data-f="${esc(fmt(v))}" data-t="${type}"></i>`).join('');
+
+  const bb = tv.bb_upper != null && tv.bb_lower != null
+    ? `<i class="pv-hb__bb" style="left:${pct(tv.bb_lower)}%;width:${Math.max(0.4, pct(tv.bb_upper) - pct(tv.bb_lower)).toFixed(2)}%"></i>` : '';
+
+  const clu = (Array.isArray(clusters) ? clusters : []).map((cl) => {
+    const a = pct(cl.lo), b = pct(cl.hi);
+    if (a == null || b == null) return '';
+    const op = Math.min(0.55, 0.18 + cl.score * 0.04).toFixed(2);
+    const names = cl.members.map((m) => m.label).join(' + ');
+    return `<i class="pv-hb__clu pv-hb__clu--${cl.side}" style="left:${a}%;width:${Math.max(0.8, b - a).toFixed(2)}%;opacity:${op}"
+      data-lo="${cl.lo}" data-hi="${cl.hi}" data-r="${esc(`${fmt(cl.lo)}–${fmt(cl.hi)}`)}" data-s="${cl.score}" data-m="${esc(names)}"></i>`;
   }).join('');
 
-  // Bollinger band overlay.
-  let bbBand = '';
-  if (tv.bb_upper != null && tv.bb_lower != null) {
-    const xl = xOf(tv.bb_lower), xu = xOf(tv.bb_upper);
-    bbBand = `<rect x="${xl.toFixed(1)}" y="${barTop}" width="${Math.max(1, xu - xl).toFixed(1)}" height="${barH}" class="pv-bb"/>`;
-  }
-
-  // Confluence clusters (green support / red resistance), opacity by score.
-  let cluBands = '';
-  if (Array.isArray(clusters) && clusters.length) {
-    cluBands = clusters.map((cl) => {
-      const x1 = xOf(cl.lo), x2 = xOf(cl.hi);
-      if (x1 == null || x2 == null) return '';
-      const op = Math.min(0.4, 0.12 + cl.score * 0.03).toFixed(2);
-      const names = cl.members.map((m) => m.label).join(' + ');
-      return `<rect x="${x1.toFixed(1)}" y="${barTop - 3}" width="${Math.max(3, x2 - x1).toFixed(1)}" height="${barH + 6}"
-        class="pv-clu pv-clu--${cl.side}" style="opacity:${op}">
-        <title>Cluster ${fmt(cl.lo)}–${fmt(cl.hi)} · Score ${cl.score} · ${esc(names)}</title></rect>`;
-    }).join('');
-  }
-
-  // 52W-Tief (left end) and ATH (right end) below the bar — same baseline and
-  // font size as the current price, so the axis reads Tief · Kurs · ATH.
+  const cap = hasCap ? `<i class="pv-hb__cap" style="left:${((1 - CAP) * 100).toFixed(2)}%;width:${(CAP * 100).toFixed(2)}%"></i>` : '';
+  const rightTag = hasCap || ath != null ? 'ATH' : '52W-H';
   const rightVal = ath != null ? ath : hi52;
-  const rightTag = ath != null ? 'ATH' : '52W-H';
-  const endLabels = `
-    <text x="${padL}" y="${H - 4}" text-anchor="start" class="pv-lbl pv-lbl--anchor">52W-T ${fmt(lo52)}</text>
-    <text x="${W - padR}" y="${H - 4}" text-anchor="end" class="pv-lbl pv-lbl--anchor">${rightTag} ${fmt(rightVal)}</text>`;
+  const curTxt = `Kurs <b>${esc(fmt(cur))}</b>`;
 
-  // Current-price marker below the bar (line + dot only; the price value lives
-  // in the panel above, so no text label here — avoids overlap with the ends).
-  const xc = xOf(cur);
-  const curMark = `
-    <line x1="${xc.toFixed(1)}" y1="${barTop - 6}" x2="${xc.toFixed(1)}" y2="${barBottom + 6}" class="pv-cur"/>
-    <circle cx="${xc.toFixed(1)}" cy="${(barBottom + 6).toFixed(1)}" r="3.5" class="pv-cur-dot"/>`;
+  return `<div class="pv-hb" data-cur="${cur}" data-curtxt="${esc(curTxt)}" role="group" aria-label="Trend-Band: Kurs im Verhältnis zu 52-Wochen-Spanne und Leveln">
+      <div class="pv-hb__read" aria-live="polite">${curTxt}</div>
+      <div class="pv-hb__track">
+        <i class="pv-hb__bar"></i>${cap}${bb}${clu}${ticks}
+        <i class="pv-hb__cur" style="left:${pct(cur)}%"></i>
+        <i class="pv-hb__hl" hidden></i>
+      </div>
+      <div class="pv-hb__axis"><span>52W-T ${esc(fmt(lo52))}</span><span>${rightTag} ${esc(fmt(rightVal))}</span></div>
+    </div>`;
+}
 
-  const capRect = hasCap
-    ? `<rect x="${mainRight.toFixed(1)}" y="${barTop}" width="${capW.toFixed(1)}" height="${barH}" class="pv-cap"/>` : '';
-
-  return `
-    <svg class="pv-hband" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMidYMid meet" role="img"
-         aria-label="Kursposition relativ zu 52-Wochen-Spanne und Leveln (horizontal)">
-      <rect x="${mainLeft}" y="${barTop}" width="${(mainRight - mainLeft).toFixed(1)}" height="${barH}" class="pv-bar"/>
-      ${capRect}${bbBand}${cluBands}${ticks}${endLabels}${curMark}
-    </svg>`;
+/* Interaktion des Trend-Bands (ein Listener für alle, per Delegation): nächstes Level zur Zeigerposition
+   hervorheben und in der Ablesezeile zeigen; liegt der Zeiger in einer Cluster-Zone, steht sie dahinter. */
+function hbandAt(band, clientX) {
+  const track = band.querySelector('.pv-hb__track');
+  const r = track.getBoundingClientRect();
+  if (!r.width) return;
+  let best = null, bd = Infinity;
+  for (const t of track.querySelectorAll('.pv-hb__tick')) {
+    const x = r.left + parseFloat(t.style.left) / 100 * r.width;
+    const d = Math.abs(x - clientX);
+    if (d < bd) { bd = d; best = { t, x }; }
+  }
+  const zone = [...track.querySelectorAll('.pv-hb__clu')].find((z) => {
+    const a = r.left + parseFloat(z.style.left) / 100 * r.width, w = parseFloat(z.style.width) / 100 * r.width;
+    return clientX >= a - 3 && clientX <= a + w + 3;
+  });
+  track.querySelectorAll('.is-hot').forEach((e) => e.classList.remove('is-hot'));
+  const read = band.querySelector('.pv-hb__read');
+  const hl = track.querySelector('.pv-hb__hl');
+  if (!best) return;
+  best.t.classList.add('is-hot');
+  zone?.classList.add('is-hot');
+  hl.hidden = false;
+  hl.style.left = best.t.style.left;
+  hl.dataset.t = best.t.dataset.t;
+  const cur = Number(band.dataset.cur), v = Number(best.t.dataset.v);
+  const d = cur > 0 ? (v - cur) / cur * 100 : null;
+  const dTxt = d == null ? '' : `<span class="${d >= 0 ? 'neg' : 'pos'}">${d >= 0 ? '+' : ''}${d.toFixed(1).replace('.', ',')} %</span>`;
+  const zTxt = zone ? `<span class="pv-hb__z">${zone.classList.contains('pv-hb__clu--sup') ? 'Support' : zone.classList.contains('pv-hb__clu--res') ? 'Resistance' : 'Zone'} ${zone.dataset.r} · Score ${zone.dataset.s}</span>` : '';
+  read.innerHTML = `<span class="pv-hb__dot pv-hb__dot--${best.t.dataset.t}"></span><b>${best.t.dataset.n}</b> ${best.t.dataset.f} ${dTxt}${zTxt}`;
+}
+function hbandReset(band) {
+  band.querySelectorAll('.is-hot').forEach((e) => e.classList.remove('is-hot'));
+  const hl = band.querySelector('.pv-hb__hl'); if (hl) hl.hidden = true;
+  const read = band.querySelector('.pv-hb__read'); if (read) read.innerHTML = band.dataset.curtxt ?? '';
+}
+if (typeof document !== 'undefined' && !globalThis.__pvHbBound) {
+  globalThis.__pvHbBound = true;
+  let active = null;
+  document.addEventListener('pointerdown', (e) => {
+    const band = e.target.closest?.('.pv-hb');
+    if (!band) return;
+    active = e.pointerType === 'mouse' ? null : band;
+    hbandAt(band, e.clientX);
+  });
+  document.addEventListener('pointermove', (e) => {
+    const band = active ?? e.target.closest?.('.pv-hb');
+    if (band && (active || e.pointerType === 'mouse')) hbandAt(band, e.clientX);
+  });
+  document.addEventListener('pointerup', () => { active = null; });
+  document.addEventListener('pointercancel', () => { active = null; });
+  document.addEventListener('pointerout', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const band = e.target.closest?.('.pv-hb');
+    if (band && !band.contains(e.relatedTarget)) hbandReset(band);
+  });
 }
 
 /* ── Price-levels table (expandable, replaces the trend-band legend) ──────── */
