@@ -228,6 +228,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   SVG lokal in `app.js`) ganz rechts; keine Dropdowns mehr (auch Mega/Sectors entfallen). Auge und Kontrolle sind dieselben Elemente wie früher in der Subleiste,
   `renderFilterbar` hängt sie nach jedem Neuaufbau wieder ein (`fbMoved`). Gespeicherte Werte der entfallenen Dropdowns
   (Score · Size · TR · LS-Trend · Mega · Sectors) werden beim Laden geleert.
+- **Aktien/ETF-Schalter** (seit 08.12.2026): ganz links in der Filterleiste zwei Segmente „Aktien“ · „ETF“ (`.type-switch`,
+  `uiState.fType`, gemerkt, Filter `type` = `stock`|`etf`, Prüfung über `instrumentType` aus `lib/instrument-type.js`);
+  Einfachauswahl, nochmal tippen = alle.
 - **Farbmarkierung** (seit 06.12.2026, `lib/color-tags.js`): langes Drücken (500 ms) bzw. Rechtsklick auf die Symbolzelle öffnet
   `openColorTagPicker` in `app.js` (sechs Farben ohne Blau/Grau/Gold, ✕ entfernt). Gespeichert als `color_tag` am Kandidaten
   (Blob, alle Geräte), Streifen links `row-ct` mit `--ct`; seit 07.12.2026 schlägt die Farbe das Auge, der Stern bleibt aussen gold

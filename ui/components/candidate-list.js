@@ -1324,7 +1324,7 @@ export class CandidateList {
   }
 
   getFiltered() {
-    const { state, sector, capSize, broker, score, tr, alerts, lsTrend: fTrend, dup, search, mega, watch, seg, unseen, color } = this.filters;
+    const { state, sector, capSize, broker, score, tr, alerts, lsTrend: fTrend, dup, search, mega, watch, seg, unseen, color, type } = this.filters;
     // Stern oder Auge aktiv → alle markierten Titel, ohne Sektor-Trennung.
     const fSeg = seg && broker !== 'star' && watch !== 'yes' ? seg : '';
     // Dropdown-Filter sind Mehrfachauswahl (Arrays): OR innerhalb eines
@@ -1343,6 +1343,7 @@ export class CandidateList {
       if (dup === 'yes' && !this.dupMap?.has(dupKey(c)))        return false; // nur Dubletten
       if (unseen === 'yes' && seenState(c) === 'seen')          return false; // nur nie/lange nicht angesehen
       if (watch === 'yes' && !c.watch_flag)                     return false; // nur Watch-Label
+      if (type && instrumentType(c) !== type)                  return false; // Aktien/ETF-Schalter
       if (Array.isArray(color) && color.length && !color.includes(c.color_tag ?? 'none')) return false; // Farbmarkierung
       if (alerts === 'active' && !(Array.isArray(c.alerts) && c.alerts.some((a) => a && a.enabled !== false))) return false;
       if (fTrendV.length) {

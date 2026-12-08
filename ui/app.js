@@ -2,7 +2,7 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261207g';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261208a';
 import { colorFilter } from './components/color-filter.js?v=20261207a';
 import { openColumnEditor } from './components/column-editor.js?v=20261207a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
@@ -29,7 +29,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261207g';
+import { renderControlModal } from './components/control-modal.js?v=20261208a';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -99,7 +99,7 @@ const UI_KEY = 'discovery.ui.v1';
 const uiState = (() => {
   // Dropdown-Filter (fCap/fSector/fScore/fTr/fLsTrend) sind Mehrfachauswahl →
   // Arrays. fBroker/fAlerts/fDup bleiben Toggles (String).
-  const def = { view: 'standard', bucket: 'inbox', theme: 'light', fState: '', fCap: [], fSector: [], fMega: [], fBroker: '', fScore: [], fTr: [], fAlerts: '', fLsTrend: [], fDup: '', fSeg: '', currency: 'USD', liveCols: false, fColor: [] };
+  const def = { view: 'standard', bucket: 'inbox', theme: 'light', fState: '', fCap: [], fSector: [], fMega: [], fBroker: '', fScore: [], fTr: [], fAlerts: '', fLsTrend: [], fDup: '', fSeg: '', currency: 'USD', liveCols: false, fColor: [], fType: '' };
   let s;
   try { s = { ...def, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }; }
   catch { s = { ...def }; }
@@ -991,7 +991,13 @@ function renderFilterbar() {
   fbMoved ??= { watch: document.getElementById('subnav-watch'), control: document.getElementById('subnav-control') };
 
   // Reihenfolge seit 06.12.2026, rechtsbündig: 🔔 · Ungesehen · ⧉ · Auge · ★ · Filter-Trichter (Kontrolle) ganz rechts
+  // Aktien/ETF-Schalter ganz links (seit 08.12.2026): Einfachauswahl, nochmal tippen = alle.
+  const fType = uiState.fType ?? '';
   fb.innerHTML = `
+    <span class="type-switch" role="group" aria-label="Instrumenttyp">
+      <button type="button" class="type-switch__btn${fType === 'stock' ? ' is-active' : ''}" data-type="stock" aria-pressed="${fType === 'stock'}" title="Nur Aktien (nochmal tippen = alle)">Aktien</button>
+      <button type="button" class="type-switch__btn${fType === 'etf' ? ' is-active' : ''}" data-type="etf" aria-pressed="${fType === 'etf'}" title="Nur ETFs (nochmal tippen = alle)">ETF</button>
+    </span>
     <span id="pill-selected-wrap"></span>
     <span id="fb-color-slot"></span>
     <button class="filter-star${uiState.fAlerts === 'active' ? ' is-active' : ''}" id="alerts-toggle" aria-pressed="${uiState.fAlerts === 'active'}" title="Nur Ticker mit aktiven Alerts anzeigen">🔔</button>
@@ -1015,6 +1021,18 @@ function renderFilterbar() {
     slot.remove();
   }
 
+
+  fb.querySelectorAll('.type-switch__btn').forEach((btn) => btn.addEventListener('click', () => {
+    const v = uiState.fType === btn.dataset.type ? '' : btn.dataset.type;
+    uiState.fType = v;
+    saveUiState();
+    candidateList.setFilter('type', v);
+    fb.querySelectorAll('.type-switch__btn').forEach((b) => {
+      const on = b.dataset.type === v;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }));
 
   fb.querySelector('#dup-toggle')?.addEventListener('click', () => {
     const on = uiState.fDup !== 'yes';
@@ -3088,6 +3106,7 @@ async function init() {
     sector:  uiState.fSector ?? [],
     mega:    uiState.fMega ?? [],
     color:   uiState.fColor ?? [],
+    type:    uiState.fType ?? '',
     capSize: uiState.fCap    ?? [],
     broker:  uiState.fBroker ?? '',
     score:   uiState.fScore  ?? [],
