@@ -259,8 +259,11 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt. Seit 06.12.2026
   zusätzlich die Bucket-Farbe nach dem ersten Öffnen (`row-bw` Watchlist hellblau, `row-ba` Archiv grau, Auge/Stern gewinnen); die
   W/A-Labels und das ETF-Label in der Symbol-Zelle sind dafür entfallen (ETF-Zeilen behalten die Tönung `.row-etf`).
-- **Ansichts-Zähler** (`lib/view-tracker.js`, seit 04.12.2026, **nur Gerät**: localStorage `discovery_views`
-  {"SYM:BÖRSE": [Anzahl, letzter Zeitpunkt]}, kein Blob — Web, Handy und APK zählen getrennt): eine Öffnung zählt erst nach
+- **Ansichts-Zähler** (`lib/view-tracker.js`, seit 04.12.2026, localStorage `discovery_views`
+  {"SYM:BÖRSE": [Anzahl, letzter Zeitpunkt]}; seit 08.12.2026 **über alle Geräte** abgeglichen über den STATE-Blob `views`
+  {views: {…}} (`initViewSync` in `init()`: beim Start, bei jeder Rückkehr in die App und 4 s nach einer neuen Zählung lesen →
+  `mergeViews` je Titel höchste Anzahl und jüngster Zeitpunkt → zurückschreiben, wenn der Blob dahinter liegt; kein Löschen,
+  deshalb ohne Sperre): eine Öffnung zählt erst nach
   3 s offenem Detail-Sheet (`viewStart` in `openDetailSheet` und bei `detailOpened` fürs Wischen, `viewEnd` beim Schliessen).
   Tabelle: Zeilen nie geöffnet = `row-unseen` (Tönung `--ai` 7 % + Balken links), seit > 30 Tagen nicht = `row-stale` (blasser);
   Auswahl und Dublette gewinnen. Filter-Knopf **„Ungesehen“** (Lucide eyeOff, `#unseen-toggle`, Filter `unseen`, transient);

@@ -2,7 +2,7 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261208b';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261208c';
 import { colorFilter } from './components/color-filter.js?v=20261207a';
 import { openColumnEditor } from './components/column-editor.js?v=20261208b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
@@ -29,7 +29,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261208b';
+import { renderControlModal } from './components/control-modal.js?v=20261208c';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -58,7 +58,7 @@ import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
 import { openPortfolioModal } from './components/portfolio-modal.js?v=20261207m';
-import { viewStart, viewEnd, STALE_DAYS } from './lib/view-tracker.js?v=20261204b';
+import { viewStart, viewEnd, STALE_DAYS, initViewSync } from './lib/view-tracker.js?v=20261208c';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
 import { peerStats, etfRelation, sectorEtf } from './lib/sector-context.js?v=20261205s';
@@ -1001,7 +1001,7 @@ function renderFilterbar() {
     <span id="pill-selected-wrap"></span>
     <span id="fb-color-slot"></span>
     <button class="filter-star${uiState.fAlerts === 'active' ? ' is-active' : ''}" id="alerts-toggle" aria-pressed="${uiState.fAlerts === 'active'}" title="Nur Ticker mit aktiven Alerts anzeigen">🔔</button>
-    <button class="filter-star filter-unseen${candidateList?.filters.unseen === 'yes' ? ' is-active' : ''}" id="unseen-toggle" aria-pressed="${candidateList?.filters.unseen === 'yes'}" title="Nur Titel, die du auf diesem Gerät noch nie oder seit über ${STALE_DAYS} Tagen nicht im Detail angesehen hast">${icons.eyeOff}</button>
+    <button class="filter-star filter-unseen${candidateList?.filters.unseen === 'yes' ? ' is-active' : ''}" id="unseen-toggle" aria-pressed="${candidateList?.filters.unseen === 'yes'}" title="Nur Titel, die du noch nie oder seit über ${STALE_DAYS} Tagen nicht im Detail angesehen hast">${icons.eyeOff}</button>
     ${(currentBlobType === 'inbox' || currentBlobType === 'archive')
       ? `<button class="filter-star filter-dup${uiState.fDup === 'yes' ? ' is-active' : ''}" id="dup-toggle" aria-pressed="${uiState.fDup === 'yes'}" title="Nur Werte, die bereits in einem anderen Bucket liegen (Dubletten) – wählt sie direkt für Bulk-Aktionen aus">⧉</button>`
       : ''}
@@ -3130,6 +3130,8 @@ async function init() {
   loadLsHistory();
   loadAnalystEvents();
   loadDailyPicks();
+  // Gesehen/ungesehen auf allen Geräten gleich (Blob `views`, seit 08.12.2026).
+  if (!useMock && storageClient) initViewSync(storageClient, () => candidateList?.renderRowsSoon());
 
   // Load initial data (also calls renderBotnav + renderFilterbar)
   await switchBlob(currentBlobType);

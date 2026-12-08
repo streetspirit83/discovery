@@ -18,6 +18,7 @@ const BLOB_NAMES = {
   analyst: 'discovery-analyst',
   scout: 'discovery-scout',
   scout_events: 'discovery-scout-events',
+  views: 'discovery-views',
 };
 
 /* Der review-Blob führt keine Kandidaten, sondern Tages-Briefings der
@@ -34,7 +35,9 @@ const BRIEFING_BLOBS = new Set(['review', 'market']);
    Ebenso der analyst-Blob: Analystenaktionen je Titel und der Konsens-Vergleichswert,
    und die Blobs des Analysten-Scouts (tools/upgrade-scout): `scout` = Modus und Tagesberichte (klein, liest
    die App), `scout_events` = gesammelte Ereignisse (gross, liest nur die Action). */
-const STATE_BLOBS = new Set(['monitor', 'analyst', 'scout', 'scout_events']);
+/* `views`: Ansichts-Zähler der App (lib/view-tracker.js) {views: {"SYM:BÖRSE": [Anzahl, zuletzt]}}, damit
+   gesehen/ungesehen auf allen Geräten gleich ist (seit 08.12.2026). Die App führt beim Schreiben zusammen. */
+const STATE_BLOBS = new Set(['monitor', 'analyst', 'scout', 'scout_events', 'views']);
 
 // Tombstone list: symbol:exchange keys of candidates the user hard-deleted
 // from the inbox. Keeps the scheduled adapters from re-adding them WITHOUT

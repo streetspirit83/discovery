@@ -35,7 +35,7 @@ import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } 
 import { smaTrendScore, TREND_STATUS, SMA_TS, smaReversal, REV } from '../lib/sma-trend-score.js?v=20261127b';
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
-import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261204b';
+import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261208c';
 import { qualityEntry, qualityEntrySort, QE_LEVEL } from '../lib/quality-entry.js?v=20261204q';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
@@ -277,7 +277,7 @@ function sinceCell(c) {
   return `<span class="since-cell" title="${SINCE_FULL.format(t)}"><span class="since-date">${DATE_DMY.format(t)}</span>`
     + `<span class="since-sub">${SINCE_TIME.format(t)} \u00b7 ${timeAgo(c.first_discovered_at)}</span></span>`;
 }
-// Meta-Ansicht „Gesehen“: wie oft das Detail-Sheet auf diesem Gerät offen war (≥ 3 s), darunter vor wie vielen Tagen.
+// Meta-Ansicht „Gesehen“: wie oft das Detail-Sheet offen war (alle Geräte) (≥ 3 s), darunter vor wie vielen Tagen.
 function seenCell(c) {
   const v = viewInfo(c);
   if (!v) return '<span class="since-cell" title="Auf diesem Gerät noch nie im Detail geöffnet"><span class="since-date seen-never">nie</span></span>';
@@ -1036,7 +1036,7 @@ VIEWS.meta = [
   { key:'sub_sector',  label:'Sub-Sektor',     title:'Sub-Sektor (TradingView-Industry-Klassifikation) \u00b7 sortierbar', num:false, fmt:c=>`<span class="sector-cell">${c.sub_sector ?? '—'}</span>` },
   { key:'sources',     label:'Quellen',        title:'Signal-Quellen', num:false, fmt:c=>renderSourceBadges(c.sources) },
   { key:'links',       label:'Links',          title:'Externe Links', num:false, fmt:c=>`<div class="link-cluster">${chipLink(tvChartUrl(c) ?? c.links?.tradingview,TV_LOGO,'TradingView-Chart','link-chip--tv')}${chipLink(c.links?.stocktwits,ST_LOGO,'StockTwits','link-chip--st')}${chipLink(c.links?.yahoo,YH_LOGO,'Yahoo Finance','link-chip--yahoo')}</div>` },
-  { key:'seen',        label:'Gesehen',        title:`Wie oft du das Detail-Sheet geöffnet hast (mind. 3 s, nur auf diesem Gerät) · darunter der letzte Aufruf · sortiert nach dem letzten Aufruf · getönte Zeilen = nie bzw. seit über ${STALE_DAYS} Tagen nicht angesehen`, num:false, fmt:seenCell },
+  { key:'seen',        label:'Gesehen',        title:`Wie oft du das Detail-Sheet geöffnet hast (mind. 3 s, über alle Geräte abgeglichen) · darunter der letzte Aufruf · sortiert nach dem letzten Aufruf · getönte Zeilen = nie bzw. seit über ${STALE_DAYS} Tagen nicht angesehen`, num:false, fmt:seenCell },
   { key:'discovered',  label:'Seit',           title:'In der Discovery App seit (erstmals entdeckt, first_discovered_at) \u00b7 zweite Zeile: Uhrzeit und Alter \u00b7 sortierbar', num:false, fmt:sinceCell },
   { key:'signal_text', label:'Letztes Signal', title:'Letztes Signal aus den Quellen', num:false, fmt:c=>`<span class="signal-text">${getLatestSignal(c)}</span>` },
   { key:'currency',    label:'Wä',        title:'Börsenwährung', num:false, fmt:c=>`<span class="currency-tag">${nativeCurrency(c)}</span>` },
