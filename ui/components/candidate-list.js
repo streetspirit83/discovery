@@ -1,5 +1,5 @@
 import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261207a';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261208b';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
@@ -1019,6 +1019,16 @@ VIEWS.score = [
   ...VIEWS.metrics,
 ];
 
+/** Spalte einer anderen Ansicht nach Schlüssel (für Zusatzspalten der Standard-Ansicht, Spalten-Editor). */
+let _viewCols = null;
+function viewColumn(key) {
+  if (!_viewCols) {
+    _viewCols = new Map();
+    for (const list of Object.values(VIEWS)) for (const d of list) if (d?.key && !_viewCols.has(d.key)) _viewCols.set(d.key, d);
+  }
+  return _viewCols.get(key);
+}
+
 // Meta view: identity + context columns moved out of the Standard view.
 VIEWS.meta = [
   { key:'name',        label:'Name',           title:'Firmenname', num:false, fmt:nameCell },
@@ -1453,7 +1463,9 @@ export class CandidateList {
       let prevGrp = null;
       for (const id of this.stdCols()) {
         const grp = COLUMN_BY_ID.get(id)?.group;
-        cols += withGroupStart(H[id](), prevGrp != null && grp !== prevGrp);
+        const ex = !H[id] && viewColumn(id);
+        const head = H[id] ? H[id]() : ex ? (ex.num ? this.thNum(ex.key, ex.label, ex.title) : this.th(ex.key, ex.label, `title="${ex.title}"`)) : '';
+        cols += withGroupStart(head, prevGrp != null && grp !== prevGrp);
         prevGrp = grp;
       }
       cols += this.thNum('star', '\u2605', 'Im Portfolio (Benchmark-Marker)');
@@ -1714,7 +1726,13 @@ export class CandidateList {
           mk_pl: () => `<td class="num col-portfolio">${renderPL(c)}</td>`,
           mk_pl_abs: () => `<td class="num col-portfolio">${renderPLabs(c)}</td>`,
         };
-        dataCols = stdIds.map((id, i) => withGroupStart(C[id](), stdBreaks[i])).join('') +
+        const extraTd = (id) => {
+          const d = viewColumn(id);
+          if (!d) return '<td></td>';
+          const heat = HEAT_KEYS.has(d.key) ? heatStyle(sortValue(c, d.key)) : '';
+          return `<td class="${d.num ? 'num' : ''}"${heat}>${d.fmt(c)}</td>`;
+        };
+        dataCols = stdIds.map((id, i) => withGroupStart(C[id] ? C[id]() : extraTd(id), stdBreaks[i])).join('') +
           starTd + actionTd;
       } else {
         // Watch + Archiv: Archiv-Zeilen haben kein Watch-Label/Dossier → leere Zellen halten die Spalten.

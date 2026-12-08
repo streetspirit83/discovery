@@ -248,12 +248,12 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Knopf (`updateMockBadge` in `app.js`, `uiState.liveCols`, gemerkt): aktiv blendet er in der Standard-Ansicht **LS · LSΔ · ATRP**
   ein (`candidateList.setLiveCols`): seit 07.12.2026 schaltet er zwischen den Spalten-Layouts „standard“ und „live“ um.
 - **Spalten-Editor** (seit 07.12.2026, `components/column-editor.js`, Logik `lib/column-config.js`): Knopf `#cols-btn` (Lucide sliders)
-  rechts neben dem Ansichten-Dropdown, nur in der Standard-Ansicht. Zwei Reiter Standard/Live, je Spalte Schalter, Griff zum Ziehen
+  seit 08.12.2026 ganz links in der Subleiste, nur in der Standard-Ansicht. Zwei Reiter Standard/Live, je Spalte Schalter, Griff zum Ziehen
   (nur der Griff, `touch-action:none`, Listener am Dokument, weil das Umhängen im DOM eine Pointer-Capture löst) und ↑/↓; gilt sofort,
   **nur Gerät** (localStorage `discovery_std_cols` {standard|live: {order, off}}). Ausgeliefert: Standard ohne LS · LSΔ · ATRP und ohne
   Sup · Range · Res; Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. Symbol, ★ und Aktion sind fest. Kopf und Zellen der
   Standard-Ansicht entstehen aus denselben Maps (`H` in `renderThead`, `C` in `renderRows`) über `stdCols()`; Trenner `col-group-start`
-  an jedem Gruppenwechsel (`withGroupStart`). **Neue Standard-Spalte:** in `STD_COLUMNS` und in beiden Maps eintragen, sie erscheint
+  an jedem Gruppenwechsel (`withGroupStart`). Seit 08.12.2026 zusätzlich Gruppe **„extra“** (Andere Ansicht, ausgeliefert aus): RSI · Trend · Mom · Health · Perf1M · Perf3M · V/Ø30d · Brk↑% · MCap · Earnings; Kopf und Zelle kommen über `viewColumn(key)` aus `VIEWS` (id = Schlüssel der anderen Ansicht), keine Einträge in den Maps nötig. **Neue Standard-Spalte:** in `STD_COLUMNS` und in beiden Maps eintragen, sie erscheint
   bei allen gespeicherten Layouts hinten. Er steuert zugleich jeden automatischen LS-Abruf (siehe Startzeit › LS).
 - **Marker-Band links** (seit 05.12.2026, CSS `row-eye`/`row-star` an der Checkbox-Zelle, wo vorher nur der Ungesehen-Balken stand):
   Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt. Seit 06.12.2026

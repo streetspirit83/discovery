@@ -41,8 +41,22 @@ export const STD_COLUMNS = [
   { id: 'mk_entry',         label: 'Entry',   group: 'portfolio', desc: 'Einstand (nur mit ★-Filter sichtbar)' },
   { id: 'mk_pl',            label: 'P/L',     group: 'portfolio', desc: 'Gewinn/Verlust % (nur mit ★-Filter)' },
   { id: 'mk_pl_abs',        label: 'P/Labs',  group: 'portfolio', desc: 'Gewinn/Verlust absolut (nur mit ★-Filter)' },
+  // Aus anderen Ansichten (seit 08.12.2026): die zehn wichtigsten, ausgeliefert ausgeblendet; Kopf und Zelle
+  // kommen aus der jeweiligen Ansicht (VIEWS in candidate-list.js, Schlüssel = id).
+  { id: 'tv_rsi',           label: 'RSI',     group: 'extra',     desc: 'Relative Strength Index (Metrics)' },
+  { id: 'tv_rating1m',      label: 'Trend',   group: 'extra',     desc: 'TV-Empfehlung 1 Monat (Score)' },
+  { id: 'momentum',         label: 'Mom',     group: 'extra',     desc: 'Momentum-Punkte 0–100 (Score)' },
+  { id: 'tv_health_score',  label: 'Health',  group: 'extra',     desc: 'Financial Health Score 0–100 (Score)' },
+  { id: 'tv_perf1m',        label: 'Perf1M',  group: 'extra',     desc: 'Performance 1 Monat' },
+  { id: 'tv_perf3m',        label: 'Perf3M',  group: 'extra',     desc: 'Performance 3 Monate' },
+  { id: 'trade_volr30',     label: 'V/Ø30d',  group: 'extra',     desc: 'Volumen gegen Ø 30 Tage (Trade)' },
+  { id: 'trade_breakout',   label: 'Brk↑%',   group: 'extra',     desc: 'Breakout-Wahrscheinlichkeit ~10 Tage (Trade)' },
+  { id: 'tv_mcap',          label: 'MCap',    group: 'extra',     desc: 'Marktkapitalisierung (Fundamental)' },
+  { id: 'tv_earnings',      label: 'Earnings',group: 'extra',     desc: 'Nächster Quartalstermin (Fundamental)' },
 ];
 const ALL_IDS = STD_COLUMNS.map((c) => c.id);
+/** Spalten aus anderen Ansichten (Gruppe „extra“). */
+export const EXTRA_IDS = STD_COLUMNS.filter((c) => c.group === 'extra').map((c) => c.id);
 export const COLUMN_BY_ID = new Map(STD_COLUMNS.map((c) => [c.id, c]));
 
 const LIVE_ONLY = ['ls_price', 'ls_chg', 'atrp'];
@@ -50,10 +64,10 @@ const RANGE = ['range_sup', 'range_pos', 'range_res'];
 
 /** Ausgelieferte Layouts: Standard ohne LS- und S/R-Spalten, Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. */
 export const DEFAULT_LAYOUTS = {
-  standard: { order: [...ALL_IDS], off: [...LIVE_ONLY, ...RANGE] },
+  standard: { order: [...ALL_IDS], off: [...LIVE_ONLY, ...RANGE, ...EXTRA_IDS] },
   live: {
     order: [...LIVE_ONLY, ...RANGE, ...ALL_IDS.filter((id) => !LIVE_ONLY.includes(id) && !RANGE.includes(id))],
-    off: ['name'],
+    off: ['name', ...EXTRA_IDS],
   },
 };
 

@@ -3590,7 +3590,7 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .cf-clear { width:28px; height:28px; display:grid; place-items:center; color:var(--muted); }
 
 /* ── Spalten-Editor (seit 07.12.2026, components/column-editor.js) ── */
-.cols-btn { flex:none; margin-left:var(--s-1); }
+.cols-btn { flex:none; margin-right:var(--s-1); }
 .cols-btn svg { width:18px; height:18px; }
 .col-editor { width:min(460px,100%); }
 .col-editor .modal-header h2 { display:flex; align-items:center; gap:var(--s-2); }

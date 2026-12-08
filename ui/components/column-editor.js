@@ -7,12 +7,12 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout } from '../lib/column-config.js?v=20261207a';
+import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout } from '../lib/column-config.js?v=20261208b';
 
 // Lucide „grip-vertical“ (lokal, damit icons.js samt Import-Kaskade unverändert bleibt).
 const GRIP = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>';
 
-const GROUP_LABEL = { move: 'Bewegung', range: 'Range', quality: 'Qualität', substance: 'Substanz', portfolio: 'Portfolio' };
+const GROUP_LABEL = { move: 'Bewegung', range: 'Range', quality: 'Qualität', substance: 'Substanz', portfolio: 'Portfolio', extra: 'Andere Ansicht' };
 
 /**
  * @param {{ layout?: 'standard'|'live', onChange?: () => void }} opts
