@@ -3668,3 +3668,5 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 /* Farbknopf: aktive Farb-Sortierung (seit 09.12.2026) */
 .cf-btn.is-sorted { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
 .cf-btn { -webkit-touch-callout:none; user-select:none; }
+.cf-sort { width:28px; height:28px; }
+.cf-sort.is-on { color:var(--accent); background:color-mix(in srgb, var(--accent) 15%, transparent); }

@@ -3,7 +3,7 @@
  */
 
 import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261209b';
-import { colorFilter } from './components/color-filter.js?v=20261209b';
+import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261208b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
 import { CandidateDetail } from './components/candidate-detail.js?v=20261209a';

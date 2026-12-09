@@ -3,8 +3,8 @@
  * Ohne Auswahl weiß, sonst in der gewählten Farbe (mehrere = Tortenstücke). Tippen öffnet eine Leiste
  * mit den Farbtupfern; die gewählten tragen einen Ring, keine Häkchen. Mehrfachauswahl wie bisher
  * (ODER), „ohne Farbe“ als gestrichelter Kreis, ✕ hebt den Filter auf.
- * Seit 09.12.2026: kurz tippen = nach Farbe sortieren (nochmal = vorherige Sortierung), lange drücken bzw.
- * Rechtsklick = Filterleiste.
+ * Seit 09.12.2026: Tippen sortiert die Liste nach Farbe UND öffnet die Leiste; dort schaltet der Sortier-Knopf
+ * (Pfeile) die Farb-Sortierung wieder aus (= vorherige Sortierung).
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
@@ -59,7 +59,10 @@ export function colorFilter({ selected = [], onChange, onSort, sorted = false })
     pop.setAttribute('role', 'group');
     pop.setAttribute('aria-label', 'Farbfilter');
     const renderPop = () => {
-      pop.innerHTML = COLOR_TAGS.map((t) =>
+      pop.innerHTML = (onSort
+          ? `<button type="button" class="cf-sort icon-btn${sorted ? ' is-on' : ''}" data-sort title="${sorted ? 'Nach Farbe sortiert – tippen für vorherige Sortierung' : 'Nach Farbe sortieren'}" aria-label="Nach Farbe sortieren" aria-pressed="${sorted}">${icons.arrowUpDown}</button>`
+          : '')
+        + COLOR_TAGS.map((t) =>
         `<button type="button" class="ct-pop__sw${values.has(t.key) ? ' is-on' : ''}" data-v="${t.key}" style="background:${t.color}" title="${t.label}" aria-label="${t.label}" aria-pressed="${values.has(t.key)}"></button>`).join('')
         + `<button type="button" class="ct-pop__none${values.has(NONE) ? ' is-on' : ''}" data-v="${NONE}" title="ohne Farbe" aria-label="ohne Farbe" aria-pressed="${values.has(NONE)}"></button>`
         + (values.size ? `<button type="button" class="cf-clear icon-btn" data-clear title="Filter aufheben" aria-label="Filter aufheben">${icons.xMark}</button>` : '');
@@ -75,6 +78,11 @@ export function colorFilter({ selected = [], onChange, onSort, sorted = false })
     pop.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (b.hasAttribute('data-sort')) {
+        sorted = !!onSort();
+        renderPop(); place(); renderBtn();
+        return;
+      }
       if (b.hasAttribute('data-clear')) values.clear();
       else if (values.has(b.dataset.v)) values.delete(b.dataset.v);
       else values.add(b.dataset.v);
@@ -107,25 +115,12 @@ export function colorFilter({ selected = [], onChange, onSort, sorted = false })
     closeOpen();
     open();
   };
-  // Langes Drücken (500 ms) oder Rechtsklick → Filterleiste; kurzes Tippen → Sortierung.
-  let lpTimer = null, longFired = false;
-  btn.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    longFired = false;
-    clearTimeout(lpTimer);
-    lpTimer = setTimeout(() => { longFired = true; togglePop(); }, 500);
-  });
-  const cancelLp = () => clearTimeout(lpTimer);
-  btn.addEventListener('pointerup', cancelLp);
-  btn.addEventListener('pointerleave', cancelLp);
-  btn.addEventListener('pointercancel', cancelLp);
-  btn.addEventListener('contextmenu', (e) => { e.preventDefault(); cancelLp(); longFired = true; togglePop(); });
+  // Tippen: Farb-Sortierung an (falls aus) und Leiste öffnen; nochmal tippen schliesst die Leiste.
   btn.addEventListener('click', () => {
-    if (longFired) { longFired = false; return; }
-    if (!onSort) { togglePop(); return; }
-    closeOpen();
-    sorted = !!onSort();
-    renderBtn();
+    if (openPop?.btn === btn) { closeOpen(); return; }
+    if (onSort && !sorted) { sorted = !!onSort(); renderBtn(); }
+    togglePop();
   });
+  btn.addEventListener('contextmenu', (e) => { e.preventDefault(); togglePop(); });
   return btn;
 }

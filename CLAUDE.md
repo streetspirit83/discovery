@@ -241,7 +241,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (Stern + Farbe: gold aussen, Farbe innen); die Farbe schlägt auch Bucket- und Ungesehen-Streifen.
   Farbfilter (seit 07.12.2026 `components/color-filter.js`, `#filter-color`, `uiState.fColor`, Filter `color`, `none` = ohne Farbe) links vor
   den Knöpfen: ein Punkt statt Text, weiß ohne Auswahl, sonst in der gewählten Farbe (mehrere = Tortenstücke); die Leiste zeigt
-  Farbtupfer, gewählte tragen einen Ring statt Häkchen, ✕ hebt auf. Seit 09.12.2026: **kurz tippen sortiert nach Farbe** (`toggleColorSort`, Schlüssel `color_tag` = Reihenfolge in `COLOR_TAGS`, ohne Farbe ans Ende; nochmal = vorherige Sortierung, Knopf mit Akzent-Ring `.is-sorted`), **lange drücken (500 ms) bzw. Rechtsklick** öffnet die Filterleiste.
+  Farbtupfer, gewählte tragen einen Ring statt Häkchen, ✕ hebt auf. Seit 09.12.2026: **Tippen sortiert nach Farbe und öffnet zugleich die Leiste** (`toggleColorSort`, Schlüssel `color_tag` = Reihenfolge in `COLOR_TAGS`, ohne Farbe ans Ende; Knopf mit Akzent-Ring `.is-sorted`); in der Leiste vorn ein Sortier-Knopf (`.cf-sort`, Lucide arrowUpDown), der die Farb-Sortierung aus- und wieder einschaltet (aus = vorherige Sortierung).
 - **Spalte → Detail-Reiter** (seit 06.12.2026): Tippen auf eine Zelle öffnet das Detail-Sheet im passenden Reiter
   (`detailTargetFor` + `DETAIL_TAB_BY_KEY` in `candidate-list.js`, nach Sortierschlüssel, gilt in allen Ansichten);
   **Sup · Range · Res** öffnen den großen 1J-Chart mit Levels und Alerts (`candidateDetail.openChartFull`, statt des Alert-Fensters).
