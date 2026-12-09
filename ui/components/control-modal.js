@@ -7,6 +7,9 @@
  *   Dividendenhöhe, Wachstum 6M (perf_6m) je als Multi-Select-Dropdown
  *   (dieselbe filterMultiSelect-Komponente wie in der Filterbar)
  *
+ * - „Neu seit“ (seit 09.12.2026): Schieberegler Alle · 1 · 2 · 3 · 7 · 14 · 30 · 60 · 90 Tage auf
+ *   `first_discovered_at` (erstmals in der App gefunden)
+ *
  * Live-Trefferzähler; „Auswählen" setzt die Tabellen-Selektion auf die
  * Treffer → die Bulk-Bar mit allen Aktionen (Löschen/Export/…) erscheint.
  */
@@ -63,6 +66,11 @@ const CAP_OPTIONS = [
   { value: 'large', label: 'Large (>50B)' },
 ];
 
+/** Stufen des Reglers „Neu seit“ in Tagen; 0 = alle (kein Filter). */
+const NEW_STEPS = [0, 1, 2, 3, 7, 14, 30, 60, 90];
+const newLabel = (d) => (!d ? 'alle' : d === 1 ? 'seit 24 h' : `seit ${d} Tagen`);
+const discoveredMs = (c) => { const t = c.first_discovered_at ? Date.parse(c.first_discovered_at) : NaN; return Number.isFinite(t) ? t : null; };
+
 const divBucket = (d) => (d == null || d <= 0 ? 'none' : d < 2 ? 'lt2' : d <= 4 ? '2to4' : 'gt4');
 const growthBucket = (g) => (g < 0 ? 'neg' : g < 10 ? '0to10' : g < 30 ? '10to30' : 'gt30');
 const chgBucket = (v) => (v < 0 ? 'neg' : v < 5 ? '0to5' : v < 15 ? '5to15' : 'gt15');
@@ -72,6 +80,10 @@ const volrBucket = (v) => (v < 50 ? 'lt50' : v < 100 ? '50to100' : v < 150 ? '10
 /** Prüft einen Kandidaten gegen die eingestellten Kriterien (AND über alle). */
 export function matchesCriteria(c, crit) {
   const tv = c.tv_data;
+  if (crit.newDays) {
+    const t = discoveredMs(c);
+    if (t == null || t < Date.now() - crit.newDays * 86400000) return false;
+  }
   const score = liveOverallScore(tv)?.total ?? null;
   if (score == null) {
     if (!crit.includeNoScore) return false;
@@ -114,7 +126,7 @@ export function matchesCriteria(c, crit) {
 }
 
 const defaultCriteria = () => ({
-  scoreMin: 0, scoreMax: 100, includeNoScore: true,
+  scoreMin: 0, scoreMax: 100, includeNoScore: true, newDays: 0,
   sectors: [], mega: [], health: [], caps: [], div: [], growth: [],
   chg1w: [], chg1m: [], ogrm: [], vol10d: [], vol30d: [],
 });
@@ -146,6 +158,12 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
             <input type="range" id="ctl-score-max" min="0" max="100" step="5" value="100" aria-label="Score Maximum">
           </div>
           <span class="ctl-range__val" id="ctl-score-val">0–100</span>
+        </div>
+        <div class="ctl-row">
+          <span class="ctl-label">Neu</span>
+          <input type="range" class="ctl-new" id="ctl-new" min="0" max="${NEW_STEPS.length - 1}" step="1" value="0"
+            aria-label="Neu in der App seit" title="Nur Titel, die seit dem gewählten Zeitraum erstmals in der App aufgetaucht sind">
+          <span class="ctl-range__val" id="ctl-new-val">alle</span>
         </div>
         <label class="ctl-noscore">
           <input type="checkbox" id="ctl-noscore" checked> Kandidaten ohne Score einbeziehen
@@ -192,6 +210,14 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
     maxEl.value = crit.scoreMax;
     renderRange(); renderHits();
   });
+  const newEl = $('ctl-new');
+  const renderNew = () => {
+    const d = crit.newDays;
+    const n = d ? candidates.filter((c) => { const t = discoveredMs(c); return t != null && t >= Date.now() - d * 86400000; }).length : null;
+    $('ctl-new-val').textContent = d ? `${newLabel(d)} · ${n}` : 'alle';
+    newEl.style.setProperty('--p', `${(+newEl.value / (NEW_STEPS.length - 1)) * 100}%`);
+  };
+  newEl.addEventListener('input', () => { crit.newDays = NEW_STEPS[+newEl.value] ?? 0; renderNew(); renderHits(); });
   $('ctl-noscore').addEventListener('change', (e) => { crit.includeNoScore = e.target.checked; renderHits(); });
 
   // Multi-Select-Dropdowns (Filterbar-Komponente wiederverwendet).
@@ -237,7 +263,7 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
 
   $('ctl-reset').addEventListener('pointerup', () => {
     Object.assign(crit, defaultCriteria());
-    minEl.value = 0; maxEl.value = 100;
+    minEl.value = 0; maxEl.value = 100; newEl.value = 0; renderNew();
     $('ctl-noscore').checked = true;
     buildDrops(); renderRange(); renderHits();
   });
@@ -257,7 +283,7 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
     const ids = matched().map((c) => c.id);
     if (!ids.length) return;
     close();
-    onApply?.(ids);
+    onApply?.(ids, { ...crit });
   });
 
   renderRange();

@@ -3670,3 +3670,7 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .cf-btn { -webkit-touch-callout:none; user-select:none; }
 .cf-sort { width:28px; height:28px; }
 .cf-sort.is-on { color:var(--accent); background:color-mix(in srgb, var(--accent) 15%, transparent); }
+
+/* Kontrolle › „Neu seit“-Regler (seit 09.12.2026) */
+.ctl-new { flex:1; min-width:0; accent-color:var(--accent); height:24px;
+  background:linear-gradient(to right, var(--accent) 0 var(--p,0%), var(--surface-3) var(--p,0%) 100%) center/100% 4px no-repeat; }

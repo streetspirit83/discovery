@@ -29,7 +29,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261209b';
+import { renderControlModal } from './components/control-modal.js?v=20261209d';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -962,7 +962,11 @@ function renderSubbar() {
       renderControlModal({
         candidates: allBlobs[currentBlobType]?.candidates ?? [],
         bucket: currentBlobType,
-        onApply: (ids) => candidateList.setSelection(ids),
+        // „Neu seit“ gesetzt → Treffer als Trefferliste zeigen (filtert die Tabelle) und markieren.
+        onApply: (ids, crit) => {
+          if (crit?.newDays) showPinnedInList(ids, ` · neu ${crit.newDays === 1 ? 'seit 24 h' : `seit ${crit.newDays} Tagen`}`);
+          candidateList.setSelection(ids);
+        },
       });
     });
   }

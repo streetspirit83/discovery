@@ -232,6 +232,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   SVG lokal in `app.js`) ganz rechts; keine Dropdowns mehr (auch Mega/Sectors entfallen). Auge und Kontrolle sind dieselben Elemente wie früher in der Subleiste,
   `renderFilterbar` hängt sie nach jedem Neuaufbau wieder ein (`fbMoved`). Gespeicherte Werte der entfallenen Dropdowns
   (Score · Size · TR · LS-Trend · Mega · Sectors) werden beim Laden geleert.
+- **Kontrolle › „Neu“** (seit 09.12.2026, `control-modal.js`, Knopf `#subnav-control`): Schieberegler Alle · 24 h · 2 · 3 · 7 · 14 · 30 · 60 · 90 Tage
+  (`NEW_STEPS`, Kriterium `newDays`) auf `first_discovered_at`, Zähler neben dem Wert; „Auswählen“ zeigt die Treffer dann als
+  Trefferliste (`showPinnedInList`) und markiert sie, ohne Regler wie bisher nur Markieren.
 - **Aktien/ETF-Schalter** (seit 08.12.2026): ganz links in der Filterleiste zwei Segmente „Aktien“ · „ETF“ (`.type-switch`,
   `uiState.fType`, gemerkt, Filter `type` = `stock`|`etf`, Prüfung über `instrumentType` aus `lib/instrument-type.js`);
   Einfachauswahl, nochmal tippen = alle.
