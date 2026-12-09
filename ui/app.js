@@ -2,8 +2,8 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261208e';
-import { colorFilter } from './components/color-filter.js?v=20261207a';
+import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261209b';
+import { colorFilter } from './components/color-filter.js?v=20261209b';
 import { openColumnEditor } from './components/column-editor.js?v=20261208b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
 import { CandidateDetail } from './components/candidate-detail.js?v=20261209a';
@@ -29,7 +29,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261208e';
+import { renderControlModal } from './components/control-modal.js?v=20261209b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -1013,6 +1013,8 @@ function renderFilterbar() {
   fb.querySelector('#fb-color-slot').replaceWith(colorFilter({
     selected: uiState.fColor ?? [],
     onChange: (vals) => { uiState.fColor = vals; saveUiState(); candidateList.setFilter('color', vals); },
+    onSort: () => candidateList?.toggleColorSort?.(),
+    sorted: candidateList?.isColorSorted?.() ?? false,
   }));
 
   for (const [id, el] of [['#fb-watch-slot', fbMoved.watch], ['#fb-control-slot', fbMoved.control]]) {

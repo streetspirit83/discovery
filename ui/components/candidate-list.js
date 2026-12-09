@@ -1,4 +1,4 @@
-import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
+import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261208b';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
@@ -382,6 +382,7 @@ function sortValue(c, col) {
     // der Kurvenform — „höchster Zuwachs zuerst" ist die Frage dahinter.
     case 'ls10':        return ls10Series(c)?.chgPct ?? null;
     case 'sec_corr':    return sectorCorr(c)?.r ?? null;
+    case 'color_tag':   { const i = COLOR_TAGS.findIndex((t) => t.key === c.color_tag); return i < 0 ? null : i; } // Farbe: Reihenfolge der Palette, ohne Farbe ans Ende
     case 'sec_rs':      return sectorCorr(c)?.rel?.perf_3m ?? null;   // Leader/Nachzügler: rel. Stärke 3M gegen den ETF
     case 'tv_pt':       return ptUpsidePct(c);
     case 'tv_fair':     { const f = fairPriceDisp(c); return f?.upside != null ? f.upside * 100 : null; }
@@ -1277,6 +1278,21 @@ export class CandidateList {
     }
     this.renderRows();
   }
+
+  /** Sortierung nach Farbmarkierung an/aus (Farbknopf der Filterleiste, seit 09.12.2026); aus = vorherige Sortierung. */
+  toggleColorSort() {
+    if (this.sort.column === 'color_tag') {
+      this.sort = this._sortBeforeColor ?? { column: 'discovered', direction: 'desc' };
+      this._sortBeforeColor = null;
+    } else {
+      this._sortBeforeColor = { ...this.sort };
+      this.sort = { column: 'color_tag', direction: 'asc' };
+    }
+    this.renderThead();
+    this.renderRows();
+    return this.sort.column === 'color_tag';
+  }
+  isColorSorted() { return this.sort.column === 'color_tag'; }
 
   setViewMode(mode) {
     // Sort + filter stay consistent across view toggles: keep the active

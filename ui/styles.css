@@ -3664,3 +3664,7 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 
 /* Trend-Band unter der Kurszeile im Perf.-Tab (seit 09.12.2026) */
 .pv-hband-wrap--hero { margin:var(--s-2) 0 var(--s-3); }
+
+/* Farbknopf: aktive Farb-Sortierung (seit 09.12.2026) */
+.cf-btn.is-sorted { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.cf-btn { -webkit-touch-callout:none; user-select:none; }

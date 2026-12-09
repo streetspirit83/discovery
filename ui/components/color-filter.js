@@ -3,6 +3,8 @@
  * Ohne Auswahl weiß, sonst in der gewählten Farbe (mehrere = Tortenstücke). Tippen öffnet eine Leiste
  * mit den Farbtupfern; die gewählten tragen einen Ring, keine Häkchen. Mehrfachauswahl wie bisher
  * (ODER), „ohne Farbe“ als gestrichelter Kreis, ✕ hebt den Filter auf.
+ * Seit 09.12.2026: kurz tippen = nach Farbe sortieren (nochmal = vorherige Sortierung), lange drücken bzw.
+ * Rechtsklick = Filterleiste.
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
@@ -30,7 +32,7 @@ function dotBackground(values) {
  * @param {{ selected?: string[], onChange: (values: string[]) => void }} opts
  * @returns {HTMLButtonElement}
  */
-export function colorFilter({ selected = [], onChange }) {
+export function colorFilter({ selected = [], onChange, onSort, sorted = false }) {
   const values = new Set(selected);
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -42,7 +44,8 @@ export function colorFilter({ selected = [], onChange }) {
   const renderBtn = () => {
     const n = values.size;
     const names = [...values].map((v) => (v === NONE ? 'ohne Farbe' : COLOR_TAGS.find((t) => t.key === v)?.label)).filter(Boolean);
-    btn.title = n ? `Farbfilter: ${names.join(', ')}` : 'Nach eigener Farbmarkierung filtern (lange auf das Symbol drücken zum Markieren)';
+    btn.title = `${n ? `Farbfilter: ${names.join(', ')} · ` : ''}Tippen: nach Farbe sortieren${sorted ? ' (aktiv, nochmal = zurück)' : ''} · lange drücken: nach Farbe filtern`;
+    btn.classList.toggle('is-sorted', sorted);
     btn.setAttribute('aria-label', btn.title);
     btn.classList.toggle('is-active', n > 0);
     btn.classList.toggle('is-none', n === 1 && values.has(NONE));
@@ -99,10 +102,30 @@ export function colorFilter({ selected = [], onChange }) {
     btn.setAttribute('aria-expanded', 'true');
   };
 
-  btn.addEventListener('click', () => {
+  const togglePop = () => {
     if (openPop?.btn === btn) { closeOpen(); return; }
     closeOpen();
     open();
+  };
+  // Langes Drücken (500 ms) oder Rechtsklick → Filterleiste; kurzes Tippen → Sortierung.
+  let lpTimer = null, longFired = false;
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    longFired = false;
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(() => { longFired = true; togglePop(); }, 500);
+  });
+  const cancelLp = () => clearTimeout(lpTimer);
+  btn.addEventListener('pointerup', cancelLp);
+  btn.addEventListener('pointerleave', cancelLp);
+  btn.addEventListener('pointercancel', cancelLp);
+  btn.addEventListener('contextmenu', (e) => { e.preventDefault(); cancelLp(); longFired = true; togglePop(); });
+  btn.addEventListener('click', () => {
+    if (longFired) { longFired = false; return; }
+    if (!onSort) { togglePop(); return; }
+    closeOpen();
+    sorted = !!onSort();
+    renderBtn();
   });
   return btn;
 }
