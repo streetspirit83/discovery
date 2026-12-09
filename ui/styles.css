@@ -3640,15 +3640,15 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .pv-hb__z { color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
 .pv-hb__z::before { content:'·'; margin-right:6px; }
 .pv-hb__dot { width:8px; height:8px; border-radius:50%; flex:none; background:var(--muted); }
-.pv-hb__track { position:relative; height:22px; margin:2px 0; }
+.pv-hb__track { position:relative; height:30px; margin:2px 0; }
 .pv-hb__track > i { position:absolute; display:block; pointer-events:none; }
-.pv-hb__bar { left:0; right:0; top:8px; height:6px; border-radius:var(--r-pill); background:var(--surface-3); }
-.pv-hb__cap { top:8px; height:6px; border-radius:0 var(--r-pill) var(--r-pill) 0; background:var(--ai-weak); }
-.pv-hb__bb  { top:8px; height:6px; background:var(--accent); opacity:.18; }
-.pv-hb__clu { top:5px; height:12px; border-radius:3px; transition:opacity var(--t-fast) var(--ease); }
+.pv-hb__bar { left:0; right:0; top:10px; height:10px; border-radius:var(--r-pill); background:var(--surface-3); }
+.pv-hb__cap { top:10px; height:10px; border-radius:0 var(--r-pill) var(--r-pill) 0; background:var(--ai-weak); }
+.pv-hb__bb  { top:10px; height:10px; background:var(--accent); opacity:.18; }
+.pv-hb__clu { top:6px; height:18px; border-radius:3px; transition:opacity var(--t-fast) var(--ease); }
 .pv-hb__clu--sup { background:var(--pos); } .pv-hb__clu--res { background:var(--neg); } .pv-hb__clu--at { background:var(--accent); }
 .pv-hb__clu.is-hot { opacity:.7 !important; }
-.pv-hb__tick { top:6px; width:2px; height:10px; margin-left:-1px; border-radius:1px; background:var(--muted);
+.pv-hb__tick { top:7px; width:2px; height:16px; margin-left:-1px; border-radius:1px; background:var(--muted);
   transition:transform var(--t-fast) var(--ease); }
 .pv-hb__tick--ma, .pv-hb__dot--ma { background:#2980b9; }
 .pv-hb__tick--band, .pv-hb__dot--band { background:var(--ai); }
@@ -3656,8 +3656,11 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .pv-hb__tick--support, .pv-hb__dot--support { background:var(--pos); }
 .pv-hb__tick--anchor, .pv-hb__dot--anchor { background:var(--muted); }
 .pv-hb__tick.is-hot { transform:scaleY(1.8) scaleX(1.5); }
-.pv-hb__cur { top:5px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--accent);
+.pv-hb__cur { top:7px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:var(--accent);
   box-shadow:0 0 0 2px var(--surface); }
 .pv-hb__hl { top:0; bottom:0; width:1px; margin-left:-.5px; background:var(--text); opacity:.35; }
 .pv-hb__axis { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); font-variant-numeric:tabular-nums; }
 @media (hover:hover) { .pv-hb:hover .pv-hb__tick:not(.is-hot) { opacity:.75; } }
+
+/* Trend-Band unter der Kurszeile im Perf.-Tab (seit 09.12.2026) */
+.pv-hband-wrap--hero { margin:var(--s-2) 0 var(--s-3); }

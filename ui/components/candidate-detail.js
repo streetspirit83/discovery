@@ -573,6 +573,13 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
   //    Trade-Tab).
   parts.push(heroPriceRow(c, disp, tl));
 
+  // 1b. Trend-Band direkt unter der Kurszeile (seit 09.12.2026, ohne Überschrift): 52W-Range + ATH-Kappe,
+  //     SMAs/Bollinger/Pivots/Donchian, Cluster — interaktiv (lib/price-viz.js).
+  if (tv) {
+    const band = priceBandHorizontalSVG(tv, pc?.clusters ?? null);
+    if (!band.includes('pv-empty')) parts.push(`<div class="pv-hband-wrap pv-hband-wrap--hero">${band}</div>`);
+  }
+
   // 2. Interactive price/volume chart (Lightweight Charts, vendored): 10-day LS
   //    intraday area, OR — when a Swing-Check has fetched them — 1-year TD daily
   //    candles (both converted to the display currency). Toggle when both exist;
@@ -676,12 +683,8 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
   //    Donchian-Ticks, Cluster. Darunter alle Kurs-Level als ausklappbare
   //    Tabelle (ersetzt Legende + Fußnote).
   if (tv) {
-    const band = priceBandHorizontalSVG(tv, pc?.clusters ?? null);
-    if (!band.includes('pv-empty')) {
-      parts.push(`<div class="chart-head-row"><h4 class="pv-subhead">Trend-Band im Detail</h4></div>
-        <div class="pv-hband-wrap">${band}</div>
-        <details class="pv-levels-details"><summary>Kurs-Daten</summary>${priceLevelsTable(tv)}</details>`);
-    }
+    // Das Band selbst steht seit 09.12.2026 unter der Kurszeile (1b); hier bleibt die Level-Tabelle.
+    parts.push(`<details class="pv-levels-details"><summary>Kurs-Daten</summary>${priceLevelsTable(tv)}</details>`);
   }
 
   // 4. Renditen, Range/Volatilität (der Live-Intraday-Verlauf steckt bereits
