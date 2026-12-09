@@ -18,7 +18,10 @@ import { renderIndicesPanel } from './indices-panel.js?v=20261103f';
 import { createMarketDashboard } from './market-dashboard.js?v=20261116d';
 import { mountIndexNews } from './index-news.js?v=20261119f';
 
-const MARKETS_URL = 'https://streetspirit83.github.io/discovery/markets/?v=20261209a';
+/* Reiter „Markets (TV)“: seit 09.12.2026 direkt eingebettet (markets/app.js › mountMarkets), kein iframe mehr —
+   so teilt er Einstellungen, Origin und Kandidaten mit der App (auch in der APK). Lädt erst beim Öffnen. */
+const MARKETS_JS = '../markets/app.js?v=20261209b';
+const MARKETS_CSS = new URL('../markets/markets.css?v=20261209a', import.meta.url).href;
 
 const DEFAULT_INDICATORS = [
   { label: 'DAX',    value: null, change: null, perf1m: null },
@@ -144,7 +147,16 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
       }
       if (btn.dataset.mktab === 'markets' && !frameMounted) {
         frameMounted = true;
-        overlay.querySelector('[data-mkpane="markets"]').innerHTML = `<iframe class="markets-frame" src="${MARKETS_URL}" title="Markets (TV)"></iframe>`;
+        const pane = overlay.querySelector('[data-mkpane="markets"]');
+        if (!document.querySelector('link[data-markets-css]')) {
+          document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="${MARKETS_CSS}" data-markets-css>`);
+        }
+        pane.innerHTML = '<p class="md-note">Markets (TV) wird geladen …</p>';
+        import(MARKETS_JS).then(({ mountMarkets }) => {
+          const el = document.createElement('div');
+          pane.replaceChildren(el);
+          mountMarkets(el, { onOpenSubs: openSubs });
+        }).catch(() => { pane.innerHTML = '<p class="md-note">Markets (TV) konnte nicht geladen werden.</p>'; });
       }
       if (btn.dataset.mktab === 'sectors' && !sectorsMounted) {
         sectorsMounted = true;
@@ -153,23 +165,20 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
     });
   });
 
-  /* Markets (TV) › Rotation › „In Tabelle öffnen“: das iframe schickt Sub-Sektoren (TV-Industrien =
-     `sub_sector`); gezeigt werden die passenden Titel des aktiven Buckets als Trefferliste. */
-  const onFrameMsg = (e) => {
-    const frame = overlay.querySelector('.markets-frame');
-    if (!frame || e.source !== frame.contentWindow || e.data?.type !== 'discovery:subsectors-in-table') return;
-    const subs = new Set((e.data.subs ?? []).map(String));
+  /* Markets (TV) › Rotation › „In Tabelle öffnen“: Sub-Sektoren (TV-Industrien = `sub_sector`) → die passenden
+     Titel des aktiven Buckets als Trefferliste. Rückgabe = Anzahl (0 → Hinweis im Reiter, Modal bleibt offen). */
+  function openSubs(list) {
+    const subs = new Set((list ?? []).map(String));
     const ids = candidates.filter((c) => c.sub_sector && subs.has(c.sub_sector)).map((c) => c.id);
-    if (!ids.length) { e.source.postMessage({ type: 'discovery:subsectors-result', n: 0, bucket: bucketLabel }, '*'); return; }
+    if (!ids.length) return 0;
     ctrl.close();
     onSelectInList?.(ids);
-  };
-  window.addEventListener('message', onFrameMsg);
+    return ids.length;
+  }
 
   const close = () => {
     overlay.remove();
     document.removeEventListener('keydown', onKey);
-    window.removeEventListener('message', onFrameMsg);
   };
   const hidden = () => overlay.style.display === 'none';
   const ctrl = {

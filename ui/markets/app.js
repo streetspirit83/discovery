@@ -46,6 +46,10 @@ let drill = null;
 let drillSort = { key: 'pm', dir: 'desc' };  // independent sort for the drill table
 let drillSelected = new Set();               // set of row.s currently checked for import
 let loading = false, loadDone = 0;
+// Wurzel der Seite: eigenständig #app der Markets-Unterseite, eingebettet der Reiter im Markets-Modal der App.
+let root = null;
+// Eingebettet (mountMarkets): { onOpenSubs(subs) → Anzahl gezeigter Titel, toast(msg, type) }.
+let host = null;
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 function readSettings() {
@@ -260,16 +264,22 @@ function wireSetupBox() {
 }
 
 // ─── Rendering ─────────────────────────────────────────────────────────────────
+// Kopf: eigenständig mit Rückweg und Titel, eingebettet nur die Knöpfe (das Modal hat schon einen Kopf).
+const headHtml = (btns = '') => host
+  ? (btns ? `<div class="mkt-header mkt-header--embed">${btns}</div>` : '')
+  : `<div class="mkt-header">
+      <a href="../index.html" class="btn btn-secondary btn-sm" style="text-decoration:none; flex-shrink:0">← Discovery</a>
+      <h1 class="mkt-title">Markets Performance</h1>${btns}
+    </div>`;
+
 function render() {
-  const app = document.getElementById('app');
+  const app = root;
+  if (!app) return;
 
   if (!backendUrl || !secret) {
     app.innerHTML = `
       <div class="mkt-container">
-        <div class="mkt-header">
-          <a href="../index.html" class="btn btn-secondary btn-sm" style="text-decoration:none">← Discovery</a>
-          <h1 class="mkt-title">Markets Performance</h1>
-        </div>
+        ${headHtml()}
         ${setupBoxHtml()}
       </div>`;
     wireSetupBox();
@@ -278,12 +288,8 @@ function render() {
 
   app.innerHTML = `
     <div class="mkt-container">
-      <div class="mkt-header">
-        <a href="../index.html" class="btn btn-secondary btn-sm" style="text-decoration:none; flex-shrink:0">← Discovery</a>
-        <h1 class="mkt-title">Markets Performance</h1>
-        <button class="btn btn-secondary btn-sm" id="btn-refresh">⟳ Refresh</button>
-        <button class="btn btn-secondary btn-sm" id="btn-settings" title="Backend-Einstellungen">⚙</button>
-      </div>
+      ${headHtml(`<button class="btn btn-secondary btn-sm" id="mkt-btn-refresh">⟳ Refresh</button>
+        <button class="btn btn-secondary btn-sm" id="mkt-btn-settings" title="Backend-Einstellungen">⚙</button>`)}
       <div class="mkt-tabs">
         <button class="mkt-tab${tab === 'countries' ? ' active' : ''}" id="tab-countries">Länder</button>
         <button class="mkt-tab${tab === 'sectors' ? ' active' : ''}" id="tab-sectors">Sektoren</button>
@@ -292,15 +298,11 @@ function render() {
       <div id="mkt-content"></div>
     </div>`;
 
-  document.getElementById('btn-refresh').addEventListener('click', loadData);
-  document.getElementById('btn-settings').addEventListener('click', () => {
-    const app2 = document.getElementById('app');
-    app2.innerHTML = `
+  document.getElementById('mkt-btn-refresh').addEventListener('click', loadData);
+  document.getElementById('mkt-btn-settings').addEventListener('click', () => {
+    root.innerHTML = `
       <div class="mkt-container">
-        <div class="mkt-header">
-          <a href="../index.html" class="btn btn-secondary btn-sm" style="text-decoration:none">← Discovery</a>
-          <h1 class="mkt-title">Markets Performance</h1>
-        </div>
+        ${headHtml()}
         ${setupBoxHtml()}
       </div>`;
     wireSetupBox();
@@ -375,8 +377,7 @@ function renderRotationTab(el) {
     renderRotationTab(el);
   }));
 
-  // Eingebettet (Markets-Fenster der App) → „In Tabelle öffnen“ schickt die Sub-Sektoren an die App.
-  const embedded = window.parent !== window;
+  // Eingebettet (Markets-Modal der App) → „In Tabelle öffnen“ zeigt die Titel dieser Sub-Sektoren in der Haupttabelle.
   renderRotation(document.getElementById('rot-root'), {
     aggs,
     level: industry ? 'industry' : 'sector',
@@ -391,8 +392,9 @@ function renderRotationTab(el) {
         .map(([name, rows]) => ({ name, n: rows.length, pm: weightedAvg(rows, 3) }))
         .sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
     },
-    onOpenTable: embedded ? (subs) => {
-      window.parent.postMessage({ type: 'discovery:subsectors-in-table', subs }, '*');
+    onOpenTable: host?.onOpenSubs ? (subs) => {
+      const n = host.onOpenSubs(subs);
+      if (!n) showToast('Keine Titel dieser Sub-Sektoren im aktiven Bucket', 'info');
     } : null,
     // Separate snapshot namespaces per level so tails don't mix.
     filterKey: (industry ? 'ind:' : '') + (sectorFilter || ''),
@@ -854,15 +856,10 @@ async function doImport(client, rows) {
 }
 
 // ─── Toast ─────────────────────────────────────────────────────────────────────
-// Antwort der App auf „In Tabelle öffnen“ (nur wenn kein Titel passte, sonst schliesst sich das Fenster).
-window.addEventListener('message', (e) => {
-  if (e.source !== window.parent || e.data?.type !== 'discovery:subsectors-result') return;
-  if (!e.data.n) showToast(`Keine Titel dieser Sub-Sektoren im Bucket ${e.data.bucket ?? ''}`.trim(), 'info');
-});
-
 function showToast(msg, type = 'info') {
+  if (host?.toast) { host.toast(msg, type); return; }
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = 'toast mkt-toast';
   el.textContent = msg;
   if (type === 'success') el.style.borderLeftColor = 'var(--pos)';
   if (type === 'error')   el.style.borderLeftColor = 'var(--neg)';
@@ -881,7 +878,7 @@ const DEBUG_COLUMNS = [
 ];
 
 async function runDebug(slug, params) {
-  const app = document.getElementById('app');
+  const app = root;
   const market = MARKETS.find((m) => m.slug === slug) || { slug, label: slug };
 
   if (!backendUrl || !secret) {
@@ -940,13 +937,29 @@ async function runDebug(slug, params) {
 }
 
 // ─── Init ──────────────────────────────────────────────────────────────────────
-applyTheme();
-readSettings();
-const urlParams = new URLSearchParams(location.search);
-const debugSlug = urlParams.get('debug');
-if (debugSlug) {
-  runDebug(debugSlug, urlParams);
-} else {
+/* Eingebettet (seit 09.12.2026 Reiter „Markets (TV)“ im Markets-Modal statt iframe): zeichnet in el.
+   Geladene Daten bleiben im Modul, ein erneutes Öffnen zeigt sie sofort; ⟳ lädt neu. */
+export function mountMarkets(el, opts = {}) {
+  host = opts;
+  root = el;
+  root.classList.add('mkt-root', 'mkt-root--embed');
+  readSettings();
   render();
-  if (backendUrl && secret) loadData();
+  if (backendUrl && secret && !loading && !Object.keys(marketData).length) loadData();
+}
+
+// Eigenständige Seite (markets/index.html, #app mit data-standalone).
+const standaloneEl = document.querySelector('#app[data-standalone]');
+if (standaloneEl) {
+  root = standaloneEl;
+  applyTheme();
+  readSettings();
+  const urlParams = new URLSearchParams(location.search);
+  const debugSlug = urlParams.get('debug');
+  if (debugSlug) {
+    runDebug(debugSlug, urlParams);
+  } else {
+    render();
+    if (backendUrl && secret) loadData();
+  }
 }
