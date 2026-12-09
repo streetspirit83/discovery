@@ -404,7 +404,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   scrape-proxy (`fetchIndexHeadlines` in `app.js`, `buildTvNews`, 30 min Cache je Symbol und Sprache). Filter Alle (gemischt,
   Dubletten je Titel und Tag einmal, mit Index-Labels) / ein Index, Sprache DE (dpa-AFX, Reuters dt.) / EN (Reuters,
   Benzinga …), gemerkt in `discovery_idxnews_lang`; lädt erst beim Öffnen des Reiters. Übrige Reiter: „Markets (TV)“
-  (iframe der Markets-Unterseite, lädt erst beim Öffnen), „Indices“, „Sektoren“. Der News-Reiter ist entfallen
+  (iframe der Markets-Unterseite, lädt erst beim Öffnen; dort Reiter **Rotation** › Rotations-Quadrant seit 09.12.2026 mit
+  **Snapshot-Leiste** (Live + gespeicherte Tage aus localStorage `discovery_rotation_snaps_v1`, je Filter; ab 09.12. mit
+  pq/ph, ältere Tage nur Kopf 1M/1W ohne Pfad/Brüche/Bänder, `snapshotModel` in `markets/rotation.js`) und **Mehrfachauswahl**
+  (Gruppe tippen, Quadranten-Label ⊕ = alle darin): auf Sektor-Ebene listet die Auswahl die Industrien als Sub-Sektor-Chips
+  (an/aus), „In Tabelle öffnen“ schickt sie per `postMessage` (`discovery:subsectors-in-table`) ans Markets-Modal, das die
+  Titel des aktiven Buckets mit passendem `sub_sector` als Trefferliste zeigt; ohne Treffer Antwort
+  `discovery:subsectors-result` → Toast im iframe; nur eingebettet), „Indices“, „Sektoren“. Der News-Reiter ist entfallen
   (`news-panel.js` wird nicht mehr importiert).
 - **Monitor-Modal** (`dashboard-modal.js`, vier Reiter über den aktiven Bucket, Reihenfolge Dynamik · Live · Rankings ·
   Rotation; seit 19.11.2026 öffnet **Dynamik** zuerst, der Live-Ticker startet erst mit dem Reiter Live): **Live** = Kacheln der

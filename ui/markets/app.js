@@ -2,7 +2,7 @@ import { runScreen, rowsToCandidates } from '../lib/tv-screener.js?v=20261123a';
 import { MARKETS } from '../lib/tv-fields.js?v=20261123a';
 import { loadStorageClient } from '../lib/storage-client.js?v=20261107f';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
-import { renderRotation } from './rotation.js?v=20260707d';
+import { renderRotation } from './rotation.js?v=20261209a';
 
 // ─── Column layout sent to the TradingView scanner ─────────────────────────────
 const COLUMNS = ['description', 'sector', 'Perf.W', 'Perf.1M', 'Perf.3M', 'Perf.6M', 'Perf.Y', 'market_cap_basic', 'industry'];
@@ -375,8 +375,25 @@ function renderRotationTab(el) {
     renderRotationTab(el);
   }));
 
+  // Eingebettet (Markets-Fenster der App) → „In Tabelle öffnen“ schickt die Sub-Sektoren an die App.
+  const embedded = window.parent !== window;
   renderRotation(document.getElementById('rot-root'), {
     aggs,
+    level: industry ? 'industry' : 'sector',
+    // Industrien (= Sub-Sektoren der App, TV-Feld industry) eines Sektors im aktuellen Markt-Filter.
+    subsOf: (sector) => {
+      const by = {};
+      for (const r of sectorAgg(sector, sectorFilter).rows) {
+        const ind = r.d?.[8];
+        if (ind) (by[ind] ??= []).push(r);
+      }
+      return Object.entries(by)
+        .map(([name, rows]) => ({ name, n: rows.length, pm: weightedAvg(rows, 3) }))
+        .sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
+    },
+    onOpenTable: embedded ? (subs) => {
+      window.parent.postMessage({ type: 'discovery:subsectors-in-table', subs }, '*');
+    } : null,
     // Separate snapshot namespaces per level so tails don't mix.
     filterKey: (industry ? 'ind:' : '') + (sectorFilter || ''),
     // "→" in the Brüche list → drill-down (sector: industries → tickers;
@@ -837,6 +854,12 @@ async function doImport(client, rows) {
 }
 
 // ─── Toast ─────────────────────────────────────────────────────────────────────
+// Antwort der App auf „In Tabelle öffnen“ (nur wenn kein Titel passte, sonst schliesst sich das Fenster).
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent || e.data?.type !== 'discovery:subsectors-result') return;
+  if (!e.data.n) showToast(`Keine Titel dieser Sub-Sektoren im Bucket ${e.data.bucket ?? ''}`.trim(), 'info');
+});
+
 function showToast(msg, type = 'info') {
   const el = document.createElement('div');
   el.className = 'toast';

@@ -18,7 +18,7 @@ import { renderIndicesPanel } from './indices-panel.js?v=20261103f';
 import { createMarketDashboard } from './market-dashboard.js?v=20261116d';
 import { mountIndexNews } from './index-news.js?v=20261119f';
 
-const MARKETS_URL = 'https://streetspirit83.github.io/discovery/markets/?v=20260719f';
+const MARKETS_URL = 'https://streetspirit83.github.io/discovery/markets/?v=20261209a';
 
 const DEFAULT_INDICATORS = [
   { label: 'DAX',    value: null, change: null, perf1m: null },
@@ -153,9 +153,23 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
     });
   });
 
+  /* Markets (TV) › Rotation › „In Tabelle öffnen“: das iframe schickt Sub-Sektoren (TV-Industrien =
+     `sub_sector`); gezeigt werden die passenden Titel des aktiven Buckets als Trefferliste. */
+  const onFrameMsg = (e) => {
+    const frame = overlay.querySelector('.markets-frame');
+    if (!frame || e.source !== frame.contentWindow || e.data?.type !== 'discovery:subsectors-in-table') return;
+    const subs = new Set((e.data.subs ?? []).map(String));
+    const ids = candidates.filter((c) => c.sub_sector && subs.has(c.sub_sector)).map((c) => c.id);
+    if (!ids.length) { e.source.postMessage({ type: 'discovery:subsectors-result', n: 0, bucket: bucketLabel }, '*'); return; }
+    ctrl.close();
+    onSelectInList?.(ids);
+  };
+  window.addEventListener('message', onFrameMsg);
+
   const close = () => {
     overlay.remove();
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('message', onFrameMsg);
   };
   const hidden = () => overlay.style.display === 'none';
   const ctrl = {

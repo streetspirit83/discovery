@@ -116,7 +116,8 @@ export function upsertRotationSnapshot(filterKey, aggs) {
   const sectors = {};
   for (const a of aggs ?? []) {
     if (a.pw == null || a.pm == null || (a.mcap ?? 0) <= 0) continue;
-    sectors[a.sector] = { pw: a.pw, pm: a.pm, mcap: a.mcap };
+    // pq/ph seit 09.12.2026 mit gespeichert → ein Snapshot lässt sich vollständig nachzeichnen.
+    sectors[a.sector] = { pw: a.pw, pm: a.pm, pq: a.pq ?? null, ph: a.ph ?? null, n: a.n ?? null, mcap: a.mcap };
   }
   if (!Object.keys(sectors).length) return;
   const all = loadSnaps();
@@ -128,12 +129,18 @@ export function upsertRotationSnapshot(filterKey, aggs) {
   try { localStorage.setItem(SNAP_KEY, JSON.stringify(all)); } catch { /* quota */ }
 }
 
-/* sector → [[x,y] oldest→newest] head points of stored previous days. */
-export function historyTails(filterKey) {
+/* Gespeicherte Tage eines Filters, neueste zuerst: [{ d, sectors }]. */
+export function snapshotDays(filterKey) {
+  return loadSnaps()[filterKey || ''] ?? [];
+}
+
+/* sector → [[x,y] oldest→newest] head points of stored previous days.
+   beforeDay: nur Tage davor (Snapshot-Ansicht), sonst alles ausser heute. */
+export function historyTails(filterKey, beforeDay = null) {
   const today = new Date().toISOString().slice(0, 10);
   const W_M = 12 / 52;
-  const days = (loadSnaps()[filterKey || ''] ?? [])
-    .filter((r) => r.d !== today).slice(0, TAIL_DAYS).reverse();
+  const days = snapshotDays(filterKey)
+    .filter((r) => (beforeDay ? r.d < beforeDay : r.d !== today)).slice(0, TAIL_DAYS).reverse();
   const tails = {};
   for (const rec of days) {
     const entries = Object.entries(rec.sectors ?? {}).filter(([, v]) => v.pm != null && v.pw != null && v.mcap > 0);
@@ -150,9 +157,30 @@ export function historyTails(filterKey) {
   return tails;
 }
 
+/* Modell aus einem gespeicherten Tag. Mit pq/ph (ab 09.12.2026) wie live; ältere Tage kennen nur
+   1W/1M → nur der Kopf (x = Überrendite 1M, y = 1W), ohne Pfad, Brüche und Rang-Bänder. */
+export function snapshotModel(rec) {
+  const entries = Object.entries(rec?.sectors ?? {}).filter(([, v]) => v.pm != null && v.pw != null && v.mcap > 0);
+  const aggs = entries.map(([sector, v]) => ({ sector, n: v.n ?? null, mcap: v.mcap, pw: v.pw, pm: v.pm, pq: v.pq, ph: v.ph }));
+  if (aggs.length >= 2 && aggs.every((a) => a.pq != null && a.ph != null)) return { ...computeRotationModel(aggs), partial: false };
+  if (aggs.length < 2) return { sectors: [], bench: null, skipped: 0, partial: true };
+  const tot = aggs.reduce((s, a) => s + a.mcap, 0);
+  const bPm = aggs.reduce((s, a) => s + a.pm * a.mcap, 0) / tot;
+  const bPw = aggs.reduce((s, a) => s + a.pw * a.mcap, 0) / tot;
+  const W_M = 12 / 52;
+  const sectors = aggs.map((a) => {
+    const x = monthlyRate(a.pm, 1) - monthlyRate(bPm, 1);
+    const y = monthlyRate(a.pw, W_M) - monthlyRate(bPw, W_M);
+    const quad = x >= 0 ? (y >= 0 ? 'leading' : 'weakening') : (y >= 0 ? 'improving' : 'lagging');
+    return { sector: a.sector, n: a.n, mcap: a.mcap, perf: { pw: a.pw, pm: a.pm, pq: null, ph: null },
+      points: [[x, y], [x, y], [x, y]], quad, breakScore: 0, headOnly: true };
+  });
+  return { sectors, bench: null, skipped: 0, partial: true };
+}
+
 /* ── Quadrant chart (SVG) ───────────────────────────────────────────────── */
 
-function quadrantSVG(model, selected, tails = {}) {
+function quadrantSVG(model, sel, tails = {}) {
   // Dense mode (industry level, >30 groups): heads only — horizon trails,
   // history tails and mid-points are drawn just for the labelled set, so the
   // full field stays comparable without turning into spaghetti.
@@ -166,16 +194,16 @@ function quadrantSVG(model, selected, tails = {}) {
   const cx = sx(0), cy = sy(0);
   const maxMcap = Math.max(...model.sectors.map((s) => s.mcap));
 
-  // Labels: selected group + the strongest divergers (they carry the story).
-  const labelled = new Set(selected ? [selected] : []);
+  // Labels: selected groups + the strongest divergers (they carry the story).
+  const labelled = new Set(sel);
   const byBreak = [...model.sectors].sort((a, b) => Math.abs(b.breakScore) - Math.abs(a.breakScore));
   for (const s of byBreak.slice(0, dense ? 6 : 4)) labelled.add(s.sector);
 
   const trails = [...model.sectors]
-    .sort((a, b) => (a.sector === selected) - (b.sector === selected))  // selected paints last (on top)
+    .sort((a, b) => sel.has(a.sector) - sel.has(b.sector))  // selected paints last (on top)
     .map((s) => {
-      const sel = s.sector === selected;
-      const full = !dense || labelled.has(s.sector);   // full trail vs. head-only
+      const on = sel.has(s.sector);
+      const full = (!dense || labelled.has(s.sector)) && !s.headOnly;   // full trail vs. head-only
       const color = QUAD_META[s.quad].color;
       const p = s.points.map(([x, y]) => [sx(x), sy(y)]);
       const rHead = dense
@@ -186,21 +214,21 @@ function quadrantSVG(model, selected, tails = {}) {
       const hist = full ? (tails[s.sector] ?? []) : [];
       const tailLine = hist.length
         ? `<polyline points="${[...hist.map(([x, y]) => `${sx(x)},${sy(y)}`), p[2].join(',')].join(' ')}"
-             fill="none" stroke="${color}" stroke-width="${sel ? 1.6 : 1}" stroke-dasharray="1.5 3"
-             opacity="${sel ? 0.85 : 0.35}" stroke-linecap="round"/>`
+             fill="none" stroke="${color}" stroke-width="${on ? 1.6 : 1}" stroke-dasharray="1.5 3"
+             opacity="${on ? 0.85 : 0.35}" stroke-linecap="round"/>`
         : '';
       const label = labelled.has(s.sector)
-        ? `<text class="rot-lbl${sel ? ' is-sel' : ''}" x="${p[2][0]}" y="${p[2][1] - rHead - 3}" text-anchor="middle">${esc(shortName(s.sector))}</text>`
+        ? `<text class="rot-lbl${on ? ' is-sel' : ''}" x="${p[2][0]}" y="${p[2][1] - rHead - 3}" text-anchor="middle">${esc(shortName(s.sector))}</text>`
         : '';
       const trailParts = full
-        ? `<polyline points="${line}" fill="none" stroke="${color}" stroke-width="${sel ? 2.2 : 1.3}" opacity="${sel ? 0.9 : 0.38}"/>
-        <circle cx="${p[0][0]}" cy="${p[0][1]}" r="2" fill="${color}" opacity="${sel ? 0.8 : 0.4}"/>
-        <circle cx="${p[1][0]}" cy="${p[1][1]}" r="2" fill="${color}" opacity="${sel ? 0.8 : 0.4}"/>`
+        ? `<polyline points="${line}" fill="none" stroke="${color}" stroke-width="${on ? 2.2 : 1.3}" opacity="${on ? 0.9 : 0.38}"/>
+        <circle cx="${p[0][0]}" cy="${p[0][1]}" r="2" fill="${color}" opacity="${on ? 0.8 : 0.4}"/>
+        <circle cx="${p[1][0]}" cy="${p[1][1]}" r="2" fill="${color}" opacity="${on ? 0.8 : 0.4}"/>`
         : '';
-      return `<g class="rot-sec${sel ? ' is-sel' : ''}" data-sector="${esc(s.sector)}">
+      return `<g class="rot-sec${on ? ' is-sel' : ''}" data-sector="${esc(s.sector)}">
         ${tailLine}
         ${trailParts}
-        <circle class="rot-head" cx="${p[2][0]}" cy="${p[2][1]}" r="${rHead}" fill="${color}" opacity="${sel ? 0.95 : dense ? 0.6 : 0.7}" stroke="var(--bg)" stroke-width="1"/>
+        <circle class="rot-head" cx="${p[2][0]}" cy="${p[2][1]}" r="${rHead}" fill="${color}" opacity="${on ? 0.95 : sel.size ? 0.28 : dense ? 0.6 : 0.7}" stroke="${on ? 'var(--text)' : 'var(--bg)'}" stroke-width="${on ? 1.4 : 1}"/>
         ${label}
       </g>`;
     }).join('');
@@ -212,10 +240,10 @@ function quadrantSVG(model, selected, tails = {}) {
     <rect x="${pad}" y="${cy}" width="${cx - pad}" height="${H - pad - cy}" fill="var(--neg)" opacity="0.05"/>
     <line x1="${pad}" y1="${cy}" x2="${W - pad}" y2="${cy}" stroke="var(--border)"/>
     <line x1="${cx}" y1="${pad}" x2="${cx}" y2="${H - pad}" stroke="var(--border)"/>
-    <text class="rot-quad-lbl" x="${W - pad - 4}" y="${pad + 12}" text-anchor="end" fill="var(--pos)">Leading</text>
-    <text class="rot-quad-lbl" x="${W - pad - 4}" y="${H - pad - 6}" text-anchor="end" fill="#d97706">Weakening</text>
-    <text class="rot-quad-lbl" x="${pad + 4}" y="${pad + 12}" fill="var(--accent)">Improving</text>
-    <text class="rot-quad-lbl" x="${pad + 4}" y="${H - pad - 6}" fill="var(--neg)">Lagging</text>
+    <text class="rot-quad-lbl" x="${W - pad - 4}" y="${pad + 12}" text-anchor="end" fill="var(--pos)" data-quad="leading">Leading ⊕</text>
+    <text class="rot-quad-lbl" x="${W - pad - 4}" y="${H - pad - 6}" text-anchor="end" fill="#d97706" data-quad="weakening">Weakening ⊕</text>
+    <text class="rot-quad-lbl" x="${pad + 4}" y="${pad + 12}" fill="var(--accent)" data-quad="improving">Improving ⊕</text>
+    <text class="rot-quad-lbl" x="${pad + 4}" y="${H - pad - 6}" fill="var(--neg)" data-quad="lagging">Lagging ⊕</text>
     ${trails}
   </svg>`;
 }
@@ -237,9 +265,9 @@ function bumpSVG(model, selected) {
   const yOf = (rank) => top + (rank - 0.5) * rowH;
 
   const bands = [...model.sectors]
-    .sort((a, b) => (a.sector === selected) - (b.sector === selected))
+    .sort((a, b) => selected.has(a.sector) - selected.has(b.sector))
     .map((s) => {
-      const sel = s.sector === selected;
+      const sel = selected.has(s.sector);
       const head = s.rank.pw;
       const color = sel ? 'var(--accent)'
         : head <= 5 ? 'var(--pos)'
@@ -277,7 +305,7 @@ function breaksHtml(model, selected, limit = 6) {
   if (!up.length && !down.length) {
     return '<p class="rot-empty">Keine harten Divergenzen — Lang- und Kurzfrist-Ranking laufen aktuell parallel.</p>';
   }
-  const row = (s, dir) => `<button class="rot-row${s.sector === selected ? ' is-sel' : ''}" data-sector="${esc(s.sector)}"
+  const row = (s, dir) => `<button class="rot-row${selected.has(s.sector) ? ' is-sel' : ''}" data-sector="${esc(s.sector)}"
       title="Rang lang (6M/3M): #${s.rankLong} → Rang kurz (1M/1W): #${s.rankShort}">
     <span class="rot-row__badge ${dir}">${dir === 'up' ? '▲' : '▼'} ${Math.abs(s.breakScore)}</span>
     <span class="rot-row__name">${esc(s.sector)}</span>
@@ -291,50 +319,139 @@ function breaksHtml(model, selected, limit = 6) {
   return parts.join('');
 }
 
+/* ── Snapshot-Leiste + Auswahl ──────────────────────────────────────────── */
+
+const fmtDay = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+
+function snapBarHtml(days, snap) {
+  if (!days.length) return '';
+  const chip = (val, label, title) => `<button class="rot-snap${(snap ?? '') === val ? ' is-active' : ''}" data-snap="${val}" title="${esc(title)}">${label}</button>`;
+  return `<div class="rot-snaps" role="tablist" aria-label="Snapshot">
+    ${chip('', 'Live', 'Aktuelle Daten')}
+    ${days.map((r) => chip(r.d, fmtDay(r.d), `Gespeicherter Stand vom ${fmtDay(r.d)}${Object.values(r.sectors ?? {}).every((v) => v.pq != null) ? '' : ' · nur 1W/1M'}`)).join('')}
+  </div>`;
+}
+
+/* Sub-Sektoren der Auswahl: auf Sektor-Ebene die Industrien der gewählten Sektoren (subsOf),
+   auf Industrie-Ebene die gewählten Gruppen selbst. */
+function selectionSubs(sel, level, subsOf) {
+  if (level === 'industry') return [...sel].map((name) => ({ name, n: null, parent: null }));
+  return [...sel].flatMap((sec) => (subsOf?.(sec) ?? []).map((x) => ({ ...x, parent: sec })));
+}
+
+function selectionHtml(model, sel, subs, offSubs, canOpen, level) {
+  if (!sel.size) {
+    return `<p class="rot-selhint">Tippen wählt ${level === 'industry' ? 'Industrien' : 'Sektoren'} (mehrere möglich) · Quadranten-Label ⊕ wählt alle darin.</p>`;
+  }
+  const quadOf = new Map(model.sectors.map((s) => [s.sector, s.quad]));
+  const chips = [...sel].map((name) => {
+    const q = quadOf.get(name);
+    return `<button class="rot-chip" data-unsel="${esc(name)}" title="Abwählen"><i style="background:${q ? QUAD_META[q].color : 'var(--muted)'}"></i>${esc(shortName(name))} ×</button>`;
+  }).join('');
+  const on = subs.filter((x) => !offSubs.has(x.name));
+  const subList = level === 'industry' ? '' : (subs.length
+    ? `<div class="rot-subs-h">Sub-Sektoren <span>${on.length} von ${subs.length} · tippen = an/aus</span>
+         <button class="rot-mini" data-subs="all">alle</button><button class="rot-mini" data-subs="none">keine</button></div>
+       <div class="rot-subs">${subs.map((x) => `<button class="rot-subchip${offSubs.has(x.name) ? ' is-off' : ''}" data-sub="${esc(x.name)}"
+          title="${esc(x.parent ?? '')}${x.pm != null ? ` · 1M ${fmtPct(x.pm)}` : ''}">${esc(x.name)}${x.n != null ? ` <b>${x.n}</b>` : ''}${x.pm != null ? ` <span class="${heatCls(x.pm)}">${fmtPct(x.pm)}</span>` : ''}</button>`).join('')}</div>`
+    : '<p class="rot-selhint">Keine Sub-Sektoren gefunden.</p>');
+  const btn = canOpen
+    ? `<button class="btn btn-primary btn-sm rot-open" data-open-table ${on.length ? '' : 'disabled'}>In Tabelle öffnen · ${on.length} Sub-Sektor${on.length === 1 ? '' : 'en'}</button>`
+    : '<span class="rot-selhint">„In Tabelle öffnen“ geht nur im Markets-Fenster der App.</span>';
+  return `<div class="rot-sel">
+    <div class="rot-sel-top">${chips}<button class="rot-mini" data-unsel="*">Leeren</button></div>
+    ${subList}
+    <div class="rot-sel-act">${btn}</div>
+  </div>`;
+}
+
 /* ── Public render ──────────────────────────────────────────────────────────
- * renderRotation(el, { aggs, onDrill }) — self-contained: keeps its own
- * selection state and re-renders on tap. onDrill(sector) opens the existing
- * sector drill-down (wired by markets/app.js).
+ * renderRotation(el, { aggs, filterKey, level, subsOf, onDrill, onOpenTable }) — self-contained:
+ * keeps its own state (Snapshot, Mehrfachauswahl, abgewählte Sub-Sektoren) and re-renders on tap.
+ * onDrill(sector) opens the existing drill-down; onOpenTable(subSectors[]) zeigt die Workspace-Titel
+ * dieser Sub-Sektoren in der Haupttabelle (nur eingebettet, siehe markets/app.js).
  */
-export function renderRotation(el, { aggs, filterKey = '', onDrill } = {}) {
-  const model = computeRotationModel(aggs);
+export function renderRotation(el, { aggs, filterKey = '', level = 'sector', subsOf = null, onDrill, onOpenTable = null } = {}) {
+  const live = computeRotationModel(aggs);
   upsertRotationSnapshot(filterKey, aggs);
-  const tails = historyTails(filterKey);
-  const tailDays = Math.max(0, ...Object.values(tails).map((t) => t.length));
-  let selected = null;
+  const today = new Date().toISOString().slice(0, 10);
+  const days = snapshotDays(filterKey).filter((r) => r.d !== today);
+  let snap = null;            // null = live, sonst Tag 'JJJJ-MM-TT'
+  const sel = new Set();
+  const offSubs = new Set();
+
+  const current = () => {
+    if (!snap) return { model: live, tails: historyTails(filterKey) };
+    const rec = days.find((r) => r.d === snap);
+    return { model: snapshotModel(rec), tails: historyTails(filterKey, snap) };
+  };
 
   const html = () => {
+    const { model, tails } = current();
+    const tailDays = Math.max(0, ...Object.values(tails).map((t) => t.length));
+    const bar = snapBarHtml(days, snap);
     if (!model.sectors.length) {
-      return '<p class="rot-empty">Zu wenige Gruppen mit vollständigen 1W/1M/3M/6M-Daten.</p>';
+      return bar + '<p class="rot-empty">Zu wenige Gruppen mit vollständigen 1W/1M/3M/6M-Daten.</p>';
     }
+    for (const n of [...sel]) if (!model.sectors.some((s) => s.sector === n)) sel.delete(n);
     const dense = model.sectors.length > 30;
     const denseHint = dense ? ` · ${model.sectors.length} Gruppen: Pfade nur für Auswahl & Top-Diverger` : '';
-    return `
+    const snapHint = snap ? ` · Snapshot ${fmtDay(snap)}${model.partial ? ' (nur 1W/1M: x = 1M, y = 1W, ohne Pfad)' : ''}` : '';
+    const subs = selectionSubs(sel, level, subsOf);
+    return `${bar}
       <section class="rot-block">
-        <h3 class="rot-h">Rotations-Quadrant <span class="rot-hint">Pfad 6M→3M→1M→1W · x: rel. Stärke lang · y: rel. Momentum kurz (%-Pkt./Monat vs. Markt)${tailDays ? ` · gepunktet: echte Historie (${tailDays} Tag${tailDays === 1 ? '' : 'e'})` : ''}${denseHint}</span></h3>
-        ${quadrantSVG(model, selected, tails)}
+        <h3 class="rot-h">Rotations-Quadrant <span class="rot-hint">${model.partial ? 'Kopf je Gruppe' : 'Pfad 6M→3M→1M→1W · x: rel. Stärke lang · y: rel. Momentum kurz'} (%-Pkt./Monat vs. Markt)${tailDays ? ` · gepunktet: echte Historie (${tailDays} Tag${tailDays === 1 ? '' : 'e'})` : ''}${denseHint}${snapHint}</span></h3>
+        ${quadrantSVG(model, sel, tails)}
+        ${selectionHtml(model, sel, subs, offSubs, !!onOpenTable, level)}
       </section>
-      <section class="rot-block">
+      ${model.partial ? '' : `<section class="rot-block">
         <h3 class="rot-h">Harte Brüche <span class="rot-hint">Rangdifferenz Langfrist (Ø6M/3M) vs. Kurzfrist (Ø1M/1W)</span></h3>
-        ${breaksHtml(model, selected, dense ? 8 : 6)}
-      </section>
-      ${dense ? '' : `<section class="rot-block">
+        ${breaksHtml(model, sel, dense ? 8 : 6)}
+      </section>`}
+      ${dense || model.partial ? '' : `<section class="rot-block">
         <h3 class="rot-h">Rang-Bänder <span class="rot-hint">Platzierung je Zeitfenster · Top/Bottom 5 farbig</span></h3>
-        ${bumpSVG(model, selected)}
+        ${bumpSVG(model, sel)}
       </section>`}`;
   };
 
   const paint = () => { el.innerHTML = html(); };
   paint();
 
-  el.addEventListener('pointerup', (e) => {
-    const go = e.target.closest('[data-drill]');
+  // click statt pointerup: Wischen über die Snapshot-Leiste soll nichts auslösen.
+  el.addEventListener('click', (e) => {
+    const t = (q) => e.target.closest(q);
+    const go = t('[data-drill]');
     if (go) { onDrill?.(go.dataset.drill); return; }
-    const g = e.target.closest('[data-sector]');
+    const sn = t('[data-snap]');
+    if (sn) { snap = sn.dataset.snap || null; paint(); return; }
+    if (t('[data-open-table]')) {
+      const subs = selectionSubs(sel, level, subsOf).map((x) => x.name).filter((n) => !offSubs.has(n));
+      if (subs.length) onOpenTable?.([...new Set(subs)]);
+      return;
+    }
+    const un = t('[data-unsel]');
+    if (un) { if (un.dataset.unsel === '*') { sel.clear(); offSubs.clear(); } else sel.delete(un.dataset.unsel); paint(); return; }
+    const sb = t('[data-sub]');
+    if (sb) { const n = sb.dataset.sub; offSubs.has(n) ? offSubs.delete(n) : offSubs.add(n); paint(); return; }
+    const all = t('[data-subs]');
+    if (all) {
+      const names = selectionSubs(sel, level, subsOf).map((x) => x.name);
+      if (all.dataset.subs === 'all') names.forEach((n) => offSubs.delete(n)); else names.forEach((n) => offSubs.add(n));
+      paint(); return;
+    }
+    const qd = t('[data-quad]');
+    if (qd) {
+      const names = current().model.sectors.filter((s) => s.quad === qd.dataset.quad).map((s) => s.sector);
+      const allIn = names.length && names.every((n) => sel.has(n));
+      names.forEach((n) => (allIn ? sel.delete(n) : sel.add(n)));
+      paint(); return;
+    }
+    const g = t('[data-sector]');
     if (!g) return;
-    selected = selected === g.dataset.sector ? null : g.dataset.sector;
+    const n = g.dataset.sector;
+    sel.has(n) ? sel.delete(n) : sel.add(n);
     paint();
   });
 
-  return { get model() { return model; } };
+  return { get model() { return current().model; } };
 }

@@ -93,10 +93,29 @@
     .rot-level { display: inline-flex; gap: 2px; margin-left: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 2px; }
     .rot-level__btn { background: none; border: none; border-radius: 999px; padding: .22rem .6rem; cursor: pointer; color: var(--muted); font-size: .74rem; font-family: var(--font-ui); }
     .rot-level__btn.is-active { background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+    .rot-quad text[data-quad] { cursor: pointer; }
+    .rot-snaps { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 0 .55rem; padding-bottom: 1px; }
+    .rot-snaps::-webkit-scrollbar { display: none; }
+    .rot-snap { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: .18rem .55rem; font-size: .72rem; color: var(--muted); cursor: pointer; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+    .rot-snap.is-active { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .rot-selhint { font-size: .7rem; color: var(--muted); margin: .4rem 0 0; }
+    .rot-sel { margin-top: .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: .5rem; }
+    .rot-sel-top { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .rot-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--accent-weak); border: none; border-radius: 999px; padding: .16rem .55rem; font-size: .72rem; color: var(--text); cursor: pointer; font-family: var(--font-ui); }
+    .rot-chip i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .rot-mini { background: none; border: none; color: var(--accent); font-size: .7rem; cursor: pointer; padding: .1rem .3rem; font-family: var(--font-ui); }
+    .rot-subs-h { display: flex; align-items: center; gap: .3rem; font-size: .74rem; font-weight: 600; margin: .55rem 0 .3rem; }
+    .rot-subs-h span { font-weight: 400; color: var(--muted); font-size: .68rem; margin-right: auto; }
+    .rot-subs { display: flex; flex-wrap: wrap; gap: 4px; max-height: 190px; overflow-y: auto; }
+    .rot-subchip { display: inline-flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: .14rem .45rem; font-size: .7rem; color: var(--text); cursor: pointer; font-family: var(--font-ui); }
+    .rot-subchip b { font-weight: 600; color: var(--muted); font-size: .64rem; }
+    .rot-subchip span { font-size: .62rem; padding: 0 3px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+    .rot-subchip.is-off { border-color: var(--border); opacity: .45; text-decoration: line-through; }
+    .rot-sel-act { display: flex; justify-content: flex-end; margin-top: .5rem; }
   </style>
 </head>
 <body>
 <div id="app"></div>
-<script type="module" src="app.js?v=20261123a"></script>
+<script type="module" src="app.js?v=20261209a"></script>
 </body>
 </html>
