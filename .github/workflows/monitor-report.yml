@@ -2,10 +2,20 @@ name: Monitor-Bericht – Google Doc + JSON (Watchlist + Archiv, nur Aktien)
 
 on:
   # Werktags nach US-Schluss und nach dem LS-Snapshot (21:30 UTC)
+  # GitHub startet geplante Läufe zurzeit oft 8–13 h zu spät. Deshalb zwei Nachzügler-Termine;
+  # jeder geplante Lauf überspringt sich, wenn der Handelstag schon erfolgreich berichtet ist
+  # (already-done.mjs). Zusätzlich stösst die Aufgabe „Marktbriefing werktags“ den Lauf an,
+  # wenn um 7:07 Uhr noch kein frischer Bericht in Drive liegt.
   schedule:
     - cron: '13 22 * * 1-5'
+    - cron: '43 0 * * 2-6'
+    - cron: '43 3 * * 2-6'
   # Manuell: Actions-Tab → Run workflow
   workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
 
 concurrency:
   group: monitor-report
@@ -27,7 +37,17 @@ jobs:
 
       - run: npm ci
 
+      - name: Schon berichtet? (nur geplante Läufe)
+        id: done
+        if: github.event_name == 'schedule'
+        run: node already-done.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+
       - name: Bericht nach Google Drive schreiben
+        if: steps.done.outputs.skip != 'true'
         run: node run.mjs
         env:
           DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
