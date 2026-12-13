@@ -14,7 +14,7 @@
 
 import { icons } from '../lib/icons.js?v=20261103f';
 import { renderSectorHeatmap } from './sector-heatmap.js?v=20260807a';
-import { renderIndicesPanel } from './indices-panel.js?v=20261103f';
+import { renderIndicesPanel } from './indices-panel.js?v=20261213a';
 import { createMarketDashboard } from './market-dashboard.js?v=20261116d';
 import { mountIndexNews } from './index-news.js?v=20261119f';
 

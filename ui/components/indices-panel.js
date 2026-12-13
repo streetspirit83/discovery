@@ -21,7 +21,7 @@
 import { icons } from '../lib/icons.js?v=20261103f';
 import { INDEX_GROUPS, allIndexEntries, emptyIndexRow, clearSearchBackoff, getResolveReport } from '../lib/tv-indices.js?v=20261023a';
 
-const TV_LOGO = 'https://s3.tradingview.com/userpics/6171439-mFQX_big.png';
+const TV_LOGO = new URL('../icons/tradingview.svg', import.meta.url).href; // lokal seit 13.12.2026 (die TV-Adresse liefert 403)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const fmtPct = (v) => (v == null || Number.isNaN(v) ? '–' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)}%`);

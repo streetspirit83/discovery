@@ -36,7 +36,7 @@ import { chatUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
 import { walkTrades, sortedTrades } from '../lib/portfolio-calc.js?v=20261201a';
 
-const TV_LOGO  = 'https://s3.tradingview.com/userpics/6171439-mFQX_big.png';
+const TV_LOGO  = new URL('../icons/tradingview.svg', import.meta.url).href; // lokal seit 13.12.2026 (die TV-Adresse liefert 403)
 const ST_LOGO  = 'https://avatars.githubusercontent.com/u/30304?s=200&v=4';
 const YH_LOGO  = 'https://s.yimg.com/os/creatr-uploaded-images/2021-04/05009f00-a857-11eb-bfd7-56b7773a2529';
 // Offizielles Claude-Logo in Markenfarbe: wie die Logos oben kein Lucide-Glyph.

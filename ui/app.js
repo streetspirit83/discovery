@@ -2,12 +2,12 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261213b';
+import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261213c';
 import { openCompareBoard } from './components/compare-board.js?v=20261213a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261213a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261209a';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261213a';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -18,7 +18,7 @@ import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261202a';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261127b';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
-import { renderMarketsModal } from './components/markets-modal.js?v=20261209f';
+import { renderMarketsModal } from './components/markets-modal.js?v=20261213a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
 import { renderDashboardModal } from './components/dashboard-modal.js?v=20261207e';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
@@ -30,7 +30,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261213b';
+import { renderControlModal } from './components/control-modal.js?v=20261213c';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';

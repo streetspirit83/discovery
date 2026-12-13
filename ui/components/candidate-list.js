@@ -162,7 +162,7 @@ function priceInput(c, field) {
   return `<input type="number" step="any" class="price-input${own == null ? ' is-suggested' : ''}" data-field="${field}" value="${val}" placeholder="—" title="${own == null ? 'Vorschlag (kursiv) – editierbar, wird beim Ändern gespeichert' : 'Eigener Wert'} · Anzeige in ${displayCurrency}, gespeichert in ${nativeCurrency(c)}">`;
 }
 
-const TV_LOGO = 'https://s3.tradingview.com/userpics/6171439-mFQX_big.png';
+const TV_LOGO = new URL('../icons/tradingview.svg', import.meta.url).href; // lokal seit 13.12.2026 (die TV-Adresse liefert 403)
 const ST_LOGO = 'https://avatars.githubusercontent.com/u/30304?s=200&v=4';
 const YH_LOGO = 'https://s.yimg.com/os/creatr-uploaded-images/2021-04/05009f00-a857-11eb-bfd7-56b7773a2529';
 
