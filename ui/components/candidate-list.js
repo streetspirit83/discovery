@@ -1,5 +1,5 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261208b';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261213a';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
@@ -737,7 +737,7 @@ const DETAIL_TAB_BY_KEY = {
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend',
   tv_pt: 'forecast', tv_fair: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
-  tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental',
+  tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental', tv_pe: 'fundamental',
   analyst_net: 'news',
 };
 

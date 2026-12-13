@@ -41,7 +41,7 @@ export const STD_COLUMNS = [
   { id: 'mk_entry',         label: 'Entry',   group: 'portfolio', desc: 'Einstand (nur mit ★-Filter sichtbar)' },
   { id: 'mk_pl',            label: 'P/L',     group: 'portfolio', desc: 'Gewinn/Verlust % (nur mit ★-Filter)' },
   { id: 'mk_pl_abs',        label: 'P/Labs',  group: 'portfolio', desc: 'Gewinn/Verlust absolut (nur mit ★-Filter)' },
-  // Aus anderen Ansichten (seit 08.12.2026): die zehn wichtigsten, ausgeliefert ausgeblendet; Kopf und Zelle
+  // Aus anderen Ansichten (seit 08.12.2026): die wichtigsten, ausgeliefert ausgeblendet; Kopf und Zelle
   // kommen aus der jeweiligen Ansicht (VIEWS in candidate-list.js, Schlüssel = id).
   { id: 'tv_rsi',           label: 'RSI',     group: 'extra',     desc: 'Relative Strength Index (Metrics)' },
   { id: 'tv_rating1m',      label: 'Trend',   group: 'extra',     desc: 'TV-Empfehlung 1 Monat (Score)' },
@@ -52,6 +52,7 @@ export const STD_COLUMNS = [
   { id: 'trade_volr30',     label: 'V/Ø30d',  group: 'extra',     desc: 'Volumen gegen Ø 30 Tage (Trade)' },
   { id: 'trade_breakout',   label: 'Brk↑%',   group: 'extra',     desc: 'Breakout-Wahrscheinlichkeit ~10 Tage (Trade)' },
   { id: 'tv_mcap',          label: 'MCap',    group: 'extra',     desc: 'Marktkapitalisierung (Fundamental)' },
+  { id: 'tv_pe',            label: 'KGV',     group: 'extra',     desc: 'Kurs-Gewinn-Verhältnis TTM (Fundamental)' },
   { id: 'tv_earnings',      label: 'Earnings',group: 'extra',     desc: 'Nächster Quartalstermin (Fundamental)' },
 ];
 const ALL_IDS = STD_COLUMNS.map((c) => c.id);
