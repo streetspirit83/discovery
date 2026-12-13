@@ -275,11 +275,21 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Tabelle: Zeilen nie geöffnet = `row-unseen` (Tönung `--ai` 7 % + Balken links), seit > 30 Tagen nicht = `row-stale` (blasser);
   Auswahl und Dublette gewinnen. Filter-Knopf **„Ungesehen“** (Lucide eyeOff, `#unseen-toggle`, Filter `unseen`, transient);
   Meta-Ansicht Spalte **„Gesehen“** (Anzahl, darunter vor X Tagen, sortiert nach letztem Aufruf).
+- **Vergleich** (seit 13.12.2026, `components/compare-board.js`, Logik `lib/compare-data.js`, LS-Historie `lib/ls-history.js`):
+  Waage in der Bulk-Leiste, nur **2–10 Titel** (ausserhalb blass `.is-dim`, Tippen erklärt per Toast). Eine Seite, oben Legende
+  (Chips, Tippen blendet einen Titel in allen Blöcken aus), dann **Treemap** Sub-Sektor → Titel (d3-hierarchy, Fläche = Börsenwert
+  grob in USD über `USD_PER`, Schalter gestaucht √ / linear, Farbe = Titelfarbe), **Kursverlauf** auf 100 indexiert (1M/3M/6M,
+  Fadenkreuz mit Werten je Tag, Endlabels mit Performance; Quelle `swing_analysis.ohlc` → `eur_basis` → LS-Historie, die das Modal für
+  Titel ohne frische Reihe einmal je Sitzung nachlädt, eine Proxy-Runde je Titel) und **Bewertung** als Hantel Fair% · PTØ% (Kurs = 0,
+  Achse −60…+100 %, `fairUpsidePct`/`ptUpsidePct` aus `candidate-list.js`, also wie die Spalten Fair%/PTØ%) plus KGV (`pe_ttm`, ≤ 0 =
+  „n. a.“) und RSI (< 30 grün, > 70 rot), sortierbar. Farben `--series-1…10` (9/10 seit 13.12.2026). Symbole und Kacheln öffnen das
+  Detail-Sheet mit Rückkehr. Das ältere Tabellen-Modal (`compare-modal.js`: Matrix · Chance/Risiko · Performance · 10T) öffnet der
+  Balken-Knopf im Kopf.
 - `alert-modal.js` – alert triage overview (opened from the Home/🔔 nav slot;
   it replaced the former Intra-Day modal). `intraday-modal.js` still exists but is
   **no longer imported** (dead code).
 - `trigger-modal.js` – per-symbol alert editor (price / MA / indicator presets).
-- **Bulk-Leiste:** Claude- und Perplexity-Knopf öffnen den Research-Prompt der Auswahl (`buildResearchPrompt`) direkt als
+- **Bulk-Leiste:** Claude-, ChatGPT- (seit 13.12.2026) und Perplexity-Knopf öffnen den Research-Prompt der Auswahl (`buildResearchPrompt`) direkt als
   neuen Chat (`promptUrl` in `quick-take-prompt.js`, Logos in `lib/ai-logos.js`); Links über 12 000 Zeichen öffnen den leeren
   Chat und legen den Prompt in die Zwischenablage. Sie ersetzen die früheren Knöpfe „AI-Enrichment" und „Prompt kopieren".
 - `nachkauf-modal.js` – Nachkauf/Teilverkauf calculator for ★ portfolio tickers

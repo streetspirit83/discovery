@@ -2,7 +2,8 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf } from './components/candidate-list.js?v=20261213a';
+import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261213b';
+import { openCompareBoard } from './components/compare-board.js?v=20261213a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261213a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
@@ -29,7 +30,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261213a';
+import { renderControlModal } from './components/control-modal.js?v=20261213b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -2761,9 +2762,9 @@ async function handleBulkAction(action, ids) {
   /* Research-Prompt der Auswahl direkt als neuen Chat öffnen (Claude / Perplexity).
      Synchron vor jedem await, sonst fällt die Nutzergeste weg und der Popup-Blocker greift.
      Zu lange Links (viele Titel) öffnen den leeren Chat; der Prompt liegt dann in der Zwischenablage. */
-  if (action === 'ai-claude' || action === 'ai-perplexity') {
+  if (action === 'ai-claude' || action === 'ai-chatgpt' || action === 'ai-perplexity') {
     if (!targets.length) return;
-    const target = action === 'ai-claude' ? 'claude' : 'perplexity';
+    const target = action.slice(3);
     const prompt = buildResearchPrompt(targets);
     let url = promptUrl(target, prompt);
     const tooLong = url.length > AI_URL_MAX;
@@ -2771,17 +2772,33 @@ async function handleBulkAction(action, ids) {
     window.open(url, '_blank', 'noopener');
     toast(tooLong
       ? `Prompt für ${targets.length} Ticker zu lang für den Link – kopiert, im Chat einfügen`
-      : `Research-Prompt für ${targets.length} Ticker in ${target === 'claude' ? 'Claude' : 'Perplexity'} geöffnet`,
+      : `Research-Prompt für ${targets.length} Ticker in ${({ claude: 'Claude', chatgpt: 'ChatGPT', perplexity: 'Perplexity' })[target]} geöffnet`,
     tooLong ? 'info' : 'success', 4000);
     return;
   }
 
   // Vergleich: reine Ansicht auf bereits geladenen Daten – kein Schreibzugriff.
+  // Seit 13.12.2026: Vergleichs-Board (Treemap · Kursverlauf · Bewertung) für 2–10 Titel;
+  // das ältere Tabellen-Modal öffnet der Knopf im Kopf des Boards.
   if (action === 'compare') {
-    if (targets.length < 2) { toast('Mindestens zwei Kandidaten auswählen', 'info', 2500); return; }
-    renderCompareModal(targets, {
+    if (targets.length < 2) { toast('Mindestens zwei Titel auswählen', 'info', 2500); return; }
+    if (targets.length > 10) { toast(`Vergleich geht mit höchstens 10 Titeln – ${targets.length} ausgewählt`, 'info', 3000); return; }
+    const openMatrix = () => renderCompareModal(targets, {
       onLoadTv: () => handleBulkAction('tv-data', ids),
       onFetchTd: (c) => fetchTdBars(c),
+    });
+    const backendUrl = localStorage.getItem('discovery_backend_url');
+    const secret = localStorage.getItem('discovery_secret');
+    openCompareBoard(targets, {
+      pctOf: (c) => ({ pt: ptUpsidePct(c), fair: fairUpsidePct(c) }),
+      auth: !useMock && backendUrl && secret ? { backendUrl, secret } : null,
+      onOpenMatrix: openMatrix,
+      onOpenDetail: (candidate, ctrl) => {
+        ctrl?.hide();
+        returnToMonitor = () => ctrl?.show(); returnClose = () => ctrl?.close?.();
+        candidateDetail.show(candidate);
+        openDetailSheet();
+      },
     });
     return;
   }

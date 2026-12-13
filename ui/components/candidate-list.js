@@ -28,7 +28,7 @@ import { lsTrend } from '../lib/ls-trend.js?v=20260807a';
 import { trendScore } from '../lib/trend-radar.js?v=20261103h';
 import { computeMtfa } from '../lib/tv-mtfa-score.js?v=20260807a';
 import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
-import { CLAUDE_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v=20261125b';
+import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v=20261125b';
 import { regimeStats } from '../lib/tv-bias-history.js?v=20260807a';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
@@ -1929,6 +1929,8 @@ export class CandidateList {
     const count = this.selected.size;
     this.bulkCount.textContent = `${count} ausgewählt`;
     this.bulkBar.classList.toggle('is-open', count > 0);
+    // Vergleich nur für 2–10 Titel: ausserhalb blass, Tippen erklärt warum (app.js).
+    document.getElementById('bulk-compare')?.classList.toggle('is-dim', count < 2 || count > 10);
     this.onSelectionChange?.(count);
   }
 
@@ -1945,9 +1947,10 @@ export class CandidateList {
       <button class="bulk-btn bulk-btn--icon" id="bulk-promote" title="Promoten (Watchlist)" aria-label="Promoten">${icons.bookmark}</button>
       <button class="bulk-btn bulk-btn--icon" id="bulk-dismiss" title="Ablehnen (Archiv)" aria-label="Ablehnen">${icons.archive}</button>
       <button class="bulk-btn bulk-btn--icon bulk-btn--ai" id="bulk-claude" title="Research-Prompt der Auswahl in neuem Claude-Chat öffnen" aria-label="Research in Claude">${CLAUDE_LOGO}</button>
+      <button class="bulk-btn bulk-btn--icon bulk-btn--ai" id="bulk-chatgpt" title="Research-Prompt der Auswahl in ChatGPT öffnen" aria-label="Research in ChatGPT">${CHATGPT_LOGO}</button>
       <button class="bulk-btn bulk-btn--icon bulk-btn--ai" id="bulk-perplexity" title="Research-Prompt der Auswahl in Perplexity öffnen" aria-label="Research in Perplexity">${PERPLEXITY_LOGO}</button>
       <button class="bulk-btn bulk-btn--icon" id="bulk-tr-check" title="TR-Check (Trade Republic)" aria-label="TR-Check">${icons.cart}</button>
-      <button class="bulk-btn bulk-btn--icon" id="bulk-compare" title="Auswahl vergleichen (ab 2 Tickern)" aria-label="Vergleichen">${icons.scale}</button>`;
+      <button class="bulk-btn bulk-btn--icon" id="bulk-compare" title="Auswahl vergleichen (2 bis 10 Titel)" aria-label="Vergleichen">${icons.scale}</button>`;
     ba.querySelector('#bulk-dismiss').addEventListener('pointerup', () => this.onBulkAction?.('dismiss', [...this.selected]));
     ba.querySelector('#bulk-promote').addEventListener('pointerup', () => this.onBulkAction?.('promote', [...this.selected]));
     ba.querySelector('#bulk-export').addEventListener('pointerup',  () => this.onBulkAction?.('export',  [...this.selected]));
@@ -1957,6 +1960,7 @@ export class CandidateList {
     ba.querySelector('#bulk-ls-quote').addEventListener('pointerup', () => this.onBulkAction?.('ls-quote', [...this.selected]));
     // click statt pointerup: window.open braucht eine echte Nutzergeste, sonst blockt der Popup-Blocker.
     ba.querySelector('#bulk-claude').addEventListener('click', () => this.onBulkAction?.('ai-claude', [...this.selected]));
+    ba.querySelector('#bulk-chatgpt').addEventListener('click', () => this.onBulkAction?.('ai-chatgpt', [...this.selected]));
     ba.querySelector('#bulk-perplexity').addEventListener('click', () => this.onBulkAction?.('ai-perplexity', [...this.selected]));
     ba.querySelector('#bulk-delete').addEventListener('pointerup',  () => this.onBulkAction?.('delete',  [...this.selected]));
     ba.querySelector('#bulk-clear').addEventListener('pointerup',   () => this.clearSelection());
@@ -2174,7 +2178,7 @@ function ptTarget(c) {
   return null;
 }
 
-function ptUpsidePct(c) {
+export function ptUpsidePct(c) {
   const t = ptTarget(c);
   if (!t) return null;
   const ls = c.ls_quote?.price != null ? c.ls_quote.price * convFromEur() : null;
@@ -2216,6 +2220,12 @@ function ptCell(c) {
    zahlt. `fairValue` liefert den fairen Kurs in DERSELBEN Währung wie der
    übergebene Kurs, deshalb wird hier schon in Anzeigewährung gerechnet und
    danach NICHT noch einmal über `fmtPrice` umgerechnet. */
+/** Fairer Kurs (Reverse-DCF) als Abstand zum Kurs in % (wie Spalte „Fair%“), sonst null. */
+export function fairUpsidePct(c) {
+  const f = fairPriceDisp(c);
+  return f?.fair_price != null && f.upside != null ? f.upside * 100 : null;
+}
+
 function fairPriceDisp(c) {
   const tv = c.tv_data;
   if (!tv) return null;
