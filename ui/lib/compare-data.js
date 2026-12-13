@@ -32,6 +32,7 @@ export function mcapUsd(c) {
  * Gruppen für die Treemap: je Sub-Sektor die Titel mit Fläche.
  * Titel ohne Börsenwert bekommen den kleinsten vorhandenen Wert, damit sie sichtbar bleiben.
  * @param {Array<{c:object,i:number}>} items
+ * Jede Kachel bekommt mindestens 12 % der Gesamtfläche (`MIN_SHARE`).
  * @param {{sqrt?:boolean}} opts
  */
 export function treemapGroups(items, { sqrt = true } = {}) {
@@ -45,8 +46,13 @@ export function treemapGroups(items, { sqrt = true } = {}) {
     if (!groups.has(sub)) groups.set(sub, { sub, sector: c.sector ?? null, items: [] });
     groups.get(sub).items.push({ c, i, cap, size, missingCap: cap == null });
   }
+  // Mindestfläche je Kachel (12 % der Summe), damit kleine Titel samt Gruppenbeschriftung lesbar bleiben.
+  const all = [...groups.values()].flatMap((g) => g.items);
+  const minSize = all.reduce((t, x) => t + x.size, 0) * MIN_SHARE;
+  for (const x of all) x.size = Math.max(x.size, minSize);
   return [...groups.values()].sort((a, b) => sum(b) - sum(a));
 }
+const MIN_SHARE = 0.12;
 const sum = (g) => g.items.reduce((s, x) => s + x.size, 0);
 
 const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s);
@@ -133,4 +139,24 @@ export function dumbbellDomain(values) {
   lo = Math.max(-60, Math.floor(lo / 10) * 10);
   hi = Math.min(100, Math.ceil(hi / 10) * 10);
   return [lo, hi];
+}
+
+// Abkürzungen, nach denen ein Punkt keinen Satz beendet.
+const ABBR = /(?:^|\s)(?:Inc|Corp|Co|Ltd|Ltda|Plc|PLC|LLC|Mr|Mrs|Ms|Dr|St|No|Nos|vs|approx|incl|e\.g|i\.e|U\.S|U\.K|S\.A|N\.V|A\.G|z\.B|bzw|ca|Nr|[A-Z])\.$/;
+
+/**
+ * Erster Satz eines Firmenprofils (`company_profile.description`), höchstens `max` Zeichen.
+ * Ein Punkt beendet den Satz nur vor Leerzeichen + Grossbuchstabe/Ziffer und nicht nach einer Abkürzung.
+ */
+export function firstSentence(text, max = 280) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const re = /[.!?](?=\s+["'“(]?[A-ZÄÖÜ0-9])/g;
+  let m, end = -1;
+  while ((m = re.exec(t))) {
+    if (!ABBR.test(t.slice(Math.max(0, m.index - 12), m.index + 1))) { end = m.index + 1; break; }
+  }
+  let s = end > 0 ? t.slice(0, end) : t.replace(/\s*…$/, '');
+  if (s.length > max) s = s.slice(0, max).replace(/\s+\S*$/, '') + ' …';
+  return s;
 }

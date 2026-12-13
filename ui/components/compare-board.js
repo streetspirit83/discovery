@@ -3,6 +3,7 @@
  *
  * Eine Seite, drei Blöcke untereinander:
  *   1. Treemap  – Sub-Sektor → Titel, Fläche = Börsenwert (gestaucht √ oder linear), Farbe = Titelfarbe.
+ *      Darunter aufklappbar „Unternehmen“: voller Name + erster Satz des Firmenprofils, nach Sub-Sektor gruppiert.
  *   2. Kursverlauf – alle Titel auf 100 zum Start, 1M · 3M · 6M, Fadenkreuz mit den Werten je Tag.
  *   3. Bewertung – Hantel Fair% · PTØ% (Kurs = 0), daneben KGV und RSI; sortierbar.
  * Jeder Titel hat in allen drei Blöcken dieselbe Farbe (`--series-1…10`). Die Legende oben blendet Titel aus.
@@ -14,8 +15,8 @@ import { icons } from '../lib/icons.js?v=20261204b';
 import { loadD3 } from '../lib/d3-loader.js?v=20261116a';
 import {
   COMPARE_MAX, seriesColor, treemapGroups, pickSeries, RANGES, rangeStart, rebase,
-  rsiBand, peOf, dumbbellDomain, storedSeries, seriesFresh,
-} from '../lib/compare-data.js?v=20261213b';
+  rsiBand, peOf, dumbbellDomain, storedSeries, seriesFresh, firstSentence,
+} from '../lib/compare-data.js?v=20261213d';
 import { fetchLsHistory, cachedLsHistory } from '../lib/ls-history.js?v=20261213a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -61,6 +62,8 @@ export function openCompareBoard(candidates, { pctOf, auth = null, onOpenDetail,
               <button data-sqrt="0" title="Börsenwert linear">linear</button>
             </div></div>
           <div class="cb-tree" id="cb-tree"></div>
+          <details class="cb-prof" id="cb-prof"><summary>Unternehmen <span class="cb-unit" id="cb-prof-n"></span></summary>
+            <div class="cb-prof-list" id="cb-prof-list"></div></details>
         </section>
         <section class="cb-sec">
           <div class="cb-sec-head"><h3>Kursverlauf <span class="cb-unit">Start = 100</span></h3>
@@ -104,7 +107,7 @@ export function openCompareBoard(candidates, { pctOf, auth = null, onOpenDetail,
     if (!list.length) { el.innerHTML = '<p class="cb-note">Alle Titel ausgeblendet.</p>'; return; }
     const groups = treemapGroups(list, { sqrt: S.sqrt });
     const W = Math.max(260, el.clientWidth || 600);
-    const H = Math.round(Math.min(340, Math.max(200, W * 0.5)));
+    const H = Math.round(Math.min(360, Math.max(250, W * 0.55)));
     const d3 = await loadD3();
     if (!d3) {   // Ohne d3: einfache Gruppenliste
       el.style.height = '';
@@ -128,6 +131,25 @@ export function openCompareBoard(candidates, { pctOf, auth = null, onOpenDetail,
           ${w > 26 && h > 16 ? `<b>${esc(x.c.symbol)}</b>` : ''}${big ? `<small>${x.cap ? capTxt(x.cap) : 'n. a.'}</small>` : ''}</button>`;
     }).join('');
     el.innerHTML = groupsHtml + tilesHtml;
+  }
+
+  /* ── 1b. Unternehmen (aufklappbar, nach Sub-Sektor wie die Treemap) ──── */
+  function drawProfiles() {
+    const list = vis();
+    $('#cb-prof-n').textContent = `· ${list.length}`;
+    if (!list.length) { $('#cb-prof-list').innerHTML = '<p class="cb-note">Alle Titel ausgeblendet.</p>'; return; }
+    const groups = treemapGroups(list, { sqrt: true });
+    $('#cb-prof-list').innerHTML = groups.map((g) => `
+      <div class="cb-pg"><div class="cb-pg-head">${esc(g.sub)}${g.sector ? ` <span>· ${esc(g.sector)}</span>` : ''}</div>
+        ${[...g.items].sort((a, b) => (b.cap ?? 0) - (a.cap ?? 0)).map((x) => {
+          const sent = firstSentence(x.c.company_profile?.description);
+          return `<div class="cb-pi" style="--cb-c:${seriesColor(x.i)}">
+            <button class="cb-vsym" data-open="${x.i}" title="Detail öffnen"><i></i><b>${esc(x.c.symbol)}</b></button>
+            <div class="cb-pi-txt"><b>${esc(x.c.name ?? x.c.symbol)}</b>
+              <span${sent ? '' : ' class="muted"'}>${sent ? esc(sent) : 'Kein Firmenprofil gespeichert – es wird beim Öffnen des Detail-Sheets geladen.'}</span></div>
+          </div>`;
+        }).join('')}
+      </div>`).join('');
   }
 
   /* ── 2. Kursverlauf ───────────────────────────────────────────────────── */
@@ -257,7 +279,7 @@ export function openCompareBoard(candidates, { pctOf, auth = null, onOpenDetail,
   }
 
   /* ── Ablauf ───────────────────────────────────────────────────────────── */
-  function drawAll() { drawLegend(); drawTree(); drawChart(); drawVal(); }
+  function drawAll() { drawLegend(); drawTree(); drawProfiles(); drawChart(); drawVal(); }
 
   async function loadMissing() {
     if (!auth?.backendUrl || !auth?.secret) return;

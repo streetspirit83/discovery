@@ -278,7 +278,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 - **Vergleich** (seit 13.12.2026, `components/compare-board.js`, Logik `lib/compare-data.js`, LS-Historie `lib/ls-history.js`):
   Waage in der Bulk-Leiste, nur **2–10 Titel** (ausserhalb blass `.is-dim`, Tippen erklärt per Toast). Eine Seite, oben Legende
   (Chips, Tippen blendet einen Titel in allen Blöcken aus), dann **Treemap** Sub-Sektor → Titel (d3-hierarchy, Fläche = Börsenwert
-  grob in USD über `USD_PER`, Schalter gestaucht √ / linear, Farbe = Titelfarbe), **Kursverlauf** auf 100 indexiert (1M/3M/6M,
+  grob in USD über `USD_PER`, Schalter gestaucht √ / linear, Farbe = Titelfarbe, jede Kachel mindestens 12 % der Fläche `MIN_SHARE`),
+  darunter aufklappbar **„Unternehmen“** (`<details>`, zu; nach Sub-Sektor wie die Treemap, je Titel voller Name + erster Satz von
+  `company_profile.description` über `firstSentence`, Abkürzungen wie Inc./U.S. beenden keinen Satz), **Kursverlauf** auf 100 indexiert (1M/3M/6M,
   Fadenkreuz mit Werten je Tag, Endlabels mit Performance; Quelle `swing_analysis.ohlc` → `eur_basis` → LS-Historie, die das Modal für
   Titel ohne frische Reihe einmal je Sitzung nachlädt, eine Proxy-Runde je Titel) und **Bewertung** als Hantel Fair% · PTØ% (Kurs = 0,
   Achse −60…+100 %, `fairUpsidePct`/`ptUpsidePct` aus `candidate-list.js`, also wie die Spalten Fair%/PTØ%) plus KGV (`pe_ttm`, ≤ 0 =

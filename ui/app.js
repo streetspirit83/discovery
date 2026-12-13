@@ -3,7 +3,7 @@
  */
 
 import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261213c';
-import { openCompareBoard } from './components/compare-board.js?v=20261213a';
+import { openCompareBoard } from './components/compare-board.js?v=20261213c';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261213a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';

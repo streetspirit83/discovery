@@ -3688,7 +3688,8 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 }
 .cb-chip i, .cb-ro i, .cb-vsym i { width:10px; height:10px; border-radius:50%; background:var(--cb-c); flex:none; }
 .cb-chip.is-off { opacity:.4; text-decoration:line-through; }
-.cb-sec { display:flex; flex-direction:column; gap:var(--s-2); min-width:0; }
+.cb-sec { display:flex; flex-direction:column; gap:var(--s-2); min-width:0; flex-shrink:0; }
+.cb-legend, .cb-tree, .cb-prof { flex-shrink:0; }
 .cb-sec-head { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); flex-wrap:wrap; }
 .cb-sec-head h3 { margin:0; font-size:var(--fs-3); font-weight:var(--fw-bold); }
 .cb-unit, .cb-key { font-size:var(--fs-1); color:var(--muted); font-weight:var(--fw-reg); }
@@ -3790,3 +3791,22 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
   .cb-vrow--axis { grid-template-areas:"dumb dumb dumb"; }
   .cb-vrow--axis > :nth-child(1), .cb-vrow--axis > :nth-child(3), .cb-vrow--axis > :nth-child(4) { display:none; }
 }
+/* Vergleich › Unternehmen (aufklappbar unter der Treemap) */
+.cb-prof { border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface); }
+.cb-prof > summary {
+  min-height:40px; display:flex; align-items:center; gap:var(--s-1); padding:0 var(--s-3); cursor:pointer;
+  font-size:var(--fs-2); font-weight:var(--fw-bold); list-style:none;
+}
+.cb-prof > summary::-webkit-details-marker { display:none; }
+.cb-prof > summary::before { content:'›'; display:inline-block; width:12px; color:var(--muted); transition:transform .15s; }
+.cb-prof[open] > summary::before { transform:rotate(90deg); }
+.cb-prof-list { display:flex; flex-direction:column; gap:var(--s-3); padding:0 var(--s-3) var(--s-3); }
+.cb-pg { display:flex; flex-direction:column; gap:var(--s-2); }
+.cb-pg-head { font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--muted); border-bottom:1px solid var(--border); padding-bottom:2px; }
+.cb-pg-head span { font-weight:var(--fw-reg); }
+.cb-pi { display:grid; grid-template-columns:76px minmax(0, 1fr); gap:var(--s-2); align-items:start; }
+.cb-pi .cb-vsym { padding-top:1px; }
+.cb-pi-txt { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.cb-pi-txt b { font-size:var(--fs-1); line-height:1.3; }
+.cb-pi-txt span { font-size:var(--fs-1); line-height:1.4; color:var(--text); }
+.cb-pi-txt span.muted { color:var(--muted); font-style:italic; }
