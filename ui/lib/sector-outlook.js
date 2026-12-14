@@ -1,22 +1,27 @@
 /**
  * Sektor-Outlook mit KI-Score (seit 14.12.2026) – Logik und Speicher für die Sektor-Map.
  *
- * Ablauf: Die App baut einen Prompt (alle Sektoren, oder ein Sektor mit seinen Sub-Sektoren) für einen Zeitraum
- * (1M/3M/6M/12M). Die KI schreibt je Eintrag einen Ausblick und einen **Score 0–100** für die erwartete Performance
- * relativ zum Weltaktienmarkt (50 = neutral) und endet mit einem Link
- *   …/discovery/#sscore=<Zeitraum>;<Datum>;<Umfang>;<code>:<score>,…
- * Der Link landet über `parseScoreHash` als **Lauf** in der App (`addRun`). Je Eintrag steht ein kurzer, fester
+ * Ablauf: Die App baut einen Prompt (alle Sektoren, oder ein Sektor mit seinen Sub-Sektoren). Eingaben je Eintrag sind
+ * die Marktdaten (TV, alle Titel weltweit) und der Branchen-ETF samt Abstand zum MSCI World (`benchLine` in
+ * sector-tree.js), nicht die eigenen Titel. Die KI schreibt je Eintrag einen Ausblick und **zwei Scores 0–100** (3 und
+ * 12 Monate) für die erwartete Performance relativ zum Weltaktienmarkt (50 = neutral) und endet mit einem Link
+ *   …/discovery/#sscore=3M-12M;<Datum>;<Umfang>;<code>:<score 3M>/<score 12M>,…
+ * Ein Link ergibt zwei Läufe (je Zeitraum einer). Das alte Format mit einem Zeitraum (`3M;…;code:score`) gilt weiter.
+ * Der Link landet über `parseScoreHash` als **Läufe** in der App (`addRun`). Je Eintrag steht ein kurzer, fester
  * Code (`sectorCode`, FNV-1a über den Baum-Schlüssel Sektor bzw. Sektor␁Sub-Sektor), damit die KI keine Namen in
  * die URL schreiben muss und jedes Gerät die Codes gegen seine eigenen Titel auflöst.
- * Zu jedem Lauf merkt sich die App die Schlusskurse der betroffenen Titel (`closes`); daraus misst `realizedSince`
- * später die tatsächliche Entwicklung (Median der Titel). Gibt es schon Scores im Umfang, nimmt der nächste Prompt
- * sie samt seitheriger Entwicklung mit und verlangt eine Prüfung (Verifikation).
+ * Die Scores liegen je Code (`codes`), aufgelöst wird beim Anzeigen gegen den aktuellen Baum. Die Prüfung misst die
+ * Entwicklung seit dem Lauf am Branchen-ETF gegen den MSCI World (`realizedSince`, aus den ETF-Kursen am Lauf-Datum);
+ * ohne ETF ersatzweise der Median der eigenen Titel (Schlusskurse `closes`, beim Übernehmen gemerkt). Gibt es schon
+ * Scores im Umfang, nimmt der nächste Prompt sie samt seitheriger Entwicklung mit und verlangt eine Prüfung.
  *
  * Speicher: localStorage `discovery_sector_outlook` {runs:[…]} (höchstens `MAX_RUNS`), dazu bestmöglich der
  * STATE-Blob `sector_outlook` (geräteübergreifend, sobald das Backend ihn kennt; sonst still nur das Gerät).
  */
 
-import { median, perfOf } from './market-scope.js?v=20261116d';
+import { median } from './market-scope.js?v=20261116d';
+import { benchLine } from './sector-tree.js?v=20261214b';
+import { etfSince, WORLD } from './sector-market.js?v=20261214a';
 
 export const OUT_HORIZONS = [
   { key: '1M', label: '1 Monat', months: 1, acc: 'den nächsten Monat', dat: 'im nächsten Monat' },
@@ -24,6 +29,8 @@ export const OUT_HORIZONS = [
   { key: '6M', label: '6 Monate', months: 6, acc: 'die nächsten 6 Monate', dat: 'in den nächsten 6 Monaten' },
   { key: '12M', label: '12 Monate', months: 12, acc: 'die nächsten 12 Monate', dat: 'in den nächsten 12 Monaten' },
 ];
+/** Zeiträume der Sektor-Map: beide werden in einem Lauf bewertet, ein Schalter wechselt die Anzeige. */
+export const VIEW_HORIZONS = OUT_HORIZONS.filter((h) => h.key === '3M' || h.key === '12M');
 export const APP_URL = 'https://streetspirit83.github.io/discovery/';
 const LS_KEY = 'discovery_sector_outlook';
 const BLOB = 'sector_outlook';
@@ -36,38 +43,41 @@ export function sectorCode(key) {
   return (h >>> 0).toString(36).padStart(7, '0').slice(-5);
 }
 
-/** `#sscore=3M;2026-12-14;all;ab12c:72,…` → { horizon, date, scope, scores:{code:score} } oder null. */
+/**
+ * `#sscore=3M-12M;2026-12-14;all;ab12c:72/60,…` (neu) oder `#sscore=3M;2026-12-14;all;ab12c:72,…` (alt)
+ * → { date, scope, sets:[{ horizon, codes:{code:score} }] } oder null.
+ */
 export function parseScoreHash(hash) {
   const m = /[#&]sscore=([^&#]+)/.exec(String(hash ?? ''));
   if (!m) return null;
   let raw = m[1];
   try { raw = decodeURIComponent(raw); } catch { /* bleibt roh */ }
   const [hz, date, scope, list] = raw.split(';');
-  const horizon = OUT_HORIZONS.find((h) => h.key === String(hz ?? '').toUpperCase())?.key;
-  if (!horizon || !list) return null;
-  const scores = {};
+  const hzs = String(hz ?? '').toUpperCase().split(/[-+ ]/).map((k) => OUT_HORIZONS.find((h) => h.key === k)?.key ?? null);
+  if (!list || !hzs.length || hzs.some((h) => !h)) return null;
+  const sets = hzs.map((horizon) => ({ horizon, codes: {} }));
   for (const part of list.split(',')) {
-    const [code, val] = part.split(':');
-    const v = Number(String(val ?? '').replace(',', '.'));
-    if (/^[0-9a-z]{5}$/.test(code ?? '') && Number.isFinite(v)) scores[code] = Math.max(0, Math.min(100, Math.round(v)));
+    const [code, vals] = part.split(':');
+    if (!/^[0-9a-z]{5}$/.test(code ?? '')) continue;
+    String(vals ?? '').split('/').forEach((val, i) => {
+      const v = Number(String(val).replace(',', '.'));
+      if (sets[i] && String(val).trim() !== '' && Number.isFinite(v)) sets[i].codes[code] = Math.max(0, Math.min(100, Math.round(v)));
+    });
   }
-  if (!Object.keys(scores).length) return null;
-  return { horizon, date: /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date : null, scope: scope || 'all', scores };
+  const used = sets.filter((x) => Object.keys(x.codes).length);
+  if (!used.length) return null;
+  return { date: /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date : null, scope: scope || 'all', sets: used };
 }
 
-/** Codes eines Laufs gegen die Baum-Schlüssel auflösen → { key: score } plus nicht erkannte Codes. */
-export function resolveScores(scores, keys) {
-  const byCode = new Map([...keys].map((k) => [sectorCode(k), k]));
-  const out = {}; const unknown = [];
-  for (const [code, v] of Object.entries(scores)) {
-    const k = byCode.get(code);
-    if (k) out[k] = v; else unknown.push(code);
-  }
-  return { scores: out, unknown };
+/** Wie viele Codes eines Laufs im Baum vorkommen (für die Rückmeldung beim Übernehmen). */
+export function countKnown(codes, keys) {
+  const all = new Set([...keys].map(sectorCode));
+  const n = Object.keys(codes).filter((c) => all.has(c)).length;
+  return { known: n, unknown: Object.keys(codes).length - n };
 }
 
-/** Tatsächliche Entwicklung seit dem Lauf: Median (Kurs heute / Kurs damals − 1) über die Titel, in %. */
-export function realizedSince(run, items) {
+/** Median (Kurs heute / Kurs damals − 1) der eigenen Titel, in %. */
+function ownSince(run, items) {
   const vals = [];
   for (const c of items ?? []) {
     const then = run?.closes?.[c.id];
@@ -77,10 +87,24 @@ export function realizedSince(run, items) {
   return vals.length ? { pct: median(vals), n: vals.length } : null;
 }
 
-/** Urteil über einen Score und die seitherige Entwicklung. */
+/**
+ * Tatsächliche Entwicklung eines Knotens seit dem Lauf: Branchen-ETF (sonst Median der eigenen Titel) und relativ zum
+ * MSCI World → { pct, rel, world, src } oder null. `etf` = { sym } oder null.
+ */
+export function realizedSince(run, node, etf = null) {
+  const day = run?.date ?? String(run?.at ?? '').slice(0, 10);
+  const world = etfSince(WORLD.sym, day);
+  const e = etf ? etfSince(etf.sym, day) : null;
+  if (e != null) return { pct: e, rel: world != null ? e - world : null, world, src: etf.sym };
+  const own = ownSince(run, node?.items);
+  if (own) return { pct: own.pct, rel: world != null ? own.pct - world : null, world, src: `${own.n} Titel` };
+  return null;
+}
+
+/** Urteil über einen Score und die seitherige Entwicklung (relativ zum MSCI World, sonst absolut). */
 export function verdict(score, realized) {
-  if (score == null || realized?.pct == null) return null;
-  const r = realized.pct;
+  const r = realized?.rel ?? realized?.pct;
+  if (score == null || r == null) return null;
   if (score >= 55) return r > 0 ? 'hit' : r < -2 ? 'miss' : 'open';
   if (score <= 45) return r < 0 ? 'hit' : r > 2 ? 'miss' : 'open';
   return Math.abs(r) <= 3 ? 'hit' : 'open';
@@ -90,8 +114,16 @@ export const VERDICT_LABEL = { hit: 'bestätigt', miss: 'verfehlt', open: 'offen
 
 /* ── Speicher ─────────────────────────────────────────────────────────────── */
 
+/* Ältere Läufe trugen `scores` je Baum-Schlüssel und einen Schlüssel als `scope`: auf Codes umstellen. */
+function norm(r) {
+  if (!r || r.codes) return r;
+  const codes = {};
+  for (const [k, v] of Object.entries(r.scores ?? {})) codes[sectorCode(k)] = v;
+  const { scores, ...rest } = r;
+  return { ...rest, codes, scope: !r.scope || r.scope === 'all' || /^[0-9a-z]{5}$/.test(r.scope) ? (r.scope || 'all') : sectorCode(r.scope) };
+}
 function readLocal() {
-  try { const j = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null'); return Array.isArray(j?.runs) ? j.runs : []; }
+  try { const j = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null'); return Array.isArray(j?.runs) ? j.runs.map(norm) : []; }
   catch { return []; }
 }
 function writeLocal(runs) {
@@ -100,15 +132,15 @@ function writeLocal(runs) {
 const byTime = (a, b) => String(b.at).localeCompare(String(a.at));
 function mergeRuns(a, b) {
   const m = new Map();
-  for (const r of [...(a ?? []), ...(b ?? [])]) if (r?.id && !m.has(r.id)) m.set(r.id, r);
+  for (const r of [...(a ?? []), ...(b ?? [])].map(norm)) if (r?.id && !m.has(r.id)) m.set(r.id, r);
   return [...m.values()].sort(byTime).slice(0, MAX_RUNS);
 }
 
 export function loadRuns() { return readLocal().sort(byTime); }
 
-/** Neuen Lauf speichern (lokal sofort, Blob bestmöglich). */
+/** Neue Läufe speichern (lokal sofort, Blob bestmöglich). */
 export async function addRun(run, client = null) {
-  const runs = mergeRuns([run], readLocal());
+  const runs = mergeRuns([run].flat(), readLocal());
   writeLocal(runs);
   if (client) await syncRuns(client);
   return runs;
@@ -135,16 +167,20 @@ export async function syncRuns(client) {
   }
 }
 
-/** Neuester Score je Schlüssel → { key: { score, run } } (jüngster Lauf gewinnt). */
-export function latestScores(runs) {
+/** Neuester Score je Code im Zeitraum → { code: { score, run } } (jüngster Lauf gewinnt). */
+export function latestScores(runs, horizon) {
   const out = {};
-  for (const r of runs ?? []) for (const [k, v] of Object.entries(r.scores ?? {})) if (!(k in out)) out[k] = { score: v, run: r };
+  for (const r of runs ?? []) {
+    if (horizon && r.horizon !== horizon) continue;
+    for (const [c, v] of Object.entries(r.codes ?? {})) if (!(c in out)) out[c] = { score: v, run: r };
+  }
   return out;
 }
 
-/** Verlauf eines Schlüssels, neueste zuerst. */
-export function historyOf(runs, key) {
-  return (runs ?? []).filter((r) => r.scores && key in r.scores).map((r) => ({ run: r, score: r.scores[key] }));
+/** Verlauf eines Knotens (Baum-Schlüssel) im Zeitraum, neueste zuerst. */
+export function historyOf(runs, key, horizon) {
+  const c = sectorCode(key);
+  return (runs ?? []).filter((r) => (!horizon || r.horizon === horizon) && r.codes && c in r.codes).map((r) => ({ run: r, score: r.codes[c] }));
 }
 
 /* ── Prompt ───────────────────────────────────────────────────────────────── */
@@ -153,46 +189,49 @@ const pct = (v) => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${v.toFixed(1)} %`);
 const de = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 
 /**
- * @param {{ scope:'all'|object, nodes:object[], horizon:string, runs?:object[], date?:string }} p
- *   scope = 'all' oder der Sektor-Knoten; nodes = die zu bewertenden Knoten (Sektoren, bzw. Sektor + Sub-Sektoren)
+ * @param {{ scope:'all'|object, nodes:object[], runs?:object[], bench?:(node)=>object, date?:string }} p
+ *   scope = 'all' oder der Sektor-Knoten; nodes = die zu bewertenden Knoten (Sektoren, bzw. Sektor + Sub-Sektoren);
+ *   bench(node) = { etf, ep, wp } für `benchLine` und die Prüfung (ETF, ETF-Performance, MSCI World)
  */
-export function scoringPrompt({ scope, nodes, horizon, runs = [], date = new Date().toISOString().slice(0, 10) }) {
-  const hz = OUT_HORIZONS.find((h) => h.key === horizon) ?? OUT_HORIZONS[1];
+export function scoringPrompt({ scope, nodes, runs = [], bench = () => ({}), world = null, date = new Date().toISOString().slice(0, 10) }) {
   const isAll = scope === 'all';
   const scopeTok = isAll ? 'all' : sectorCode(scope.key);
-  const what = isAll ? 'alle Sektoren meiner Watchlist' : `den Sektor „${scope.name}“ und seine Sub-Sektoren`;
-  const latest = latestScores(runs);
+  const what = isAll ? 'alle Sektoren des Aktienmarkts' : `den Sektor „${scope.name}“ und seine Sub-Sektoren`;
   const lines = nodes.map((n) => {
-    const m1 = median(n.items.map((c) => perfOf(c, 'perf_1m')));
-    const m3 = median(n.items.map((c) => perfOf(c, 'perf_3m')));
     const label = n.level === 'sub' ? `${n.name} (Sub-Sektor von ${n.sector})` : n.name;
-    return `${sectorCode(n.key)} | ${label} | ${n.n} Titel, Median 1M ${pct(m1)}, 3M ${pct(m3)}`;
+    return `${sectorCode(n.key)} | ${label} | ${benchLine(n, bench(n))}`;
   });
-  const prev = nodes.map((n) => {
-    const l = latest[n.key];
-    if (!l) return null;
-    const real = realizedSince(l.run, n.items);
-    return `${sectorCode(n.key)} | ${n.name}: Score ${l.score} (Zeitraum ${l.run.horizon}, vom ${de(l.run.date ?? l.run.at)})`
-      + ` · seitdem tatsächlich ${real ? `${pct(real.pct)} (Median von ${real.n} Titeln)` : 'nicht messbar'}`;
-  }).filter(Boolean);
-  const slots = nodes.map((n) => `${sectorCode(n.key)}:50`).join(',');
+  const prev = [];
+  for (const h of VIEW_HORIZONS) {
+    const latest = latestScores(runs, h.key);
+    for (const n of nodes) {
+      const l = latest[sectorCode(n.key)];
+      if (!l) continue;
+      const real = realizedSince(l.run, n, bench(n).etf);
+      const seit = real ? `${pct(real.pct)} (${real.src})${real.rel != null ? `, relativ zum MSCI World ${pct(real.rel)}` : ''}` : 'nicht messbar';
+      prev.push(`${sectorCode(n.key)} | ${n.name}: Score ${h.key} = ${l.score}, vom ${de(l.run.date ?? l.run.at)} · seitdem ${seit}`);
+    }
+  }
+  const slots = nodes.map((n) => `${sectorCode(n.key)}:50/50`).join(',');
   return [
-    `Erstelle einen Outlook für ${what} für ${hz.acc} (Stand ${de(date)}).`,
+    `Erstelle einen Outlook für ${what} (Stand ${de(date)}), jeweils für die nächsten 3 Monate und die nächsten 12 Monate.`,
     'Nutze aktuelle Webquellen und nenne je Aussage Quelle und Datum. Antworte auf Deutsch, knapp und konkret.',
     '',
     'Für jeden Eintrag der Liste unten:',
-    `– Ausblick: 2–3 Sätze zu Treibern, Risiken und Katalysatoren ${hz.dat}.`,
-    `– Score 0–100 für die erwartete Performance in diesem Zeitraum relativ zum breiten Weltaktienmarkt (MSCI World): 50 = im Markt, ab 70 = deutliche Outperformance, bis 30 = deutliche Underperformance.`,
+    '– Ausblick: 2–3 Sätze zu Treibern, Risiken und Katalysatoren, kurzfristig (3 Monate) und auf Sicht von 12 Monaten.',
+    '– Zwei Scores 0–100 für die erwartete Performance relativ zum breiten Weltaktienmarkt (MSCI World), einer für 3 Monate und einer für 12 Monate: 50 = im Markt, ab 70 = deutliche Outperformance, bis 30 = deutliche Underperformance.',
+    'Die Daten je Eintrag sind die börsenwertgewichtete Performance aller Titel der Branche weltweit (TradingView) und der passende US-Branchen-ETF mit Abstand zum MSCI World. Nutze sie als Ausgangslage, nicht als Prognose.',
+    world ? `Zum Vergleich ${WORLD.label}: 3M ${pct(world.p3)}, 12M ${pct(world.py)}.` : null,
     ...(prev.length ? [
       '',
       'Es gibt frühere Bewertungen. Prüfe zuerst jede davon gegen die seitherige Entwicklung: bestätigt, verfehlt oder noch offen – und warum? Begründe jede Änderung um mehr als 10 Punkte.',
       ...prev,
     ] : []),
     '',
-    'Liste (Code | Name | meine Titel):',
+    'Liste (Code | Name | Daten):',
     ...lines,
     '',
-    'Schreibe am Ende eine kompakte Tabelle (Name, Score, Tendenz ↑/→/↓, Kernaussage in einem Satz).',
-    `Danach genau diesen Markdown-Link, ersetze nur die Zahl hinter jedem Code durch deinen Score (ganze Zahl), ohne Leerzeichen: [Scores in Discovery übernehmen](${APP_URL}#sscore=${hz.key};${date};${scopeTok};${slots})`,
-  ].join('\n');
+    'Schreibe am Ende eine kompakte Tabelle (Name, Score 3M, Score 12M, Tendenz ↑/→/↓, Kernaussage in einem Satz).',
+    `Danach genau diesen Markdown-Link, ersetze nur die beiden Zahlen hinter jedem Code durch deine Scores (erst 3 Monate, dann 12 Monate, ganze Zahlen), ohne Leerzeichen: [Scores in Discovery übernehmen](${APP_URL}#sscore=3M-12M;${date};${scopeTok};${slots})`,
+  ].filter((l) => l != null).join('\n');
 }

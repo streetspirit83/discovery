@@ -61,8 +61,9 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214g';
-import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261214b';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214h';
+import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261214c';
+import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261214a';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
@@ -111,7 +112,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, tab = 'dynamics' } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, tab = 'dynamics' } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -524,16 +525,36 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const wideMq = window.matchMedia(WIDE_MQ);
   // KI-Scores der Sektor-Map: lokal sofort, Blob-Abgleich einmal je Öffnen im Hintergrund.
   state.smap.runs = loadRuns();
+  state.smap.market = cachedSectorMarket();
   let smapSynced = false;
+  let smapTimer = null;
+  const renderSmapSoon = () => { clearTimeout(smapTimer); smapTimer = setTimeout(renderSmap, 250); };
+  /* Marktdaten (TV, Cache 12 h) und ETF-Kurse (Branchen-ETFs + MSCI World) für die Sektor-Map. */
+  function loadSmapMarket(force = false) {
+    if (!marketAuth || (!force && isFresh(state.smap.market))) return;
+    state.smap.mktErr = null;
+    state.smap.mktProg = { done: 0, total: 14 };
+    loadSectorMarket(marketAuth, { force, onProgress: (done, total) => { state.smap.mktProg = { done, total }; renderSmapSoon(); } })
+      .then((m) => { if (m) state.smap.market = m; })
+      .catch((err) => { state.smap.mktErr = err.message; })
+      .finally(() => { state.smap.mktProg = null; renderSmap(); loadSmapEtfs(); });
+  }
+  function loadSmapEtfs() {
+    if (!marketAuth || !state.smap._tree) return;
+    const syms = state.smap._tree.flatMap((s) => [s, ...s.subs]).map(etfOfNode).filter(Boolean).map((e) => e.sym);
+    loadEtfs(syms, marketAuth, renderSmapSoon).catch(() => {});
+  }
   function renderSmap() {
     if (rk.tab !== 'smap') return;
-    if (!smapSynced) {
+    const first = !smapSynced;
+    if (first) {
       smapSynced = true;
       syncRuns(outlookClient).then((runs) => { state.smap.runs = runs; renderSmap(); }).catch(() => {});
     }
     const top = bodyEl.scrollTop;
     bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all });
     bodyEl.scrollTop = top;
+    if (first) { loadSmapMarket(); loadSmapEtfs(); }
   }
   const onWide = () => renderSmap();
   wideMq.addEventListener?.('change', onWide);
@@ -675,6 +696,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (rk.tab === 'smap') {
       const r = sectorMapClick(e, state.smap);
       if (r === 'render') renderSmap();
+      else if (r?.reload) { loadSmapMarket(true); renderSmap(); }
       else if (r?.open) { const cand = all.find((c) => c.id === r.open); if (cand) onOpenDetail?.(cand, ctrl); }
       else if (r?.list) {
         const ids = r.list.filter((id) => inBucket.has(id));

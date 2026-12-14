@@ -1,27 +1,24 @@
 /**
- * Sektor-Map – Monitor-Reiter (seit 14.12.2026), Logik in `lib/sector-tree.js`.
+ * Sektor-Map – Monitor-Reiter (seit 14.12.2026), Logik in `lib/sector-tree.js`, Marktdaten in `lib/sector-market.js`.
  *
- * Baum über den Ausschnitt des Monitors: erste Ebene Sektoren, Tippen klappt die Sub-Sektoren darunter aus.
- * Je Knoten Anzahl · Börsenwert-Summe · Median-Performance im Horizont (1T/1W/1M/3M, divergierender Balken)
- * · Breite. Sortierung Börsenwert / Performance / Anzahl.
- * Tippen auf einen **Sub-Sektor** (oder der KI-Knopf, auch auf Sektor-Ebene) wählt ihn und zeigt den Detailbereich:
- * Kennzahlen, KI-Outlook (Claude · ChatGPT · Perplexity, `outlookPrompt`, endet mit dem Import-Link
- * `#add=…&sub=` → Prüffenster → Inbox) und aufklappbar alle Titel nach Börsenwert mit Symbol, vollem Namen,
- * erstem Satz des Firmenprofils und Webseite; „In Tabelle öffnen“ zeigt alle Titel des Knotens in der Hauptliste.
- * **KI-Score** (seit 14.12.2026, `lib/sector-outlook.js`): Oben die Leiste „Sektor-Outlook“ (alle Sektoren, Zeitraum
- * 1M/3M/6M/12M, Claude · ChatGPT · Perplexity), im Detail eines Sektors derselbe Scoring-Outlook für Sektor + Sub-Sektoren.
- * Die KI-Antwort endet mit `#sscore=…`; übernommene Scores stehen als Pille in der Baumzeile und im Detail mit Verlauf,
- * seitheriger Entwicklung und Urteil bestätigt/verfehlt/offen. Liegen schon Scores vor, prüft der nächste Prompt sie. Breit (≥ 900 px, `WIDE_MQ`): Baum links, Detail rechts fest (sticky);
- * schmal: das Detail klappt direkt unter der gewählten Zeile auf. Nochmal tippen hebt die Auswahl auf.
+ * Baum Sektor → Sub-Sektor aus eigenen Titeln und Marktdaten. Ein Schalter **3M | 12M** (gemerkt, `discovery_smap_hz`)
+ * steuert alles: Balken und Wert = Markt-Performance (TradingView, alle Titel der Branche in 14 Märkten,
+ * börsenwertgewichtet), darunter der Branchen-ETF, Pille = KI-Score des Zeitraums. Ohne Marktdaten der Median der
+ * eigenen Titel (blasser Balken). Sub-Sektoren ohne eigene Titel stehen hinter „+ n Sub-Sektoren ohne eigene Titel“.
+ * Detail (Tippen auf Sub-Sektor oder KI-Knopf): Markt 1M/3M/6M/12M · ETF 3M/12M und relativ zum MSCI World · eigene
+ * Titel; beide KI-Scores mit Entwicklung seitdem (ETF gegen MSCI World) und Urteil; Scoring-Outlook (Sektor +
+ * Sub-Sektoren, beide Zeiträume in einem Lauf); Best-Performer-Suche mit Import-Link; eigene Titel nach Börsenwert.
+ * Oben der Sektor-Outlook für alle Sektoren. Breit (≥ 900 px, `WIDE_MQ`): Detail rechts, schmal unter der Zeile.
  */
 
 import { icons } from '../lib/icons.js?v=20261204b';
 import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v=20261125b';
 import { promptUrl } from '../lib/quick-take-prompt.js?v=20261204a';
-import { buildSectorTree, findNode, websiteOf, outlookPrompt, HORIZONS, SORTS } from '../lib/sector-tree.js?v=20261214a';
+import { buildSectorTree, findNode, websiteOf, outlookPrompt, SORTS, MAP_HZ, hzOf } from '../lib/sector-tree.js?v=20261214b';
+import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261214a';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
-import { OUT_HORIZONS, scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL } from '../lib/sector-outlook.js?v=20261214b';
+import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261214c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -32,7 +29,16 @@ const cap = (v) => (!v ? '–' : v >= 1e12 ? `${NF1.format(v / 1e12)} Bio.` : v 
 export const WIDE_MQ = '(min-width: 900px)';
 
 export function defaultSmapState() {
-  return { hz: 'perf_1m', sort: 'cap', open: new Set(), panel: null, listOpen: null, oh: '3M', runs: [], _prompts: {} };
+  let oh = '3M';
+  try { oh = localStorage.getItem('discovery_smap_hz') === '12M' ? '12M' : '3M'; } catch { /* privat */ }
+  return { sort: 'cap', open: new Set(), panel: null, listOpen: null, oh, runs: [], _prompts: {},
+    market: null, mktProg: null, mktErr: null };
+}
+
+/** Benchmarks eines Knotens für Prompts und Prüfung: { etf, ep, wp }. */
+export function benchOf(node) {
+  const etf = etfOfNode(node);
+  return { etf, ep: etf ? etfPerf(etf.sym) : null, wp: etfPerf(WORLD.sym) };
 }
 
 /* ── Baum ─────────────────────────────────────────────────────────────────── */
@@ -43,12 +49,12 @@ const band = (v) => (v == null ? '' : v >= 60 ? 'hi' : v <= 40 ? 'lo' : 'mid');
 
 /** Pille mit dem neuesten KI-Score des Knotens (leer, wenn keiner da ist). */
 function scorePill(node, st) {
-  const l = st._latest?.[node.key];
+  const l = st._latest?.[sectorCode(node.key)];
   if (!l) return '<span class="smap-score is-none" aria-hidden="true"></span>';
-  const real = realizedSince(l.run, node.items);
+  const real = realizedSince(l.run, node, etfOfNode(node));
   const v = verdict(l.score, real);
   const tip = `KI-Score ${l.score} · Zeitraum ${l.run.horizon} · vom ${DE(l.run.date ?? l.run.at)}`
-    + (real ? ` · seitdem ${pct(real.pct)}` : '') + (v ? ` · ${VERDICT_LABEL[v]}` : '');
+    + (real ? ` · seitdem ${pct(real.pct)} (${real.src})${real.rel != null ? `, rel. MSCI World ${pct(real.rel)}` : ''}` : '') + (v ? ` · ${VERDICT_LABEL[v]}` : '');
   return `<span class="smap-score smap-score--${band(l.score)}${v ? ` is-${v}` : ''}" title="${esc(tip)}">${l.score}</span>`;
 }
 
@@ -57,47 +63,66 @@ function aiButtons(prompt, what) {
   return [['claude', CLAUDE_LOGO, 'Claude'], ['chatgpt', CHATGPT_LOGO, 'ChatGPT'], ['perplexity', PERPLEXITY_LOGO, 'Perplexity']]
     .map(([k, logo, l]) => `<a class="smap-aibtn" href="${esc(promptUrl(k, prompt))}" target="_blank" rel="noopener" title="${esc(what)} in ${l} öffnen">${logo}<span>${l}</span></a>`).join('');
 }
-const ohSeg = (st) => `<div class="dash-seg smap-oh" role="group" aria-label="Zeitraum">${OUT_HORIZONS.map((h) =>
-  `<button type="button" class="dash-seg__btn${h.key === st.oh ? ' is-active' : ''}" data-sm-oh="${h.key}" title="Zeitraum ${h.label}">${h.key}</button>`).join('')}</div>`;
+const ohSeg = (st) => `<div class="dash-seg smap-oh" role="group" aria-label="Zeitraum">${MAP_HZ.map((h) =>
+  `<button type="button" class="dash-seg__btn${h.key === st.oh ? ' is-active' : ''}" data-sm-oh="${h.key}" title="Performance und KI-Scores für ${h.label}">${h.key}</button>`).join('')}</div>`;
 const promptBox = (key, prompt) => `<details class="smap-prompt"><summary>Prompt ansehen</summary>
     <pre>${esc(prompt)}</pre>
     <button type="button" class="btn btn-sm btn-secondary" data-sm-copy="${key}">${icons.clipboard}<span>Kopieren</span></button>
   </details>`;
 
-/** Leiste „Sektor-Outlook“ über dem Baum: alle Sektoren bewerten lassen. */
+/** Leiste „Sektor-Outlook“ über dem Baum: alle Sektoren bewerten lassen (3 und 12 Monate in einem Lauf). */
 function outlookBarHtml(tree, st) {
-  const prompt = scoringPrompt({ scope: 'all', nodes: tree.filter((n) => !NO_SECTOR.test(n.name)), horizon: st.oh, runs: st.runs });
+  const nodes = tree.filter((n) => !NO_SECTOR.test(n.name) && (n.mkt || n.n));
+  const prompt = scoringPrompt({ scope: 'all', nodes, runs: st.runs, bench: benchOf, world: etfPerf(WORLD.sym) });
   st._prompts.all = prompt;
   const last = st.runs.find((r) => r.scope === 'all');
   const n = Object.keys(st._latest ?? {}).length;
   const status = last
-    ? `Letzte Bewertung aller Sektoren: ${DE(last.date ?? last.at)} · ${last.horizon} · ${Object.keys(last.scores).length} Einträge${n ? ` · ${n} Scores im Baum` : ''}. Ein neuer Lauf prüft die alten Scores gegen die seitherige Entwicklung.`
+    ? `Letzte Bewertung aller Sektoren: ${DE(last.date ?? last.at)} · ${Object.keys(last.codes ?? {}).length} ${Object.keys(last.codes ?? {}).length === 1 ? 'Eintrag' : 'Einträge'}${n ? ` · ${n} Scores ${st.oh} im Baum` : ''}. Ein neuer Lauf prüft die alten Scores gegen die seitherige Entwicklung.`
     : 'Noch keine KI-Scores. Nach der Antwort den Link „Scores in Discovery übernehmen“ antippen, dann erscheinen die Scores im Baum.';
+  const data = st.market ? '' : ' Ohne Marktdaten gehen nur die ETF-Kurse mit.';
   return `<section class="smap-outbar">
-    <div class="smap-outbar__head"><h4>${icons.sparkles} Sektor-Outlook · alle Sektoren</h4>${ohSeg(st)}</div>
+    <div class="smap-outbar__head"><h4>${icons.sparkles} Sektor-Outlook · alle Sektoren · 3M + 12M</h4></div>
     <div class="smap-aibtns">${aiButtons(prompt, 'Sektor-Outlook')}</div>
-    <p class="md-note">${status}</p>
+    <p class="md-note">${status} Eingaben je Sektor: Markt-Performance (TradingView, alle Titel) und Branchen-ETF gegen MSCI World.${data}</p>
     ${promptBox('all', prompt)}
   </section>`;
 }
 
-function rowHtml(node, st, hz) {
-  const capH = HORIZONS.find((h) => h.key === hz)?.cap ?? 15;
-  const w = node.perf == null ? 0 : Math.min(Math.abs(node.perf) / capH, 1) * 50;
+/** Statuszeile der Marktdaten mit Neu-Laden. */
+function marketStatusHtml(st) {
+  const m = st.market;
+  if (st.mktProg) return `<span class="smap-mkt is-load">${icons.refreshCw} Marktdaten TV · ${st.mktProg.done}/${st.mktProg.total} Märkte …</span>`;
+  if (!m) return `<span class="smap-mkt is-off">${st.mktErr ? `Marktdaten: ${esc(st.mktErr)}` : 'Keine Marktdaten (Backend nicht verbunden)'} · Balken = eigene Titel</span>`;
+  const t = new Date(m.at);
+  const when = `${String(t.getDate()).padStart(2, '0')}.${String(t.getMonth() + 1).padStart(2, '0')}. ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  return `<span class="smap-mkt${isFresh(m) ? '' : ' is-old'}" title="TradingView-Scanner, ${m.markets} Märkte, nur Hauptlistings, börsenwertgewichtet (Börsenwert in USD), Ausreisser auf das 10.–90. Perzentil gekappt">Markt TV · ${m.markets} Märkte · ${NF0.format(m.n ?? 0)} Titel · ${when}
+    <button type="button" class="icon-btn" data-sm-reload title="Marktdaten neu laden" aria-label="Marktdaten neu laden">${icons.refreshCw}</button></span>`;
+}
+
+function rowHtml(node, st) {
+  const H = hzOf(st.oh);
+  const w = node.perf == null ? 0 : Math.min(Math.abs(node.perf) / H.cap, 1) * 50;
   const isSector = node.level === 'sector';
   const open = isSector && st.open.has(node.key);
   const cls = ['smap-row', `smap-row--${node.level}`];
   if (open) cls.push('is-open');
   if (st.panel === node.key) cls.push('is-sel');
-  const tip = `${node.name} · ${node.n} Titel · Σ ${cap(node.cap)} USD · Median ${pct(node.perf)}${node.up != null ? ` · ${Math.round(node.up * 100)} % im Plus` : ''}`
+  if (!node.n) cls.push('is-mine0');
+  const etf = etfOfNode(node);
+  const ep = etf ? etfPerf(etf.sym) : null;
+  const ev = ep ? (st.oh === '12M' ? ep.py : ep.p3) : null;
+  const src = node.perfSrc === 'mkt' ? `Markt ${node.mkt.n} Titel` : node.perfSrc === 'own' ? 'Median eigene Titel' : 'keine Daten';
+  const tip = `${node.name} · ${src} ${st.oh} ${pct(node.perf)}${etf ? ` · ETF ${etf.sym} ${pct(ev)}` : ''} · ${node.n} eigene Titel`
     + (isSector ? ' · Tippen: Sub-Sektoren ein-/ausklappen' : ' · Tippen: KI-Outlook und Titel');
+  const meta = [node.mkt ? `${NF0.format(node.mkt.n)} Markt` : null, node.n ? `${node.n} eigene` : null, cap(node.mkt?.cap || node.cap)].filter(Boolean).join(' · ');
   return `<div class="smap-line">
     <div class="${cls.join(' ')}" data-sm-node="${esc(node.key)}" role="button" tabindex="0" title="${esc(tip)}" aria-expanded="${isSector ? open : st.panel === node.key}">
       <span class="smap-chev" aria-hidden="true">${isSector ? icons.chevronRight : ''}</span>
-      <span class="smap-name"><b>${esc(node.name)}</b><small>${node.n} · ${cap(node.cap)}</small></span>
-      <span class="smap-bar" aria-hidden="true"><i class="${node.perf >= 0 ? 'pos' : 'neg'}" style="${node.perf >= 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%`}"></i></span>
+      <span class="smap-name"><b>${esc(node.name)}</b><small>${meta}</small></span>
+      <span class="smap-bar${node.perfSrc === 'own' ? ' is-own' : ''}" aria-hidden="true"><i class="${node.perf >= 0 ? 'pos' : 'neg'}" style="${node.perf >= 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%`}"></i></span>
       ${scorePill(node, st)}
-      <span class="smap-val ${tone(node.perf)}">${pct(node.perf)}<small>${node.up != null ? `${Math.round(node.up * 100)} % ↑` : ''}</small></span>
+      <span class="smap-val ${tone(node.perf)}">${pct(node.perf)}<small>${etf && ev != null ? `${esc(etf.sym)} ${pct(ev)}` : node.perfSrc === 'own' ? 'eigene' : ''}</small></span>
     </div>
     <button type="button" class="smap-ai" data-sm-ai="${esc(node.key)}" title="KI-Outlook und Titel zu ${esc(node.name)}" aria-label="KI-Outlook zu ${esc(node.name)}">${icons.sparkles}</button>
   </div>`;
@@ -110,22 +135,25 @@ function rowHtml(node, st, hz) {
  * @param {{ wide?:boolean, known?:object[] }} opts  wide = zweispaltig; known = ganzer Bucket (Prompt „schon vorhanden“)
  */
 export function sectorMapHtml(cands, st, { wide = false, known = [] } = {}) {
-  const tree = buildSectorTree(cands, { hKey: st.hz, sort: st.sort });
+  const tree = buildSectorTree(cands, { hz: st.oh, sort: st.sort, market: st.market });
   st._tree = tree;
-  st._latest = latestScores(st.runs);
+  st._latest = latestScores(st.runs, st.oh);
   st._prompts = {};
   if (st.panel && !findNode(tree, st.panel)) st.panel = null;
   const total = tree.reduce((s, x) => s + x.n, 0);
+  const subsOf = (s) => (st.showAll ? s.subs : s.subs.filter((x) => x.n || x.key === st.panel || st._latest[sectorCode(x.key)]));
+  const hidden = (s) => s.subs.length - subsOf(s).length;
   const seg = (attr, list, cur) => `<div class="dash-seg">${list.map((o) =>
     `<button type="button" class="dash-seg__btn${o.key === cur ? ' is-active' : ''}" data-${attr}="${o.key}">${o.label}</button>`).join('')}</div>`;
   if (!tree.length) return '<p class="dash-empty">Keine Titel im Ausschnitt.</p>';
   const detail = st.panel ? `<div class="smap-detail">${sectorPanelHtml(st, known, wide)}</div>` : '';
   const inline = (key) => (!wide && st.panel === key ? detail : '');
   const treeHtml = `<ul class="smap-tree" role="tree">
-      <li class="smap-root"><span>${icons.barChart2}<b>Alle Sektoren</b> · ${tree.length} Sektoren · ${total} Titel</span>
+      <li class="smap-root"><span>${icons.barChart2}<b>Alle Sektoren</b> · ${tree.length} Sektoren · ${total} eigene Titel</span>
         <ul>${tree.map((s) => `<li class="smap-li${st.open.has(s.key) ? ' is-open' : ''}" role="treeitem">
-          ${rowHtml(s, st, st.hz)}${inline(s.key)}
-          ${st.open.has(s.key) ? `<ul>${s.subs.map((x) => `<li class="smap-li smap-li--sub" role="treeitem">${rowHtml(x, st, st.hz)}${inline(x.key)}</li>`).join('')}</ul>` : ''}
+          ${rowHtml(s, st)}${inline(s.key)}
+          ${st.open.has(s.key) ? `<ul>${subsOf(s).map((x) => `<li class="smap-li smap-li--sub" role="treeitem">${rowHtml(x, st)}${inline(x.key)}</li>`).join('')}${hidden(s)
+            ? `<li class="smap-li smap-li--more"><button type="button" class="smap-more" data-sm-all>+ ${hidden(s)} Sub-Sektoren ohne eigene Titel</button></li>` : ''}</ul>` : ''}
         </li>`).join('')}</ul>
       </li>
     </ul>`;
@@ -134,10 +162,12 @@ export function sectorMapHtml(cands, st, { wide = false, known = [] } = {}) {
       Für einen ganzen Sektor den KI-Knopf in seiner Zeile nutzen.</span></div>`}</aside>` : '';
   return `<div class="smap${wide ? ' smap--wide' : ''}">
     <div class="md-ctl smap-ctl">
-      ${seg('sm-hz', HORIZONS, st.hz)}
+      ${ohSeg(st)}
       ${seg('sm-sort', SORTS, st.sort)}
+      ${st.showAll ? '<button type="button" class="btn btn-sm btn-secondary" data-sm-all>Nur mit eigenen Titeln</button>' : ''}
     </div>
-    <p class="md-note">Tippen auf einen Sektor klappt die Sub-Sektoren auf · Tippen auf einen Sub-Sektor (oder der KI-Knopf rechts) zeigt KI-Outlook und Titel${wide ? ' rechts' : ' darunter'} · Balken = Median ${esc(HORIZONS.find((h) => h.key === st.hz)?.label ?? '')}</p>
+    <div class="smap-status">${marketStatusHtml(st)}</div>
+    <p class="md-note">Balken und Wert = Markt-Performance ${esc(hzOf(st.oh).label)} (alle Titel der Branche, TradingView), darunter der Branchen-ETF; Pille = KI-Score ${st.oh}. Tippen auf einen Sektor klappt die Sub-Sektoren auf, Tippen auf einen Sub-Sektor (oder der KI-Knopf) zeigt Details${wide ? ' rechts' : ' darunter'}.</p>
     ${outlookBarHtml(tree, st)}
     <div class="smap-cols"><div class="smap-main">${treeHtml}</div>${side}</div>
   </div>`;
@@ -150,10 +180,10 @@ export function sectorMapHtml(cands, st, { wide = false, known = [] } = {}) {
  * null (nicht zuständig). Sektor-Zeile = auf-/zuklappen, Sub-Sektor-Zeile oder KI-Knopf = Auswahl (nochmal = aufheben).
  */
 export function sectorMapClick(e, st) {
-  const hz = e.target.closest('[data-sm-hz]');
-  if (hz) { st.hz = hz.dataset.smHz; return 'render'; }
   const oh = e.target.closest('[data-sm-oh]');
-  if (oh) { st.oh = oh.dataset.smOh; return 'render'; }
+  if (oh) { st.oh = oh.dataset.smOh; try { localStorage.setItem('discovery_smap_hz', st.oh); } catch { /* privat */ } return 'render'; }
+  if (e.target.closest('[data-sm-reload]')) return { reload: true };
+  if (e.target.closest('[data-sm-all]')) { st.showAll = !st.showAll; return 'render'; }
   const so = e.target.closest('[data-sm-sort]');
   if (so) { st.sort = so.dataset.smSort; return 'render'; }
   if (e.target.closest('[data-sm-close]')) { st.panel = null; return 'render'; }
@@ -163,7 +193,7 @@ export function sectorMapClick(e, st) {
   if (cp) return { copy: cp.dataset.smCopy || 'best' };
   if (e.target.closest('[data-sm-list]')) {
     const node = st._tree ? findNode(st._tree, st.panel) : null;
-    return node ? { list: node.items.map((c) => c.id) } : null;
+    return node?.items.length ? { list: node.items.map((c) => c.id) } : null;
   }
   if (e.target.closest('.smap-detail')) return null;          // Links, Details-Aufklapper im Detailbereich
   const ai = e.target.closest('[data-sm-ai]');
@@ -188,38 +218,51 @@ export function sectorPanelHtml(st, known = [], wide = false) {
   if (!node) return '';
   const isSub = node.level === 'sub';
   const groupKnown = known.filter((c) => (isSub ? (c.sub_sector || '') === node.name && (c.sector || '') === node.sector : (c.sector || '') === node.name));
-  const prompt = outlookPrompt({ node, known: groupKnown.length ? groupKnown : node.items });
+  const bench = benchOf(node);
+  const prompt = outlookPrompt({ node, known: groupKnown.length ? groupKnown : node.items, bench });
   st._prompts.best = prompt;
-  const scoreNodes = isSub || NO_SECTOR.test(node.name) ? null : [node, ...node.subs.filter((x) => !NO_SECTOR.test(x.name))];
-  const scorePrompt = scoreNodes ? scoringPrompt({ scope: node, nodes: scoreNodes, horizon: st.oh, runs: st.runs }) : null;
+  const scoreNodes = isSub || NO_SECTOR.test(node.name) ? null : [node, ...node.subs.filter((x) => !NO_SECTOR.test(x.name) && (x.mkt || x.n))];
+  const scorePrompt = scoreNodes ? scoringPrompt({ scope: node, nodes: scoreNodes, runs: st.runs, bench: benchOf, world: bench.wp }) : null;
   if (scorePrompt) st._prompts.score = scorePrompt;
-  const hist = historyOf(st.runs, node.key).slice(0, 6);
-  const scoreBlock = hist.length ? (() => {
-    const [cur] = hist;
-    const real = realizedSince(cur.run, node.items);
-    const v = verdict(cur.score, real);
-    return `<section class="smap-scorebox">
-      <div class="smap-scorebox__main">
-        <span class="smap-score smap-score--lg smap-score--${band(cur.score)}${v ? ` is-${v}` : ''}">${cur.score}</span>
-        <div><b>KI-Score · ${esc(cur.run.horizon)}</b><small>vom ${DE(cur.run.date ?? cur.run.at)} · seitdem ${real ? `<span class="${tone(real.pct)}">${pct(real.pct)}</span> (Median ${real.n} Titel)` : 'nicht messbar'}${v ? ` · <b class="smap-v smap-v--${v}">${VERDICT_LABEL[v]}</b>` : ''}</small></div>
-      </div>
-      ${hist.length > 1 ? `<ul class="smap-hist">${hist.slice(1).map((h) => {
-        const r = realizedSince(h.run, node.items); const hv = verdict(h.score, r);
-        return `<li><span class="smap-score smap-score--${band(h.score)}">${h.score}</span><span>${DE(h.run.date ?? h.run.at)} · ${esc(h.run.horizon)}</span><span class="${tone(r?.pct)}">${r ? pct(r.pct) : '–'}</span><span class="smap-v smap-v--${hv ?? 'none'}">${hv ? VERDICT_LABEL[hv] : ''}</span></li>`;
+  const etf = bench.etf;
+  const cur = (h) => historyOf(st.runs, node.key, h)[0] ?? null;
+  const scoreCell = (h) => {
+    const c = cur(h);
+    if (!c) return `<div class="smap-sc${h === st.oh ? ' is-cur' : ''}"><span class="smap-score is-none"></span><div><b>${h}</b><small>noch kein Score</small></div></div>`;
+    const real = realizedSince(c.run, node, etf);
+    const v = verdict(c.score, real);
+    return `<div class="smap-sc${h === st.oh ? ' is-cur' : ''}">
+        <span class="smap-score smap-score--lg smap-score--${band(c.score)}${v ? ` is-${v}` : ''}">${c.score}</span>
+        <div><b>KI-Score ${h}</b><small>vom ${DE(c.run.date ?? c.run.at)} · seitdem ${real ? `<span class="${tone(real.pct)}">${pct(real.pct)}</span> ${esc(real.src)}${real.rel != null ? ` · rel. <span class="${tone(real.rel)}">${pct(real.rel)}</span>` : ''}` : 'nicht messbar'}${v ? ` · <b class="smap-v smap-v--${v}">${VERDICT_LABEL[v]}</b>` : ''}</small></div>
+      </div>`;
+  };
+  const hist = historyOf(st.runs, node.key, st.oh).slice(1, 6);
+  const anyScore = cur('3M') || cur('12M');
+  const scoreBlock = anyScore ? `<section class="smap-scorebox">
+      <div class="smap-scorebox__two">${MAP_HZ.map((h) => scoreCell(h.key)).join('')}</div>
+      ${hist.length ? `<ul class="smap-hist">${hist.map((h) => {
+        const r = realizedSince(h.run, node, etf); const hv = verdict(h.score, r);
+        return `<li><span class="smap-score smap-score--${band(h.score)}">${h.score}</span><span>${DE(h.run.date ?? h.run.at)} · ${esc(h.run.horizon)}</span><span class="${tone(r?.rel ?? r?.pct)}">${r ? pct(r.rel ?? r.pct) : '–'}</span><span class="smap-v smap-v--${hv ?? 'none'}">${hv ? VERDICT_LABEL[hv] : ''}</span></li>`;
       }).join('')}</ul>` : ''}
-    </section>`;
-  })() : '';
+    </section>` : '';
   const scoreOut = scorePrompt ? `<section class="smap-out">
-        <div class="smap-outbar__head"><h4>${icons.sparkles} Scoring-Outlook · Sektor + ${node.subs.length} Sub-Sektoren</h4>${ohSeg(st)}</div>
-        <p class="md-note">Ausblick und Score 0–100 je Eintrag für den gewählten Zeitraum (50 = im Markt). Die Antwort endet mit „Scores in Discovery übernehmen“${hist.length ? '; der Prompt enthält die bisherigen Scores und lässt sie prüfen' : ''}.</p>
+        <div class="smap-outbar__head"><h4>${icons.sparkles} Scoring-Outlook · Sektor + ${scoreNodes.length - 1} Sub-Sektoren</h4></div>
+        <p class="md-note">Ausblick und je Eintrag zwei Scores 0–100 für 3 und 12 Monate (50 = im Markt), auf Basis der Markt- und ETF-Daten. Die Antwort endet mit „Scores in Discovery übernehmen“${anyScore ? '; der Prompt enthält die bisherigen Scores und lässt sie prüfen' : ''}.</p>
         <div class="smap-aibtns">${aiButtons(scorePrompt, 'Scoring-Outlook')}</div>
         ${promptBox('score', scorePrompt)}
       </section>` : '';
-  const kpi = HORIZONS.map((h) => {
-    const vals = node.items.map((c) => perfOf(c, h.key)).filter((v) => v != null).sort((a, b) => a - b);
-    const m = vals.length ? (vals.length % 2 ? vals[vals.length >> 1] : (vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2) : null;
-    return `<span class="smap-kpi"><small>${h.label}</small><b class="${tone(m)}">${pct(m)}</b></span>`;
-  }).join('');
+  const k = (label, v) => `<span class="smap-kpi"><small>${label}</small><b class="${tone(v)}">${pct(v)}</b></span>`;
+  const m = node.mkt;
+  const ep = bench.ep, wp = bench.wp;
+  const ownMed = (key) => {
+    const vals = node.items.map((c) => perfOf(c, key)).filter((v) => v != null).sort((a, b) => a - b);
+    return vals.length ? (vals.length % 2 ? vals[vals.length >> 1] : (vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2) : null;
+  };
+  const kpi = `<div class="smap-krow"><span class="smap-klbl" title="TradingView, alle Titel der Branche in 14 Märkten, börsenwertgewichtet">Markt${m ? `<small>${NF0.format(m.n)} Titel · ${cap(m.cap)}</small>` : '<small>keine Daten</small>'}</span>
+      ${m ? `${k('1M', m.p1)}${k('3M', m.p3)}${k('6M', m.p6)}${k('12M', m.py)}` : ''}</div>
+    ${etf ? `<div class="smap-krow"><span class="smap-klbl" title="${esc(etf.label)}${node.level === 'sub' && etfOfNode({ level: 'sector', name: node.sector })?.sym === etf.sym ? ' – Sektor-ETF, kein eigener ETF für den Sub-Sektor' : ''}">ETF ${esc(etf.sym)}<small>US · rel. = gegen MSCI World</small></span>
+      ${ep ? `${k('3M', ep.p3)}${k('12M', ep.py)}${wp ? `${k('rel. 3M', ep.p3 - wp.p3)}${k('rel. 12M', ep.py - wp.py)}` : ''}` : '<span class="md-note">Kurse laden …</span>'}</div>` : ''}
+    ${node.n ? `<div class="smap-krow"><span class="smap-klbl">Eigene<small>${node.n} Titel · Median</small></span>${k('1M', ownMed('perf_1m'))}${k('3M', ownMed('perf_3m'))}${node.up != null ? `<span class="smap-kpi"><small>Breite 3M</small><b>${Math.round(node.up * 100)} %</b></span>` : ''}</div>` : ''}`;
   const ai = aiButtons(prompt, 'Best-Performer-Suche');
   const rows = node.items.map((c) => {
     const web = websiteOf(c);
@@ -234,12 +277,12 @@ export function sectorPanelHtml(st, known = [], wide = false) {
     </li>`;
   }).join('');
   return `<div class="smap-ph">
-      <div class="smap-ph__t"><b>${esc(node.name)}</b><small>${isSub ? `${esc(node.sector)} · ` : 'Sektor · '}${node.n} Titel · Σ ${cap(node.cap)} USD</small></div>
-      <div class="smap-ph__acts"><button type="button" class="btn btn-sm btn-primary" data-sm-list title="Alle ${node.n} Titel als Trefferliste in der Haupttabelle zeigen">In Tabelle öffnen</button>
+      <div class="smap-ph__t"><b>${esc(node.name)}</b><small>${isSub ? `${esc(node.sector)} · ` : 'Sektor · '}${node.n} eigene Titel${node.n ? ` · Σ ${cap(node.cap)} USD` : ''}</small></div>
+      <div class="smap-ph__acts"><button type="button" class="btn btn-sm btn-primary" data-sm-list${node.n ? '' : ' disabled'} title="Alle ${node.n} eigenen Titel als Trefferliste in der Haupttabelle zeigen">In Tabelle öffnen</button>
         <button type="button" class="icon-btn" data-sm-close aria-label="Auswahl aufheben">${icons.xMark}</button></div>
     </div>
     <div class="smap-pb">
-      <div class="smap-kpis">${kpi}${node.up != null ? `<span class="smap-kpi"><small>Breite</small><b>${Math.round(node.up * 100)} %</b></span>` : ''}</div>
+      <div class="smap-kpis">${kpi}</div>
       ${scoreBlock}
       ${scoreOut}
       <section class="smap-out">
@@ -248,8 +291,8 @@ export function sectorPanelHtml(st, known = [], wide = false) {
         <div class="smap-aibtns">${ai}</div>
         ${promptBox('best', prompt)}
       </section>
-      <details class="smap-list"${(st.listOpen ?? wide) ? ' open' : ''}><summary>Titel · ${node.n} <span class="md-note">nach Börsenwert</span></summary>
+      ${node.n ? `<details class="smap-list"${(st.listOpen ?? wide) ? ' open' : ''}><summary>Eigene Titel · ${node.n} <span class="md-note">nach Börsenwert</span></summary>
         <ul>${rows}</ul>
-      </details>
+      </details>` : '<p class="md-note">Keine eigenen Titel in dieser Branche – die Best-Performer-Suche oben findet welche.</p>'}
     </div>`;
 }

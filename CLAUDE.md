@@ -519,19 +519,28 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Bucket, Import-Link `#add=…&sub=<Name>` → Prüffenster → Inbox, Quelle `ai-subsector`), „Prompt ansehen“ mit Kopieren und
   aufklappbar alle Titel nach Börsenwert (breit offen; Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
   Webseite aus `company_profile.website`, ohne Webseite eine Websuche).
-  **KI-Score / Sektor-Outlook** (seit 14.12.2026, Logik und Speicher `lib/sector-outlook.js`): Leiste „Sektor-Outlook · alle
-  Sektoren“ über dem Baum und im Detail eines Sektors „Scoring-Outlook · Sektor + Sub-Sektoren“, je mit Zeitraum 1M/3M/6M/12M
-  (`state.smap.oh`) und Claude · ChatGPT · Perplexity (`scoringPrompt`). Die KI liefert je Eintrag Ausblick und **Score 0–100**
-  (erwartete Performance relativ zum MSCI World, 50 = im Markt) und endet mit `#sscore=<Zeitraum>;<Datum>;<Umfang>;<code>:<score>,…`.
-  Codes = `sectorCode` (FNV-1a, 5 Zeichen base36) über den Baum-Schlüssel (Sektor bzw. Sektor␁Sub-Sektor), Umfang `all` oder der
-  Code des Sektors. `handleScoreHash` in `app.js` löst die Codes gegen alle Buckets auf, merkt die Schlusskurse der betroffenen
-  Titel (`closes`, für die spätere Prüfung), speichert den Lauf (`addRun`) und öffnet den Monitor im Reiter Sektor-Map
-  (`openMonitor({tab:'smap'})`). Anzeige: Score-Pille je Baumzeile (grün ≥ 60, rot ≤ 40, Rand = bestätigt, gestrichelt = verfehlt),
-  im Detail Score, Zeitraum, Datum, seitherige Entwicklung (`realizedSince`: Median Kurs heute/damals der Titel im Ausschnitt) und
-  Urteil (`verdict`: bestätigt/verfehlt/offen) plus Verlauf. Liegen schon Scores vor, nimmt der nächste Prompt sie samt Entwicklung
-  mit und verlangt eine Prüfung. Gruppen ohne Sektor werden nicht bewertet. **Speicher:** localStorage `discovery_sector_outlook`
-  (24 Läufe), dazu bestmöglich der STATE-Blob `sector_outlook` (`syncRuns`, einmal je Öffnen des Reiters); das Backend kennt diesen
-  Blob noch nicht (`STATE_BLOBS` in `storage.js`), bis dahin bleiben die Scores auf dem Gerät.
+  **Datenbasis (seit 14.12.2026 abends, `lib/sector-market.js`):** Der Baum ist die Vereinigung aus eigenen Titeln und
+  **Marktdaten**: TradingView-Scanner je Land in `MARKETS` (14 Märkte, Hauptlistings, Aktien; dieselbe Quelle und Kappung
+  10.–90. Perzentil wie „Markets (TV)“, Gewicht = Börsenwert in USD über `fundamental_currency_code`), je `sector` und
+  `sector␁industry` 1M/3M/6M/12M; nur das Aggregat in localStorage `discovery_sector_market`, 12 h gültig, ⟳ in der
+  Statuszeile lädt neu (14 Proxy-Runden). Dazu **Branchen-ETF** je Knoten (`etfOfNode` über `sectorEtf`, Sub-Sektor-ETF vor
+  Sektor-ETF) und **MSCI World (URTH)**, Kurse über `fetchEtfBars` (1 J). Ein Schalter **3M | 12M** steuert Balken/Wert
+  (Markt, sonst Median eigene Titel), ETF-Wert und die angezeigten Scores. Sub-Sektoren ohne eigene Titel sind eingeklappt
+  („+ n Sub-Sektoren ohne eigene Titel“). Laden: `loadSmapMarket`/`loadSmapEtfs` in `dashboard-modal.js` (`marketAuth` aus app.js).
+  **KI-Score / Sektor-Outlook** (`lib/sector-outlook.js`): Leiste „Sektor-Outlook · alle Sektoren · 3M + 12M“ über dem Baum und
+  im Detail eines Sektors „Scoring-Outlook · Sektor + Sub-Sektoren“ (Claude · ChatGPT · Perplexity, `scoringPrompt`). Eingaben je
+  Eintrag sind Markt- und ETF-Daten (`benchLine` in `sector-tree.js`), nicht die eigenen Titel. Die KI liefert je Eintrag Ausblick und
+  **zwei Scores 0–100** (3 und 12 Monate, relativ zum MSCI World, 50 = im Markt) und endet mit
+  `#sscore=3M-12M;<Datum>;<Umfang>;<code>:<s3>/<s12>,…` (altes Format mit einem Zeitraum gilt weiter). Codes = `sectorCode`
+  (FNV-1a, 5 Zeichen base36) über den Baum-Schlüssel, Umfang `all` oder der Code des Sektors. `handleScoreHash` in `app.js` speichert
+  je Zeitraum einen Lauf mit `codes` (aufgelöst wird beim Anzeigen; alte Läufe mit `scores` je Schlüssel stellt `norm` um) und die
+  Schlusskurse der eigenen Titel (`closes`, Ersatz-Prüfung ohne ETF), dann `openMonitor({tab:'smap'})`. **Prüfung** (`realizedSince`):
+  ETF-Entwicklung seit dem Lauf-Datum aus den ETF-Kursen, relativ zum MSCI World; `verdict` (bestätigt/verfehlt/offen) urteilt über
+  den relativen Wert. Anzeige: Pille je Baumzeile (grün ≥ 60, rot ≤ 40, Rand = bestätigt, gestrichelt = verfehlt), im Detail beide
+  Scores nebeneinander (gewählter Zeitraum hervorgehoben) plus Verlauf. Liegen schon Scores vor, nimmt der nächste Prompt sie samt
+  Entwicklung mit und verlangt eine Prüfung. **Speicher:** localStorage `discovery_sector_outlook` (24 Läufe), dazu bestmöglich der
+  STATE-Blob `sector_outlook` (`syncRuns`); das Backend kennt diesen Blob noch nicht (`STATE_BLOBS` in `storage.js`), bis dahin
+  bleiben die Scores auf dem Gerät.
 - **Zoom-Scatter** (`components/zoom-scatter.js`, gemeinsam für Ranking-Matrix und Analysten-Mapping): Rechteck ziehen =
   hineinzoomen (gestapelt), Lupe-minus = eine Stufe zurück, „Gesamt“ = ganz heraus, kurz tippen = nächster Punkt
   (Fangbereich 14 px) öffnet den Titel, Legende schaltet Farbgruppen. Darunter (Desktop ≥ 1000 px daneben) die Tabelle

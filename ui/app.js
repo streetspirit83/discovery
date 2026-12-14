@@ -20,7 +20,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261213a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214g';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214h';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -51,8 +51,9 @@ import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261127b';
-import { parseScoreHash, resolveScores, sectorCode, addRun } from './lib/sector-outlook.js?v=20261214b';
-import { buildSectorTree } from './lib/sector-tree.js?v=20261214a';
+import { parseScoreHash, countKnown, sectorCode, addRun } from './lib/sector-outlook.js?v=20261214c';
+import { cachedSectorMarket } from './lib/sector-market.js?v=20261214a';
+import { buildSectorTree } from './lib/sector-tree.js?v=20261214b';
 import { buildLinks } from './lib/link-builder.js';
 import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
@@ -3444,6 +3445,7 @@ function openMonitor({ tab = 'dynamics' } = {}) {
       universe,
       tab,
       outlookClient: !useMock ? storageClient : null,
+      marketAuth: !useMock ? { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') } : null,
       bucket: currentBlobType,
       loadRankings,
       onRefreshLs: (ids, opts) => refreshLsFor(ids, opts),
@@ -3462,9 +3464,9 @@ function openMonitor({ tab = 'dynamics' } = {}) {
 }
 
 /**
- * Rückweg der KI-Scores aus dem Sektor-Outlook (`#sscore=…`, lib/sector-outlook.js): Codes gegen die Sektoren und
- * Sub-Sektoren aller Buckets auflösen, Schlusskurse der betroffenen Titel merken (für die spätere Treffer-Prüfung),
- * Lauf speichern und die Sektor-Map öffnen.
+ * Rückweg der KI-Scores aus dem Sektor-Outlook (`#sscore=…`, lib/sector-outlook.js): je Zeitraum ein Lauf mit den
+ * Scores je Code (aufgelöst wird beim Anzeigen gegen den Baum aus eigenen Titeln und Marktdaten). Für die spätere
+ * Prüfung ohne ETF merkt sich der Lauf die Schlusskurse der eigenen Titel in den bewerteten Gruppen. Dann Sektor-Map.
  */
 function handleScoreHash() {
   const p = parseScoreHash(location.hash);
@@ -3477,22 +3479,23 @@ function handleScoreHash() {
       const k = `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
       if (!seen.has(k)) { seen.add(k); all.push(c); }
     }
-    const tree = buildSectorTree(all);
+    const tree = buildSectorTree(all, { market: cachedSectorMarket() });
     const keys = tree.flatMap((s) => [s.key, ...s.subs.map((x) => x.key)]);
-    const { scores, unknown } = resolveScores(p.scores, keys);
-    const n = Object.keys(scores).length;
-    if (!n) { toast('KI-Scores: keiner der Codes passt zu deinen Sektoren', 'error', 4500); return; }
-    const scopeNode = p.scope === 'all' ? null : tree.find((s) => sectorCode(s.key) === p.scope);
+    const codes = new Set(p.sets.flatMap((x) => Object.keys(x.codes)));
+    const { known, unknown } = countKnown(Object.fromEntries([...codes].map((c) => [c, 0])), keys);
+    if (!known) { toast('KI-Scores: keiner der Codes passt zu den Sektoren', 'error', 4500); return; }
     const closes = {};
     for (const node of tree) {
-      const hit = node.key in scores || node.subs.some((x) => x.key in scores);
-      if (!hit) continue;
-      for (const c of node.items) { const v = Number(c.tv_data?.close); if (v > 0) closes[c.id] = +v.toPrecision(6); }
+      for (const n of [node, ...node.subs]) {
+        if (!codes.has(sectorCode(n.key))) continue;
+        for (const c of n.items) { const v = Number(c.tv_data?.close); if (v > 0) closes[c.id] = +v.toPrecision(6); }
+      }
     }
     const date = p.date ?? new Date().toISOString().slice(0, 10);
-    await addRun({ id: `${date}-${p.scope}-${p.horizon}-${Date.now().toString(36)}`, at: new Date().toISOString(), date,
-      horizon: p.horizon, scope: scopeNode ? scopeNode.key : 'all', scores, closes }, !useMock ? storageClient : null);
-    toast(`KI-Scores übernommen: ${n} ${n === 1 ? 'Eintrag' : 'Einträge'} (${p.horizon})${unknown.length ? ` · ${unknown.length} Code(s) unbekannt` : ''}`, 'success', 4500);
+    const stamp = Date.now().toString(36);
+    await addRun(p.sets.map((x) => ({ id: `${date}-${p.scope}-${x.horizon}-${stamp}`, at: new Date().toISOString(), date,
+      horizon: x.horizon, scope: p.scope, codes: x.codes, closes })), !useMock ? storageClient : null);
+    toast(`KI-Scores übernommen: ${known} ${known === 1 ? 'Eintrag' : 'Einträge'} (${p.sets.map((x) => x.horizon).join(' + ')})${unknown ? ` · ${unknown} Code(s) unbekannt` : ''}`, 'success', 4500);
     document.querySelector('#dashboard-modal-overlay #dash-close')?.dispatchEvent(new PointerEvent('pointerup'));   // offenen Monitor sauber schliessen
     openMonitor({ tab: 'smap' });
   })().catch((err) => toast(`KI-Scores: ${err.message}`, 'error', 4500));

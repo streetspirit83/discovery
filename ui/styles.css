@@ -3947,6 +3947,28 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smap-outbar__head h4 { margin:0; display:flex; align-items:center; gap:6px; font-size:var(--fs-2); }
 .smap-outbar__head h4 svg { width:16px; height:16px; color:var(--ai); }
 .smap-oh .dash-seg__btn { min-width:38px; }
+/* Sektor-Map: Marktdaten (TV) + ETF, zwei Zeiträume (seit 14.12.2026) */
+.smap-status { display:flex; flex-wrap:wrap; gap:var(--s-2); }
+.smap-mkt { display:inline-flex; align-items:center; gap:6px; font-size:var(--fs-1); color:var(--muted); font-variant-numeric:tabular-nums; }
+.smap-mkt .icon-btn { width:28px; height:28px; }
+.smap-mkt svg { width:14px; height:14px; }
+.smap-mkt.is-load svg { animation:spin 1s linear infinite; }
+.smap-mkt.is-old { color:var(--warn, var(--muted)); }
+.smap-mkt.is-off { font-style:italic; }
+.smap-row.is-mine0 .smap-name b { font-weight:var(--fw-reg); color:var(--muted); }
+.smap-bar.is-own i { opacity:.45; }
+.smap-more { border:0; background:none; padding:6px 4px; color:var(--accent); font-size:var(--fs-1); cursor:pointer; }
+.smap-kpis { flex-direction:column; flex-wrap:nowrap; gap:var(--s-2); }
+.smap-krow { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-1); }
+.smap-klbl { display:flex; flex-direction:column; width:96px; font-size:var(--fs-1); font-weight:var(--fw-bold); }
+.smap-klbl small { font-size:11px; font-weight:var(--fw-reg); color:var(--muted); line-height:1.25; }
+.smap-scorebox__two { display:grid; grid-template-columns:1fr 1fr; gap:var(--s-2); }
+.smap-sc { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-2); border-radius:var(--r-2); border:1px solid transparent; min-width:0; }
+.smap-sc.is-cur { border-color:var(--accent); background:var(--accent-weak); }
+.smap-sc > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.smap-sc b { font-size:var(--fs-1); }
+.smap-sc small { font-size:11px; color:var(--muted); line-height:1.35; }
+@media (max-width:600px) { .smap-scorebox__two { grid-template-columns:1fr; } .smap-klbl { width:100%; flex-direction:row; gap:6px; align-items:baseline; } }
 .smap-scorebox { display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-3); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface); }
 .smap-scorebox__main { display:flex; align-items:center; gap:var(--s-3); }
 .smap-scorebox__main > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
