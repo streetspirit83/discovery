@@ -3866,6 +3866,7 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smap-ph__t b { font-size:var(--fs-4); }
 .smap-ph__t small { font-size:var(--fs-1); color:var(--muted); }
 .smap-pb { padding:var(--s-3) var(--s-4) var(--s-4); display:flex; flex-direction:column; gap:var(--s-3); }
+.smap-ph__acts { display:flex; align-items:center; gap:var(--s-1); flex:none; }
 .smap-kpis { display:flex; flex-wrap:wrap; gap:var(--s-1); }
 .smap-kpi { display:flex; flex-direction:column; align-items:center; min-width:62px; padding:4px var(--s-2); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface-2); }
 .smap-kpi small { font-size:11px; color:var(--muted); }

@@ -7,7 +7,7 @@
  * Tippen auf einen **Sub-Sektor** (oder der KI-Knopf, auch auf Sektor-Ebene) wählt ihn und zeigt den Detailbereich:
  * Kennzahlen, KI-Outlook (Claude · ChatGPT · Perplexity, `outlookPrompt`, endet mit dem Import-Link
  * `#add=…&sub=` → Prüffenster → Inbox) und aufklappbar alle Titel nach Börsenwert mit Symbol, vollem Namen,
- * erstem Satz des Firmenprofils und Webseite. Breit (≥ 900 px, `WIDE_MQ`): Baum links, Detail rechts fest (sticky);
+ * erstem Satz des Firmenprofils und Webseite; „In Tabelle öffnen“ zeigt alle Titel des Knotens in der Hauptliste. Breit (≥ 900 px, `WIDE_MQ`): Baum links, Detail rechts fest (sticky);
  * schmal: das Detail klappt direkt unter der gewählten Zeile auf. Nochmal tippen hebt die Auswahl auf.
  */
 
@@ -92,6 +92,7 @@ export function sectorMapHtml(cands, st, { wide = false, known = [] } = {}) {
 
 /**
  * Klicks im Reiter. Rückgabe: 'render' (neu zeichnen), { open: id } (Detail-Sheet), { copy: true } (Prompt kopieren),
+ * { list: ids } (Titel des gewählten Knotens als Trefferliste in der Haupttabelle),
  * null (nicht zuständig). Sektor-Zeile = auf-/zuklappen, Sub-Sektor-Zeile oder KI-Knopf = Auswahl (nochmal = aufheben).
  */
 export function sectorMapClick(e, st) {
@@ -103,6 +104,10 @@ export function sectorMapClick(e, st) {
   const open = e.target.closest('[data-sm-open]');
   if (open) return { open: open.dataset.smOpen };
   if (e.target.closest('[data-sm-copy]')) return { copy: true };
+  if (e.target.closest('[data-sm-list]')) {
+    const node = st._tree ? findNode(st._tree, st.panel) : null;
+    return node ? { list: node.items.map((c) => c.id) } : null;
+  }
   if (e.target.closest('.smap-detail')) return null;          // Links, Details-Aufklapper im Detailbereich
   const ai = e.target.closest('[data-sm-ai]');
   if (ai) { st.panel = st.panel === ai.dataset.smAi ? null : ai.dataset.smAi; return 'render'; }
@@ -149,7 +154,8 @@ export function sectorPanelHtml(st, known = [], wide = false) {
   }).join('');
   return `<div class="smap-ph">
       <div class="smap-ph__t"><b>${esc(node.name)}</b><small>${isSub ? `${esc(node.sector)} · ` : 'Sektor · '}${node.n} Titel · Σ ${cap(node.cap)} USD</small></div>
-      <button type="button" class="icon-btn" data-sm-close aria-label="Auswahl aufheben">${icons.xMark}</button>
+      <div class="smap-ph__acts"><button type="button" class="btn btn-sm btn-primary" data-sm-list title="Alle ${node.n} Titel als Trefferliste in der Haupttabelle zeigen">In Tabelle öffnen</button>
+        <button type="button" class="icon-btn" data-sm-close aria-label="Auswahl aufheben">${icons.xMark}</button></div>
     </div>
     <div class="smap-pb">
       <div class="smap-kpis">${kpi}${node.up != null ? `<span class="smap-kpi"><small>Breite</small><b>${Math.round(node.up * 100)} %</b></span>` : ''}</div>

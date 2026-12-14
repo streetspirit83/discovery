@@ -61,7 +61,7 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214b';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214d';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
@@ -668,6 +668,12 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       const r = sectorMapClick(e, state.smap);
       if (r === 'render') renderSmap();
       else if (r?.open) { const cand = all.find((c) => c.id === r.open); if (cand) onOpenDetail?.(cand, ctrl); }
+      else if (r?.list) {
+        const ids = r.list.filter((id) => inBucket.has(id));
+        if (!ids.length) return;
+        ctrl.close();
+        onSelectInList?.(ids);
+      }
       else if (r?.copy) {
         const btn = e.target.closest('[data-sm-copy]');
         try { await navigator.clipboard.writeText(state.smap._prompt ?? ''); btn.querySelector('span').textContent = 'Kopiert'; }

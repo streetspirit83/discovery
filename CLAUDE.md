@@ -513,7 +513,8 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Performance/Anzahl. Tippen auf einen **Sub-Sektor** (oder der KI-Knopf am Zeilenende, auch für ganze Sektoren) wählt ihn
   (`state.smap.panel`, nochmal = aufheben) und zeigt den Detailbereich: breit (`WIDE_MQ` ≥ 900 px) **rechts neben dem Baum**
   (`.smap-side`, sticky), schmal **direkt unter der Zeile** (seit 14.12.2026 statt der früheren Seitenleiste und ohne Doppeltippen).
-  Inhalt: Kennzahlen, **KI-Outlook** (Claude · ChatGPT · Perplexity,
+  Inhalt: im Kopf **„In Tabelle öffnen“** (seit 14.12.2026: alle Titel des Knotens aus dem aktiven Bucket als Trefferliste,
+  `onSelectInList`, Monitor schliesst), Kennzahlen, **KI-Outlook** (Claude · ChatGPT · Perplexity,
   `outlookPrompt`: Lage, Ausblick 3–6 Monate, Katalysatoren, 6 Best Performer ohne die vorhandenen Titel der Gruppe aus dem ganzen
   Bucket, Import-Link `#add=…&sub=<Name>` → Prüffenster → Inbox, Quelle `ai-subsector`), „Prompt ansehen“ mit Kopieren und
   aufklappbar alle Titel nach Börsenwert (breit offen; Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
