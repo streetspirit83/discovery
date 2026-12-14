@@ -18,7 +18,7 @@ import { buildSectorTree, findNode, websiteOf, outlookPrompt, SORTS, MAP_HZ, hzO
 import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261214a';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
-import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261214d';
+import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261214e';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

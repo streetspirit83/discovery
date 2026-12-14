@@ -61,8 +61,8 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214i';
-import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261214d';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214j';
+import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261214e';
 import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261214a';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
@@ -702,7 +702,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
         if (!text && navigator.clipboard?.readText) { try { text = await navigator.clipboard.readText(); } catch { /* keine Freigabe */ } }
         const note = bodyEl.querySelector('.smap-paste__msg');
         if (!text) { if (note) note.textContent = 'Zwischenablage nicht lesbar – Link oder Antwort ins Feld einfügen.'; return; }
-        if (!onImportScores?.(text) && note) note.textContent = 'Kein Score-Link gefunden (#sscore=…). Den ganzen Link „Scores in Discovery übernehmen“ einfügen.';
+        if (!onImportScores?.(text) && note) note.textContent = 'Kein Score-Code gefunden. Einfügen: den Link „Scores in Discovery übernehmen“ (lange drücken → Link kopieren) oder den Codeblock mit #sscore=… am Ende der Antwort.';
+        else if (note) note.textContent = 'Wird übernommen …';
       }
       else if (r?.open) { const cand = all.find((c) => c.id === r.open); if (cand) onOpenDetail?.(cand, ctrl); }
       else if (r?.list) {

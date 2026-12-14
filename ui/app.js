@@ -20,7 +20,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261213a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214i';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214j';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -51,7 +51,7 @@ import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261127b';
-import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261214d';
+import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261214e';
 import { cachedSectorMarket } from './lib/sector-market.js?v=20261214a';
 import { buildSectorTree } from './lib/sector-tree.js?v=20261214b';
 import { buildLinks } from './lib/link-builder.js';

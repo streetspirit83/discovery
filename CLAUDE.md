@@ -540,9 +540,11 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Scores nebeneinander (gewählter Zeitraum hervorgehoben) plus Verlauf. Liegen schon Scores vor, nimmt der nächste Prompt sie samt
   Entwicklung mit und verlangt eine Prüfung. **„Antwort einfügen“** (aufklappbar unter jedem Scoring-Prompt): Link oder ganze
   KI-Antwort einfügen → `parseScoreHash` findet `#sscore=…` im Text → `onImportScores` → `importScores`; nötig, wenn der Link in
-  einem anderen Browser-Kontext landet (Android-App, anderer Browser) als dem, in dem man die Sektor-Map ansieht. **Speicher:** localStorage `discovery_sector_outlook` (24 Läufe), dazu bestmöglich der
-  STATE-Blob `sector_outlook` (`syncRuns`); das Backend kennt diesen Blob noch nicht (`STATE_BLOBS` in `storage.js`), bis dahin
-  bleiben die Scores auf dem Gerät.
+  einem anderen Browser-Kontext landet (Android-App, anderer Browser) als dem, in dem man die Sektor-Map ansieht. **Speicher:** localStorage `discovery_sector_outlook` (24 Läufe), abgeglichen über den STATE-Blob
+  `views` im Feld `sector_outlook.runs` (`syncRuns`, beim Öffnen des Reiters und nach jedem Import; kein eigener Blob, also kein
+  Backend-Deploy; `view-tracker.js` behält das Feld beim Schreiben bei). Damit sehen alle Geräte und Browser (Web-App, Chrome,
+  Android-App) dieselben Scores. Der Prompt lässt die KI den `#sscore=…`-Teil zusätzlich als Codeblock ausgeben; `parseScoreHash`
+  nimmt auch ein `sscore=` ohne `#` am Zeilenanfang.
 - **Zoom-Scatter** (`components/zoom-scatter.js`, gemeinsam für Ranking-Matrix und Analysten-Mapping): Rechteck ziehen =
   hineinzoomen (gestapelt), Lupe-minus = eine Stufe zurück, „Gesamt“ = ganz heraus, kurz tippen = nächster Punkt
   (Fangbereich 14 px) öffnet den Titel, Legende schaltet Farbgruppen. Darunter (Desktop ≥ 1000 px daneben) die Tabelle

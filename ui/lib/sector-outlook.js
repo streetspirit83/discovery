@@ -15,8 +15,8 @@
  * ohne ETF ersatzweise der Median der eigenen Titel (Schlusskurse `closes`, beim Übernehmen gemerkt). Gibt es schon
  * Scores im Umfang, nimmt der nächste Prompt sie samt seitheriger Entwicklung mit und verlangt eine Prüfung.
  *
- * Speicher: localStorage `discovery_sector_outlook` {runs:[…]} (höchstens `MAX_RUNS`), dazu bestmöglich der
- * STATE-Blob `sector_outlook` (geräteübergreifend, sobald das Backend ihn kennt; sonst still nur das Gerät).
+ * Speicher: localStorage `discovery_sector_outlook` {runs:[…]} (höchstens `MAX_RUNS`), abgeglichen über den STATE-Blob
+ * `views` (Feld `sector_outlook`), damit alle Geräte und Browser dieselben Scores sehen.
  */
 
 import { median } from './market-scope.js?v=20261116d';
@@ -33,7 +33,7 @@ export const OUT_HORIZONS = [
 export const VIEW_HORIZONS = OUT_HORIZONS.filter((h) => h.key === '3M' || h.key === '12M');
 export const APP_URL = 'https://streetspirit83.github.io/discovery/';
 const LS_KEY = 'discovery_sector_outlook';
-const BLOB = 'sector_outlook';
+const BLOB = 'views';   // Feld `sector_outlook` im STATE-Blob der Ansichts-Zähler
 const MAX_RUNS = 24;   // je Lauf die Schlusskurse der Titel (~12 KB bei „alle Sektoren“)
 
 /** Fester Kurzcode (5 Zeichen, base36) für einen Baum-Schlüssel. */
@@ -48,7 +48,7 @@ export function sectorCode(key) {
  * → { date, scope, sets:[{ horizon, codes:{code:score} }] } oder null.
  */
 export function parseScoreHash(hash) {
-  const m = /[#&]sscore=([^&#\s)\]>"']+)/.exec(String(hash ?? ''));
+  const m = /(?:[#&\s`]|^)sscore=([^&#\s)\]>"']+)/.exec(String(hash ?? ''));
   if (!m) return null;
   let raw = m[1];
   try { raw = decodeURIComponent(raw); } catch { /* bleibt roh */ }
@@ -146,23 +146,26 @@ export async function addRun(run, client = null) {
   return runs;
 }
 
-let blobOk = null;   // null = unbekannt, false = Backend kennt den Blob (noch) nicht
-/** Mit dem STATE-Blob abgleichen: zusammenführen, lokal speichern, zurückschreiben, wenn der Blob dahinter liegt. */
+/**
+ * Mit dem Server abgleichen: Die Läufe liegen im STATE-Blob `views` unter `sector_outlook.runs` (den Blob schreibt nur die
+ * App, `view-tracker.js` behält fremde Felder bei; so braucht es kein neues Backend). Zusammenführen, lokal speichern,
+ * zurückschreiben, wenn der Server dahinter liegt. Schlägt etwas fehl, bleibt der lokale Stand.
+ */
 export async function syncRuns(client) {
-  if (!client || blobOk === false) return loadRuns();
+  if (!client) return loadRuns();
   try {
     const doc = await client.readBlob(BLOB);
-    blobOk = true;
-    const local = readLocal();
-    const merged = mergeRuns(local, doc?.runs);
+    const remote = doc?.sector_outlook?.runs ?? [];
+    const merged = mergeRuns(readLocal(), remote);
     writeLocal(merged);
-    const remoteIds = new Set((doc?.runs ?? []).map((r) => r.id));
+    const remoteIds = new Set(remote.map((r) => r.id));
     if (merged.some((r) => !remoteIds.has(r.id))) {
-      await client.writeBlob(BLOB, { ...(doc ?? {}), blob_type: BLOB, updated_at: new Date().toISOString(), runs: merged });
+      const fresh = await client.readBlob(BLOB).catch(() => doc);   // kurz vor dem Schreiben neu lesen (Ansichts-Zähler)
+      await client.writeBlob(BLOB, { ...(fresh ?? {}), blob_type: BLOB, updated_at: new Date().toISOString(),
+        sector_outlook: { runs: mergeRuns(merged, fresh?.sector_outlook?.runs) } });
     }
     return merged;
-  } catch (err) {
-    if (/blob|type|400|unknown|invalid/i.test(err?.message ?? '')) blobOk = false;
+  } catch {
     return loadRuns();
   }
 }
@@ -233,5 +236,6 @@ export function scoringPrompt({ scope, nodes, runs = [], bench = () => ({}), wor
     '',
     'Schreibe am Ende eine kompakte Tabelle (Name, Score 3M, Score 12M, Tendenz ↑/→/↓, Kernaussage in einem Satz).',
     `Danach genau diesen Markdown-Link, ersetze nur die beiden Zahlen hinter jedem Code durch deine Scores (erst 3 Monate, dann 12 Monate, ganze Zahlen), ohne Leerzeichen: [Scores in Discovery übernehmen](${APP_URL}#sscore=3M-12M;${date};${scopeTok};${slots})`,
+    'Wiederhole denselben Teil ab #sscore= zum Schluss noch einmal allein in einem Codeblock (ohne Link), damit er sich kopieren lässt.',
   ].filter((l) => l != null).join('\n');
 }
