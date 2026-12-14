@@ -61,8 +61,8 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214h';
-import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261214c';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214i';
+import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261214d';
 import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261214a';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
@@ -112,7 +112,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, tab = 'dynamics' } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics' } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -697,6 +697,13 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       const r = sectorMapClick(e, state.smap);
       if (r === 'render') renderSmap();
       else if (r?.reload) { loadSmapMarket(true); renderSmap(); }
+      else if (r?.paste != null) {
+        let text = r.paste;
+        if (!text && navigator.clipboard?.readText) { try { text = await navigator.clipboard.readText(); } catch { /* keine Freigabe */ } }
+        const note = bodyEl.querySelector('.smap-paste__msg');
+        if (!text) { if (note) note.textContent = 'Zwischenablage nicht lesbar – Link oder Antwort ins Feld einfügen.'; return; }
+        if (!onImportScores?.(text) && note) note.textContent = 'Kein Score-Link gefunden (#sscore=…). Den ganzen Link „Scores in Discovery übernehmen“ einfügen.';
+      }
       else if (r?.open) { const cand = all.find((c) => c.id === r.open); if (cand) onOpenDetail?.(cand, ctrl); }
       else if (r?.list) {
         const ids = r.list.filter((id) => inBucket.has(id));

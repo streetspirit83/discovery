@@ -18,7 +18,7 @@ import { buildSectorTree, findNode, websiteOf, outlookPrompt, SORTS, MAP_HZ, hzO
 import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261214a';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
-import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261214c';
+import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261214d';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -76,7 +76,7 @@ function outlookBarHtml(tree, st) {
   const prompt = scoringPrompt({ scope: 'all', nodes, runs: st.runs, bench: benchOf, world: etfPerf(WORLD.sym) });
   st._prompts.all = prompt;
   const last = st.runs.find((r) => r.scope === 'all');
-  const n = Object.keys(st._latest ?? {}).length;
+  const n = tree.flatMap((x) => [x, ...x.subs]).filter((x) => st._latest?.[sectorCode(x.key)]).length;
   const status = last
     ? `Letzte Bewertung aller Sektoren: ${DE(last.date ?? last.at)} · ${Object.keys(last.codes ?? {}).length} ${Object.keys(last.codes ?? {}).length === 1 ? 'Eintrag' : 'Einträge'}${n ? ` · ${n} Scores ${st.oh} im Baum` : ''}. Ein neuer Lauf prüft die alten Scores gegen die seitherige Entwicklung.`
     : 'Noch keine KI-Scores. Nach der Antwort den Link „Scores in Discovery übernehmen“ antippen, dann erscheinen die Scores im Baum.';
@@ -86,8 +86,17 @@ function outlookBarHtml(tree, st) {
     <div class="smap-aibtns">${aiButtons(prompt, 'Sektor-Outlook')}</div>
     <p class="md-note">${status} Eingaben je Sektor: Markt-Performance (TradingView, alle Titel) und Branchen-ETF gegen MSCI World.${data}</p>
     ${promptBox('all', prompt)}
+    ${pasteBox()}
   </section>`;
 }
+
+/** Rückweg ohne Link-Klick: Antwort oder Link einfügen (z. B. in der Android-App, wo der Link im Browser landet). */
+const pasteBox = () => `<details class="smap-paste"><summary>Antwort einfügen</summary>
+    <p class="md-note">Falls der Link „Scores in Discovery übernehmen“ nicht hier ankommt: Link kopieren (oder die ganze Antwort) und hier einfügen.</p>
+    <div class="smap-paste__row"><input type="text" data-sm-paste-in placeholder="https://…#sscore=…" aria-label="Score-Link einfügen">
+      <button type="button" class="btn btn-sm btn-primary" data-sm-paste>Übernehmen</button></div>
+    <small class="smap-paste__msg md-note"></small>
+  </details>`;
 
 /** Statuszeile der Marktdaten mit Neu-Laden. */
 function marketStatusHtml(st) {
@@ -183,6 +192,8 @@ export function sectorMapClick(e, st) {
   const oh = e.target.closest('[data-sm-oh]');
   if (oh) { st.oh = oh.dataset.smOh; try { localStorage.setItem('discovery_smap_hz', st.oh); } catch { /* privat */ } return 'render'; }
   if (e.target.closest('[data-sm-reload]')) return { reload: true };
+  if (e.target.closest('[data-sm-paste]')) return { paste: e.target.closest('.smap-paste')?.querySelector('[data-sm-paste-in]')?.value.trim() ?? '' };
+  if (e.target.closest('.smap-paste')) return null;
   if (e.target.closest('[data-sm-all]')) { st.showAll = !st.showAll; return 'render'; }
   const so = e.target.closest('[data-sm-sort]');
   if (so) { st.sort = so.dataset.smSort; return 'render'; }
@@ -250,6 +261,7 @@ export function sectorPanelHtml(st, known = [], wide = false) {
         <p class="md-note">Ausblick und je Eintrag zwei Scores 0–100 für 3 und 12 Monate (50 = im Markt), auf Basis der Markt- und ETF-Daten. Die Antwort endet mit „Scores in Discovery übernehmen“${anyScore ? '; der Prompt enthält die bisherigen Scores und lässt sie prüfen' : ''}.</p>
         <div class="smap-aibtns">${aiButtons(scorePrompt, 'Scoring-Outlook')}</div>
         ${promptBox('score', scorePrompt)}
+        ${pasteBox()}
       </section>` : '';
   const k = (label, v) => `<span class="smap-kpi"><small>${label}</small><b class="${tone(v)}">${pct(v)}</b></span>`;
   const m = node.mkt;

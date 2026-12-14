@@ -20,7 +20,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261213a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214h';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214i';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -51,7 +51,7 @@ import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261127b';
-import { parseScoreHash, countKnown, sectorCode, addRun } from './lib/sector-outlook.js?v=20261214c';
+import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261214d';
 import { cachedSectorMarket } from './lib/sector-market.js?v=20261214a';
 import { buildSectorTree } from './lib/sector-tree.js?v=20261214b';
 import { buildLinks } from './lib/link-builder.js';
@@ -3445,6 +3445,7 @@ function openMonitor({ tab = 'dynamics' } = {}) {
       universe,
       tab,
       outlookClient: !useMock ? storageClient : null,
+      onImportScores: (text) => { const p = parseScoreHash(text); if (!p) return false; importScores(p); return true; },
       marketAuth: !useMock ? { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') } : null,
       bucket: currentBlobType,
       loadRankings,
@@ -3472,7 +3473,17 @@ function handleScoreHash() {
   const p = parseScoreHash(location.hash);
   if (!p) return false;
   history.replaceState(null, '', location.pathname + location.search);
-  (async () => {
+  importScores(p);
+  return true;
+}
+
+/**
+ * KI-Scores speichern und die Sektor-Map öffnen. Gespeichert wird immer (Codes werden erst beim Anzeigen gegen den Baum
+ * aufgelöst) – auch wenn dieser Browser die Sektoren gerade nicht kennt, etwa ohne Backend oder ohne Marktdaten.
+ * Aufrufer: Deep Link `#sscore=…` und das Feld „Antwort einfügen“ in der Sektor-Map.
+ */
+async function importScores(p) {
+  try {
     const blobs = await Promise.all(['watch', 'archive', 'export', 'inbox'].map((b) => ensureBlob(b).catch(() => null)));
     const seen = new Set(); const all = [];
     for (const c of blobs.flatMap((b) => b?.candidates ?? [])) {
@@ -3480,10 +3491,7 @@ function handleScoreHash() {
       if (!seen.has(k)) { seen.add(k); all.push(c); }
     }
     const tree = buildSectorTree(all, { market: cachedSectorMarket() });
-    const keys = tree.flatMap((s) => [s.key, ...s.subs.map((x) => x.key)]);
     const codes = new Set(p.sets.flatMap((x) => Object.keys(x.codes)));
-    const { known, unknown } = countKnown(Object.fromEntries([...codes].map((c) => [c, 0])), keys);
-    if (!known) { toast('KI-Scores: keiner der Codes passt zu den Sektoren', 'error', 4500); return; }
     const closes = {};
     for (const node of tree) {
       for (const n of [node, ...node.subs]) {
@@ -3495,11 +3503,10 @@ function handleScoreHash() {
     const stamp = Date.now().toString(36);
     await addRun(p.sets.map((x) => ({ id: `${date}-${p.scope}-${x.horizon}-${stamp}`, at: new Date().toISOString(), date,
       horizon: x.horizon, scope: p.scope, codes: x.codes, closes })), !useMock ? storageClient : null);
-    toast(`KI-Scores übernommen: ${known} ${known === 1 ? 'Eintrag' : 'Einträge'} (${p.sets.map((x) => x.horizon).join(' + ')})${unknown ? ` · ${unknown} Code(s) unbekannt` : ''}`, 'success', 4500);
+    toast(`KI-Scores übernommen: ${codes.size} ${codes.size === 1 ? 'Eintrag' : 'Einträge'} (${p.sets.map((x) => x.horizon).join(' + ')})`, 'success', 4500);
     document.querySelector('#dashboard-modal-overlay #dash-close')?.dispatchEvent(new PointerEvent('pointerup'));   // offenen Monitor sauber schliessen
     openMonitor({ tab: 'smap' });
-  })().catch((err) => toast(`KI-Scores: ${err.message}`, 'error', 4500));
-  return true;
+  } catch (err) { toast(`KI-Scores: ${err.message}`, 'error', 4500); }
 }
 
 function initTail() {

@@ -48,7 +48,7 @@ export function sectorCode(key) {
  * → { date, scope, sets:[{ horizon, codes:{code:score} }] } oder null.
  */
 export function parseScoreHash(hash) {
-  const m = /[#&]sscore=([^&#]+)/.exec(String(hash ?? ''));
+  const m = /[#&]sscore=([^&#\s)\]>"']+)/.exec(String(hash ?? ''));
   if (!m) return null;
   let raw = m[1];
   try { raw = decodeURIComponent(raw); } catch { /* bleibt roh */ }

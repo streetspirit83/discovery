@@ -533,12 +533,14 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   **zwei Scores 0–100** (3 und 12 Monate, relativ zum MSCI World, 50 = im Markt) und endet mit
   `#sscore=3M-12M;<Datum>;<Umfang>;<code>:<s3>/<s12>,…` (altes Format mit einem Zeitraum gilt weiter). Codes = `sectorCode`
   (FNV-1a, 5 Zeichen base36) über den Baum-Schlüssel, Umfang `all` oder der Code des Sektors. `handleScoreHash` in `app.js` speichert
-  je Zeitraum einen Lauf mit `codes` (aufgelöst wird beim Anzeigen; alte Läufe mit `scores` je Schlüssel stellt `norm` um) und die
+  je Zeitraum einen Lauf mit `codes` (immer, auch wenn der Browser die Sektoren gerade nicht kennt, `importScores`; aufgelöst wird beim Anzeigen; alte Läufe mit `scores` je Schlüssel stellt `norm` um) und die
   Schlusskurse der eigenen Titel (`closes`, Ersatz-Prüfung ohne ETF), dann `openMonitor({tab:'smap'})`. **Prüfung** (`realizedSince`):
   ETF-Entwicklung seit dem Lauf-Datum aus den ETF-Kursen, relativ zum MSCI World; `verdict` (bestätigt/verfehlt/offen) urteilt über
   den relativen Wert. Anzeige: Pille je Baumzeile (grün ≥ 60, rot ≤ 40, Rand = bestätigt, gestrichelt = verfehlt), im Detail beide
   Scores nebeneinander (gewählter Zeitraum hervorgehoben) plus Verlauf. Liegen schon Scores vor, nimmt der nächste Prompt sie samt
-  Entwicklung mit und verlangt eine Prüfung. **Speicher:** localStorage `discovery_sector_outlook` (24 Läufe), dazu bestmöglich der
+  Entwicklung mit und verlangt eine Prüfung. **„Antwort einfügen“** (aufklappbar unter jedem Scoring-Prompt): Link oder ganze
+  KI-Antwort einfügen → `parseScoreHash` findet `#sscore=…` im Text → `onImportScores` → `importScores`; nötig, wenn der Link in
+  einem anderen Browser-Kontext landet (Android-App, anderer Browser) als dem, in dem man die Sektor-Map ansieht. **Speicher:** localStorage `discovery_sector_outlook` (24 Läufe), dazu bestmöglich der
   STATE-Blob `sector_outlook` (`syncRuns`); das Backend kennt diesen Blob noch nicht (`STATE_BLOBS` in `storage.js`), bis dahin
   bleiben die Scores auf dem Gerät.
 - **Zoom-Scatter** (`components/zoom-scatter.js`, gemeinsam für Ranking-Matrix und Analysten-Mapping): Rechteck ziehen =
