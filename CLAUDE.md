@@ -510,11 +510,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   **Sektor-Map** (seit 14.12.2026, fünfter Reiter, `components/sector-map.js`, Logik `lib/sector-tree.js`): Baum über den
   Ausschnitt, erste Ebene Sektoren, Tippen klappt die Sub-Sektoren aus (`state.smap.open`). Je Knoten Anzahl · Σ Börsenwert
   (USD über `mcapUsd`) · Median-Performance im Horizont 1T/1W/1M/3M als divergierender Balken · Breite; Sortierung Börsenwert/
-  Performance/Anzahl. **Doppeltippen** (eigene Erkennung < 380 ms, ein Sektor klappt dabei nicht um) oder der KI-Knopf am Zeilenende
-  öffnet links die Seitenleiste `.smap-panel` (Escape schliesst erst sie): Kennzahlen, **KI-Outlook** (Claude · ChatGPT · Perplexity,
+  Performance/Anzahl. Tippen auf einen **Sub-Sektor** (oder der KI-Knopf am Zeilenende, auch für ganze Sektoren) wählt ihn
+  (`state.smap.panel`, nochmal = aufheben) und zeigt den Detailbereich: breit (`WIDE_MQ` ≥ 900 px) **rechts neben dem Baum**
+  (`.smap-side`, sticky), schmal **direkt unter der Zeile** (seit 14.12.2026 statt der früheren Seitenleiste und ohne Doppeltippen).
+  Inhalt: Kennzahlen, **KI-Outlook** (Claude · ChatGPT · Perplexity,
   `outlookPrompt`: Lage, Ausblick 3–6 Monate, Katalysatoren, 6 Best Performer ohne die vorhandenen Titel der Gruppe aus dem ganzen
   Bucket, Import-Link `#add=…&sub=<Name>` → Prüffenster → Inbox, Quelle `ai-subsector`), „Prompt ansehen“ mit Kopieren und
-  aufklappbar alle Titel nach Börsenwert (Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
+  aufklappbar alle Titel nach Börsenwert (breit offen; Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
   Webseite aus `company_profile.website`, ohne Webseite eine Websuche).
 - **Zoom-Scatter** (`components/zoom-scatter.js`, gemeinsam für Ranking-Matrix und Analysten-Mapping): Rechteck ziehen =
   hineinzoomen (gestapelt), Lupe-minus = eine Stufe zurück, „Gesamt“ = ganz heraus, kurz tippen = nächster Punkt
@@ -685,6 +687,9 @@ in `netlify-backend/netlify/functions/scrape-proxy.js` and POST
   adapters already store as `yahoo_symbol`.
 
 ## Frontend Conventions
+- **Modal-Breiten auf dem Desktop** (seit 14.12.2026, Block am Ende von `styles.css`, ab 1024 px): kleine Dialoge `min(820px, 80vw)`,
+  Inhalts-Modals (Monitor, Markets, Briefing, Vergleich, Screener, Alerts, Export …) `min(1600px, 94vw)`; Portfolio und Watch Ranges
+  (Shadow DOM) bis 1180/1280 px, Portfolio-Karten dann zweispaltig. Neue Inhalts-Modals dort in die Liste aufnehmen.
 - **LS = EUR:** Lang & Schwarz quotes are always EUR (the price you'd pay on TR).
   The Price/Standard views convert via the USD/EUR toggle (`convFactor` /
   `convFromEur` in `candidate-list.js`). **Fremdwährungen (SEK, GBX, …)** laufen

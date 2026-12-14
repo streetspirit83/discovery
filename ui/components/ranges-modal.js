@@ -36,7 +36,7 @@ import { normalizeExchange } from '../lib/exchange-map.js';
 import { isEtf } from '../lib/instrument-type.js?v=20260831a';
 import { needsEurBasis, eurBasisFresh, EUR_BASIS_LABEL } from '../lib/eur-basis.js?v=20261103h';
 
-const CSS_URL = new URL('./ranges-modal.css?v=20261025a', import.meta.url).href;
+const CSS_URL = new URL('./ranges-modal.css?v=20261214a', import.meta.url).href;
 
 const C = { bg: '#0f172a', text: '#94a3b8', grid: '#1a2436', border: '#263247', line: '#38bdf8', pos: '#34C759', neg: '#ff5147', faint: '#64748b', warn: '#fbbf24' };
 

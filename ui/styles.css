@@ -3812,7 +3812,6 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .cb-pi-txt span.muted { color:var(--muted); font-style:italic; }
 
 /* ── Monitor › Sektor-Map (seit 14.12.2026, components/sector-map.js) ───────────────────── */
-.dash-modal { position:relative; }
 .smap { display:flex; flex-direction:column; gap:var(--s-2); }
 .smap-ctl { flex-wrap:wrap; gap:var(--s-2); }
 .smap-tree, .smap-tree ul { list-style:none; margin:0; padding:0; }
@@ -3848,19 +3847,25 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smap-ai:hover { background:var(--ai-weak); }
 .smap-ai svg { width:16px; height:16px; }
 
-/* Seitenleiste links */
-.smap-panel {
-  position:absolute; top:0; bottom:0; left:0; z-index:6; width:min(440px, 100%); display:flex; flex-direction:column;
-  background:var(--surface); border-right:1px solid var(--border); box-shadow:var(--shadow-lg, 0 8px 28px rgb(0 0 0 / .25));
-  animation:smap-in .18s ease-out;
+/* Detailbereich: breit rechts neben dem Baum (sticky), schmal unter der gewählten Zeile */
+.smap-cols { display:block; }
+.smap--wide .smap-cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(380px, 1fr); gap:var(--s-4); align-items:start; }
+.smap-side {
+  position:sticky; top:0; max-height:calc(90vh - 150px); overflow-y:auto;
+  border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface-2);
 }
-.smap-panel[hidden] { display:none; }
-@keyframes smap-in { from { transform:translateX(-24px); opacity:0; } to { transform:none; opacity:1; } }
+.smap-detail { display:flex; flex-direction:column; }
+.smap-li > .smap-detail, .smap-li--sub > .smap-detail {
+  margin:2px 0 var(--s-2) 20px; border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface-2);
+}
+.smap-empty { display:flex; flex-direction:column; align-items:center; gap:var(--s-2); padding:var(--s-6, 48px) var(--s-5); text-align:center; color:var(--muted); font-size:var(--fs-1); }
+.smap-empty svg { width:28px; height:28px; color:var(--ai); }
+.smap-empty b { color:var(--text); font-size:var(--fs-3); }
 .smap-ph { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--s-2); padding:var(--s-3) var(--s-3) var(--s-2) var(--s-4); border-bottom:1px solid var(--border); }
 .smap-ph__t { display:flex; flex-direction:column; min-width:0; }
 .smap-ph__t b { font-size:var(--fs-4); }
 .smap-ph__t small { font-size:var(--fs-1); color:var(--muted); }
-.smap-pb { flex:1; overflow-y:auto; padding:var(--s-3) var(--s-4) var(--s-5); display:flex; flex-direction:column; gap:var(--s-3); }
+.smap-pb { padding:var(--s-3) var(--s-4) var(--s-4); display:flex; flex-direction:column; gap:var(--s-3); }
 .smap-kpis { display:flex; flex-wrap:wrap; gap:var(--s-1); }
 .smap-kpi { display:flex; flex-direction:column; align-items:center; min-width:62px; padding:4px var(--s-2); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface-2); }
 .smap-kpi small { font-size:11px; color:var(--muted); }
@@ -3907,4 +3912,18 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
   .smap-row { grid-template-columns:14px minmax(0, 1.7fr) minmax(34px, .55fr) 56px; gap:6px; padding:4px 4px; }
   .smap-tree ul { margin-left:6px; padding-left:10px; }
   .smap-li::before { left:-10px; width:8px; }
+  .smap-li > .smap-detail, .smap-li--sub > .smap-detail { margin-left:-6px; }
+  .smap-pb { padding:var(--s-3); }
+}
+
+/* ── Desktop: alle Modals deutlich breiter (seit 14.12.2026) ─────────────────────────────── */
+@media (min-width:1024px) {
+  /* kleine Dialoge (Einstellungen, Alert-Fenster, Rechner, Spalten …) */
+  .modal { width:min(820px, 80vw); max-width:none; }
+  /* Inhalts-Modals mit Grafiken, Tabellen und Listen */
+  .modal.dash-modal, .modal.dash-modal.has-dyn, .modal.markets-modal, .modal.briefing-modal, .modal.cb-modal,
+  .modal.cmp-modal, .modal.screener-modal, .modal.alert-modal, .modal.export-modal, .modal.intraday-modal,
+  .modal.upload-modal { width:min(1600px, 94vw); max-width:none; }
+  .modal.markets-modal { height:92vh; }
+  .modal { max-height:94vh; }
 }

@@ -36,7 +36,8 @@
  * die Perzentile der Rankings (Scores bleiben so mit dem ungefilterten Stand vergleichbar).
  *   Rotation  – Tagesbericht der Auto-Rotation.
  *   Sektor-Map – (seit 14.12.2026, components/sector-map.js) Baum Sektor → Sub-Sektor über den Ausschnitt;
- *               Doppeltippen öffnet links eine Seitenleiste mit KI-Outlook (Import-Link → Inbox) und Titelliste.
+ *               ein Sub-Sektor zeigt KI-Outlook (Import-Link → Inbox) und Titelliste – breit rechts neben dem Baum,
+ *               schmal direkt unter der Zeile.
  *
  * Das Markt-Dashboard (Treemap) liegt seit Nov. 2026 im Markets-Modal (Reiter „Markt“).
  * All metrics come from dashboard-metrics (client-side).
@@ -60,7 +61,7 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, sectorPanelHtml, defaultSmapState } from './sector-map.js?v=20261214a';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214b';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
@@ -510,7 +511,6 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
         <button class="tab-btn" data-dash-tab="smap" role="tab" aria-selected="false">Sektor-Map</button>
       </div>
       <div class="modal-body dash-body"></div>
-      <aside class="smap-panel" hidden aria-label="Sektor-Details"></aside>
       <div class="dash-selbar" hidden></div>
     </div>`;
   document.body.appendChild(overlay);
@@ -518,40 +518,19 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const bodyEl = overlay.querySelector('.dash-body');
   const modalEl = overlay.querySelector('.dash-modal');
   const selBar = overlay.querySelector('.dash-selbar');
-  const smapPanel = overlay.querySelector('.smap-panel');
 
-  /* Reiter Sektor-Map: Baum im Body, Seitenleiste links über dem Modal-Inhalt. */
-  function renderSmapPanel() {
-    const on = rk.tab === 'smap' && !!state.smap.panel;
-    const html = on ? sectorPanelHtml(state.smap, all) : '';
-    smapPanel.hidden = !html;
-    if (html) {
-      const keep = smapPanel.dataset.key === state.smap.panel;
-      const top = keep ? smapPanel.querySelector('.smap-pb')?.scrollTop ?? 0 : 0;
-      const openList = keep && smapPanel.querySelector('.smap-list')?.open;
-      smapPanel.innerHTML = html;
-      smapPanel.dataset.key = state.smap.panel;
-      if (openList) smapPanel.querySelector('.smap-list').open = true;
-      const pb = smapPanel.querySelector('.smap-pb'); if (pb) pb.scrollTop = top;
-    } else { smapPanel.innerHTML = ''; delete smapPanel.dataset.key; }
-  }
+  /* Reiter Sektor-Map: breit Baum links + Detail rechts, schmal Detail unter der Zeile (WIDE_MQ). */
+  const wideMq = window.matchMedia(WIDE_MQ);
   function renderSmap() {
     if (rk.tab !== 'smap') return;
     const top = bodyEl.scrollTop;
-    bodyEl.innerHTML = sectorMapHtml(candidates, state.smap);
+    bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all });
     bodyEl.scrollTop = top;
-    renderSmapPanel();
   }
-  smapPanel.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-sm-close]')) { state.smap.panel = null; renderSmap(); return; }
-    const open = e.target.closest('[data-sm-open]');
-    if (open) { const cand = all.find((c) => c.id === open.dataset.smOpen); if (cand) onOpenDetail?.(cand, ctrl); return; }
-    const copy = e.target.closest('[data-sm-copy]');
-    if (copy) {
-      try { await navigator.clipboard.writeText(state.smap._prompt ?? ''); copy.querySelector('span').textContent = 'Kopiert'; }
-      catch { copy.querySelector('span').textContent = 'Nicht möglich'; }
-    }
-  });
+  const onWide = () => renderSmap();
+  wideMq.addEventListener?.('change', onWide);
+  // Auf-/Zuklappen der Titelliste merken, damit eine Neuzeichnung sie nicht zurücksetzt.
+  bodyEl.addEventListener('toggle', (e) => { if (e.target.matches?.('.smap-list')) state.smap.listOpen = e.target.open; }, true);
 
   /* Gruppen-Auswahl: jede Gruppe (Abschnitt, Signal-Chips, Ranking-Liste) bekommt eine
      Checkbox „alle N“. Sie erfasst nur die SICHTBAREN Zeilen – eingeklappte hinter
@@ -667,7 +646,6 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       t.setAttribute('aria-selected', String(on));
     });
     bodyEl.scrollTop = 0;
-    if (rk.tab !== 'smap') { state.smap.panel = null; renderSmapPanel(); }
     if (rk.tab === 'rankings') showRankings();
     else if (rk.tab === 'rotation') showRotation();
     else if (rk.tab === 'dynamics') renderDynamics();
@@ -686,7 +664,17 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   // click statt pointerup: ein Wisch beim Scrollen soll kein Detail öffnen.
   bodyEl.addEventListener('click', async (e) => {
     if (e.target.closest('.grp-sel')) return;
-    if (rk.tab === 'smap') { if (sectorMapClick(e, state.smap)) renderSmap(); return; }
+    if (rk.tab === 'smap') {
+      const r = sectorMapClick(e, state.smap);
+      if (r === 'render') renderSmap();
+      else if (r?.open) { const cand = all.find((c) => c.id === r.open); if (cand) onOpenDetail?.(cand, ctrl); }
+      else if (r?.copy) {
+        const btn = e.target.closest('[data-sm-copy]');
+        try { await navigator.clipboard.writeText(state.smap._prompt ?? ''); btn.querySelector('span').textContent = 'Kopiert'; }
+        catch { btn.querySelector('span').textContent = 'Nicht möglich'; }
+      }
+      return;
+    }
     /* Ranking-Matrix: Zoom zurück, Legende, „In Tabelle öffnen“ (Titel im Ausschnitt). */
     if (zsClick(e, zs)) { renderTab(); return; }
     /* Trend Map: Filter Score/Markt/Größe, Scanner-Sortierung, „In Tabelle öffnen“. */
@@ -863,14 +851,10 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     overlay,
     hide:  () => { overlay.style.display = 'none'; },
     show:  () => { overlay.style.display = ''; },
-    close: () => { closed = true; clearInterval(lv.timer); overlay.remove(); document.removeEventListener('keydown', onKey); },
+    close: () => { closed = true; clearInterval(lv.timer); wideMq.removeEventListener?.('change', onWide); overlay.remove(); document.removeEventListener('keydown', onKey); },
   };
 
-  const onKey = (e) => {
-    if (e.key !== 'Escape' || hidden()) return;
-    if (state.smap.panel) { state.smap.panel = null; renderSmap(); return; }   // erst die Seitenleiste schliessen
-    ctrl.close();
-  };
+  const onKey = (e) => { if (e.key === 'Escape' && !hidden()) ctrl.close(); };
   document.addEventListener('keydown', onKey);
   overlay.querySelector('#dash-close').addEventListener('pointerup', ctrl.close);
 

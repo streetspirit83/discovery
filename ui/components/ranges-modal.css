@@ -169,3 +169,5 @@ h1{font-size:16px;font-weight:700;margin:0;letter-spacing:-.01em;white-space:now
 
 /* Schliessen (einzige Ergänzung gegenüber dem Artefakt) */
 .btn.ico.x{background:var(--surface);border-color:var(--border-2);color:var(--text)}
+/* Desktop: breiter (seit 14.12.2026) */
+@media (min-width:1024px){.wrap{max-width:1280px}}
