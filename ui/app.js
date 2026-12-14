@@ -20,7 +20,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261213a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214d';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214g';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -51,6 +51,8 @@ import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261127b';
+import { parseScoreHash, resolveScores, sectorCode, addRun } from './lib/sector-outlook.js?v=20261214b';
+import { buildSectorTree } from './lib/sector-tree.js?v=20261214a';
 import { buildLinks } from './lib/link-builder.js';
 import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
@@ -3171,11 +3173,11 @@ async function init() {
   // Deep link from an ntfy push (`#c=<id>`): open that candidate's detail
   // sheet on load, and on later hash changes (second push while app is open).
   if (candidateIdFromHash()) openCandidateById(candidateIdFromHash());
-  else if (!handlePeerHash()) handleBriefingHash();
+  else if (!handleScoreHash() && !handlePeerHash()) handleBriefingHash();
   window.addEventListener('hashchange', () => {
     const id = candidateIdFromHash();
     if (id) openCandidateById(id);
-    else if (!handlePeerHash()) handleBriefingHash();
+    else if (!handleScoreHash() && !handlePeerHash()) handleBriefingHash();
   });
 
   // ── Scrim + ESC ──────────────────────────────────────────────────────────────
@@ -3427,7 +3429,12 @@ async function init() {
   });
 
   // Monitor slot → dashboard for the active bucket (score movers, perf, signals).
-  document.getElementById('nav-monitor').addEventListener('pointerup', () => {
+  document.getElementById('nav-monitor').addEventListener('pointerup', () => openMonitor());
+  initTail();
+}
+
+/** Monitor öffnen (Slot unten oder nach Übernahme von KI-Scores mit `tab: 'smap'`). */
+function openMonitor({ tab = 'dynamics' } = {}) {
     // Ausschnitt: gefilterte Hauptliste, sonst der ganze Bucket (leerer Filter → Bucket).
     const universe = allBlobs[currentBlobType]?.candidates ?? [];
     const shown = candidateList ? candidateList.getFiltered() : universe;
@@ -3435,6 +3442,8 @@ async function init() {
     renderDashboardModal({
       candidates,
       universe,
+      tab,
+      outlookClient: !useMock ? storageClient : null,
       bucket: currentBlobType,
       loadRankings,
       onRefreshLs: (ids, opts) => refreshLsFor(ids, opts),
@@ -3442,7 +3451,7 @@ async function init() {
       onOpenHit: (hit, ctrl) => openBriefingHit(hit, ctrl),
       onSetRotationMode: (mode) => setRotationMode(mode),
       // Gruppen-Auswahl im Monitor: Titel auswählen, „nur Auswahl“ an → Bulk-Leiste.
-      onSelectInList: (ids) => showInList(ids),
+      onSelectInList: (ids) => showPinnedInList(ids),
       onOpenDetail: (candidate, ctrl) => {
         ctrl?.hide();                        // keep the dashboard mounted, just hidden
         returnToMonitor = () => ctrl?.show(); returnClose = () => ctrl?.close?.(); // restored when the detail sheet closes
@@ -3450,8 +3459,47 @@ async function init() {
         openDetailSheet();
       },
     });
-  });
+}
 
+/**
+ * Rückweg der KI-Scores aus dem Sektor-Outlook (`#sscore=…`, lib/sector-outlook.js): Codes gegen die Sektoren und
+ * Sub-Sektoren aller Buckets auflösen, Schlusskurse der betroffenen Titel merken (für die spätere Treffer-Prüfung),
+ * Lauf speichern und die Sektor-Map öffnen.
+ */
+function handleScoreHash() {
+  const p = parseScoreHash(location.hash);
+  if (!p) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  (async () => {
+    const blobs = await Promise.all(['watch', 'archive', 'export', 'inbox'].map((b) => ensureBlob(b).catch(() => null)));
+    const seen = new Set(); const all = [];
+    for (const c of blobs.flatMap((b) => b?.candidates ?? [])) {
+      const k = `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
+      if (!seen.has(k)) { seen.add(k); all.push(c); }
+    }
+    const tree = buildSectorTree(all);
+    const keys = tree.flatMap((s) => [s.key, ...s.subs.map((x) => x.key)]);
+    const { scores, unknown } = resolveScores(p.scores, keys);
+    const n = Object.keys(scores).length;
+    if (!n) { toast('KI-Scores: keiner der Codes passt zu deinen Sektoren', 'error', 4500); return; }
+    const scopeNode = p.scope === 'all' ? null : tree.find((s) => sectorCode(s.key) === p.scope);
+    const closes = {};
+    for (const node of tree) {
+      const hit = node.key in scores || node.subs.some((x) => x.key in scores);
+      if (!hit) continue;
+      for (const c of node.items) { const v = Number(c.tv_data?.close); if (v > 0) closes[c.id] = +v.toPrecision(6); }
+    }
+    const date = p.date ?? new Date().toISOString().slice(0, 10);
+    await addRun({ id: `${date}-${p.scope}-${p.horizon}-${Date.now().toString(36)}`, at: new Date().toISOString(), date,
+      horizon: p.horizon, scope: scopeNode ? scopeNode.key : 'all', scores, closes }, !useMock ? storageClient : null);
+    toast(`KI-Scores übernommen: ${n} ${n === 1 ? 'Eintrag' : 'Einträge'} (${p.horizon})${unknown.length ? ` · ${unknown.length} Code(s) unbekannt` : ''}`, 'success', 4500);
+    document.querySelector('#dashboard-modal-overlay #dash-close')?.dispatchEvent(new PointerEvent('pointerup'));   // offenen Monitor sauber schliessen
+    openMonitor({ tab: 'smap' });
+  })().catch((err) => toast(`KI-Scores: ${err.message}`, 'error', 4500));
+  return true;
+}
+
+function initTail() {
   // ── First run hint ───────────────────────────────────────────────────────────
   if (!isConfigured()) {
     toast('Willkommen! Läuft im Mock-Modus. Einstellungen für echtes Backend.', 'info', 5000);

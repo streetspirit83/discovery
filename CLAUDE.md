@@ -519,6 +519,19 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Bucket, Import-Link `#add=…&sub=<Name>` → Prüffenster → Inbox, Quelle `ai-subsector`), „Prompt ansehen“ mit Kopieren und
   aufklappbar alle Titel nach Börsenwert (breit offen; Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
   Webseite aus `company_profile.website`, ohne Webseite eine Websuche).
+  **KI-Score / Sektor-Outlook** (seit 14.12.2026, Logik und Speicher `lib/sector-outlook.js`): Leiste „Sektor-Outlook · alle
+  Sektoren“ über dem Baum und im Detail eines Sektors „Scoring-Outlook · Sektor + Sub-Sektoren“, je mit Zeitraum 1M/3M/6M/12M
+  (`state.smap.oh`) und Claude · ChatGPT · Perplexity (`scoringPrompt`). Die KI liefert je Eintrag Ausblick und **Score 0–100**
+  (erwartete Performance relativ zum MSCI World, 50 = im Markt) und endet mit `#sscore=<Zeitraum>;<Datum>;<Umfang>;<code>:<score>,…`.
+  Codes = `sectorCode` (FNV-1a, 5 Zeichen base36) über den Baum-Schlüssel (Sektor bzw. Sektor␁Sub-Sektor), Umfang `all` oder der
+  Code des Sektors. `handleScoreHash` in `app.js` löst die Codes gegen alle Buckets auf, merkt die Schlusskurse der betroffenen
+  Titel (`closes`, für die spätere Prüfung), speichert den Lauf (`addRun`) und öffnet den Monitor im Reiter Sektor-Map
+  (`openMonitor({tab:'smap'})`). Anzeige: Score-Pille je Baumzeile (grün ≥ 60, rot ≤ 40, Rand = bestätigt, gestrichelt = verfehlt),
+  im Detail Score, Zeitraum, Datum, seitherige Entwicklung (`realizedSince`: Median Kurs heute/damals der Titel im Ausschnitt) und
+  Urteil (`verdict`: bestätigt/verfehlt/offen) plus Verlauf. Liegen schon Scores vor, nimmt der nächste Prompt sie samt Entwicklung
+  mit und verlangt eine Prüfung. Gruppen ohne Sektor werden nicht bewertet. **Speicher:** localStorage `discovery_sector_outlook`
+  (24 Läufe), dazu bestmöglich der STATE-Blob `sector_outlook` (`syncRuns`, einmal je Öffnen des Reiters); das Backend kennt diesen
+  Blob noch nicht (`STATE_BLOBS` in `storage.js`), bis dahin bleiben die Scores auf dem Gerät.
 - **Zoom-Scatter** (`components/zoom-scatter.js`, gemeinsam für Ranking-Matrix und Analysten-Mapping): Rechteck ziehen =
   hineinzoomen (gestapelt), Lupe-minus = eine Stufe zurück, „Gesamt“ = ganz heraus, kurz tippen = nächster Punkt
   (Fangbereich 14 px) öffnet den Titel, Legende schaltet Farbgruppen. Darunter (Desktop ≥ 1000 px daneben) die Tabelle

@@ -3823,7 +3823,7 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smap-li::before { content:''; position:absolute; left:-14px; top:22px; width:11px; border-top:1px solid var(--border); }
 .smap-line { display:flex; align-items:center; gap:2px; }
 .smap-row {
-  flex:1; min-width:0; display:grid; grid-template-columns:16px minmax(0, 1.4fr) minmax(56px, 1fr) 66px; align-items:center; gap:var(--s-2);
+  flex:1; min-width:0; display:grid; grid-template-columns:16px minmax(0, 1.4fr) minmax(56px, 1fr) 30px 66px; align-items:center; gap:var(--s-2);
   min-height:44px; padding:4px var(--s-2); border-radius:var(--r-2); cursor:pointer; user-select:none; -webkit-user-select:none;
   touch-action:manipulation;
 }
@@ -3910,7 +3910,7 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smap-web:hover { background:var(--surface-2); }
 .smap-web svg { width:16px; height:16px; }
 @media (max-width:520px) {
-  .smap-row { grid-template-columns:14px minmax(0, 1.7fr) minmax(34px, .55fr) 56px; gap:6px; padding:4px 4px; }
+  .smap-row { grid-template-columns:14px minmax(0, 1.7fr) minmax(30px, .5fr) 28px 56px; gap:5px; padding:4px 4px; }
   .smap-tree ul { margin-left:6px; padding-left:10px; }
   .smap-li::before { left:-10px; width:8px; }
   .smap-li > .smap-detail, .smap-li--sub > .smap-detail { margin-left:-6px; }
@@ -3927,4 +3927,38 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
   .modal.upload-modal { width:min(1600px, 94vw); max-width:none; }
   .modal.markets-modal { height:92vh; }
   .modal { max-height:94vh; }
+}
+
+/* Sektor-Map › KI-Score (seit 14.12.2026, lib/sector-outlook.js) */
+.smap-score {
+  display:inline-grid; place-items:center; min-width:28px; height:22px; padding:0 4px; border-radius:var(--r-pill);
+  font-size:12px; font-weight:var(--fw-bold); font-variant-numeric:tabular-nums; border:1.5px solid transparent;
+}
+.smap-score.is-none { visibility:hidden; }
+.smap-score--hi { background:color-mix(in srgb, var(--pos) 18%, transparent); color:var(--pos); }
+.smap-score--mid { background:var(--surface-3); color:var(--text); }
+.smap-score--lo { background:color-mix(in srgb, var(--neg) 18%, transparent); color:var(--neg); }
+.smap-score.is-hit { border-color:var(--pos); }
+.smap-score.is-miss { border-color:var(--neg); border-style:dashed; }
+.smap-score--lg { min-width:48px; height:40px; font-size:var(--fs-4); border-width:2px; }
+.smap-outbar { display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-3); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface-2); }
+.smap-outbar .md-note { margin:0; }
+.smap-outbar__head { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); flex-wrap:wrap; }
+.smap-outbar__head h4 { margin:0; display:flex; align-items:center; gap:6px; font-size:var(--fs-2); }
+.smap-outbar__head h4 svg { width:16px; height:16px; color:var(--ai); }
+.smap-oh .dash-seg__btn { min-width:38px; }
+.smap-scorebox { display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-3); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface); }
+.smap-scorebox__main { display:flex; align-items:center; gap:var(--s-3); }
+.smap-scorebox__main > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.smap-scorebox__main b { font-size:var(--fs-2); }
+.smap-scorebox__main small { font-size:var(--fs-1); color:var(--muted); }
+.smap-v { font-size:11px; font-weight:var(--fw-bold); }
+.smap-v--hit { color:var(--pos); } .smap-v--miss { color:var(--neg); } .smap-v--open, .smap-v--none { color:var(--muted); }
+.smap-hist { list-style:none; margin:0; padding:var(--s-2) 0 0; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:4px; }
+.smap-hist li { display:grid; grid-template-columns:34px minmax(0, 1fr) 64px 64px; align-items:center; gap:var(--s-2); font-size:var(--fs-1); font-variant-numeric:tabular-nums; }
+.smap-hist .smap-score { height:20px; min-width:28px; font-size:11px; }
+@media (max-width:520px) {
+  .smap-aibtn span { display:none; }          /* nur Logos, damit die drei KI-Knöpfe in eine Zeile passen */
+  .smap-aibtn { padding:0 var(--s-3); }
+  .smap-hist li { grid-template-columns:30px minmax(0, 1fr) 56px 58px; gap:var(--s-1); }
 }

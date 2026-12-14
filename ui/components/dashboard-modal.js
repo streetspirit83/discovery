@@ -61,7 +61,8 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214d';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214g';
+import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261214b';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
@@ -110,7 +111,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, tab = 'dynamics' } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -521,8 +522,15 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
 
   /* Reiter Sektor-Map: breit Baum links + Detail rechts, schmal Detail unter der Zeile (WIDE_MQ). */
   const wideMq = window.matchMedia(WIDE_MQ);
+  // KI-Scores der Sektor-Map: lokal sofort, Blob-Abgleich einmal je Öffnen im Hintergrund.
+  state.smap.runs = loadRuns();
+  let smapSynced = false;
   function renderSmap() {
     if (rk.tab !== 'smap') return;
+    if (!smapSynced) {
+      smapSynced = true;
+      syncRuns(outlookClient).then((runs) => { state.smap.runs = runs; renderSmap(); }).catch(() => {});
+    }
     const top = bodyEl.scrollTop;
     bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all });
     bodyEl.scrollTop = top;
@@ -676,7 +684,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       }
       else if (r?.copy) {
         const btn = e.target.closest('[data-sm-copy]');
-        try { await navigator.clipboard.writeText(state.smap._prompt ?? ''); btn.querySelector('span').textContent = 'Kopiert'; }
+        try { await navigator.clipboard.writeText(state.smap._prompts?.[r.copy] ?? ''); btn.querySelector('span').textContent = 'Kopiert'; }
         catch { btn.querySelector('span').textContent = 'Nicht möglich'; }
       }
       return;
@@ -876,6 +884,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   });
 
   renderDynamics();                // Dynamik ist der erste Reiter und erscheint beim Öffnen
+  if (tab !== 'dynamics') overlay.querySelector(`[data-dash-tab="${tab}"]`)?.click();   // z. B. nach Übernahme von KI-Scores
 
   return ctrl;
 }
