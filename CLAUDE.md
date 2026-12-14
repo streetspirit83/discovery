@@ -507,6 +507,15 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   auch der ★-Startfilter und eine geöffnete Trefferliste), zeigen alle Reiter nur diese Titel; der Kopf trägt dann
   „gefiltert · N von M“. Ohne Filter (oder 0 Treffer) gilt der Bucket. Die Ranking-Perzentile laufen weiter über den
   ganzen Bucket (`universe`, `only` in `liveRankings`/`rankingPoints`).
+  **Sektor-Map** (seit 14.12.2026, fünfter Reiter, `components/sector-map.js`, Logik `lib/sector-tree.js`): Baum über den
+  Ausschnitt, erste Ebene Sektoren, Tippen klappt die Sub-Sektoren aus (`state.smap.open`). Je Knoten Anzahl · Σ Börsenwert
+  (USD über `mcapUsd`) · Median-Performance im Horizont 1T/1W/1M/3M als divergierender Balken · Breite; Sortierung Börsenwert/
+  Performance/Anzahl. **Doppeltippen** (eigene Erkennung < 380 ms, ein Sektor klappt dabei nicht um) oder der KI-Knopf am Zeilenende
+  öffnet links die Seitenleiste `.smap-panel` (Escape schliesst erst sie): Kennzahlen, **KI-Outlook** (Claude · ChatGPT · Perplexity,
+  `outlookPrompt`: Lage, Ausblick 3–6 Monate, Katalysatoren, 6 Best Performer ohne die vorhandenen Titel der Gruppe aus dem ganzen
+  Bucket, Import-Link `#add=…&sub=<Name>` → Prüffenster → Inbox, Quelle `ai-subsector`), „Prompt ansehen“ mit Kopieren und
+  aufklappbar alle Titel nach Börsenwert (Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
+  Webseite aus `company_profile.website`, ohne Webseite eine Websuche).
 - **Zoom-Scatter** (`components/zoom-scatter.js`, gemeinsam für Ranking-Matrix und Analysten-Mapping): Rechteck ziehen =
   hineinzoomen (gestapelt), Lupe-minus = eine Stufe zurück, „Gesamt“ = ganz heraus, kurz tippen = nächster Punkt
   (Fangbereich 14 px) öffnet den Titel, Legende schaltet Farbgruppen. Darunter (Desktop ≥ 1000 px daneben) die Tabelle
