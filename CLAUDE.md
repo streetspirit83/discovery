@@ -525,7 +525,8 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   `data-crad-drill`/`data-crad-bc`, unabhängig vom Dynamik-Pfad). Über alle Titel mit TV-Daten des Ausschnitts (`base`). Je Titel eine
   Blase: Grösse = Börsenwert (`mcapUsd`), Schalter **gestaucht** (Standard, Radius ∝ Börsenwert^¼) / **linear** (Fläche ∝ Börsenwert);
   Abstand zur Mitte = Performance 1W/1M/3M/6M (Skala 5.–95. Perzentil, aussen stark, innen schwach, gestrichelt = 0 %), Farbe =
-  Vorzeichen; bei n ≥ 3 liegen Ringe und Blasen auf dem Vieleck (`kOf`). Blase tippen = Titel (`data-id`). ETFs fehlen oben.
+  Vorzeichen; bei n ≥ 3 liegen Ringe und Blasen auf dem Vieleck (`kOf`). Beschriftung (Name · Median · Anzahl) einzeilig quer an der
+  Aussenkante, parallel zum Rand gedreht (unten um 180° gedreht, damit lesbar), viewBox eng um das Vieleck. Blase tippen = Titel (`data-id`). ETFs fehlen oben.
   **Datenbasis (seit 14.12.2026 abends, `lib/sector-market.js`):** Der Baum ist die Vereinigung aus eigenen Titeln und
   **Marktdaten**: TradingView-Scanner je Land in `MARKETS` (14 Märkte, Hauptlistings, Aktien; dieselbe Quelle und Kappung
   10.–90. Perzentil wie „Markets (TV)“, Gewicht = Börsenwert in USD über `fundamental_currency_code`), je `sector` und

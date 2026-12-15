@@ -37,8 +37,8 @@ const pct = (v) => (v == null ? '–' : `${v > 0 ? '+' : ''}${NF1.format(v)} %`)
 const capFmt = (v) => (v == null ? '–' : v >= 1e12 ? `${NF1.format(v / 1e12)} Bio. $` : v >= 1e9 ? `${Math.round(v / 1e9)} Mrd. $` : `${Math.round(v / 1e6)} Mio. $`);
 const SKIP = /^(Sonstige|Ohne Sektor)$/;
 
-const W = 440, H = 440, CX = W / 2, CY = H / 2;
-const R_OUT = 170, R_IN = 34;
+const W = 460, H = 460, CX = W / 2, CY = H / 2;
+const R_OUT = 190, R_IN = 30;
 const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 /** Name auf höchstens zwei Zeilen umbrechen (an Leerzeichen), Rest gekürzt. */
 function wrap(name, n) {
@@ -175,21 +175,23 @@ export function clusterRadialHtml(cands, st) {
       style="--a:${Math.min(0.9, 0.35 + Math.abs(v) / Math.max(1, Math.max(Math.abs(lo), hi)) * 0.55).toFixed(2)}"><title>${esc(tip)}</title></circle>${lab}</g>`;
   }).join('');
 
-  // Beschriftung aussen: Name, Median, Anzahl.
+  // Beschriftung aussen, quer an der Kante (parallel zum Rand, unten gedreht, damit lesbar): Name · Median · Anzahl.
+  const apo = n >= 3 ? (R_OUT + 8) * Math.cos(Math.PI / n) : R_OUT + 8;
+  const edge = n >= 3 ? 2 * (R_OUT + 8) * Math.sin(Math.PI / n) : 2 * (R_OUT + 8);
+  const maxCh = Math.max(8, Math.floor(edge / 7.2) - 10);
   const labels = groups.map((g, i) => {
     const a = n === 1 ? 0 : i * step;
-    const [x, y] = pt(R_OUT + 26, a);
-    const anchor = n === 1 || Math.abs(Math.sin(a)) < 0.2 ? 'middle' : Math.sin(a) > 0 ? 'start' : 'end';
-    const lines = wrap(g.name, n > 8 ? 12 : 15);
-    const y0 = y - (Math.cos(a) > 0.3 ? lines.length * 14 + 4 : Math.cos(a) < -0.3 ? -4 : (lines.length - 1) * 7);
-    return `<text class="crad-lab" x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}"${canDrill ? ` data-crad-drill="${esc(g.name)}"` : ''}><title>${esc(g.name)}</title>
-      ${lines.map((l, k) => `<tspan class="crad-lab__name" x="${x.toFixed(1)}" dy="${k ? 1.1 : 0}em">${esc(l)}</tspan>`).join('')}
-      <tspan x="${x.toFixed(1)}" dy="1.15em" class="crad-lab__val ${g.med == null ? '' : g.med >= 0 ? 'pos' : 'neg'}">${pct(g.med)} · ${g.list.length}</tspan></text>`;
+    const flip = Math.cos(a) < -0.01;
+    const [x, y] = pt(apo + 5, a);
+    const deg = (a * 180) / Math.PI + (flip ? 180 : 0);
+    return `<text class="crad-lab" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="${flip ? 'hanging' : 'auto'}"
+      transform="rotate(${deg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"${canDrill ? ` data-crad-drill="${esc(g.name)}"` : ''}><title>${esc(g.name)}</title><tspan class="crad-lab__name">${esc(short(g.name, maxCh))}</tspan><tspan class="crad-lab__val ${g.med == null ? '' : g.med >= 0 ? 'pos' : 'neg'}"> ${pct(g.med)} · ${g.list.length}</tspan></text>`;
   }).join('');
+  const half = R_OUT + 8 + 18;
 
   const legend = `<p class="md-note crad-note">Aussen stark, innen schwach · ${hz.label} ${pct(lo)} … ${pct(hi)}, gestrichelt = 0 % · Blase = Börsenwert${canDrill ? ' · Segment tippen: tiefer' : ''}${skipped ? ` · ${skipped} ohne Sektor ausgeblendet` : ''}</p>`;
   return `<section class="dash-card crad">${head}<div class="dash-card__body">${ctl}
-    <svg class="crad-svg" viewBox="-70 -22 ${W + 140} ${H + 44}" role="img" aria-label="Cluster-Rad: Performance und Börsenwert je ${['Mega-Cluster', 'Sektor', 'Sub-Sektor'][depth]}">
+    <svg class="crad-svg" viewBox="${CX - half} ${CY - half} ${2 * half} ${2 * half}" role="img" aria-label="Cluster-Rad: Performance und Börsenwert je ${['Mega-Cluster', 'Sektor', 'Sub-Sektor'][depth]}">
       ${wedges}${ring(R_OUT, 'crad-ring')}${ring((R_OUT + R_IN) / 2, 'crad-ring crad-ring--mid')}${ring(r0, 'crad-zero')}${ring(R_IN, 'crad-ring crad-ring--in')}${spokes}
       <g class="crad-dots">${dots}</g>${labels}
     </svg>${legend}</div></section>`;

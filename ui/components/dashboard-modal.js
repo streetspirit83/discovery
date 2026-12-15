@@ -67,7 +67,7 @@ import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } fr
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
-import { clusterRadialHtml, clusterRadialClick, defaultRadialState } from './cluster-radial.js?v=20261215b';
+import { clusterRadialHtml, clusterRadialClick, defaultRadialState } from './cluster-radial.js?v=20261215c';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 
