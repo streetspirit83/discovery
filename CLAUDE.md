@@ -476,6 +476,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Schwach · Kaufzone, Farbe = 1M-Performance (★-Titel: P/L zum Einstand), Tabelle + „In Tabelle öffnen“. **Verknüpft wie die
   ATH-Map:** Zoom/Legende filtern Signal-Matrix, Setup-Matrix, Trend Map, ATH-Map und Trefferliste (`rsmIds`, `mapFilter(skip)`
   in `dashboard-modal.js`); sie selbst zeigt die Titel nach Signal-/Setup-Filtern und ATH-Ausschnitt (`filteredScope('rsm')`).
+  **Cluster-Rad** (seit 15.12.2026, `components/cluster-radial.js`, direkt unter den Brotkrumen über der Karte mit Umschalter):
+  Vieleck mit je einem Segment pro Gruppe der Drill-Ebene (oben die fünf Mega-Cluster, dann Sektoren, dann Sub-Sektoren; tiefste
+  Ebene ein Kreis). Je Titel eine Blase: Fläche = Börsenwert (`mcapUsd`), Abstand zur Mitte = Performance 1W/1M/3M/6M (Schalter,
+  localStorage `discovery_dyn_radial_hz`, Standard 1M; Skala über den Ausschnitt, 5.–95. Perzentil, aussen stark, innen schwach,
+  gestrichelt = 0 %), Farbe = Vorzeichen; bei n ≥ 3 liegen Ringe und Blasen auf dem Vieleck (`kOf`). Segment oder Beschriftung
+  tippen = `data-sig-drill` (derselbe Pfad wie Signal-Matrix/Brotkrumen, gilt für den ganzen Reiter), Blase = Titel (`data-id`).
+  Titel ohne Sektor (ETFs) fehlen auf der obersten Ebene.
   Ganz oben im Reiter fünf Mega-Cluster-Icons (`data-dyn-seg`) als Filter für alle Grafiken: setzt den Drill-down-Pfad
   auf den Cluster, nochmal tippen = alle. Drill-down setzt die Filter zurück. Ganz unten (seit 25.11.2026) die
   **Sub-Sektor-Heatmap** (`components/subsector-heatmap.js`, Logik `lib/subsector-heat.js`) über denselben Ausschnitt

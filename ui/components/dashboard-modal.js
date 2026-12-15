@@ -67,6 +67,7 @@ import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } fr
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
+import { clusterRadialHtml, clusterRadialClick, defaultRadialState } from './cluster-radial.js?v=20261215a';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 
@@ -118,7 +119,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const filtered = !!universe && universe.length !== candidates.length;
   const all = universe ?? candidates;
   const state = { rkList: 'momentum', rkSub: 'live', sig: null,
-    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), scr: defaultScrState(), rev: defaultRevState(), mapView: storedMapView(), smap: defaultSmapState() };
+    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), scr: defaultScrState(), rev: defaultRevState(), mapView: storedMapView(), smap: defaultSmapState(), crad: defaultRadialState() };
   const rk = { tab: 'dynamics', data: null, err: null, loading: false };
   // Dynamik: Drill-down-Pfad über die Perspektive `cluster` (Mega-Cluster → Sektor → Sub-Sektor).
   const base = withData(candidates);
@@ -417,6 +418,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       <div class="dyn-main">
         <div class="md-ctl dyn-filter"><div class="lv-filter" role="group" aria-label="Mega-Sektor-Filter">${segBtns}</div></div>
         <nav class="md-bc" aria-label="Ausschnitt">${crumbs}</nav>
+        ${clusterRadialHtml(scopeOf(base, 'cluster', dyn.path), dyn.path, state.crad)}
         ${mapCardHtml()}
         ${signalMatrixHtml(sigView())}
         ${setupMatrixHtml(model, sel, state.rev)}
@@ -701,6 +703,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   // click statt pointerup: ein Wisch beim Scrollen soll kein Detail öffnen.
   bodyEl.addEventListener('click', async (e) => {
     if (e.target.closest('.grp-sel')) return;
+    if (rk.tab === 'dynamics' && clusterRadialClick(e, state.crad)) { renderDynamics(); return; }
     if (rk.tab === 'smap') {
       const r = sectorMapClick(e, state.smap);
       if (r === 'render') renderSmap();

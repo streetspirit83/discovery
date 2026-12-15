@@ -3969,6 +3969,36 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smap-sc b { font-size:var(--fs-1); }
 .smap-sc small { font-size:11px; color:var(--muted); line-height:1.35; }
 @media (max-width:600px) { .smap-scorebox__two { grid-template-columns:1fr; } .smap-klbl { width:100%; flex-direction:row; gap:6px; align-items:baseline; } }
+.crad .dash-card__head { flex-wrap:wrap; }
+.crad-svg { display:block; width:100%; max-width:640px; margin:0 auto; height:auto; font-family:inherit; }
+.crad-wedge { fill:var(--surface-2, rgba(127,127,127,.06)); stroke:none; cursor:pointer; transition:fill .15s; }
+.crad-wedge.is-odd { fill:color-mix(in srgb, var(--text) 4%, transparent); }
+.crad-wedge.is-pos { fill:color-mix(in srgb, var(--pos, #16a34a) 7%, transparent); }
+.crad-wedge.is-neg { fill:color-mix(in srgb, var(--neg, #dc2626) 7%, transparent); }
+.crad-wedge:hover { fill:color-mix(in srgb, var(--accent) 14%, transparent); }
+.crad-wedge:not([data-sig-drill]) { cursor:default; }
+.crad-ring { fill:none; stroke:var(--border); stroke-width:1; }
+.crad-ring--mid, .crad-ring--in { stroke-opacity:.5; }
+.crad-zero { fill:none; stroke:var(--muted); stroke-width:1.2; stroke-dasharray:4 3; }
+.crad-spoke { stroke:var(--border); stroke-width:1; }
+.crad-dot { cursor:pointer; }
+.crad-dot circle { stroke:var(--surface, #fff); stroke-width:.8; fill-opacity:var(--a, .6); }
+.crad-dot.is-pos circle { fill:var(--pos, #16a34a); }
+.crad-dot.is-neg circle { fill:var(--neg, #dc2626); }
+.crad-dot:hover circle { stroke:var(--text); stroke-width:1.5; fill-opacity:1; }
+.crad-sym { font-size:8.5px; font-weight:700; fill:var(--text); text-anchor:middle; pointer-events:none; paint-order:stroke; stroke:var(--surface, #fff); stroke-width:2.2px; }
+.crad-lab { font-size:12px; fill:var(--text); cursor:pointer; }
+.crad-lab:not([data-sig-drill]) { cursor:default; }
+.crad-lab__name { font-weight:700; }
+.crad-lab__val { font-size:11px; fill:var(--muted); }
+.crad-lab__val.pos { fill:var(--pos, #16a34a); }
+.crad-lab__val.neg { fill:var(--neg, #dc2626); }
+.crad .crad-note { margin-top:4px; font-size:var(--fs-1); line-height:1.4; }
+@media (max-width:600px) {
+  .crad-lab { font-size:19px; }
+  .crad-lab__val { font-size:17px; }
+  .crad-sym { font-size:12px; stroke-width:3px; }
+}
 .smap-paste summary { cursor:pointer; font-size:var(--fs-1); color:var(--muted); }
 .smap-paste .md-note { margin:6px 0; }
 .smap-paste__row { display:flex; gap:var(--s-2); }
