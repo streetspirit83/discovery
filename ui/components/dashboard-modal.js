@@ -61,13 +61,13 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261215b';
-import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261215a';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261215c';
+import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261215b';
 import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261214a';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
-import { clusterRadialHtml, clusterRadialClick, defaultRadialState } from './cluster-radial.js?v=20261215c';
+import { clusterRadialHtml, clusterRadialClick, defaultRadialState, bindClusterRadial } from './cluster-radial.js?v=20261215d';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 
@@ -694,6 +694,11 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     onZoom: (key, box) => { if (zs[key]) { zs[key].zoom.push(box); renderTab(); } },
     onTap: (key, id) => { const cand = candidates.find((c) => c.id === id); if (cand) onOpenDetail?.(cand, ctrl); },
   });
+  bindClusterRadial(bodyEl, {
+    st: state.crad,
+    render: () => renderSmap(),
+    open: (id) => { const cand = candidates.find((c) => c.id === id); if (cand) onOpenDetail?.(cand, ctrl); },
+  });
   bindSetupBrush(bodyEl, (brush) => {
     if (!brush && !state.setup.brush) return;
     state.setup.brush = brush;
@@ -703,7 +708,12 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   bodyEl.addEventListener('click', async (e) => {
     if (e.target.closest('.grp-sel')) return;
     if (rk.tab === 'smap') {
-      if (e.target.closest('.crad')) { if (clusterRadialClick(e, state.crad)) renderSmap(); return; }
+      if (e.target.closest('.crad')) {
+        const r = clusterRadialClick(e, state.crad);
+        if (r === 'render') renderSmap();
+        else if (r?.list) { const ids = r.list.filter((id) => inBucket.has(id)); if (ids.length) { ctrl.close(); onSelectInList?.(ids); } }
+        return;
+      }
       const r = sectorMapClick(e, state.smap);
       if (r === 'render') renderSmap();
       else if (r?.reload) { loadSmapMarket(true); renderSmap(); }

@@ -12,9 +12,8 @@ import { mcapUsd } from './compare-data.js?v=20261213d';
 
 
 export const SORTS = [
-  { key: 'cap', label: 'Börsenwert' },
   { key: 'perf', label: 'Performance' },
-  { key: 'n', label: 'Anzahl' },
+  { key: 'score', label: 'KI-Score' },
 ];
 
 /* Zeitraum der Sektor-Map (seit 14.12.2026 nur 3M/12M): Markt-Spalte und eigene Spalte (12M gibt es an den Titeln nicht). */
@@ -46,9 +45,9 @@ const sorter = (key) => (a, b) => {
  * Baum Sektor → Sub-Sektor: Vereinigung aus den eigenen Titeln und den Marktdaten (`market` aus sector-market.js,
  * darf fehlen). Je Knoten eigene Kennzahlen (n, cap, own, up, items) und `mkt` (Markt-Aggregat oder null);
  * `perf` = Markt im Zeitraum, ersatzweise der Median der eigenen Titel (`perfSrc` 'mkt' | 'own').
- * Sortierung: Börsenwert und Performance nach Markt, wo vorhanden; Anzahl nach eigenen Titeln.
+ * Sortierung: Performance (Markt, wo vorhanden) oder KI-Score (`scoreOf(key)`, ohne Score ans Ende); cap/n bleiben intern.
  */
-export function buildSectorTree(cands, { hz = '3M', sort = 'cap', market = null } = {}) {
+export function buildSectorTree(cands, { hz = '3M', sort = 'perf', market = null, scoreOf = null } = {}) {
   const H = hzOf(hz);
   const bySector = new Map();
   const ensure = (sec) => { if (!bySector.has(sec)) bySector.set(sec, new Map()); return bySector.get(sec); };
@@ -73,9 +72,10 @@ export function buildSectorTree(cands, { hz = '3M', sort = 'cap', market = null 
     node.perfSrc = mv != null ? 'mkt' : node.own != null ? 'own' : null;
     node.capSort = mkt?.cap || node.cap || null;
     node.nSort = node.n || (mkt ? mkt.n / 1e6 : null);
+    node.scoreSort = scoreOf?.(node.key) ?? null;
     return node;
   };
-  const sk = sort === 'n' ? 'nSort' : sort === 'perf' ? 'perf' : 'capSort';
+  const sk = sort === 'score' ? 'scoreSort' : sort === 'n' ? 'nSort' : sort === 'cap' ? 'capSort' : 'perf';
   const tree = [...bySector.entries()].map(([sector, subs]) => {
     const all = [...subs.values()].flat();
     const subNodes = [...subs.entries()].map(([sub, items]) => finish({

@@ -4,7 +4,8 @@
  * Je Titel eine Blase: Grösse = Börsenwert (grob USD, `mcapUsd`; Schalter gestaucht = Radius ∝ Börsenwert^¼, linear =
  * Fläche ∝ Börsenwert), Abstand zur Mitte = Performance im Zeitraum (aussen stark, innen schwach; Skala über den
  * Ausschnitt, Ausreisser auf das 5.–95. Perzentil gekappt), Farbe = Vorzeichen, gestrichelt = 0 %. Eigener Pfad
- * (`st.path`, Brotkrumen im Kopf, `data-crad-drill`/`data-crad-bc`); Tippen auf eine Blase öffnet den Titel (`data-id`).
+ * (`st.path`, Brotkrumen im Kopf, `data-crad-drill`/`data-crad-bc`). Gesten über `bindClusterRadial`: Rechteck ziehen = Auswahl
+ * (`st.sel`, Liste darunter mit „In Tabelle öffnen“), kurz tippen = nächste Blase öffnen bzw. Segment eine Ebene tiefer.
  * Zustand `{ open, hz, scale, path }` hält der Aufrufer (`defaultRadialState`), open/hz/scale gemerkt.
  */
 
@@ -20,7 +21,7 @@ export const RAD_HZ = [
 ];
 const LS_KEY = 'discovery_crad';
 export function defaultRadialState() {
-  const st = { open: false, hz: 'perf_1m', scale: 'sqrt', path: [] };
+  const st = { open: false, hz: 'perf_1m', scale: 'sqrt', path: [], sel: null };
   try {
     const v = JSON.parse(localStorage.getItem(LS_KEY) ?? '{}');
     if (RAD_HZ.some((h) => h.key === v.hz)) st.hz = v.hz;
@@ -171,7 +172,8 @@ export function clusterRadialHtml(cands, st) {
     const v = perfOf(c, hz.key);
     const tip = `${c.symbol} · ${c.name ?? ''} · ${hz.label} ${pct(v)} · ${capFmt(mcapUsd(c))}`;
     const lab = big.has(c.id) ? `<text class="crad-sym" x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}">${esc(short(c.symbol, 6))}</text>` : '';
-    return `<g class="crad-dot ${v >= 0 ? 'is-pos' : 'is-neg'}" data-id="${esc(c.id)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(1)}"
+    const selCls = st.sel ? (st.sel.has(c.id) ? ' is-sel' : ' is-dim') : '';
+    return `<g class="crad-dot ${v >= 0 ? 'is-pos' : 'is-neg'}${selCls}" data-crad-id="${esc(c.id)}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(1)}"
       style="--a:${Math.min(0.9, 0.35 + Math.abs(v) / Math.max(1, Math.max(Math.abs(lo), hi)) * 0.55).toFixed(2)}"><title>${esc(tip)}</title></circle>${lab}</g>`;
   }).join('');
 
@@ -189,25 +191,102 @@ export function clusterRadialHtml(cands, st) {
   }).join('');
   const half = R_OUT + 8 + 18;
 
-  const legend = `<p class="md-note crad-note">Aussen stark, innen schwach · ${hz.label} ${pct(lo)} … ${pct(hi)}, gestrichelt = 0 % · Blase = Börsenwert${canDrill ? ' · Segment tippen: tiefer' : ''}${skipped ? ` · ${skipped} ohne Sektor ausgeblendet` : ''}</p>`;
+  const legend = `<p class="md-note crad-note">Aussen stark, innen schwach · ${hz.label} ${pct(lo)} … ${pct(hi)}, gestrichelt = 0 % · Blase = Börsenwert · Rechteck ziehen = auswählen${canDrill ? ' · Segment tippen: tiefer' : ''}${skipped ? ` · ${skipped} ohne Sektor ausgeblendet` : ''}</p>`;
+  // Auswahl: Liste der markierten Titel (nach Performance), Tippen öffnet den Titel (`data-id`), Knopf → Trefferliste.
+  const picked = st.sel ? items.filter((c) => st.sel.has(c.id)).sort((a, b) => (perfOf(b, hz.key) ?? -1e9) - (perfOf(a, hz.key) ?? -1e9)) : [];
+  const selHtml = st.sel ? `<div class="crad-sel">
+      <div class="crad-sel__bar"><b>${picked.length} ausgewählt</b>
+        <button type="button" class="btn btn-sm btn-secondary" data-crad-clear>Aufheben</button>
+        <button type="button" class="btn btn-sm btn-primary" data-crad-list${picked.length ? '' : ' disabled'}>In Tabelle öffnen</button></div>
+      ${picked.length ? `<table class="crad-sel__tbl"><thead><tr><th>Titel</th><th class="num">${hz.label}</th><th class="num">Börsenwert</th></tr></thead><tbody>${picked.map((c) => {
+        const v = perfOf(c, hz.key);
+        return `<tr data-id="${esc(c.id)}"><td><b>${esc(c.symbol)}</b> <span class="crad-sel__name">${esc(c.name ?? '')}</span></td><td class="num ${v >= 0 ? 'pos' : 'neg'}">${pct(v)}</td><td class="num">${capFmt(mcapUsd(c))}</td></tr>`;
+      }).join('')}</tbody></table>` : '<p class="md-note">Keine Blase im Rechteck.</p>'}
+    </div>` : '';
   return `<section class="dash-card crad">${head}<div class="dash-card__body">${ctl}
-    <svg class="crad-svg" viewBox="${CX - half} ${CY - half} ${2 * half} ${2 * half}" role="img" aria-label="Cluster-Rad: Performance und Börsenwert je ${['Mega-Cluster', 'Sektor', 'Sub-Sektor'][depth]}">
+    <svg class="crad-svg" data-crad-plot viewBox="${CX - half} ${CY - half} ${2 * half} ${2 * half}" role="img" aria-label="Cluster-Rad: Performance und Börsenwert je ${['Mega-Cluster', 'Sektor', 'Sub-Sektor'][depth]}">
       ${wedges}${ring(R_OUT, 'crad-ring')}${ring((R_OUT + R_IN) / 2, 'crad-ring crad-ring--mid')}${ring(r0, 'crad-zero')}${ring(R_IN, 'crad-ring crad-ring--in')}${spokes}
       <g class="crad-dots">${dots}</g>${labels}
-    </svg>${legend}</div></section>`;
+      <rect class="crad-brush" data-crad-brushrect x="0" y="0" width="0" height="0"/>
+    </svg>${legend}${selHtml}</div></section>`;
 }
 
-/** Klicks im Cluster-Rad → true, wenn neu gezeichnet werden soll. Blasen (`data-id`) öffnet der Aufrufer. */
+/**
+ * Klicks im Cluster-Rad (ausserhalb der Grafik; in der Grafik gilt `bindClusterRadial`).
+ * Rückgabe: 'render' · { list: ids } (Auswahl als Trefferliste) · false (nicht zuständig).
+ */
 export function clusterRadialClick(e, st) {
   const t = e.target;
-  if (t.closest('[data-crad-open]')) { st.open = !st.open; save(st); return true; }
+  if (t.closest('[data-crad-plot]')) return false;
+  if (t.closest('[data-crad-open]')) { st.open = !st.open; save(st); return 'render'; }
   const hz = t.closest('[data-crad-hz]');
-  if (hz) { st.hz = hz.dataset.cradHz; save(st); return true; }
+  if (hz) { st.hz = hz.dataset.cradHz; save(st); return 'render'; }
   const sc = t.closest('[data-crad-scale]');
-  if (sc) { st.scale = sc.dataset.cradScale; save(st); return true; }
+  if (sc) { st.scale = sc.dataset.cradScale; save(st); return 'render'; }
   const bc = t.closest('[data-crad-bc]');
-  if (bc) { st.path = st.path.slice(0, Number(bc.dataset.cradBc)); return true; }
-  const dr = t.closest('[data-crad-drill]');
-  if (dr && st.path.length < 3) { st.path = [...st.path, dr.dataset.cradDrill]; return true; }
+  if (bc) { st.path = st.path.slice(0, Number(bc.dataset.cradBc)); st.sel = null; return 'render'; }
+  if (t.closest('[data-crad-clear]')) { st.sel = null; return 'render'; }
+  if (t.closest('[data-crad-list]') && st.sel?.size) return { list: [...st.sel] };
   return false;
+}
+
+/**
+ * Gesten in der Grafik: Rechteck ziehen wählt die Blasen darin aus, kurz tippen öffnet die nächste Blase
+ * (Fangbereich 14 px) oder geht über das Segment darunter eine Ebene tiefer.
+ * @param {Element} root
+ * @param {{ st: object, render: () => void, open: (id: string) => void }} o
+ */
+export function bindClusterRadial(root, { st, render, open }) {
+  let drag = null;
+  const local = (svg, e) => {
+    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const q = p.matrixTransform(svg.getScreenCTM().inverse());
+    return { x: q.x, y: q.y };
+  };
+  root.addEventListener('pointerdown', (e) => {
+    const svg = e.target.closest?.('[data-crad-plot]');
+    if (!svg || e.button > 0) return;
+    const a = local(svg, e);
+    drag = { svg, rect: svg.querySelector('[data-crad-brushrect]'), a, b: a, id: e.pointerId, cx: e.clientX, cy: e.clientY, moved: false };
+    svg.setPointerCapture?.(e.pointerId);
+    e.preventDefault();
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.b = local(drag.svg, e);
+    if (Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) > 8) drag.moved = true;
+    const { rect, a, b } = drag;
+    rect.setAttribute('x', Math.min(a.x, b.x)); rect.setAttribute('y', Math.min(a.y, b.y));
+    rect.setAttribute('width', Math.abs(a.x - b.x)); rect.setAttribute('height', Math.abs(a.y - b.y));
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { svg, a, b, cx, cy, moved } = drag;
+    drag = null;
+    svg.releasePointerCapture?.(e.pointerId);
+    if (e.type === 'pointercancel') return;
+    e.stopPropagation();
+    if (!moved) {
+      let best = null, bestD = 14 ** 2;
+      for (const g of svg.querySelectorAll('[data-crad-id]')) {
+        const r = g.querySelector('circle').getBoundingClientRect();
+        const rad = r.width / 2;
+        const d = Math.max(0, Math.hypot(r.left + rad - cx, r.top + rad - cy) - rad);
+        if (d * d < bestD) { bestD = d * d; best = g; }
+      }
+      if (best) { open(best.dataset.cradId); return; }
+      const hit = document.elementsFromPoint(cx, cy).find((el) => el.closest?.('[data-crad-drill]'));
+      const name = hit?.closest('[data-crad-drill]')?.dataset.cradDrill;
+      if (name && st.path.length < 3) { st.path = [...st.path, name]; st.sel = null; render(); }
+      return;
+    }
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    const ids = [...svg.querySelectorAll('[data-crad-id]')]
+      .filter((g) => { const x = +g.dataset.x, y = +g.dataset.y; return x >= x0 && x <= x1 && y >= y0 && y <= y1; })
+      .map((g) => g.dataset.cradId);
+    st.sel = new Set(ids);
+    render();
+  };
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', end);
 }

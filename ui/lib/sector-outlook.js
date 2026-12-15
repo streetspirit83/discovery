@@ -20,7 +20,7 @@
  */
 
 import { median } from './market-scope.js?v=20261116d';
-import { benchLine } from './sector-tree.js?v=20261214b';
+import { benchLine } from './sector-tree.js?v=20261215a';
 import { etfSince, WORLD } from './sector-market.js?v=20261214a';
 
 export const OUT_HORIZONS = [

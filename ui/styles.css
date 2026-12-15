@@ -3977,7 +3977,7 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .crad:not(.is-closed) .crad-toggle { border-bottom:1px solid var(--border); }
 .crad-ctl { display:flex; flex-wrap:wrap; gap:var(--s-2); margin-bottom:var(--s-2); }
 .crad-bc { margin-bottom:var(--s-1); }
-.crad-svg { display:block; width:100%; max-width:720px; margin:0 auto; height:auto; font-family:inherit; }
+.crad-svg { touch-action:none; user-select:none; -webkit-user-select:none; display:block; width:100%; max-width:720px; margin:0 auto; height:auto; font-family:inherit; }
 .crad-wedge { fill:var(--surface-2, rgba(127,127,127,.06)); stroke:none; cursor:pointer; transition:fill .15s; }
 .crad-wedge.is-odd { fill:color-mix(in srgb, var(--text) 4%, transparent); }
 .crad-wedge.is-pos { fill:color-mix(in srgb, var(--pos, #16a34a) 7%, transparent); }
@@ -4000,6 +4000,19 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .crad-lab__val { font-size:10px; fill:var(--muted); }
 .crad-lab__val.pos { fill:var(--pos, #16a34a); }
 .crad-lab__val.neg { fill:var(--neg, #dc2626); }
+.crad-brush { fill:color-mix(in srgb, var(--accent) 14%, transparent); stroke:var(--accent); stroke-width:1; stroke-dasharray:4 3; pointer-events:none; }
+.crad-dot.is-dim circle { fill-opacity:.12; }
+.crad-dot.is-sel circle { stroke:var(--accent); stroke-width:2.2; fill-opacity:.95; }
+.crad-sel { margin-top:var(--s-2); border-top:1px solid var(--border); padding-top:var(--s-2); }
+.crad-sel__bar { display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; }
+.crad-sel__bar b { flex:1; }
+.crad-sel__tbl { width:100%; border-collapse:collapse; margin-top:var(--s-2); font-size:var(--fs-1); }
+.crad-sel__tbl th { text-align:left; color:var(--muted); font-weight:var(--fw-med); padding:4px 6px; border-bottom:1px solid var(--border); }
+.crad-sel__tbl td { padding:5px 6px; border-bottom:1px solid var(--border); cursor:pointer; }
+.crad-sel__tbl .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.crad-sel__tbl .pos { color:var(--pos, #16a34a); } .crad-sel__tbl .neg { color:var(--neg, #dc2626); }
+.crad-sel__name { color:var(--muted); }
+.crad-sel__tbl tr:hover td { background:color-mix(in srgb, var(--accent) 6%, transparent); }
 .crad .crad-note { margin-top:4px; font-size:var(--fs-1); line-height:1.4; }
 @media (max-width:600px) {
   .crad-lab { font-size:12.5px; }

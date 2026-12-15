@@ -510,7 +510,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   **Sektor-Map** (seit 14.12.2026, fünfter Reiter, `components/sector-map.js`, Logik `lib/sector-tree.js`): Baum über den
   Ausschnitt, erste Ebene Sektoren, Tippen klappt die Sub-Sektoren aus (`state.smap.open`). Je Knoten Anzahl · Σ Börsenwert
   (USD über `mcapUsd`) · Median-Performance im Horizont 1T/1W/1M/3M als divergierender Balken · Breite; Sortierung Börsenwert/
-  Performance/Anzahl. Tippen auf einen **Sub-Sektor** (oder der KI-Knopf am Zeilenende, auch für ganze Sektoren) wählt ihn
+  Performance/Anzahl (seit 15.12.2026 nur noch **Performance** (Standard) · **KI-Score** des gewählten Zeitraums, ohne Score ans Ende; `scoreOf` in `buildSectorTree`). Tippen auf einen **Sub-Sektor** (oder der KI-Knopf am Zeilenende, auch für ganze Sektoren) wählt ihn
   (`state.smap.panel`, nochmal = aufheben) und zeigt den Detailbereich: breit (`WIDE_MQ` ≥ 900 px) **rechts neben dem Baum**
   (`.smap-side`, sticky), schmal **direkt unter der Zeile** (seit 14.12.2026 statt der früheren Seitenleiste und ohne Doppeltippen).
   Inhalt: im Kopf **„In Tabelle öffnen“** (seit 14.12.2026: alle Titel des Knotens aus dem aktiven Bucket als Trefferliste,
@@ -526,7 +526,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Blase: Grösse = Börsenwert (`mcapUsd`), Schalter **gestaucht** (Standard, Radius ∝ Börsenwert^¼) / **linear** (Fläche ∝ Börsenwert);
   Abstand zur Mitte = Performance 1W/1M/3M/6M (Skala 5.–95. Perzentil, aussen stark, innen schwach, gestrichelt = 0 %), Farbe =
   Vorzeichen; bei n ≥ 3 liegen Ringe und Blasen auf dem Vieleck (`kOf`). Beschriftung (Name · Median · Anzahl) einzeilig quer an der
-  Aussenkante, parallel zum Rand gedreht (unten um 180° gedreht, damit lesbar), viewBox eng um das Vieleck. Blase tippen = Titel (`data-id`). ETFs fehlen oben.
+  Aussenkante, parallel zum Rand gedreht (unten um 180° gedreht, damit lesbar), viewBox eng um das Vieleck. Gesten über `bindClusterRadial` (Grafik `touch-action:none`): **Rechteck ziehen = Auswahl**
+  (`state.crad.sel`, übrige Blasen blass; darunter Leiste „N ausgewählt · Aufheben · In Tabelle öffnen“ und Tabelle der Titel nach
+  Performance, Zeile = Titel), kurz tippen = nächste Blase öffnen (Fangbereich 14 px), sonst Segment eine Ebene tiefer. Ebenenwechsel hebt
+  die Auswahl auf. ETFs fehlen oben.
   **Datenbasis (seit 14.12.2026 abends, `lib/sector-market.js`):** Der Baum ist die Vereinigung aus eigenen Titeln und
   **Marktdaten**: TradingView-Scanner je Land in `MARKETS` (14 Märkte, Hauptlistings, Aktien; dieselbe Quelle und Kappung
   10.–90. Perzentil wie „Markets (TV)“, Gewicht = Börsenwert in USD über `fundamental_currency_code`), je `sector` und
