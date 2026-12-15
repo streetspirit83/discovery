@@ -476,13 +476,6 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Schwach · Kaufzone, Farbe = 1M-Performance (★-Titel: P/L zum Einstand), Tabelle + „In Tabelle öffnen“. **Verknüpft wie die
   ATH-Map:** Zoom/Legende filtern Signal-Matrix, Setup-Matrix, Trend Map, ATH-Map und Trefferliste (`rsmIds`, `mapFilter(skip)`
   in `dashboard-modal.js`); sie selbst zeigt die Titel nach Signal-/Setup-Filtern und ATH-Ausschnitt (`filteredScope('rsm')`).
-  **Cluster-Rad** (seit 15.12.2026, `components/cluster-radial.js`, direkt unter den Brotkrumen über der Karte mit Umschalter):
-  Vieleck mit je einem Segment pro Gruppe der Drill-Ebene (oben die fünf Mega-Cluster, dann Sektoren, dann Sub-Sektoren; tiefste
-  Ebene ein Kreis). Je Titel eine Blase: Fläche = Börsenwert (`mcapUsd`), Abstand zur Mitte = Performance 1W/1M/3M/6M (Schalter,
-  localStorage `discovery_dyn_radial_hz`, Standard 1M; Skala über den Ausschnitt, 5.–95. Perzentil, aussen stark, innen schwach,
-  gestrichelt = 0 %), Farbe = Vorzeichen; bei n ≥ 3 liegen Ringe und Blasen auf dem Vieleck (`kOf`). Segment oder Beschriftung
-  tippen = `data-sig-drill` (derselbe Pfad wie Signal-Matrix/Brotkrumen, gilt für den ganzen Reiter), Blase = Titel (`data-id`).
-  Titel ohne Sektor (ETFs) fehlen auf der obersten Ebene.
   Ganz oben im Reiter fünf Mega-Cluster-Icons (`data-dyn-seg`) als Filter für alle Grafiken: setzt den Drill-down-Pfad
   auf den Cluster, nochmal tippen = alle. Drill-down setzt die Filter zurück. Ganz unten (seit 25.11.2026) die
   **Sub-Sektor-Heatmap** (`components/subsector-heatmap.js`, Logik `lib/subsector-heat.js`) über denselben Ausschnitt
@@ -526,6 +519,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Bucket, Import-Link `#add=…&sub=<Name>` → Prüffenster → Inbox, Quelle `ai-subsector`), „Prompt ansehen“ mit Kopieren und
   aufklappbar alle Titel nach Börsenwert (breit offen; Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
   Webseite aus `company_profile.website`, ohne Webseite eine Websuche).
+  **Cluster-Rad** (seit 15.12.2026, `components/cluster-radial.js`, im Reiter Sektor-Map zwischen Sektor-Outlook-Leiste und Baum,
+  **aufklappbar**, zu beim ersten Mal; Zustand open/hz/scale in localStorage `discovery_crad`): Vieleck mit je einem Segment pro Gruppe
+  (oben die fünf Mega-Cluster, dann Sektoren, dann Sub-Sektoren; eigener Pfad `state.crad.path` mit Brotkrumen in der Karte,
+  `data-crad-drill`/`data-crad-bc`, unabhängig vom Dynamik-Pfad). Über alle Titel mit TV-Daten des Ausschnitts (`base`). Je Titel eine
+  Blase: Grösse = Börsenwert (`mcapUsd`), Schalter **gestaucht** (Standard, Radius ∝ Börsenwert^¼) / **linear** (Fläche ∝ Börsenwert);
+  Abstand zur Mitte = Performance 1W/1M/3M/6M (Skala 5.–95. Perzentil, aussen stark, innen schwach, gestrichelt = 0 %), Farbe =
+  Vorzeichen; bei n ≥ 3 liegen Ringe und Blasen auf dem Vieleck (`kOf`). Blase tippen = Titel (`data-id`). ETFs fehlen oben.
   **Datenbasis (seit 14.12.2026 abends, `lib/sector-market.js`):** Der Baum ist die Vereinigung aus eigenen Titeln und
   **Marktdaten**: TradingView-Scanner je Land in `MARKETS` (14 Märkte, Hauptlistings, Aktien; dieselbe Quelle und Kappung
   10.–90. Perzentil wie „Markets (TV)“, Gewicht = Börsenwert in USD über `fundamental_currency_code`), je `sector` und

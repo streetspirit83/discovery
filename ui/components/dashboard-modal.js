@@ -61,13 +61,13 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261215a';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261215b';
 import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261215a';
 import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261214a';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261205t';
-import { clusterRadialHtml, clusterRadialClick, defaultRadialState } from './cluster-radial.js?v=20261215a';
+import { clusterRadialHtml, clusterRadialClick, defaultRadialState } from './cluster-radial.js?v=20261215b';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 
@@ -418,7 +418,6 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       <div class="dyn-main">
         <div class="md-ctl dyn-filter"><div class="lv-filter" role="group" aria-label="Mega-Sektor-Filter">${segBtns}</div></div>
         <nav class="md-bc" aria-label="Ausschnitt">${crumbs}</nav>
-        ${clusterRadialHtml(scopeOf(base, 'cluster', dyn.path), dyn.path, state.crad)}
         ${mapCardHtml()}
         ${signalMatrixHtml(sigView())}
         ${setupMatrixHtml(model, sel, state.rev)}
@@ -562,7 +561,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       syncRuns(outlookClient).then((runs) => { state.smap.runs = runs; renderSmap(); }).catch(() => {});
     }
     const top = bodyEl.scrollTop;
-    bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all });
+    bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all, extra: clusterRadialHtml(base, state.crad) });
     bodyEl.scrollTop = top;
     if (first) { loadSmapMarket(); loadSmapEtfs(); }
   }
@@ -703,8 +702,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   // click statt pointerup: ein Wisch beim Scrollen soll kein Detail öffnen.
   bodyEl.addEventListener('click', async (e) => {
     if (e.target.closest('.grp-sel')) return;
-    if (rk.tab === 'dynamics' && clusterRadialClick(e, state.crad)) { renderDynamics(); return; }
     if (rk.tab === 'smap') {
+      if (e.target.closest('.crad')) { if (clusterRadialClick(e, state.crad)) renderSmap(); return; }
       const r = sectorMapClick(e, state.smap);
       if (r === 'render') renderSmap();
       else if (r?.reload) { loadSmapMarket(true); renderSmap(); }

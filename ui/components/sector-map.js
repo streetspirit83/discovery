@@ -143,7 +143,7 @@ function rowHtml(node, st) {
  * @param {object} st       Zustand
  * @param {{ wide?:boolean, known?:object[] }} opts  wide = zweispaltig; known = ganzer Bucket (Prompt „schon vorhanden“)
  */
-export function sectorMapHtml(cands, st, { wide = false, known = [] } = {}) {
+export function sectorMapHtml(cands, st, { wide = false, known = [], extra = '' } = {}) {
   const tree = buildSectorTree(cands, { hz: st.oh, sort: st.sort, market: st.market });
   st._tree = tree;
   st._latest = latestScores(st.runs, st.oh);
@@ -178,6 +178,7 @@ export function sectorMapHtml(cands, st, { wide = false, known = [] } = {}) {
     <div class="smap-status">${marketStatusHtml(st)}</div>
     <p class="md-note">Balken und Wert = Markt-Performance ${esc(hzOf(st.oh).label)} (alle Titel der Branche, TradingView), darunter der Branchen-ETF; Pille = KI-Score ${st.oh}. Tippen auf einen Sektor klappt die Sub-Sektoren auf, Tippen auf einen Sub-Sektor (oder der KI-Knopf) zeigt Details${wide ? ' rechts' : ' darunter'}.</p>
     ${outlookBarHtml(tree, st)}
+    ${extra}
     <div class="smap-cols"><div class="smap-main">${treeHtml}</div>${side}</div>
   </div>`;
 }

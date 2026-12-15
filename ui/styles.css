@@ -3969,7 +3969,14 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
 .smap-sc b { font-size:var(--fs-1); }
 .smap-sc small { font-size:11px; color:var(--muted); line-height:1.35; }
 @media (max-width:600px) { .smap-scorebox__two { grid-template-columns:1fr; } .smap-klbl { width:100%; flex-direction:row; gap:6px; align-items:baseline; } }
-.crad .dash-card__head { flex-wrap:wrap; }
+.crad { margin:var(--s-2) 0; }
+.crad-toggle { display:flex; align-items:center; gap:var(--s-2); width:100%; padding:var(--s-2) var(--s-3); border:0; background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.crad-toggle b { font-size:var(--fs-2); }
+.crad-toggle .md-note { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.crad-chev { display:inline-flex; color:var(--muted); }
+.crad:not(.is-closed) .crad-toggle { border-bottom:1px solid var(--border); }
+.crad-ctl { display:flex; flex-wrap:wrap; gap:var(--s-2); margin-bottom:var(--s-2); }
+.crad-bc { margin-bottom:var(--s-1); }
 .crad-svg { display:block; width:100%; max-width:640px; margin:0 auto; height:auto; font-family:inherit; }
 .crad-wedge { fill:var(--surface-2, rgba(127,127,127,.06)); stroke:none; cursor:pointer; transition:fill .15s; }
 .crad-wedge.is-odd { fill:color-mix(in srgb, var(--text) 4%, transparent); }

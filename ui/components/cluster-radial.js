@@ -1,14 +1,14 @@
 /**
- * Cluster-Rad (Monitor › Dynamik, seit 15.12.2026): ein Vieleck mit je einem Segment pro Gruppe der aktuellen
- * Drill-Ebene – oben die fünf Mega-Cluster (Fünfeck), nach Tippen die Sektoren des Clusters, dann die Sub-Sektoren.
- * Je Titel eine Blase: Fläche = Börsenwert (grob USD, `mcapUsd`), Abstand zur Mitte = Performance im Zeitraum
- * (aussen stark, innen schwach; Skala über den Ausschnitt, Ausreisser auf das 5.–95. Perzentil gekappt), Farbe = Vorzeichen.
- * Die gestrichelte Linie markiert 0 %. Tippen auf ein Segment geht über `data-sig-drill` eine Ebene tiefer (derselbe
- * Pfad wie Signal-Matrix und Brotkrumen, gilt also für den ganzen Reiter); Tippen auf eine Blase öffnet den Titel.
- * Reine Darstellung, Zustand `{ hz }` hält der Aufrufer.
+ * Cluster-Rad (Monitor › Sektor-Map, aufklappbar; seit 15.12.2026): ein Vieleck mit je einem Segment pro Gruppe der
+ * aktuellen Ebene – oben die fünf Mega-Cluster (Fünfeck), nach Tippen die Sektoren des Clusters, dann die Sub-Sektoren.
+ * Je Titel eine Blase: Grösse = Börsenwert (grob USD, `mcapUsd`; Schalter gestaucht = Radius ∝ Börsenwert^¼, linear =
+ * Fläche ∝ Börsenwert), Abstand zur Mitte = Performance im Zeitraum (aussen stark, innen schwach; Skala über den
+ * Ausschnitt, Ausreisser auf das 5.–95. Perzentil gekappt), Farbe = Vorzeichen, gestrichelt = 0 %. Eigener Pfad
+ * (`st.path`, Brotkrumen im Kopf, `data-crad-drill`/`data-crad-bc`); Tippen auf eine Blase öffnet den Titel (`data-id`).
+ * Zustand `{ open, hz, scale, path }` hält der Aufrufer (`defaultRadialState`), open/hz/scale gemerkt.
  */
 
-import { dimsOf, median, perfOf, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
+import { dimsOf, median, perfOf } from '../lib/market-scope.js?v=20261116d';
 import { mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { icons } from '../lib/icons.js?v=20261123a';
 
@@ -18,12 +18,18 @@ export const RAD_HZ = [
   { key: 'perf_3m', label: '3M' },
   { key: 'perf_6m', label: '6M' },
 ];
-const LS_KEY = 'discovery_dyn_radial_hz';
+const LS_KEY = 'discovery_crad';
 export function defaultRadialState() {
-  let hz = 'perf_1m';
-  try { const v = localStorage.getItem(LS_KEY); if (RAD_HZ.some((h) => h.key === v)) hz = v; } catch { /* privat */ }
-  return { hz };
+  const st = { open: false, hz: 'perf_1m', scale: 'sqrt', path: [] };
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_KEY) ?? '{}');
+    if (RAD_HZ.some((h) => h.key === v.hz)) st.hz = v.hz;
+    if (v.scale === 'lin') st.scale = 'lin';
+    st.open = !!v.open;
+  } catch { /* privat */ }
+  return st;
 }
+const save = (st) => { try { localStorage.setItem(LS_KEY, JSON.stringify({ open: st.open, hz: st.hz, scale: st.scale })); } catch { /* privat */ } };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -58,12 +64,13 @@ function quantile(sorted, q) {
 const pt = (r, a) => [CX + r * Math.sin(a), CY - r * Math.cos(a)];
 
 /**
- * @param {object[]} scope  Titel im aktuellen Ausschnitt (scopeOf(base, 'cluster', path))
- * @param {string[]} path   Drill-Pfad [Cluster, Sektor, Sub-Sektor]
- * @param {{hz:string}} st
+ * @param {object[]} cands  Titel (mit TV-Daten)
+ * @param {{open:boolean, hz:string, scale:'sqrt'|'lin', path:string[]}} st
  */
-export function clusterRadialHtml(scope, path, st) {
-  const levels = PERSPECTIVES.cluster.levels.length;
+export function clusterRadialHtml(cands, st) {
+  const path = st.path;
+  const scope = (cands ?? []).filter((c) => c?.tv_data && path.every((name, i) => groupOf(c, i) === name));
+  const levels = 3;
   const depth = Math.min(path.length, levels - 1);
   const canDrill = path.length < levels;
   const hz = RAD_HZ.find((h) => h.key === st.hz) ?? RAD_HZ[1];
@@ -81,10 +88,19 @@ export function clusterRadialHtml(scope, path, st) {
     .map(([name, list]) => ({ name, list, cap: list.reduce((s, c) => s + (mcapUsd(c) ?? 0), 0), med: median(list.map((c) => perfOf(c, hz.key))) }))
     .sort((a, b) => b.cap - a.cap || a.name.localeCompare(b.name));
   const n = groups.length;
-  const head = `<header class="dash-card__head"><span class="dash-card__icon">${icons.target ?? icons.barChart2}</span><h3>Cluster-Rad</h3>
-      <div class="dash-seg crad-hz" role="group" aria-label="Zeitraum">${RAD_HZ.map((h) =>
-        `<button type="button" class="dash-seg__btn${h.key === hz.key ? ' is-active' : ''}" data-crad-hz="${h.key}">${h.label}</button>`).join('')}</div></header>`;
-  if (!n) return `<section class="dash-card crad">${head}<div class="dash-card__body"><p class="dash-muted">Keine Titel im Ausschnitt.</p></div></section>`;
+  const crumbs = ['Alle', ...path].map((name, i) => `${i ? '<span class="md-bc__sep">›</span>' : ''}<button type="button" class="md-bc__btn${i === path.length ? ' is-current' : ''}" data-crad-bc="${i}">${esc(name)}</button>`).join('');
+  const seg = (attr, list, cur) => `<div class="dash-seg">${list.map(([k, l, t]) =>
+    `<button type="button" class="dash-seg__btn${k === cur ? ' is-active' : ''}" data-${attr}="${k}"${t ? ` title="${esc(t)}"` : ''}>${l}</button>`).join('')}</div>`;
+  const head = `<button type="button" class="crad-toggle" data-crad-open aria-expanded="${st.open}">
+      <span class="dash-card__icon">${icons.target ?? icons.barChart2}</span><b>Cluster-Rad</b>
+      <span class="md-note">Börsenwert und Performance je Cluster</span><span class="crad-chev">${st.open ? icons.chevronDown ?? '▾' : icons.chevronRight ?? '▸'}</span></button>`;
+  if (!st.open) return `<section class="dash-card crad is-closed">${head}</section>`;
+  const ctl = `<div class="md-ctl crad-ctl">
+      ${seg('crad-hz', RAD_HZ.map((h) => [h.key, h.label]), hz.key)}
+      ${seg('crad-scale', [['sqrt', 'gestaucht', 'Grosse Werte gedämpft (Radius ∝ Börsenwert^¼)'], ['lin', 'linear', 'Fläche ∝ Börsenwert']], st.scale)}
+    </div>
+    <nav class="md-bc crad-bc" aria-label="Ebene">${crumbs}</nav>`;
+  if (!n) return `<section class="dash-card crad">${head}<div class="dash-card__body">${ctl}<p class="dash-muted">Keine Titel im Ausschnitt.</p></div></section>`;
 
   // Performance-Skala über den Ausschnitt: 5.–95. Perzentil, 0 immer im Bereich.
   const vals = items.map((c) => perfOf(c, hz.key)).filter((v) => v != null).sort((a, b) => a - b);
@@ -97,7 +113,11 @@ export function clusterRadialHtml(scope, path, st) {
   const caps = items.map(mcapUsd).filter((v) => v > 0);
   const maxCap = caps.length ? Math.max(...caps) : 1;
   const maxR = n > 8 ? 12 : 16;
-  const sizeOf = (c) => { const v = mcapUsd(c); return v > 0 ? Math.max(2.5, Math.sqrt(v / maxCap) * maxR) : 2.5; };
+  const sizeOf = (c) => {
+    const v = mcapUsd(c);
+    if (!(v > 0)) return 2.5;
+    return Math.max(st.scale === 'lin' ? 2.5 : 3.5, Math.pow(v / maxCap, st.scale === 'lin' ? 0.5 : 0.25) * maxR);
+  };
 
   // Segmente: gleiche Winkel, Vieleck-Ecken auf den Grenzen.
   const step = (2 * Math.PI) / n;
@@ -110,7 +130,7 @@ export function clusterRadialHtml(scope, path, st) {
       : `M${CX},${CY} L${x0.toFixed(1)},${y0.toFixed(1)} L${x1.toFixed(1)},${y1.toFixed(1)} Z`;
     const tip = `${g.name} · ${g.list.length} Titel · Median ${hz.label} ${pct(g.med)} · Σ ${capFmt(g.cap)}${canDrill ? ' · Tippen: eine Ebene tiefer' : ''}`;
     const tone = g.med == null ? '' : g.med >= 0 ? ' is-pos' : ' is-neg';
-    return `<path class="crad-wedge${tone}${i % 2 ? ' is-odd' : ''}" d="${d}"${canDrill ? ` data-sig-drill="${esc(g.name)}"` : ''}><title>${esc(tip)}</title></path>`;
+    return `<path class="crad-wedge${tone}${i % 2 ? ' is-odd' : ''}" d="${d}"${canDrill ? ` data-crad-drill="${esc(g.name)}"` : ''}><title>${esc(tip)}</title></path>`;
   }).join('');
   const spokes = n > 1 ? groups.map((_, i) => { const [x, y] = pt(R_OUT + 8, i * step - step / 2); return `<line class="crad-spoke" x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join('') : '';
   const ring = (r, cls) => (n > 2 ? `<polygon class="${cls}" points="${poly(r)}"/>` : `<circle class="${cls}" cx="${CX}" cy="${CY}" r="${r.toFixed(1)}"/>`);
@@ -146,7 +166,7 @@ export function clusterRadialHtml(scope, path, st) {
     }
     for (const b of list) { const [x, y] = at(b); bubbles.push({ ...b, x, y }); }
   });
-  const big = new Set([...bubbles].sort((a, b) => b.s - a.s).slice(0, 14).filter((b) => b.s >= 7).map((b) => b.c.id));
+  const big = new Set([...bubbles].sort((a, b) => (mcapUsd(b.c) ?? 0) - (mcapUsd(a.c) ?? 0)).slice(0, n > 5 ? 8 : 10).filter((b) => b.s >= 6).map((b) => b.c.id));
   const dots = bubbles.sort((a, b) => b.s - a.s).map(({ c, x, y, s }) => {
     const v = perfOf(c, hz.key);
     const tip = `${c.symbol} · ${c.name ?? ''} · ${hz.label} ${pct(v)} · ${capFmt(mcapUsd(c))}`;
@@ -162,24 +182,30 @@ export function clusterRadialHtml(scope, path, st) {
     const anchor = n === 1 || Math.abs(Math.sin(a)) < 0.2 ? 'middle' : Math.sin(a) > 0 ? 'start' : 'end';
     const lines = wrap(g.name, n > 8 ? 12 : 15);
     const y0 = y - (Math.cos(a) > 0.3 ? lines.length * 14 + 4 : Math.cos(a) < -0.3 ? -4 : (lines.length - 1) * 7);
-    return `<text class="crad-lab" x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}"${canDrill ? ` data-sig-drill="${esc(g.name)}"` : ''}><title>${esc(g.name)}</title>
+    return `<text class="crad-lab" x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}"${canDrill ? ` data-crad-drill="${esc(g.name)}"` : ''}><title>${esc(g.name)}</title>
       ${lines.map((l, k) => `<tspan class="crad-lab__name" x="${x.toFixed(1)}" dy="${k ? 1.1 : 0}em">${esc(l)}</tspan>`).join('')}
       <tspan x="${x.toFixed(1)}" dy="1.15em" class="crad-lab__val ${g.med == null ? '' : g.med >= 0 ? 'pos' : 'neg'}">${pct(g.med)} · ${g.list.length}</tspan></text>`;
   }).join('');
 
   const legend = `<p class="md-note crad-note">Aussen stark, innen schwach · ${hz.label} ${pct(lo)} … ${pct(hi)}, gestrichelt = 0 % · Blase = Börsenwert${canDrill ? ' · Segment tippen: tiefer' : ''}${skipped ? ` · ${skipped} ohne Sektor ausgeblendet` : ''}</p>`;
-  return `<section class="dash-card crad">${head}<div class="dash-card__body">
+  return `<section class="dash-card crad">${head}<div class="dash-card__body">${ctl}
     <svg class="crad-svg" viewBox="-70 -22 ${W + 140} ${H + 44}" role="img" aria-label="Cluster-Rad: Performance und Börsenwert je ${['Mega-Cluster', 'Sektor', 'Sub-Sektor'][depth]}">
       ${wedges}${ring(R_OUT, 'crad-ring')}${ring((R_OUT + R_IN) / 2, 'crad-ring crad-ring--mid')}${ring(r0, 'crad-zero')}${ring(R_IN, 'crad-ring crad-ring--in')}${spokes}
       <g class="crad-dots">${dots}</g>${labels}
     </svg>${legend}</div></section>`;
 }
 
-/** Klicks im Cluster-Rad: nur der Zeitraum (Drill und Titel laufen über die gemeinsamen Handler). */
+/** Klicks im Cluster-Rad → true, wenn neu gezeichnet werden soll. Blasen (`data-id`) öffnet der Aufrufer. */
 export function clusterRadialClick(e, st) {
-  const b = e.target.closest('[data-crad-hz]');
-  if (!b) return false;
-  st.hz = b.dataset.cradHz;
-  try { localStorage.setItem(LS_KEY, st.hz); } catch { /* privat */ }
-  return true;
+  const t = e.target;
+  if (t.closest('[data-crad-open]')) { st.open = !st.open; save(st); return true; }
+  const hz = t.closest('[data-crad-hz]');
+  if (hz) { st.hz = hz.dataset.cradHz; save(st); return true; }
+  const sc = t.closest('[data-crad-scale]');
+  if (sc) { st.scale = sc.dataset.cradScale; save(st); return true; }
+  const bc = t.closest('[data-crad-bc]');
+  if (bc) { st.path = st.path.slice(0, Number(bc.dataset.cradBc)); return true; }
+  const dr = t.closest('[data-crad-drill]');
+  if (dr && st.path.length < 3) { st.path = [...st.path, dr.dataset.cradDrill]; return true; }
+  return false;
 }
