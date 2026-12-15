@@ -61,8 +61,8 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261214j';
-import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261214e';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261215a';
+import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261215a';
 import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261214a';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261202a';
@@ -526,6 +526,14 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   // KI-Scores der Sektor-Map: lokal sofort, Blob-Abgleich einmal je Öffnen im Hintergrund.
   state.smap.runs = loadRuns();
   state.smap.market = cachedSectorMarket();
+  /* Neue KI-Scores (Import über Link oder „Antwort einfügen“) bei offenem Monitor: Reiter Sektor-Map zeigen. */
+  const onOutlook = (ev) => {
+    state.smap.runs = ev.detail ?? loadRuns();
+    if (rk.tab !== 'smap') overlay.querySelector('[data-dash-tab="smap"]')?.click();
+    else renderSmap();
+    const note = bodyEl.querySelector('.smap-paste__msg'); if (note) note.textContent = '';
+  };
+  window.addEventListener('discovery:sector-outlook', onOutlook);
   let smapSynced = false;
   let smapTimer = null;
   const renderSmapSoon = () => { clearTimeout(smapTimer); smapTimer = setTimeout(renderSmap, 250); };
@@ -895,7 +903,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     overlay,
     hide:  () => { overlay.style.display = 'none'; },
     show:  () => { overlay.style.display = ''; },
-    close: () => { closed = true; clearInterval(lv.timer); wideMq.removeEventListener?.('change', onWide); overlay.remove(); document.removeEventListener('keydown', onKey); },
+    close: () => { closed = true; clearInterval(lv.timer); wideMq.removeEventListener?.('change', onWide); window.removeEventListener('discovery:sector-outlook', onOutlook); overlay.remove(); document.removeEventListener('keydown', onKey); },
   };
 
   const onKey = (e) => { if (e.key === 'Escape' && !hidden()) ctrl.close(); };

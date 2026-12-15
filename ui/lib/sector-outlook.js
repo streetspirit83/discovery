@@ -48,7 +48,9 @@ export function sectorCode(key) {
  * → { date, scope, sets:[{ horizon, codes:{code:score} }] } oder null.
  */
 export function parseScoreHash(hash) {
-  const m = /(?:[#&\s`]|^)sscore=([^&#\s)\]>"']+)/.exec(String(hash ?? ''));
+  let txt = String(hash ?? '');
+  try { txt = decodeURIComponent(txt.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch { /* bleibt roh */ }
+  const m = /(?:[#&\s`/]|^)sscore=([^&#\s)\]>"'`]+)/i.exec(txt);
   if (!m) return null;
   let raw = m[1];
   try { raw = decodeURIComponent(raw); } catch { /* bleibt roh */ }
@@ -122,12 +124,25 @@ function norm(r) {
   const { scores, ...rest } = r;
   return { ...rest, codes, scope: !r.scope || r.scope === 'all' || /^[0-9a-z]{5}$/.test(r.scope) ? (r.scope || 'all') : sectorCode(r.scope) };
 }
+/* Fällt das Schreiben in localStorage aus (Speicher voll, gesperrt), gelten die Läufe dieser Sitzung aus dem Speicher
+   und gehen trotzdem an den Server – vorher gingen sie dann still verloren. */
+let memRuns = null;
 function readLocal() {
-  try { const j = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null'); return Array.isArray(j?.runs) ? j.runs.map(norm) : []; }
-  catch { return []; }
+  let local = [];
+  try { const j = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null'); if (Array.isArray(j?.runs)) local = j.runs.map(norm); }
+  catch { /* unlesbar */ }
+  return memRuns ? mergeRuns(memRuns, local) : local;
 }
 function writeLocal(runs) {
-  try { localStorage.setItem(LS_KEY, JSON.stringify({ runs })); } catch { /* voll oder gesperrt */ }
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({ runs }));
+    if (JSON.parse(localStorage.getItem(LS_KEY) ?? 'null')?.runs?.length !== runs.length) throw new Error('nicht gespeichert');
+    memRuns = null;
+    return true;
+  } catch {
+    memRuns = runs;   // voll oder gesperrt: in dieser Sitzung aus dem Speicher
+    return false;
+  }
 }
 const byTime = (a, b) => String(b.at).localeCompare(String(a.at));
 function mergeRuns(a, b) {
@@ -141,9 +156,14 @@ export function loadRuns() { return readLocal().sort(byTime); }
 /** Neue Läufe speichern (lokal sofort, Blob bestmöglich). */
 export async function addRun(run, client = null) {
   const runs = mergeRuns([run].flat(), readLocal());
-  writeLocal(runs);
-  if (client) await syncRuns(client);
-  return runs;
+  const local = writeLocal(runs);
+  let remote = null;
+  if (client) {
+    const ids = [run].flat().map((r) => r.id);
+    const merged = await syncRuns(client);
+    remote = lastSyncOk && ids.every((id) => merged.some((r) => r.id === id));
+  }
+  return { runs: loadRuns(), local, remote };
 }
 
 /**
@@ -151,7 +171,9 @@ export async function addRun(run, client = null) {
  * App, `view-tracker.js` behält fremde Felder bei; so braucht es kein neues Backend). Zusammenführen, lokal speichern,
  * zurückschreiben, wenn der Server dahinter liegt. Schlägt etwas fehl, bleibt der lokale Stand.
  */
+let lastSyncOk = false;
 export async function syncRuns(client) {
+  lastSyncOk = false;
   if (!client) return loadRuns();
   try {
     const doc = await client.readBlob(BLOB);
@@ -164,6 +186,7 @@ export async function syncRuns(client) {
       await client.writeBlob(BLOB, { ...(fresh ?? {}), blob_type: BLOB, updated_at: new Date().toISOString(),
         sector_outlook: { runs: mergeRuns(merged, fresh?.sector_outlook?.runs) } });
     }
+    lastSyncOk = true;
     return merged;
   } catch {
     return loadRuns();

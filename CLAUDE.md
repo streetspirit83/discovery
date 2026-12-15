@@ -544,7 +544,11 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   `views` im Feld `sector_outlook.runs` (`syncRuns`, beim Öffnen des Reiters und nach jedem Import; kein eigener Blob, also kein
   Backend-Deploy; `view-tracker.js` behält das Feld beim Schreiben bei). Damit sehen alle Geräte und Browser (Web-App, Chrome,
   Android-App) dieselben Scores. Der Prompt lässt die KI den `#sscore=…`-Teil zusätzlich als Codeblock ausgeben; `parseScoreHash`
-  nimmt auch ein `sscore=` ohne `#` am Zeilenanfang.
+  nimmt auch ein `sscore=` ohne `#` am Zeilenanfang und URL-kodierten Text (`%23sscore%3D…`). **Robust gegen vollen localStorage**
+  (seit 15.12.2026): `writeLocal` prüft das Schreiben, sonst gelten die Läufe der Sitzung aus dem Speicher (`memRuns`) und gehen
+  trotzdem an den Server; `importScores` meldet im Toast „Gerät ✓/✗ · Server ✓/✗“, wartet höchstens 4 s auf die Buckets und zeichnet
+  einen offenen Monitor über das Ereignis `discovery:sector-outlook` neu, statt ihn zu schliessen. Prüfen, was auf dem Server liegt:
+  Workflow `diag-sector-outlook.yml`.
 - **Zoom-Scatter** (`components/zoom-scatter.js`, gemeinsam für Ranking-Matrix und Analysten-Mapping): Rechteck ziehen =
   hineinzoomen (gestapelt), Lupe-minus = eine Stufe zurück, „Gesamt“ = ganz heraus, kurz tippen = nächster Punkt
   (Fangbereich 14 px) öffnet den Titel, Legende schaltet Farbgruppen. Darunter (Desktop ≥ 1000 px daneben) die Tabelle

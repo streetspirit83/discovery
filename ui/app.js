@@ -20,7 +20,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026112
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261213a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261214j';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261215a';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261107a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -51,7 +51,7 @@ import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261127b';
-import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261214e';
+import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261215a';
 import { cachedSectorMarket } from './lib/sector-market.js?v=20261214a';
 import { buildSectorTree } from './lib/sector-tree.js?v=20261214b';
 import { buildLinks } from './lib/link-builder.js';
@@ -3484,29 +3484,39 @@ function handleScoreHash() {
  */
 async function importScores(p) {
   try {
-    const blobs = await Promise.all(['watch', 'archive', 'export', 'inbox'].map((b) => ensureBlob(b).catch(() => null)));
-    const seen = new Set(); const all = [];
-    for (const c of blobs.flatMap((b) => b?.candidates ?? [])) {
-      const k = `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
-      if (!seen.has(k)) { seen.add(k); all.push(c); }
-    }
-    const tree = buildSectorTree(all, { market: cachedSectorMarket() });
     const codes = new Set(p.sets.flatMap((x) => Object.keys(x.codes)));
+    // Schlusskurse der eigenen Titel (Ersatz-Prüfung ohne ETF): nur aus dem, was schnell da ist – höchstens 4 s warten.
     const closes = {};
-    for (const node of tree) {
-      for (const n of [node, ...node.subs]) {
-        if (!codes.has(sectorCode(n.key))) continue;
-        for (const c of n.items) { const v = Number(c.tv_data?.close); if (v > 0) closes[c.id] = +v.toPrecision(6); }
+    try {
+      const blobs = await Promise.race([
+        Promise.all(['watch', 'archive', 'export', 'inbox'].map((b) => ensureBlob(b).catch(() => null))),
+        new Promise((r) => setTimeout(() => r([]), 4000)),
+      ]);
+      const seen = new Set(); const all = [];
+      for (const c of blobs.flatMap((b) => b?.candidates ?? [])) {
+        const k = `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
+        if (!seen.has(k)) { seen.add(k); all.push(c); }
       }
-    }
+      for (const node of buildSectorTree(all, { market: cachedSectorMarket() })) {
+        for (const n of [node, ...node.subs]) {
+          if (!codes.has(sectorCode(n.key))) continue;
+          for (const c of n.items) { const v = Number(c.tv_data?.close); if (v > 0) closes[c.id] = +v.toPrecision(6); }
+        }
+      }
+    } catch { /* ohne Schlusskurse weiter */ }
     const date = p.date ?? new Date().toISOString().slice(0, 10);
     const stamp = Date.now().toString(36);
-    await addRun(p.sets.map((x) => ({ id: `${date}-${p.scope}-${x.horizon}-${stamp}`, at: new Date().toISOString(), date,
+    const res = await addRun(p.sets.map((x) => ({ id: `${date}-${p.scope}-${x.horizon}-${stamp}`, at: new Date().toISOString(), date,
       horizon: x.horizon, scope: p.scope, codes: x.codes, closes })), !useMock ? storageClient : null);
-    toast(`KI-Scores übernommen: ${codes.size} ${codes.size === 1 ? 'Eintrag' : 'Einträge'} (${p.sets.map((x) => x.horizon).join(' + ')})`, 'success', 4500);
-    document.querySelector('#dashboard-modal-overlay #dash-close')?.dispatchEvent(new PointerEvent('pointerup'));   // offenen Monitor sauber schliessen
-    openMonitor({ tab: 'smap' });
-  } catch (err) { toast(`KI-Scores: ${err.message}`, 'error', 4500); }
+    const where = [res.local ? 'Gerät ✓' : 'Gerät ✗ (Speicher voll – gilt nur bis zum Neuladen)',
+      useMock ? 'Server – (kein Backend verbunden)' : res.remote ? 'Server ✓' : 'Server ✗'].join(' · ');
+    toast(`KI-Scores übernommen: ${codes.size} ${codes.size === 1 ? 'Eintrag' : 'Einträge'} (${p.sets.map((x) => x.horizon).join(' + ')}) · ${where}`,
+      res.local || res.remote ? 'success' : 'error', 6000);
+    // Offenen Monitor im Reiter Sektor-Map neu zeichnen, sonst öffnen.
+    if (document.getElementById('dashboard-modal-overlay')) window.dispatchEvent(new CustomEvent('discovery:sector-outlook', { detail: res.runs }));
+    else openMonitor({ tab: 'smap' });
+    return res;
+  } catch (err) { toast(`KI-Scores: ${err.message}`, 'error', 6000); return null; }
 }
 
 function initTail() {
