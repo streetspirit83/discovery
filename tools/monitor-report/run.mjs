@@ -45,6 +45,8 @@ import {
 } from '../../ui/lib/analyst-events.js';
 import { buildReport, buildIndices, renderHtml, slimReport, stockRef } from './report.mjs';
 import { buildScoutPool } from '../ai-scout/lib.mjs';
+import { currentDesk } from '../../ui/lib/sector-desk.js';
+import { sectorStats } from './sector-stats.mjs';
 
 /* Leitindizes, Zins, Rohstoffe, Währung – Einträge im Format von INDEX_GROUPS,
    damit fetchIndexRows die Ticker-Auflösung übernimmt (mehrere Kandidaten je
@@ -330,7 +332,11 @@ async function publish(fresh, stale, indices, saveState, auth) {
     scoutPool = await buildScoutPool(new Set(knownSymbols), auth);
     console.log(`Scout-Pool: ${scoutPool.n} Titel${scoutPool.failed.length ? ` (fehlgeschlagen: ${scoutPool.failed.join(', ')})` : ''}`);
   } catch (e) { console.warn(`Scout-Pool nicht gebaut (${e.message})`); scoutPool = { available: false, reason: e.message }; }
-  const rankings = JSON.stringify({ ...rkObj, known_symbols: knownSymbols, scout_pool: scoutPool });
+  let sectorDesk = null;                            // ein Fehler hier hält den Bericht nie auf
+  try { sectorDesk = { ...currentDesk(picks.briefings), stats: sectorStats(fresh) }; }
+  catch (e) { console.warn(`Sektor-Kennzahlen nicht gebaut (${e.message})`); sectorDesk = { available: false, reason: e.message }; }
+  const rankings = JSON.stringify({ ...rkObj, known_symbols: knownSymbols, scout_pool: scoutPool,
+    sector_desk: sectorDesk });   // Viktor (Trend) und Greta (Hypothesen)
   const json = JSON.stringify(slimReport(report));   // Tagesfassung – spart Tokens bei der KI-Auswertung
   const jsonName = `${NAME}.json`;
   const fullName = `${NAME} – vollständig.json`;
@@ -392,7 +398,7 @@ async function dailyPicksCheck(fresh, day, auth) {
   let market = null;
   try { market = await storage(auth, { op: 'read', blob_type: 'market' }); }
   catch (e) { console.warn(`market-Blob nicht lesbar (${e.message}) – Tagessieger ohne Treffer-Check.`); }
-  if (!market) return { method: base, review: null, save: async () => {} };
+  if (!market) return { method: base, review: null, briefings: [], save: async () => {} };
   let method = market.picks_method?.weights ? market.picks_method : base;
   const measured = updateOutcomes(market.briefings, priceOf, day);
   const review = reviewPicks(market.briefings, method.weights);
@@ -403,7 +409,7 @@ async function dailyPicksCheck(fresh, day, auth) {
   }
   console.log(`Tagessieger: ${measured} Messungen nachgetragen · Stichprobe ${review.sample} · Treffer 5T ${review.chosen.hit_5d_pct ?? '–'} %`);
   return {
-    method, review,
+    method, review, briefings: market.briefings ?? [],
     // Beim Speichern frisch lesen: zwischen Lesen und Schreiben kann ein Briefing dazugekommen sein.
     save: async () => {
       if (DRY_RUN || (!measured && !next)) return;

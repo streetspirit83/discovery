@@ -13,6 +13,7 @@
  * Arten (Feld kind): daily (Tagesbriefing, Standard), preview (Wochenvorschau),
  * watch (Watchlist-Rückblick), scout (neue Titel), ranking und rotation (Monitor-Reiter
  * „Rankings“), picks (Tagessieger, Monitor-Reiter „Tagessieger“); je Art und Tag ein Eintrag.
+ * hypo (Investmenthypothesen) und trend (Trend-Check) je Sektor/Sub-Sektor, Monitor-Reiter „Sektor-Map“ (ui/lib/sector-desk.js).
  * Tagessieger bleiben ein Jahr (KEEP_KIND), weil Bestenliste und Treffer-Check daraus rechnen.
  * Felder ausser `briefings` (z. B. `picks_method` vom Monitor-Lauf) bleiben erhalten.
  *
@@ -20,10 +21,11 @@
  */
 
 import { verifyAndAppend } from '../ai-scout/lib.mjs';
+import { validateDesk } from '../../ui/lib/sector-desk.js';
 
 const KEEP = 30;                  // je Art
-const KEEP_KIND = { picks: 260 };  // Ausnahmen
-const KINDS = ['daily', 'preview', 'watch', 'scout', 'ranking', 'rotation', 'picks'];
+const KEEP_KIND = { picks: 260, trend: 8 };  // Ausnahmen
+const KINDS = ['daily', 'preview', 'watch', 'scout', 'ranking', 'rotation', 'picks', 'hypo', 'trend'];
 const kindOf = (b) => b?.kind ?? 'daily';
 const keyOf = (b) => `${kindOf(b)}:${b?.day}`;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -61,6 +63,7 @@ function validate(b) {
     else if (b.picks.some((p) => !p?.symbol || !(Number(p.close) > 0))) errs.push('jeder Tagessieger braucht symbol und close');
     if (b.trading_day != null && !DAY.test(b.trading_day)) errs.push('trading_day ist kein JJJJ-MM-TT');
   }
+  if (kindOf(b) === 'hypo' || kindOf(b) === 'trend') errs.push(...validateDesk(b));
   return errs;
 }
 

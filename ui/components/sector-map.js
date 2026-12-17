@@ -8,6 +8,7 @@
  * Detail (Tippen auf Sub-Sektor oder KI-Knopf): Markt 1M/3M/6M/12M · ETF 3M/12M und relativ zum MSCI World · eigene
  * Titel; beide KI-Scores mit Entwicklung seitdem (ETF gegen MSCI World) und Urteil; Scoring-Outlook (Sektor +
  * Sub-Sektoren, beide Zeiträume in einem Lauf); Best-Performer-Suche mit Import-Link; eigene Titel nach Börsenwert.
+ * Detail, gleich unter den Kennzahlen: Investmenthypothese und Trend-Check (`sector-hypothesis.js`, seit 17.12.2026).
  * Oben der Sektor-Outlook für alle Sektoren. Breit (≥ 900 px, `WIDE_MQ`): Detail rechts, schmal unter der Zeile.
  */
 
@@ -18,6 +19,7 @@ import { buildSectorTree, findNode, websiteOf, outlookPrompt, SORTS, MAP_HZ, hzO
 import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261214a';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
+import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261217a';
 import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261215b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -32,7 +34,7 @@ export function defaultSmapState() {
   let oh = '3M';
   try { oh = localStorage.getItem('discovery_smap_hz') === '12M' ? '12M' : '3M'; } catch { /* privat */ }
   return { sort: 'perf', open: new Set(), panel: null, listOpen: null, oh, runs: [], _prompts: {},
-    market: null, mktProg: null, mktErr: null };
+    market: null, mktProg: null, mktErr: null, desk: null, deskErr: null };
 }
 
 /** Benchmarks eines Knotens für Prompts und Prüfung: { etf, ep, wp }. */
@@ -128,7 +130,7 @@ function rowHtml(node, st) {
   return `<div class="smap-line">
     <div class="${cls.join(' ')}" data-sm-node="${esc(node.key)}" role="button" tabindex="0" title="${esc(tip)}" aria-expanded="${isSector ? open : st.panel === node.key}">
       <span class="smap-chev" aria-hidden="true">${isSector ? icons.chevronRight : ''}</span>
-      <span class="smap-name"><b>${esc(node.name)}</b><small>${meta}</small></span>
+      <span class="smap-name"><b>${esc(node.name)}</b><small>${meta}${stanceTag(st.desk, node.key)}</small></span>
       <span class="smap-bar${node.perfSrc === 'own' ? ' is-own' : ''}" aria-hidden="true"><i class="${node.perf >= 0 ? 'pos' : 'neg'}" style="${node.perf >= 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%`}"></i></span>
       ${scorePill(node, st)}
       <span class="smap-val ${tone(node.perf)}">${pct(node.perf)}<small>${etf && ev != null ? `${esc(etf.sym)} ${pct(ev)}` : node.perfSrc === 'own' ? 'eigene' : ''}</small></span>
@@ -201,6 +203,8 @@ export function sectorMapClick(e, st) {
   if (e.target.closest('[data-sm-close]')) { st.panel = null; return 'render'; }
   const open = e.target.closest('[data-sm-open]');
   if (open) return { open: open.dataset.smOpen };
+  const go = e.target.closest('[data-sm-goto]');
+  if (go) { st.panel = go.dataset.smGoto; st.open.add(st.panel.split('\u0001')[0]); return 'render'; }
   const cp = e.target.closest('[data-sm-copy]');
   if (cp) return { copy: cp.dataset.smCopy || 'best' };
   if (e.target.closest('[data-sm-list]')) {
@@ -296,6 +300,7 @@ export function sectorPanelHtml(st, known = [], wide = false) {
     </div>
     <div class="smap-pb">
       <div class="smap-kpis">${kpi}</div>
+      ${hypothesisHtml(node, st, known)}
       ${scoreBlock}
       ${scoreOut}
       <section class="smap-out">

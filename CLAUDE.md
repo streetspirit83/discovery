@@ -519,6 +519,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Bucket, Import-Link `#add=…&sub=<Name>` → Prüffenster → Inbox, Quelle `ai-subsector`), „Prompt ansehen“ mit Kopieren und
   aufklappbar alle Titel nach Börsenwert (breit offen; Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
   Webseite aus `company_profile.website`, ohne Webseite eine Websuche).
+  **Investmenthypothese** (seit 17.12.2026, `components/sector-hypothesis.js`, Logik `lib/sector-desk.js`): Bereich im Detail von Sektor
+  und Sub-Sektor, gleich unter den Kennzahlen. `kind: hypo` (Greta, sonntags: Haltung, These, Belege, Gegenargument, Bruchpunkt, Titel) und
+  `kind: trend` (Viktor, samstags: Phase, stützt/widerspricht) im market-Blob über `market-briefing.yml`, geprüft von `validateDesk`.
+  Je Knoten gilt der jüngste Eintrag, ältere stehen unter „Frühere Fassungen“; ein Sub-Sektor ohne eigene Hypothese zeigt die des
+  Sektors. Baumzeile: „These positiv/neutral/negativ“. Laden über `loadRankings` (derselbe Abruf). Der Monitor-Lauf schreibt den geltenden Stand
+  plus Kennzahlen je Branche als `sector_desk` {hypo, trend, stats} in „Discovery Rankings.json“ (`tools/monitor-report/sector-stats.mjs`).
+  Team, Routinen und Entscheidungen: `docs/TEAM.md`.
   **Cluster-Rad** (seit 15.12.2026, `components/cluster-radial.js`, im Reiter Sektor-Map zwischen Sektor-Outlook-Leiste und Baum,
   **aufklappbar**, zu beim ersten Mal; Zustand open/hz/scale in localStorage `discovery_crad`): Vieleck mit je einem Segment pro Gruppe
   (oben die fünf Mega-Cluster, dann Sektoren, dann Sub-Sektoren; eigener Pfad `state.crad.path` mit Brotkrumen in der Karte,

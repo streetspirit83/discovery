@@ -1,0 +1,78 @@
+/**
+ * Bereich „Investmenthypothese“ im Detail der Sektor-Map (seit 17.12.2026), Logik in `lib/sector-desk.js`.
+ * Sektor und Sub-Sektor: Gretas Hypothese (These, Belege, Gegenargument, Bruchpunkt, passende Titel) und Viktors Trend-Check.
+ * Ein Sub-Sektor ohne eigene Hypothese zeigt die des Sektors; ein Sektor listet die Hypothesen seiner Sub-Sektoren.
+ */
+import { icons } from '../lib/icons.js?v=20261204b';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+const DE = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
+const TONE = { positiv: 'pos', negativ: 'neg', neutral: 'mid' };
+const PHASE_TONE = { 'aufwärts': 'pos', 'dreht auf': 'pos', 'seitwärts': 'mid', 'dreht ab': 'neg', 'abwärts': 'neg' };
+const VS_TONE = { 'stützt': 'pos', 'widerspricht': 'neg' };
+const pill = (text, tone = 'mid') => `<span class="shy-pill shy-pill--${tone}">${esc(text)}</span>`;
+
+/** Geltende Haltung eines Knotens für die Baumzeile (verworfene Hypothesen zählen nicht). */
+export function stanceOf(desk, key) {
+  const h = desk?.hypo?.[key]?.[0];
+  return h && h.status !== 'verworfen' ? h.stance : null;
+}
+export const stanceTag = (desk, key) => {
+  const s = stanceOf(desk, key);
+  return s ? ` · <span class="shy-tag shy-tag--${TONE[s]}">These ${s}</span>` : '';
+};
+
+function trendHtml(t, withHypo) {
+  if (!t) return '';
+  const vs = withHypo && t.vs_hypo !== 'keine' ? pill({ 'stützt': 'stützt die These', widerspricht: 'widerspricht der These', neutral: 'neutral zur These' }[t.vs_hypo], VS_TONE[t.vs_hypo]) : '';
+  return `<div class="shy-trend"><div class="shy-head"><b>Trend-Check</b>${pill(t.phase, PHASE_TONE[t.phase])}${vs}<small>Viktor · ${DE(t.day)}</small></div>
+    <p>${esc(t.text)}</p></div>`;
+}
+
+/**
+ * @param {object} node  Knoten aus `buildSectorTree`
+ * @param {object} st    Zustand der Sektor-Map (`desk` aus `deskOf`, `deskErr`)
+ * @param {object[]} known  alle Titel (Symbole, die im Workspace liegen, öffnen das Detail-Sheet)
+ */
+export function hypothesisHtml(node, st, known = []) {
+  const wrap = (body) => `<section class="smap-out shy"><h4>${icons.target} Investmenthypothese</h4>${body}</section>`;
+  if (st.deskErr) return wrap(`<p class="md-note">Hypothesen konnten nicht geladen werden: ${esc(st.deskErr)}</p>`);
+  if (!st.desk) return wrap('<p class="md-note"><span class="ls-loading"></span> Lade Hypothesen …</p>');
+  const isSub = node.level === 'sub';
+  const own = st.desk.hypo[node.key] ?? [];
+  const list = own.length || !isSub ? own : st.desk.hypo[node.sector] ?? [];
+  const inherited = isSub && !own.length && list.length > 0;
+  const h = list[0];
+  const trend = trendHtml(st.desk.trend[node.key]?.[0] ?? (inherited ? st.desk.trend[node.sector]?.[0] : null), !!h);
+  const subs = isSub ? [] : node.subs.filter((s) => st.desk.hypo[s.key]?.length);
+  const subsHtml = subs.length ? `<div class="shy-subs"><b>Hypothesen in Sub-Sektoren</b>${subs.map((s) => {
+    const x = st.desk.hypo[s.key][0];
+    return `<button type="button" data-sm-goto="${esc(s.key)}"><span>${esc(s.name)}</span>${pill(x.status === 'verworfen' ? 'verworfen' : x.stance, x.status === 'verworfen' ? 'mid' : TONE[x.stance])}</button>`;
+  }).join('')}</div>` : '';
+  if (!h) {
+    return wrap(`<p class="md-note">Noch keine Hypothese. Greta prüft sonntags einige Branchen vertieft, Viktor samstags die Trends.</p>${trend}${subsHtml}`);
+  }
+  const find = (x) => {
+    const hits = known.filter((c) => String(c.symbol ?? '').toUpperCase() === String(x.symbol ?? '').toUpperCase());
+    return hits.find((c) => String(c.exchange ?? '').toUpperCase() === String(x.exchange ?? '').toUpperCase()) ?? null;
+  };
+  const syms = (h.symbols ?? []).map((x) => {
+    const c = find(x);
+    const tag = c ? `<button type="button" class="shy-sym" data-sm-open="${esc(c.id)}" title="Detail öffnen">${esc(x.symbol)}</button>`
+      : `<b class="shy-sym" title="Nicht im Workspace">${esc(x.symbol)}</b>`;
+    return `<li>${tag}<span>${esc(x.why)}</span></li>`;
+  }).join('');
+  const old = list.slice(1, 6);
+  return wrap(`${inherited ? `<p class="md-note">Keine eigene Hypothese für diesen Sub-Sektor. Es gilt die des Sektors ${esc(node.sector)}:</p>` : ''}
+    <div class="shy-head">${pill(h.stance, TONE[h.stance])}${pill(`Sicherheit ${h.confidence}`)}${pill(h.status, h.status === 'verworfen' ? 'neg' : 'mid')}<small>Greta · ${DE(h.day)} · ${esc(h.horizon)}</small></div>
+    <p class="shy-thesis">${esc(h.thesis)}</p>
+    ${h.change ? `<p class="md-note">Geändert: ${esc(h.change)}</p>` : ''}
+    <dl class="shy-dl"><dt>Belege</dt><dd><ul>${h.evidence.map((e) => `<li>${esc(e.text ?? e)}</li>`).join('')}</ul></dd>
+      <dt>Gegenargument</dt><dd>${esc(h.counter)}</dd>
+      <dt>Widerlegt, wenn</dt><dd>${esc(h.invalid_if)}</dd></dl>
+    ${trend}
+    ${syms ? `<details class="shy-more"><summary>Passende Titel · ${h.symbols.length}</summary><ul class="shy-syms">${syms}</ul></details>` : ''}
+    ${old.length ? `<details class="shy-more"><summary>Frühere Fassungen · ${old.length}</summary><ul class="shy-old">${old.map((o) => `<li><small>${DE(o.day)} · ${esc(o.stance)} · ${esc(o.status)}</small>${esc(o.thesis)}</li>`).join('')}</ul></details>` : ''}
+    ${subsHtml}
+    <p class="md-note">Analyse, keine Kauf- oder Verkaufsempfehlung.</p>`);
+}

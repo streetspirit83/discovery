@@ -4038,3 +4038,26 @@ button.tag--group:hover, button.tag--group:focus-visible { background:var(--acce
   .smap-aibtn { padding:0 var(--s-3); }
   .smap-hist li { grid-template-columns:30px minmax(0, 1fr) 56px 58px; gap:var(--s-1); }
 }
+
+/* Sektor-Map › Investmenthypothese (seit 17.12.2026, components/sector-hypothesis.js) */
+.shy p { margin:0; font-size:var(--fs-1); line-height:1.45; }
+.shy .shy-thesis { font-size:var(--fs-2); font-weight:var(--fw-bold); }
+.shy-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:var(--fs-1); }
+.shy-head small { color:var(--muted); font-size:11px; }
+.shy-pill { display:inline-block; padding:2px 8px; border-radius:var(--r-pill); font-size:12px; font-weight:var(--fw-bold); background:var(--surface-3); color:var(--text); }
+.shy-pill--pos { background:color-mix(in srgb, var(--pos) 18%, transparent); color:var(--pos); }
+.shy-pill--neg { background:color-mix(in srgb, var(--neg) 18%, transparent); color:var(--neg); }
+.shy-tag--pos { color:var(--pos); } .shy-tag--neg { color:var(--neg); }
+.shy-dl { margin:0; display:flex; flex-direction:column; gap:2px; font-size:var(--fs-1); line-height:1.45; }
+.shy-dl dt { margin-top:var(--s-1); color:var(--muted); font-weight:var(--fw-bold); }
+.shy-dl dd { margin:0; }
+.shy ul, .smap-tree .shy ul { list-style:disc; margin:0; padding-left:18px; border:0; }
+.shy-trend { display:flex; flex-direction:column; gap:4px; padding:var(--s-2); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface); }
+.shy-more summary { min-height:32px; display:flex; align-items:center; cursor:pointer; font-size:var(--fs-1); color:var(--accent); }
+.smap .shy ul.shy-syms, .smap .shy ul.shy-old { list-style:none; padding:0; display:flex; flex-direction:column; gap:var(--s-2); font-size:var(--fs-1); }
+.shy-syms li { display:grid; grid-template-columns:64px minmax(0, 1fr); gap:var(--s-2); align-items:baseline; }
+.shy-sym { border:0; background:none; padding:0; text-align:left; font:inherit; font-weight:var(--fw-bold); }
+button.shy-sym { color:var(--accent); cursor:pointer; }
+.shy-old small { display:block; color:var(--muted); font-size:11px; }
+.shy-subs { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-1); }
+.shy-subs button { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); min-height:40px; padding:0 var(--s-2); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface); color:var(--text); font:inherit; text-align:left; cursor:pointer; }
