@@ -12,7 +12,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261107a';
-import { picksOf, reviewPicks, leaderboard, poolOf } from '../lib/daily-picks.js?v=20261107a';
+import { picksOf, reviewPicks, leaderboard, poolOf } from '../lib/daily-picks.js?v=20261218a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const dayLabel = (iso, opts = { weekday: 'short', day: 'numeric', month: 'short' }) =>

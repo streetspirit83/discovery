@@ -28,6 +28,6 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 | 17.12.2026 | Viktor | „Discovery Rotation Archiv/Watchlist“ pausiert (die App zeigt das Ergebnis nicht mehr an) | Ja |
 | 17.12.2026 | Jonas | „Watch Ranges Alarm-Abgleich“ pausiert (`check-alerts` ist die einzige Quelle der Alarme) | Ja |
 | 17.12.2026 | Jonas | Laufend prüfen, ob weitere kostenlose externe Datenquellen in die App gehören (samstags, Themenfeld reihum, Bestand in `docs/sources-backlog.md`) | Ja |
-| 17.12.2026 | Jonas | Schlusskurse: Lauf während des Handels darf den Bericht nach Börsenschluss nicht blockieren; Europa-Kurse nicht vom Folgetag | offen |
-| 17.12.2026 | Jonas | Londoner Titel: Kurs in Pence gegen Kursziel in Pfund (Monitor, Auto-Rotation, QE, Kursziel-Map) | offen |
-| 17.12.2026 | Jonas | US-Feiertage nicht als Handelstag berichten, Aktiensplits in der Tagessieger-Messung herausrechnen | offen |
+| 17.12.2026 | Jonas | Schlusskurse: Lauf während des Handels darf den Bericht nach Börsenschluss nicht blockieren; Europa-Kurse nicht vom Folgetag | Ja, umgesetzt 18.12.2026 |
+| 17.12.2026 | Jonas | Londoner Titel: Kurs in Pence gegen Kursziel in Pfund (Monitor, Auto-Rotation, QE, Kursziel-Map) | Ja, umgesetzt 18.12.2026 |
+| 17.12.2026 | Jonas | US-Feiertage nicht als Handelstag berichten, Aktiensplits in der Tagessieger-Messung herausrechnen | Ja, umgesetzt 18.12.2026 |

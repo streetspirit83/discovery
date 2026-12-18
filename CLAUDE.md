@@ -683,6 +683,10 @@ in `netlify-backend/netlify/functions/scrape-proxy.js` and POST
   **Datum und Anzahl der Kursziel-Schätzungen gibt es nicht**
   (`price_target_date`, `price_target_estimates_num` und vier weitere
   Namensvarianten: immer null).
+  **London (seit 18.12.2026):** LSE-Kurse kommen in Pence (`currency` = „GBX“, Spalte 137, als `tv_data.tv_currency`
+  gespeichert), die Kursziele aber in Pfund. `ptUnitFactor` in `tv-enrichment.js` rechnet `pt_*` beim Einlesen ×100, wenn
+  die Notierung Pence ist und das Ziel 0,3–5 % des Kurses beträgt (`tv_data.pt_unit_factor` = 100). Alle Nutzer (Monitor,
+  Auto-Rotation, QE, Kursziel-Map, PTØ%) lesen damit stimmige Werte; Altbestand korrigiert der nächste Bucket-Refresh.
   **Field discipline:** in `tv-enrichment.js` the `TV_COLUMNS` array and the `COL`
   index-map must stay in matching order — a new field means adding it to *both*
   (same position) and mapping it in `buildUpdates()`.
@@ -769,7 +773,11 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
 - UI deploys to GitHub Pages on push to main
 - `dossier.yml` erzeugt Google-Doc-Dossiers je Watch-Ticker (Spalte „Doc“ in der Meta-Ansicht → `dossier-trigger` → Action → `tools/dossier/run.mjs`, Playwright gegen die eigene App). Setup und Ablauf: `docs/DOSSIER.md`.
 - **AI Research im Dossier:** Artefakt „Dossier Research" (https://claude.ai/artifact/HtGSH28Lkng8zC9t3swEXn) listet die Docs im Dossier-Ordner (Google-Drive-Konnektor), Prompts liegen editierbar in dessen Datenbank (`prompts`, Standard in `defaults`). Auswahl → geplante Aufgabe „Discovery Research" → Netlify `research` (eigener Schlüssel `RESEARCH_TOKEN`): GET liefert die Platzhalter-Werte (`promptVars` aus `ui/lib/research-prompt.js`, fairer Kurs aus `tv-reverse-dcf.js` — die Funktion importiert beide direkt aus `ui/lib`), POST schreibt `candidate.research[key] = {label, md, at}` (neuer Lauf ersetzt den alten) und stösst ein Dossier-Update an. `run.mjs` setzt daraus den Abschnitt „AI Research" (`tools/dossier/md-docx.mjs`). Der Text lebt im Blob, deshalb übersteht er jedes Dossier-Update. Details: `docs/DOSSIER.md`.
-- `monitor-report.yml` (werktags 22:13 UTC, Nachzügler Di–Sa 00:43 und 03:43 UTC; seit 11.12.2026 überspringt sich ein geplanter Lauf, wenn der Handelstag schon erfolgreich berichtet ist, `already-done.mjs` — GitHub startete die Läufe zuletzt 8–13 h zu spät; „Marktbriefing werktags“ stösst ihn zusätzlich selbst an, wenn um 7:07 Uhr noch kein frischer Bericht in Drive liegt) schreibt den **Monitor-Bericht** über
+- **Börsenkalender** (`ui/lib/market-calendar.js`, seit 18.12.2026, rein): NYSE- und Xetra-Feiertage nach Regel (Ostern,
+  n-ter Wochentag, Ersatztage), frühe US-Schlüsse, `usTradingDay` (Handelstag der Schlusskurse, ohne Feiertage),
+  `priceTiming(now, day)` → `{us: close|intraday, eu: close|next_day, ok}` (US bis 20 min nach Schluss intraday, Europa ab
+  8:50 Uhr Berlin im Folgetag) und `nyseTradingDaysBetween`.
+- `monitor-report.yml` (werktags 22:13 UTC, Nachzügler Di–Sa 00:43 und 03:43 UTC; seit 11.12.2026 überspringt sich ein geplanter Lauf, wenn der Handelstag schon erfolgreich berichtet ist, `already-done.mjs` — seit 18.12.2026 zählt dafür nur ein Lauf mit sauberen Kursen, `priceTiming`; der Bericht trägt `price_timing`, das Doc warnt bei `ok:false`, ein unsauberer Lauf überschreibt nie einen sauberen Bericht desselben Tages (`cleanReportExists`) und misst keine Tagessieger; der Handelstag überspringt NYSE-Feiertage — GitHub startete die Läufe zuletzt 8–13 h zu spät; „Marktbriefing werktags“ stösst ihn zusätzlich selbst an, wenn um 7:07 Uhr noch kein frischer Bericht in Drive liegt) schreibt den **Monitor-Bericht** über
   Watchlist + Archiv (nur diese beiden, dedupliziert, Watch gewinnt, **ETFs raus**) —
   `tools/monitor-report/run.mjs` (I/O) + `report.mjs` (reine Logik). Seit Okt. 2026
   **ohne Sektor-Gliederung**: der Sektor steht nur als Feld am Titel. Erst entsteht
@@ -866,6 +874,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   `factors` je Titel). `push.mjs` hält 260 Einträge dieser Art und lässt andere Blob-Felder stehen. **Treffer-Check und
   Lernschleife** (`lib/daily-picks.js`) laufen im Monitor (`dailyPicksCheck` in `run.mjs`): je Pool-Titel `perf_1d`/
   `perf_5d` gegen `close` nachtragen, `reviewPicks` (Tagessieger vs. übriger Pool, Spearman je Faktor), `nextMethod`
+  zählt Handelstage nach NYSE-Kalender und erkennt Aktiensplits (`splitCheck`: ≥ 30 % nahe einem Split-Verhältnis und
+  > 15 Punkte neben TVs bereinigter Performance → TV-Wert `split_adj`, ohne passenden Vergleich fällt der Titel raus `split`),
   passt die Gewichte höchstens alle 5 Handelstage um ±0,02 an (ab 30 Messungen) → market-Blob `picks_method`
   {version, weights, updated_day, history, last_changes}; `daily_picks.review`/`.method` stehen auch in Rankings.json.
   App: Monitor-Reiter „Rankings“, Unterreiter „Tagessieger“ (`components/daily-picks-panel.js`: heute · Treffer-Check · Bestenliste · Verlauf),

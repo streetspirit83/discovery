@@ -17,7 +17,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
 import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261207a';
-import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261127b';
+import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261218a';
 
 const CSS_URL = new URL('./portfolio-modal.css?v=20261214a', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';

@@ -305,6 +305,16 @@ async function collectAnalyst(report, fresh, auth, now = new Date()) {
 /* Bericht bauen und ausliefern. `saveState` schreibt den Vortagszustand erst nach erfolgreichem Upload. */
 async function publish(fresh, stale, indices, saveState, auth) {
   const report = buildReport(fresh, stale, new Date(), indices);
+  const timing = report.price_timing;
+  const day = report.trading_day;
+  if (!timing.ok) {
+    console.warn(`Kurse nicht sauber vom ${day}: US ${timing.us}, Europa ${timing.eu}.`);
+    // Einen sauberen Bericht desselben Tages nie durch einen schlechteren ersetzen.
+    if (!DRY_RUN && await cleanReportExists(day)) {
+      console.log(`Für ${day} liegt schon ein sauberer Bericht vor – nichts geschrieben.`);
+      return null;
+    }
+  }
   let analystState = null;
   try { analystState = await collectAnalyst(report, fresh, auth); }
   catch (e) {
@@ -319,7 +329,8 @@ async function publish(fresh, stale, indices, saveState, auth) {
     depotChecked = true;
   } catch (e) { console.warn(`Merkliste nicht lesbar (${e.message}) – Rotation ohne Abgabe-Vorschläge.`); }
   const inbox = await storage(auth, { op: 'read', blob_type: 'inbox' }).catch(() => null);
-  const picks = await dailyPicksCheck(fresh, report.trading_day, auth);
+  // Tagessieger nur mit echten Schlusskursen messen; sonst misst der nächste saubere Lauf.
+  const picks = await dailyPicksCheck(fresh, report.trading_day, auth, { measure: timing.ok });
   const rkObj = buildRankings(fresh, { tradingDay: report.trading_day, stale, depotChecked,
     pickWeights: picks.method.weights, pickMethodVersion: picks.method.version });
   rkObj.daily_picks.review = picks.review;
@@ -341,7 +352,6 @@ async function publish(fresh, stale, indices, saveState, auth) {
   const jsonName = `${NAME}.json`;
   const fullName = `${NAME} – vollständig.json`;
   const html = renderHtml(report, { jsonName });
-  const day = report.trading_day;
 
   if (DRY_RUN) {
     const { writeFile } = await import('node:fs/promises');
@@ -386,13 +396,36 @@ async function publish(fresh, stale, indices, saveState, auth) {
   return report;
 }
 
+/* Liegt im Archiv schon ein Bericht dieses Handelstags mit sauberen Schlusskursen?
+   Im Zweifel (Fehler, ältere Berichte ohne price_timing) nein – dann wird geschrieben. */
+async function cleanReportExists(day) {
+  try {
+    const d = drive();
+    const archive = await findOne(d, env('MONITOR_FOLDER_ID'), ARCHIVE_FOLDER, FOLDER);
+    if (!archive) return false;
+    const f = await findOne(d, archive.id, `Monitor ${day}.json`, JSON_MIME);
+    if (!f) return false;
+    const r = await d.files.get({ fileId: f.id, alt: 'media', supportsAllDrives: true }, { responseType: 'text' });
+    const rep = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+    return rep?.trading_day === day && rep?.price_timing?.ok === true;
+  } catch (e) {
+    console.warn(`Vorhandenen Bericht nicht prüfbar (${e.message}) – schreibe.`);
+    return false;
+  }
+}
+
 /* Tagessieger: Kurse nach 1 und 5 Handelstagen nachtragen, Treffer-Check rechnen,
    Gewichte höchstens alle 5 Handelstage anpassen (lib/daily-picks.js). Stand im
    market-Blob (`picks_method`, Einträge `kind: 'picks'`). Ein Fehler hier hält den
    Bericht nie auf – dann rechnet die Vorauswahl mit den Startgewichten. */
-async function dailyPicksCheck(fresh, day, auth) {
-  const price = new Map(fresh.filter((c) => c.tv_data?.close > 0)
-    .map((c) => [`${String(c.symbol).toUpperCase()}:${String(c.exchange ?? '').toUpperCase()}`, Number(c.tv_data.close)]));
+async function dailyPicksCheck(fresh, day, auth, { measure = true } = {}) {
+  // Kurs plus TradingViews eigene, um Splits bereinigte Performance – damit die Messung
+  // einen Aktiensplit erkennt (lib/daily-picks.js, splitCheck).
+  const price = new Map(measure ? fresh.filter((c) => c.tv_data?.close > 0)
+    .map((c) => [`${String(c.symbol).toUpperCase()}:${String(c.exchange ?? '').toUpperCase()}`, {
+      close: Number(c.tv_data.close), chg_1d: c.tv_data.change_1d ?? null, perf_w: c.tv_data.perf_w ?? c.tv_data.change_1w ?? null,
+      perf_1m: c.tv_data.perf_1m ?? c.tv_data.change_1m ?? null,
+    }]) : []);
   const priceOf = (s, e) => price.get(`${String(s).toUpperCase()}:${String(e ?? '').toUpperCase()}`) ?? null;
   const base = { version: 0, weights: PICK_WEIGHTS };
   let market = null;

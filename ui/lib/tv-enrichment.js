@@ -279,6 +279,10 @@ const TV_COLUMNS = [
   'recommendation_under',                      // 134
   'recommendation_mark',                       // 135
   'earnings_release_date',                     // 136 — letzte Zahlen (Epoch s)
+  /* Notierungswährung laut Scanner. Wichtig für London: Kurse in Pence („GBX“),
+     die Kursziele aber in Pfund (gemessen 17.12.2026: 18 von 22 LSE-Titeln mit
+     Kursziel ≈ 1 % des Kurses). Siehe `ptUnitFactor`. */
+  'currency',                                  // 137
 ];
 
 const COL = {
@@ -428,7 +432,22 @@ recommendMA1M: 53,
   recUnder:              134,
   recMark:               135,
   earningsLastDate:      136,
+  tvCurrency:            137,
 };
+
+/* Faktor für die Kursziele, damit sie in der Einheit des Kurses stehen.
+   TradingView notiert Londoner Aktien in Pence (GBX), gibt die Kursziele aber in
+   Pfund aus — ohne Ausgleich wirkt jedes Ziel wie −99 %. Umgerechnet wird nur,
+   wenn die Notierung Pence ist UND das Ziel tatsächlich rund ein Hundertstel des
+   Kurses beträgt (0,3–5 %); ein Ziel, das schon in Pence steht, bleibt. */
+export function ptUnitFactor(tvCurrency, close, pt) {
+  const cur = String(tvCurrency ?? '').toUpperCase();
+  if (cur !== 'GBX' && cur !== 'GBP' && cur !== 'GBPENCE') return 1;
+  const c = Number(close), t = Number(pt);
+  if (!(c > 0) || !(t > 0)) return 1;
+  const ratio = t / c;
+  return ratio >= 0.003 && ratio <= 0.05 ? 100 : 1;
+}
 
 // ─── Proxy POST ───────────────────────────────────────────────────────────────
 
@@ -518,6 +537,10 @@ function buildUpdates(d, candidate) {
   // später auf die Namensheuristik zurück.
   const tvType  = d[COL.instrumentType] ?? null;
   const tvSpecs = d[COL.typespecs] ?? null;
+  // Kursziele in die Einheit des Kurses bringen (London: Pfund → Pence).
+  const ptF = ptUnitFactor(d[COL.tvCurrency] ?? (candidate?.exchange === 'LSE' ? 'GBX' : null),
+    d[COL.close], d[COL.ptAverage] ?? d[COL.ptMedian]);
+  const pt = (v) => (v == null ? null : v * ptF);
 
   const updates = {
     asset_type: assetTypeFromTv(tvType, tvSpecs),
@@ -640,10 +663,10 @@ recommend_ma_1m: d[COL.recommendMA1M] ?? null,
       low_3m:               d[COL.low3M]               ?? null,
       recommendation_total: d[COL.recommendationTotal] ?? null,
       // Analysten-Kursziele (Instrumentenwährung) + Empfehlungsverteilung
-      pt_average:           d[COL.ptAverage]           ?? null,
-      pt_high:              d[COL.ptHigh]              ?? null,
-      pt_low:               d[COL.ptLow]               ?? null,
-      pt_median:            d[COL.ptMedian]            ?? null,
+      pt_average:            pt(d[COL.ptAverage]),
+      pt_high:               pt(d[COL.ptHigh]),
+      pt_low:                pt(d[COL.ptLow]),
+      pt_median:             pt(d[COL.ptMedian]),
       rec_buy:              d[COL.recBuy]              ?? null,
       rec_hold:             d[COL.recHold]             ?? null,
       rec_sell:             d[COL.recSell]             ?? null,
@@ -666,6 +689,8 @@ recommend_ma_1m: d[COL.recommendMA1M] ?? null,
       low_20d:              d[COL.donch20LowerD]       ?? null,
       // Rohwerte des Typs mitschreiben, damit sich die Einordnung später
       // nachvollziehen (und ohne neuen Abruf verfeinern) lässt.
+      tv_currency:          d[COL.tvCurrency]          ?? null,
+      pt_unit_factor:       ptF === 1 ? undefined : ptF,
       instrument_type:      tvType,
       typespecs:            Array.isArray(tvSpecs) ? tvSpecs : tvSpecs ? [tvSpecs] : null,
       fetched_at:   new Date().toISOString(),

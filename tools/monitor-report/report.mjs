@@ -19,6 +19,7 @@ import {
 import { trendRadar, trendScore } from '../../ui/lib/trend-radar.js';
 import { computeUpsidePotential } from '../../ui/lib/tv-upside.js';
 import { sma200DistPct, sma200Extremes } from '../../ui/lib/sma200-extremes.js';
+import { usTradingDay, priceTiming } from '../../ui/lib/market-calendar.js';
 
 export const SCHEMA = 'discovery-monitor-2.0';
 const BRK = 0.005;          // Bruch erst 0,5 % jenseits des Levels (wie Watch Ranges)
@@ -46,14 +47,10 @@ const isoDay = (d) => d.toLocaleDateString('sv-SE', { timeZone: TZ });
 
 /* Handelstag der Schlusskurse – nach US-Ostküstenzeit, nicht nach Berliner Datum:
    GitHub startet den Lauf oft Stunden verspätet (nach Mitternacht in Berlin).
-   Vor 9:30 Uhr New York gelten noch die Kurse des letzten Werktags. */
+   Vor 9:30 Uhr New York gelten noch die Kurse des letzten Handelstags; Wochenenden
+   und NYSE-Feiertage (Thanksgiving …) zählen nicht (ui/lib/market-calendar.js). */
 export function tradingDay(now = new Date()) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .formatToParts(now).map((x) => [x.type, x.value]));
-  const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day));
-  if (+p.hour * 60 + +p.minute < 9 * 60 + 30) d.setUTCDate(d.getUTCDate() - 1);
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
+  return usTradingDay(now);
 }
 const weekday = (d) => d.toLocaleDateString('de-DE', { weekday: 'short', timeZone: TZ });
 
@@ -84,7 +81,8 @@ const sma200Dist = (t) => r1(sma200DistPct(t));
 /* ── Bericht als Objekt ───────────────────────────────────────────────────── */
 
 export const FIELD_GUIDE = {
-  'trading_day': 'Handelstag der Schlusskurse (US-Börsentag nach New Yorker Zeit; europäische Werte vom selben Tag).',
+  'trading_day': 'Handelstag der Schlusskurse (US-Börsentag nach New Yorker Zeit, ohne NYSE-Feiertage; europäische Werte vom selben Tag).',
+  'price_timing': 'Stammen die Kurse sauber vom trading_day? us = "close" oder "intraday" (Lauf während des US-Handels), eu = "close" oder "next_day" (Europa handelte schon den Folgetag). ok == false: Tagesveränderungen und Schlusskurse sind für die betroffene Region nicht verlässlich.',
   'universe': 'Beobachtete Einzelaktien aus Watchlist (watch) und Archiv (archive), ohne ETFs. stale = Titel ohne frische Kurse (Vortageswerte).',
   'eye': 'In allen Titel-Einträgen: eye == true heisst, der Titel ist in der App mit dem Augen-Knopf als aktiv beobachtet markiert („Watch“ im engeren Sinn). bucket "watch" allein heisst nur: liegt im Watch-Bucket.',
   'breadth': 'Marktbreite der beobachteten Titel: Anzahl steigender/fallender Werte, Mediane der Kursveränderung, Anteil über SMA50/SMA200, Ø Qualitäts-Score 0–100.',
@@ -277,6 +275,7 @@ export function buildReport(cands, stale, now = new Date(), indices = null) {
     schema: SCHEMA,
     generated_at: now.toISOString(),
     trading_day: tradingDay(now),
+    price_timing: priceTiming(now, tradingDay(now)),
     timezone: TZ,
     source: 'Discovery Workspace – Watchlist + Archiv, Schlusskurse und Indikatoren von TradingView',
     field_guide: FIELD_GUIDE,
@@ -430,6 +429,15 @@ function analystHtml(a) {
   return `<h2>Analysten</h2>\n${table(['Titel', 'Aktion', 'Haus', 'Einstufung · Ziel', 'Heute'], rows)}`;
 }
 
+/* Warnhinweis, wenn die Kurse nicht sauber vom Handelstag stammen. */
+function timingHtml(t) {
+  if (!t || t.ok) return '';
+  const parts = [];
+  if (t.us === 'intraday') parts.push('US-Kurse stammen aus dem laufenden Handel, nicht vom Schluss');
+  if (t.eu === 'next_day') parts.push('Europa-Kurse stammen schon vom folgenden Handelstag');
+  return `<p style="color:#b42318"><b>Achtung:</b> ${esc(parts.join('; '))}. Tagesveränderungen dieser Region sind nicht verlässlich.</p>`;
+}
+
 export function renderHtml(rep, { jsonName = 'Discovery Monitor.json' } = {}) {
   const day = new Date(rep.generated_at);
   const date = day.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: TZ });
@@ -456,6 +464,7 @@ export function renderHtml(rep, { jsonName = 'Discovery Monitor.json' } = {}) {
   return `<html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif">
 <h1>Discovery Monitor</h1>
 <p><b>${esc(date)}</b> · Stand ${esc(time)} Uhr · ${u.n} Aktien (${u.watch} Watchlist, ${u.archive} Archiv, A = Archiv)</p>
+${timingHtml(rep.price_timing)}
 
 <h2>Auf einen Blick</h2>
 <ul>${rep.headlines.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>

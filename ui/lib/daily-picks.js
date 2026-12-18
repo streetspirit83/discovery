@@ -15,11 +15,17 @@
  * (Schlusskurs nach 1 bzw. 5 Handelstagen gegen `close`), und zwar einmal: wer
  * später gemessen wird (Lauf ausgefallen), bekommt den Wert beim nächsten Lauf,
  * `late: true` markiert das. Die 5 Tagessieger sind Pool-Titel mit `chosen: true`.
+ * Handelstage zählen nach NYSE-Kalender (ohne Feiertage). Ein Aktiensplit im
+ * Messfenster (Kurs springt auf ein Vielfaches, TradingViews bereinigte Performance
+ * nicht) wird erkannt: passt das Fenster, gilt TVs Wert (`split_adj`), sonst fällt
+ * der Titel aus der Messung (`split: true`) – siehe `splitCheck`.
  *
  * Lernschleife (`reviewPicks` → `nextMethod`): Rangkorrelation je Faktor gegen
  * perf_5d über alle gereiften Pool-Titel; je Schritt höchstens ±0,02 je Gewicht,
  * frühestens alle 5 Handelstage und erst ab MIN_SAMPLE Messungen.
  */
+
+import { nyseTradingDaysBetween } from './market-calendar.js?v=20261218a';
 
 export const MIN_SAMPLE = 30;
 export const STEP = 0.02;
@@ -36,18 +42,32 @@ const median = (a) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/** Handelstage (Mo–Fr) nach `from` bis einschliesslich `to`. Feiertage zählen mit – genau genug. */
+/** Handelstage nach `from` bis einschliesslich `to` (NYSE-Kalender, ohne Feiertage). */
 export function tradingDaysBetween(from, to) {
-  if (!from || !to || to <= from) return 0;
-  let n = 0;
-  const d = new Date(`${from}T12:00:00Z`);
-  const end = new Date(`${to}T12:00:00Z`);
-  while (d < end) {
-    d.setUTCDate(d.getUTCDate() + 1);
-    const wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6) n++;
+  return nyseTradingDaysBetween(from, to);
+}
+
+/* Split-Erkennung. Ein Split verändert den Kurs um ein glattes Verhältnis (2:1, 3:2,
+   8:1, umgekehrt 1:10 …), ohne dass sich der Wert der Aktie ändert. TradingViews
+   Performance-Felder sind um Splits bereinigt, der gespeicherte Ausgangskurs nicht.
+   Verdacht: Kursänderung ≥ 30 % UND Verhältnis nahe einem Split-Verhältnis UND
+   (wenn bekannt) mehr als 15 Punkte Abstand zu TVs eigener Performance. */
+const SPLIT_RATIOS = [1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50];
+function nearSplitRatio(ratio) {
+  const r = ratio >= 1 ? ratio : 1 / ratio;
+  return SPLIT_RATIOS.some((k) => Math.abs(r / k - 1) <= 0.06);
+}
+/**
+ * splitCheck(raw %, ref % | null) → { split: false } | { split: true, value: ref | null }
+ *   raw: Messung aus den Kursen, ref: TVs bereinigte Performance über dasselbe Fenster.
+ */
+export function splitCheck(raw, ref) {
+  if (raw == null || Math.abs(raw) < 30 || !nearSplitRatio(1 + raw / 100)) return { split: false };
+  if (ref != null && Number.isFinite(ref)) {
+    if (Math.abs(raw - ref) <= 15) return { split: false };      // echte Bewegung, TV sieht sie auch
+    return { split: true, value: ref };
   }
-  return n;
+  return { split: true, value: null };
 }
 
 export const picksOf = (briefings) => (briefings ?? []).filter((b) => b.kind === 'picks')
@@ -74,16 +94,29 @@ export function updateOutcomes(briefings, priceOf, today) {
     const rows = [...(e.pool ?? []), ...(e.picks ?? [])];
     for (const x of rows) {
       if (!(x.close > 0)) continue;
-      const need1 = x.perf_1d == null;
+      if (x.split) continue;                       // Split im Fenster: aus der Messung
+      const need1 = x.perf_1d == null && !x.no_1d;
       const need5 = x.perf_5d == null && days >= 5;
       if (!need1 && !need5) continue;
-      const p = priceOf(x.symbol, x.exchange);
+      // priceOf liefert eine Zahl (Kurs) oder { close, chg_1d, perf_w } mit TVs bereinigter Performance.
+      const q = priceOf(x.symbol, x.exchange);
+      const p = typeof q === 'number' ? q : q?.close;
       if (!(p > 0)) continue;
-      const perf = round((p / x.close - 1) * 100, 2);
-      if (need1) { x.perf_1d = perf; if (days > 1) x.late_1d = true; n++; }
-      if (need5) { x.perf_5d = perf; if (days > 5) x.late_5d = true; n++; }
+      const raw = round((p / x.close - 1) * 100, 2);
+      // Bereinigter Vergleichswert nur, wenn das Fenster genau passt (1 bzw. 5 Handelstage).
+      const ref = typeof q !== 'object' || q == null ? null : days === 1 ? q.chg_1d : days === 5 ? q.perf_w : null;
+      const sc = splitCheck(raw, ref);
+      if (sc.split && sc.value == null) { x.split = true; continue; }
+      const v1 = sc.split ? (days === 1 ? round(sc.value, 2) : null) : raw;
+      const v5 = sc.split ? (days === 5 ? round(sc.value, 2) : null) : raw;
+      if (sc.split) x.split_adj = true;
+      if (need1) {
+        if (v1 == null) x.no_1d = true;            // Split: der Tageswert lässt sich nicht mehr bestimmen
+        else { x.perf_1d = v1; if (days > 1) x.late_1d = true; n++; }
+      }
+      if (need5 && v5 != null) { x.perf_5d = v5; if (days > 5) x.late_5d = true; n++; }
     }
-    if (days >= 5 && !e.matured) e.matured = rows.every((x) => x.perf_5d != null || !(x.close > 0));
+    if (days >= 5 && !e.matured) e.matured = rows.every((x) => x.perf_5d != null || x.split || !(x.close > 0));
   }
   return n;
 }
