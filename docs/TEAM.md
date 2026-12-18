@@ -7,8 +7,8 @@ David leitet das Team und entscheidet. Die vier Rollen sind geplante Aufgaben (C
 | Rolle | Auftrag | Geplante Aufgaben | GitHub Actions in ihrer Zuständigkeit |
 |---|---|---|---|
 | **Greta**, Investment Managerin | Märkte, Hypothesen je Sektor | Sektor-Hypothesen, Marktbriefing werktags, Wochenvorschau Montag, Discovery Scout | upgrade-scout (Inhalt) |
-| **Viktor**, Trends & Signale | Trends prüfen, Signalregeln verbessern | Trend-Check, Discovery Tagessieger, Discovery Rankings, Watchlist-Wochenrückblick, Discovery Rotation | auto-rotation (Regeln) |
-| **Jonas**, Daten & Quellen | Daten korrekt, aktuell, konsistent; Erfolgskontrolle | Datencheck, Discovery Research (beide), Watch Ranges Alarm-Abgleich | monitor-report, refresh-buckets, Adapter, indices-snapshot, dossier |
+| **Viktor**, Trends & Signale | Trends prüfen, Signalregeln verbessern | Trend-Check, Discovery Tagessieger, Discovery Rankings, Watchlist-Wochenrückblick | auto-rotation (Regeln) |
+| **Jonas**, Daten & Quellen | Daten korrekt, aktuell, konsistent; Erfolgskontrolle; neue externe Quellen finden | Datencheck (samstags mit Wochenbericht und Quellen-Radar), Discovery Research (beide) | monitor-report, refresh-buckets, Adapter, indices-snapshot, dossier |
 | **Mira**, User Interface | App schneller lesbar und einfacher | UI-Check | deploy-pages, android-app |
 
 ## Regeln
@@ -24,6 +24,10 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 
 | Datum | Rolle | Vorschlag | Entscheidung |
 |---|---|---|---|
+| 17.12.2026 | Greta, Viktor | Investmenthypothesen und Trend-Check in der Sektor-Map | Ja |
+| 17.12.2026 | Viktor | „Discovery Rotation Archiv/Watchlist“ pausiert (die App zeigt das Ergebnis nicht mehr an) | Ja |
+| 17.12.2026 | Jonas | „Watch Ranges Alarm-Abgleich“ pausiert (`check-alerts` ist die einzige Quelle der Alarme) | Ja |
+| 17.12.2026 | Jonas | Laufend prüfen, ob weitere kostenlose externe Datenquellen in die App gehören (samstags, Themenfeld reihum, Bestand in `docs/sources-backlog.md`) | Ja |
 | 17.12.2026 | Jonas | Schlusskurse: Lauf während des Handels darf den Bericht nach Börsenschluss nicht blockieren; Europa-Kurse nicht vom Folgetag | offen |
 | 17.12.2026 | Jonas | Londoner Titel: Kurs in Pence gegen Kursziel in Pfund (Monitor, Auto-Rotation, QE, Kursziel-Map) | offen |
 | 17.12.2026 | Jonas | US-Feiertage nicht als Handelstag berichten, Aktiensplits in der Tagessieger-Messung herausrechnen | offen |
