@@ -17,10 +17,15 @@
  * Reiter „Scout“ hat zwei Ansichten: **Heute** = Tagesbericht des Analysten-Scouts (Blob `scout`,
  * tools/upgrade-scout, alle 2 h fortgeschrieben: neue Titel aus Analystenmeldungen gegen die
  * Rotations-Schwelle, dazu „Bestand neu bewertet“) und **Woche** = der KI-Scout vom Samstag (market-Blob).
+ * Der Wochen-Scout trägt seit 18.12.2026 den Block `social` (Reddit: ★-Depot, Augen-Titel, Trending).
+ *
+ * Reiter „Team“ (seit 18.12.2026, ui/lib/team.js): alle Ergebnisse der Rollen als Verlauf, offene
+ * Vorschläge, Teamaufstellung. Kein Tagesauswahl-Menü; Karten mit eigenem Reiter springen dorthin.
  */
 
 import { icons } from '../lib/icons.js?v=20261123a';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
+import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261218a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -445,6 +450,41 @@ function scoutInboxNote(x) {
   return `<p class="bf-foot pv-muted">Automatisch übernommen: ${esc(parts.join(' · '))}.</p>`;
 }
 
+/* Social Media (Reddit) im Wochen-Scout: zuerst ★-Depottitel, dann Augen-Titel, dann Trending. */
+const TREND_TXT = { steigend: 'steigend', fallend: 'fallend', stabil: 'stabil', neu: 'neu im Gespräch', kaum: 'kaum Erwähnungen' };
+const TONE_CLS = { positiv: 'pos', negativ: 'neg' };
+function socialRow(x, find) {
+  const flags = `${x.star ? `<span class="mb-flag mb-flag--star" title="Im Depot">${icons.starFilled}</span>` : ''}${x.eye ? `<span class="mb-flag" title="Augen-Titel">${icons.eye}</span>` : ''}`;
+  const meta = [
+    x.mentions != null ? `${nf(0).format(x.mentions)} Erwähnungen` : null,
+    x.trend ? TREND_TXT[x.trend] ?? x.trend : null,
+    x.tone ? `Ton ${x.tone}` : null,
+    x.hype_risk ? `Hype-Risiko ${x.hype_risk}` : null,
+  ].filter(Boolean).join(' · ');
+  return `<li class="mb-scout">
+    <div class="mb-scout__head">
+      <span class="mb-scout__id">${flags}${symHtml(x, find)} <span class="pv-muted">${esc(x.name ?? '')}</span></span>
+      ${x.url ? `<a class="link-chip" href="${esc(x.url)}" target="_blank" rel="noopener" title="Quelle" aria-label="Quelle">${icons.externalLink}</a>` : ''}
+    </div>
+    ${meta ? `<p class="mb-scout__line ${TONE_CLS[x.tone] ?? ''}">${esc(meta)}</p>` : ''}
+    ${x.text ? `<p class="mb-scout__text">${esc(x.text)}</p>` : ''}
+  </li>`;
+}
+function socialBlock(soc, find) {
+  if (!soc || typeof soc !== 'object') return '';
+  const focus = soc.focus ?? [];
+  const star = focus.filter((x) => x.star), eye = focus.filter((x) => !x.star && x.eye);
+  const trend = soc.trending ?? [];
+  const list = (rows) => `<ul class="mb-list">${rows.map((x) => socialRow(x, find)).join('')}</ul>`;
+  return `<section class="bf-section" data-toc="Social Media · Reddit"><h3 class="bf-h">Social Media · Reddit</h3>
+      ${soc.summary ? `<div class="mb-fazit">${esc(soc.summary)}</div>` : ''}
+      ${star.length ? `<div class="mb-sub">Depot (★)</div>${list(star)}` : ''}
+      ${eye.length ? `<div class="mb-sub">Watch (Auge)</div>${list(eye)}` : ''}
+      ${trend.length ? `<div class="mb-sub">Trending auf Reddit</div>${list(trend)}` : ''}
+      ${soc.source_note ? `<p class="bf-foot pv-muted">${esc(soc.source_note)}</p>` : ''}
+    </section>`;
+}
+
 function renderScout(b, find) {
   return `
     <header class="mb-head">
@@ -454,6 +494,7 @@ function renderScout(b, find) {
       ${b.data_note ? `<p class="bf-foot pv-muted">${esc(b.data_note)}</p>` : ''}
       ${scoutInboxNote(b.inbox)}
     </header>
+    ${socialBlock(b.social, find)}
     <section class="bf-section"><h3 class="bf-h">Neue Titel</h3>
       <ul class="mb-list">${(b.items ?? []).map((x, i) => scoutItem(x, i, find)).join('')}</ul>
     </section>
@@ -698,11 +739,94 @@ function addToc(root) {
 
 const BUCKET_NAMES = { inbox: 'Inbox', watch: 'Watchlist', archive: 'Archiv', export: 'Export' };
 
+/* ── Team (alle Rollen, seit 18.12.2026) ─────────────────────────────────── */
+
+const STATUS_TXT = { ok: 'in Ordnung', befund: 'Befund', fehler: 'Fehler' };
+const LEVEL_CLS = { hoch: 'neg', mittel: 'warn' };
+const avatar = (key) => `<span class="tm-av tm-av--${esc(key)}" aria-hidden="true">${esc((memberOf(key)?.name ?? '?')[0])}</span>`;
+const todayIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+
+function teamFilterBar(cur) {
+  const seg = (val, label) => `<button type="button" class="seg-btn${cur === val ? ' seg-btn--active' : ''}" data-team-filter="${val}" aria-pressed="${cur === val}">${esc(label)}</button>`;
+  return `<div class="rk-mode tm-filter" role="group" aria-label="Rolle">${seg('all', 'Alle')}${TEAM.map((t) => seg(t.key, t.name)).join('')}</div>`;
+}
+
+function proposalItem(p) {
+  const line = (label, text) => (text ? `<p class="mb-scout__line"><b>${label}:</b> ${esc(text)}</p>` : '');
+  return `<li class="mb-scout tm-prop">
+    <div class="mb-scout__head"><span class="mb-scout__id">${avatar(p.member)} <b>${esc(p.what)}</b></span>
+      <span class="mb-tag">${esc(memberOf(p.member)?.name ?? '')} · ${esc(shortDay(p.day))}</span></div>
+    ${line('Warum', p.why)}${line('Beleg', p.evidence)}${line('Risiko', p.risk)}${line('Aufwand', p.effort)}
+  </li>`;
+}
+
+function teamCard(e, i) {
+  const m = memberOf(e.member);
+  const findings = e.findings.length
+    ? `<ul class="mb-drivers tm-findings">${e.findings.map((f) => `<li class="${LEVEL_CLS[f.level] ?? ''}">${esc(f.text)}</li>`).join('')}</ul>` : '';
+  const props = e.proposals.length ? `<p class="mb-scout__line"><b>${e.proposals.length} Vorschlag${e.proposals.length > 1 ? 'e' : ''}:</b> ${esc(e.proposals.map((p) => p.what).join(' · '))}</p>` : '';
+  const unchecked = e.unchecked.length ? `<p class="bf-foot pv-muted">Nicht geprüft: ${esc(e.unchecked.map((u) => u.text).join(' · '))}</p>` : '';
+  const open = e.tab
+    ? `<button type="button" class="btn btn-secondary btn-sm tm-open" data-team-open="${i}">Öffnen ${icons.chevronRight}</button>`
+    : e.where ? `<span class="mb-scout__where">${esc(e.where)}</span>` : '';
+  return `<li class="tm-card tm-card--${esc(e.status)}">
+    <div class="tm-card__head">
+      ${avatar(e.member)}
+      <div class="tm-card__who"><b>${esc(m?.name ?? e.member)}</b> <span class="pv-muted">· ${esc(e.routine)}</span></div>
+      <span class="tm-status tm-status--${esc(e.status)}">${esc(STATUS_TXT[e.status] ?? e.status)}</span>
+    </div>
+    <div class="tm-card__title">${esc(e.title)}</div>
+    ${e.lead ? `<p class="mb-scout__text">${esc(e.lead)}</p>` : ''}
+    ${e.extra ? `<p class="mb-scout__line pv-muted">${esc(e.extra)}</p>` : ''}
+    ${findings}${props}
+    ${e.data_note && e.kind !== 'team' ? `<p class="bf-foot pv-muted">${esc(e.data_note)}</p>` : ''}
+    ${unchecked}
+    ${open ? `<div class="mb-scout__foot">${open}</div>` : ''}
+  </li>`;
+}
+
+/* feed = teamFeed(alle Einträge); filter = 'all' | Rollen-Schlüssel. */
+function renderTeam(feed, filter) {
+  const rows = filter === 'all' ? feed : feed.filter((e) => e.member === filter);
+  const props = openProposals(rows, todayIso(), 14);
+  const days = [];
+  for (const [i, e] of rows.entries()) {
+    if (i >= 60) break;
+    const d = days[days.length - 1];
+    if (d?.day === e.day) d.items.push(e); else days.push({ day: e.day, items: [e] });
+  }
+  const idx = new Map(feed.map((e, i) => [e, i]));
+  const last = lastByMember(feed);
+  const roster = TEAM.map((t) => `<li class="mb-scout">
+      <div class="mb-scout__head"><span class="mb-scout__id">${avatar(t.key)} <b>${esc(t.name)}</b> <span class="pv-muted">· ${esc(t.role)}</span></span>
+        <span class="mb-tag">${last[t.key] ? `zuletzt ${esc(shortDay(last[t.key].day))}` : 'noch nichts gespeichert'}</span></div>
+      <p class="mb-scout__line">${esc(t.focus)}</p>
+      <p class="mb-scout__line pv-muted">${esc(t.routines.map((r) => `${r.name} (${r.when})`).join(' · '))}</p>
+    </li>`).join('');
+  return `
+    <header class="mb-head">
+      <div class="mb-dateline">Team · ${esc(longDay(todayIso()))}</div>
+      <h3 class="mb-title">Was das Team gefunden hat</h3>
+      <p class="bf-summary">Alle Ergebnisse der Routinen, neueste zuerst. Vorschläge setzt erst dein Ja im Chat der jeweiligen Routine um.</p>
+      ${teamFilterBar(filter)}
+    </header>
+    <section class="bf-section"><h3 class="bf-h">Offene Vorschläge <span class="mb-tag">14 Tage</span></h3>
+      ${props.length ? `<ul class="mb-list">${props.map(proposalItem).join('')}</ul>` : '<p class="pv-muted">Keine Vorschläge in den letzten 14 Tagen.</p>'}
+    </section>
+    <section class="bf-section" data-toc="Verlauf"><h3 class="bf-h">Verlauf</h3>
+      ${days.length ? days.map((d) => `<div class="mb-sub tm-day">${esc(longDay(d.day))}</div>
+        <ul class="mb-list tm-cards">${d.items.map((e) => teamCard(e, idx.get(e))).join('')}</ul>`).join('')
+    : '<p class="pv-muted">Noch keine Einträge.</p>'}
+    </section>
+    <section class="bf-section"><h3 class="bf-h">Teamaufstellung</h3><ul class="mb-list">${roster}</ul></section>`;
+}
+
 const KINDS = [
   { key: 'daily',   label: 'Tag',       render: (b, f) => renderEntry(b, f),   empty: 'Noch kein Tagesbriefing gespeichert. Es entsteht dienstags bis samstags morgens für den Vortag.' },
   { key: 'preview', label: 'Woche',     render: (b, f) => renderPreview(b, f), empty: 'Noch keine Wochenvorschau gespeichert. Sie entsteht montags morgens.' },
   { key: 'watch',   label: 'Watchlist', render: (b, f) => renderWatch(b, f),   empty: 'Noch kein Watchlist-Rückblick gespeichert. Er entsteht sonntags, mit Ausblick auf die neue Woche.' },
   { key: 'scout',   label: 'Scout',     render: (b, f) => (b.kind === 'scout_day' ? renderScoutDay(b, f) : renderScout(b, f)), empty: 'Noch kein Scout gespeichert. Er entsteht einmal pro Woche.' },
+  { key: 'team',    label: 'Team',      render: null, empty: '' },   // eigener Verlauf über alle Einträge (renderTeam)
 ];
 /* Einträge ohne kind sind alte Tagesbriefings. `ranking` und `rotation` liegen im selben Blob, gehören aber in den Monitor. */
 const kindOf = (b) => (b?.kind === 'scout_day' ? 'scout' : b?.kind ?? 'daily');
@@ -768,6 +892,10 @@ export function renderMarketBriefingModal(opts = {}) {
 
   // click statt pointerup: ein Wisch beim Scrollen soll kein Detail öffnen.
   let scoutView = 'day';
+  let teamFilter = 'all';
+  let feed = [];
+  let renderTeamTab = () => {};
+  let openTeamEntry = () => {};
   let scoutReports = [];
   let renderScoutTab = () => {};
   scoutZs = { map: { zoom: [], off: new Set() } };   // Zoom/Legende des Mappings je Modal frisch
@@ -783,6 +911,10 @@ export function renderMarketBriefingModal(opts = {}) {
       if (r) opts.onShowInList?.(mapHits(r, find), ctrl);
       return;
     }
+    const tf = e.target.closest('[data-team-filter]');
+    if (tf) { teamFilter = tf.dataset.teamFilter; renderTeamTab(); return; }
+    const to = e.target.closest('[data-team-open]');
+    if (to) { openTeamEntry(Number(to.dataset.teamOpen)); return; }
     const sv = e.target.closest('[data-scout-view]');
     if (sv) { scoutView = sv.dataset.scoutView; renderScoutTab(); return; }
     const sl = e.target.closest('[data-scout-list]');
@@ -818,8 +950,9 @@ export function renderMarketBriefingModal(opts = {}) {
       ]);
       scoutReports = (scout?.reports ?? []).filter((r) => r?.day).map((r) => ({ ...r, kind: 'scout_day' })).sort((a, b) => (a.day < b.day ? 1 : -1));
       briefings = Array.isArray(list)
-        ? list.filter((b) => b?.day && KINDS.some((k) => k.key === kindOf(b))).sort((a, b) => (a.day < b.day ? 1 : -1))
+        ? list.filter((b) => b?.day && b.kind !== 'team' && KINDS.some((k) => k.key === kindOf(b))).sort((a, b) => (a.day < b.day ? 1 : -1))
         : [];
+      feed = teamFeed(Array.isArray(list) ? list : []);
       for (const c of cands ?? []) {
         const k = String(c.symbol ?? '').toUpperCase();
         if (!index.bySym.has(k)) index.bySym.set(k, []);
@@ -843,6 +976,13 @@ export function renderMarketBriefingModal(opts = {}) {
     const showKind = (key) => {
       activeKey = key;
       tabs.forEach((t) => { const on = t.dataset.kind === key; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); });
+      if (key === 'team') {
+        current = [];
+        pick.hidden = true;
+        body.innerHTML = renderTeam(feed, teamFilter);
+        body.scrollTop = 0;
+        return;
+      }
       current = key === 'scout' && scoutView === 'day' ? scoutReports : briefings.filter((b) => kindOf(b) === key);
       if (!current.length) {
         pick.hidden = true;
@@ -857,6 +997,16 @@ export function renderMarketBriefingModal(opts = {}) {
       mount(0);
     };
     renderScoutTab = () => showKind('scout');
+    renderTeamTab = () => { const top = body.scrollTop; body.innerHTML = renderTeam(feed, teamFilter); body.scrollTop = top; };
+    // Karte im Team-Verlauf → Reiter des Eintrags, am selben Tag.
+    openTeamEntry = (i) => {
+      const e = feed[i];
+      if (!e?.tab) return;
+      if (e.tab === 'scout') scoutView = 'week';
+      showKind(e.tab);
+      const at = current.indexOf(e.ref);
+      if (at > 0) { pick.value = String(at); mount(at); }
+    };
     pick.addEventListener('change', () => { scoutZs.map.zoom = []; mount(Number(pick.value)); });
     tabs.forEach((t) => t.addEventListener('click', () => showKind(t.dataset.kind)));
     showKind(opts.kind && KINDS.some((k) => k.key === opts.kind) ? opts.kind : 'daily');

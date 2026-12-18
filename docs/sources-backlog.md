@@ -65,6 +65,7 @@ Liste der Quellen, die wir als Adapter erschließen wollen. **Kein Quellen-Manag
 | Quelle | Typ | Parse | Region | Signal | Auth | Status | Notiz |
 |---|---|---|---|---|---|---|---|
 | Reddit (wallstreetbets, stocks, etc.) | API/JSON | Cashtag + Dict | US | `social_trend` | OAuth (free) | 💡 | `$TICKER`-Regex + Erwähnungs-Zählung. **Kein AI nötig** |
+| ApeWisdom (Reddit-Erwähnungen, 24 h) | API | API | US | `social_trend` | – | ✅ | Seit 18.12.2026 im Monitor-Lauf (`tools/ai-scout/social.mjs`) → `social` in „Discovery Rankings.json“ → Gretas Scout. Ersetzt für Zählungen die Reddit-OAuth-Idee; Tonlage holt Greta per Websuche |
 | StockTwits Symbol-Streams | API | Cashtag | US | `social_trend` | – | 💡 | Native Cashtags |
 | X / Twitter Cashtags | API | Cashtag | global | `social_trend` | API-Key (teuer) | 💡 | Nur wenn Budget; sonst skip |
 

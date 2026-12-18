@@ -1,12 +1,14 @@
 # Team der Discovery App
 
-David leitet das Team und entscheidet. Die vier Rollen sind geplante Aufgaben (Claude), dazu laufen GitHub Actions. Stand 17.12.2026.
+David leitet das Team und entscheidet. Die vier Rollen sind geplante Aufgaben (Claude), dazu laufen GitHub Actions. Stand 18.12.2026.
+
+Alle Ergebnisse stehen in der App unter **Briefing › Team** (Verlauf, offene Vorschläge, Aufstellung). Rollen ohne eigenen Reiter (Jonas, Mira; Viktor mit Vorschlägen) speichern dort einen `team`-Eintrag (Format in CLAUDE.md).
 
 ## Rollen
 
 | Rolle | Auftrag | Geplante Aufgaben | GitHub Actions in ihrer Zuständigkeit |
 |---|---|---|---|
-| **Greta**, Investment Managerin | Märkte, Hypothesen je Sektor | Sektor-Hypothesen, Marktbriefing werktags, Wochenvorschau Montag, Discovery Scout | upgrade-scout (Inhalt) |
+| **Greta**, Investment Managerin | Märkte, Hypothesen je Sektor, Social Media (Reddit) mit Fokus auf ★-Depot und Augen-Titel | Sektor-Hypothesen, Marktbriefing werktags, Wochenvorschau Montag, Discovery Scout (mit Reddit-Check) | upgrade-scout (Inhalt) |
 | **Viktor**, Trends & Signale | Trends prüfen, Signalregeln verbessern | Trend-Check, Discovery Tagessieger, Discovery Rankings, Watchlist-Wochenrückblick | auto-rotation (Regeln) |
 | **Jonas**, Daten & Quellen | Daten korrekt, aktuell, konsistent; Erfolgskontrolle; neue externe Quellen finden | Datencheck (samstags mit Wochenbericht und Quellen-Radar), Discovery Research (beide) | monitor-report, refresh-buckets, Adapter, indices-snapshot, dossier |
 | **Mira**, User Interface | App schneller lesbar und einfacher | UI-Check | deploy-pages, android-app |
@@ -31,3 +33,5 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 | 17.12.2026 | Jonas | Schlusskurse: Lauf während des Handels darf den Bericht nach Börsenschluss nicht blockieren; Europa-Kurse nicht vom Folgetag | Ja, umgesetzt 18.12.2026 |
 | 17.12.2026 | Jonas | Londoner Titel: Kurs in Pence gegen Kursziel in Pfund (Monitor, Auto-Rotation, QE, Kursziel-Map) | Ja, umgesetzt 18.12.2026 |
 | 17.12.2026 | Jonas | US-Feiertage nicht als Handelstag berichten, Aktiensplits in der Tagessieger-Messung herausrechnen | Ja, umgesetzt 18.12.2026 |
+| 18.12.2026 | alle | Reiter „Team“ im Briefing: alle Erkenntnisse der Routinen an einem Ort; Jonas und Mira speichern dafür einen Team-Eintrag | Ja, umgesetzt 18.12.2026 |
+| 18.12.2026 | Greta | Scout prüft Social Media (Reddit, ApeWisdom + Websuche), Schwerpunkt ★-Depottitel, dann Augen-Titel | Ja, umgesetzt 18.12.2026 |

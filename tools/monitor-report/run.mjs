@@ -45,6 +45,7 @@ import {
 } from '../../ui/lib/analyst-events.js';
 import { buildReport, buildIndices, renderHtml, slimReport, stockRef } from './report.mjs';
 import { buildScoutPool } from '../ai-scout/lib.mjs';
+import { buildFocus, fetchApeWisdom, buildSocial } from '../ai-scout/social.mjs';
 import { currentDesk } from '../../ui/lib/sector-desk.js';
 import { sectorStats } from './sector-stats.mjs';
 
@@ -343,10 +344,21 @@ async function publish(fresh, stale, indices, saveState, auth) {
     scoutPool = await buildScoutPool(new Set(knownSymbols), auth);
     console.log(`Scout-Pool: ${scoutPool.n} Titel${scoutPool.failed.length ? ` (fehlgeschlagen: ${scoutPool.failed.join(', ')})` : ''}`);
   } catch (e) { console.warn(`Scout-Pool nicht gebaut (${e.message})`); scoutPool = { available: false, reason: e.message }; }
+  // Gretas Scout: ★-Depottitel und Augen-Titel zuerst, dazu Reddit-Erwähnungen (ApeWisdom). Fehler kosten nur den Block.
+  let focus = [];
+  let social = null;
+  try { focus = buildFocus(fresh, report.stocks); }
+  catch (e) { console.warn(`Fokus-Titel nicht gebaut (${e.message})`); }
+  try {
+    social = buildSocial(focus, await fetchApeWisdom(), new Set(knownSymbols));
+    console.log(`Social: ${social.n_tickers} Reddit-Ticker, ${social.focus.filter((x) => x.match === 'ok').length} von ${focus.length} Fokus-Titeln erwähnt`);
+  } catch (e) { console.warn(`Social nicht abrufbar (${e.message})`); social = { available: false, reason: e.message }; }
   let sectorDesk = null;                            // ein Fehler hier hält den Bericht nie auf
   try { sectorDesk = { ...currentDesk(picks.briefings), stats: sectorStats(fresh) }; }
   catch (e) { console.warn(`Sektor-Kennzahlen nicht gebaut (${e.message})`); sectorDesk = { available: false, reason: e.message }; }
   const rankings = JSON.stringify({ ...rkObj, known_symbols: knownSymbols, scout_pool: scoutPool,
+    focus: { depot_checked: depotChecked, n_star: focus.filter((f) => f.star).length, n_eye: focus.filter((f) => f.eye).length, items: focus },
+    social,
     sector_desk: sectorDesk });   // Viktor (Trend) und Greta (Hypothesen)
   const json = JSON.stringify(slimReport(report));   // Tagesfassung – spart Tokens bei der KI-Auswertung
   const jsonName = `${NAME}.json`;

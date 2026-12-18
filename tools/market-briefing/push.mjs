@@ -14,20 +14,23 @@
  * watch (Watchlist-Rückblick), scout (neue Titel), ranking und rotation (Monitor-Reiter
  * „Rankings“), picks (Tagessieger, Monitor-Reiter „Tagessieger“); je Art und Tag ein Eintrag.
  * hypo (Investmenthypothesen) und trend (Trend-Check) je Sektor/Sub-Sektor, Monitor-Reiter „Sektor-Map“ (ui/lib/sector-desk.js).
+ * team (Befunde und Vorschläge der Rollen, Briefing-Reiter „Team“, ui/lib/team.js): je Tag und Rolle ein Eintrag.
  * Tagessieger bleiben ein Jahr (KEEP_KIND), weil Bestenliste und Treffer-Check daraus rechnen.
  * Felder ausser `briefings` (z. B. `picks_method` vom Monitor-Lauf) bleiben erhalten.
  *
- * Env: DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, PAYLOAD | DELETE_DAY (+ DELETE_KIND), optional DRY_RUN=1
+ * Env: DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, PAYLOAD | DELETE_DAY (+ DELETE_KIND, bei team DELETE_MEMBER), optional DRY_RUN=1
  */
 
 import { verifyAndAppend } from '../ai-scout/lib.mjs';
 import { validateDesk } from '../../ui/lib/sector-desk.js';
+import { validateTeam } from '../../ui/lib/team.js';
 
 const KEEP = 30;                  // je Art
-const KEEP_KIND = { picks: 260, trend: 8 };  // Ausnahmen
-const KINDS = ['daily', 'preview', 'watch', 'scout', 'ranking', 'rotation', 'picks', 'hypo', 'trend'];
+const KEEP_KIND = { picks: 260, trend: 8, team: 240 };  // Ausnahmen (team: alle Rollen zusammen)
+const KINDS = ['daily', 'preview', 'watch', 'scout', 'ranking', 'rotation', 'picks', 'hypo', 'trend', 'team'];
 const kindOf = (b) => b?.kind ?? 'daily';
-const keyOf = (b) => `${kindOf(b)}:${b?.day}`;
+// team: je Tag und Rolle ein Eintrag (Jonas und Mira können am selben Tag schreiben).
+const keyOf = (b) => (kindOf(b) === 'team' ? `team:${b?.day}:${String(b?.member ?? '').toLowerCase()}` : `${kindOf(b)}:${b?.day}`);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const env = (k) => {
@@ -64,6 +67,8 @@ function validate(b) {
     if (b.trading_day != null && !DAY.test(b.trading_day)) errs.push('trading_day ist kein JJJJ-MM-TT');
   }
   if (kindOf(b) === 'hypo' || kindOf(b) === 'trend') errs.push(...validateDesk(b));
+  if (kindOf(b) === 'team') errs.push(...validateTeam(b));
+  if (kindOf(b) === 'scout' && b.social != null && typeof b.social !== 'object') errs.push('social hat das falsche Format');
   return errs;
 }
 
@@ -108,7 +113,7 @@ async function main() {
   }
 
   const doc = (await storage({ op: 'read', blob_type: 'market' })) ?? {};
-  const delKey = del ? `${process.env.DELETE_KIND || 'daily'}:${del}` : null;
+  const delKey = del ? `${process.env.DELETE_KIND || 'daily'}:${del}${process.env.DELETE_KIND === 'team' && process.env.DELETE_MEMBER ? `:${process.env.DELETE_MEMBER.toLowerCase()}` : ''}` : null;
   const list = (Array.isArray(doc.briefings) ? doc.briefings : []).filter((b) => keyOf(b) !== (delKey ?? keyOf(entry)));
   if (entry?.kind === 'ranking') addPrevRanks(entry, list);
   if (entry) list.push(entry);

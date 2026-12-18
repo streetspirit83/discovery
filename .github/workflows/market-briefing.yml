@@ -15,7 +15,7 @@ on:
         required: false
         type: string
       delete_kind:
-        description: 'Art des zu löschenden Briefings (daily, preview, watch, scout, ranking, rotation, picks, hypo, trend)'
+        description: 'Art des zu löschenden Briefings (daily, preview, watch, scout, ranking, rotation, picks, hypo, trend, team)'
         required: false
         type: string
 
