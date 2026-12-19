@@ -38,3 +38,4 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 | 19.12.2026 | Jonas | Wiederholung bei Netzfehlern im Speicherzugriff von Auto-Rotation und Monitor-Bericht (`tools/lib/fetch-retry.mjs`) | Ja, umgesetzt 19.12.2026 |
 | 19.12.2026 | Jonas | Tagessieger-Prüfung mit Vergleichsgruppe „Top N nach Score“ (`reviewPicks`: `top_score`, `ai_vs_score_5d`) | Ja, umgesetzt 19.12.2026 |
 | 19.12.2026 | Jonas | Quelle SEC EDGAR: 8-K/6-K-Pflichtmeldungen der US-Titel aus Watchlist und Depot (Monitor-Lauf, News-Tab, Doc) | Ja, umgesetzt 19.12.2026 |
+| 19.12.2026 | Jonas | Samstags bekommt jeder neue Befund (hoch/mittel) gleich einen eigenen Vorschlag mit Code-Stelle; was nicht in die drei Plätze passt, kommt nächsten Samstag zuerst | Ja, Routine angepasst 19.12.2026 |
