@@ -150,13 +150,24 @@ export function spearman(x, y) {
  * Treffer-Check über die letzten REVIEW_WINDOW Einträge.
  * Treffer = Kurs nach 5 Handelstagen höher. „Vorsprung" = Tagessieger gegen den
  * übrigen Pool desselben Tages: zeigt, ob die KI-Auswahl mehr bringt als der Filter.
+ * `top_score` = je Tag die gleiche Anzahl Titel, nur nach Pool-Score gewählt;
+ * `ai_vs_score_5d` = Tagessieger minus diese Gruppe (Ø nach 5 Tagen).
  */
 export function reviewPicks(briefings, weights) {
   const entries = picksOf(briefings).slice(0, REVIEW_WINDOW);
-  const chosen = [], rest = [], pool = [];
-  for (const e of entries) for (const x of poolOf(e)) {
-    pool.push(x);
-    (x.chosen ? chosen : rest).push(x);
+  const chosen = [], rest = [], pool = [], topScore = [];
+  for (const e of entries) {
+    const day = poolOf(e);
+    for (const x of day) {
+      pool.push(x);
+      (x.chosen ? chosen : rest).push(x);
+    }
+    // Vergleichsgruppe: dieselbe Anzahl Titel wie die KI gewählt hat, rein nach Pool-Score.
+    // Zeigt, ob die KI-Auswahl mehr bringt als die Rechnung allein.
+    const n = day.filter((x) => x.chosen).length;
+    if (n && day.some((x) => x.score != null)) {
+      topScore.push(...[...day].sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity)).slice(0, n));
+    }
   }
   const vals = (a, k) => a.map((x) => x[k]).filter((v) => v != null);
   const stats = (a) => {
@@ -174,13 +185,16 @@ export function reviewPicks(briefings, weights) {
     const pairs = matured.filter((x) => x.factors[k] != null);
     factor_corr[k] = pairs.length >= 10 ? round(spearman(pairs.map((x) => x.factors[k]), pairs.map((x) => x.perf_5d)), 3) : null;
   }
-  const chosenStats = stats(chosen), restStats = stats(rest);
+  const chosenStats = stats(chosen), restStats = stats(rest), topStats = stats(topScore);
   return {
     entries: entries.length,
     since: entries.at(-1)?.day ?? null,
     chosen: chosenStats,
     rest: restStats,
     pool: stats(pool),
+    top_score: topStats,
+    // KI-Auswahl gegen „Top N nach Score“: positiv = die KI wählt besser als die reine Rechnung.
+    ai_vs_score_5d: chosenStats.avg_5d != null && topStats.avg_5d != null ? round(chosenStats.avg_5d - topStats.avg_5d) : null,
     edge_5d: chosenStats.avg_5d != null && restStats.avg_5d != null ? round(chosenStats.avg_5d - restStats.avg_5d) : null,
     score_corr_5d: matured.length >= 10 ? round(spearman(matured.map((x) => x.score ?? 0), matured.map((x) => x.perf_5d)), 3) : null,
     factor_corr,

@@ -730,6 +730,15 @@ in `netlify-backend/netlify/functions/scrape-proxy.js` and POST
   `Set-Cookie`), sondern über die eigene Funktion
   `netlify/functions/yahoo-analyst.js`, die den Dreischritt serverseitig macht
   und den Crumb 30 min cacht. Kursziele stehen in `financialCurrency`.
+- **SEC EDGAR** (seit 19.12.2026, `ui/lib/sec-filings.js` rein, Abruf `tools/monitor-report/sec.mjs` im Monitor-Lauf):
+  `www.sec.gov/files/company_tickers.json` (Ticker → CIK, TV-Punkt → SEC-Bindestrich, `secTicker`) und
+  `data.sec.gov/submissions/CIK##########.json` (`filings.recent` als Spalten-Arrays: `form`, `filingDate`,
+  `acceptanceDateTime`, `items` „2.02,9.01“, `accessionNumber`, `primaryDocument`). Kostenlos, ohne Schlüssel, höchstens
+  10 Abrufe/s, **User-Agent Pflicht** (ohne passenden UA 403; Repo-Variable `SEC_USER_AGENT`), **kein CORS** → nur in Actions.
+  Ziel: US-Titel aus der Watchlist plus ★-Depot, Formen 8-K/6-K. Bericht-Block `sec_filings` (Meldungen der letzten
+  3 Tage, `label` deutsch aus `SEC_ITEMS`, `tone` neg/key) und im analyst-Blob `sec.by_key` (60 Tage, ≤ 8 je Titel).
+  Die App hängt sie als nicht-aufzählbares `sec_filings` an (`attachAnalystEvents`) und zeigt sie im News-Tab über den News
+  (`renderSecBlock`, aufgeklappt bei Warnzeichen/wichtig).
 - **Yahoo chart v8** (`query1.finance.yahoo.com/v8/finance/chart/{SYM}`): the
   free OHLC source for **non-US** titles (`range=2y` ≈ 507 daily bars, enough for
   swing zones AND the bias-history WARMUP). No key, no quota. Two hard rules:
@@ -873,7 +882,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   picks[{rank,symbol,exchange,name,close,score,setup,catalyst,risk,reason}], pool` (pool = `daily_picks.pool` 1:1, mit
   `factors` je Titel). `push.mjs` hält 260 Einträge dieser Art und lässt andere Blob-Felder stehen. **Treffer-Check und
   Lernschleife** (`lib/daily-picks.js`) laufen im Monitor (`dailyPicksCheck` in `run.mjs`): je Pool-Titel `perf_1d`/
-  `perf_5d` gegen `close` nachtragen, `reviewPicks` (Tagessieger vs. übriger Pool, Spearman je Faktor), `nextMethod`
+  `perf_5d` gegen `close` nachtragen, `reviewPicks` (Tagessieger vs. übriger Pool, Spearman je Faktor; seit 19.12.2026 zusätzlich `top_score` = je Tag gleich viele Titel nur nach Pool-Score und `ai_vs_score_5d` = Tagessieger minus diese Gruppe, im Treffer-Check als vierte Kachel), `nextMethod`
   zählt Handelstage nach NYSE-Kalender und erkennt Aktiensplits (`splitCheck`: ≥ 30 % nahe einem Split-Verhältnis und
   > 15 Punkte neben TVs bereinigter Performance → TV-Wert `split_adj`, ohne passenden Vergleich fällt der Titel raus `split`),
   passt die Gewichte höchstens alle 5 Handelstage um ±0,02 an (ab 30 Messungen) → market-Blob `picks_method`
@@ -925,6 +934,9 @@ und zählen) und `buckets`. Gleiche Concurrency-Gruppe `monitor-report` wie Auto
 Netlify-Kosten je Lauf: die TV-Proxy-Aufrufe je Markt plus ein `bulk_update` je 40 Titel; LS läuft ohne Proxy.
 
 ## Auto-Rotation (`auto-rotation.yml`, werktags 21:37 UTC, vor dem Monitor-Bericht)
+Backend-Aufrufe von Auto-Rotation und Monitor-Bericht laufen seit 19.12.2026 über `tools/lib/fetch-retry.mjs` (3 Versuche,
+Pausen 5/15 s): Verbindungsfehler immer, sonstige Netzfehler und 502/503/504 nur bei `IDEMPOTENT_OPS` (read, write,
+bulk_update …), nie bei `move_candidates`/`delete_candidates`. Anlass: Ausfall des Laufs vom 18.12. durch „fetch failed“.
 `tools/auto-rotation/run.mjs` (I/O) + `select.mjs` (reine Logik) wählen die Watchlist täglich neu aus Watchlist, Inbox
 und Archiv (Dubletten einmal, Watch gewinnt; ETFs bleiben unberührt).
 - **Auswahl:** 40 Plätze „Momentum“ (Score aus Bias 35 % · Score der Standardtabelle 30 % · Health 15 % · Trend-Radar

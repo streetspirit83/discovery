@@ -55,5 +55,7 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          # Kontaktangabe für die SEC (Pflichtmeldungen); Repo-Variable, sonst ein schlichter Name
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
           # Standard: Drive-Ordner „Wertpapiere" (wie der Indices-Snapshot)
           MONITOR_FOLDER_ID: ${{ vars.MONITOR_FOLDER_ID || vars.INDICES_FOLDER_ID || '0B_5gQxQZ0ZHQfkk4dk5mYUg0aDdXT3Y0dWZJZ0VPSFRmQVJfeWxyaERxRXNaYlNja1AxQTg' }}

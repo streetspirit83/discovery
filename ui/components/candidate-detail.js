@@ -19,6 +19,7 @@ import { regimeStats, detectDivergence, WARMUP as BIAS_WARMUP } from '../lib/tv-
 import { bollinger, supertrend, cci, smaSeries } from '../lib/chart-indicators.js?v=20260818a';
 import { transcriptLlmText } from '../lib/company-profile.js?v=20261101b';
 import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261218a';
+import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
 import { armedLevels, rangeAlarmOn } from '../lib/range-alarm.js?v=20261104b';
 import { candidateQuoteEur } from '../lib/alerts.js?v=20261103h';
@@ -779,7 +780,32 @@ function renderNewsItem(it) {
   </article>`;
 }
 
+/* SEC-Pflichtmeldungen (8-K/6-K, US) aus dem Monitor-Lauf: Feld `sec_filings`
+   (nicht-aufzählbar, aus dem analyst-Blob). Stehen über den News, weil sie Primärquelle sind. */
+function renderSecBlock(c) {
+  const list = c.sec_filings;
+  if (!list?.length) return '';
+  const rows = list.map((f) => {
+    const tone = filingTone(f);
+    return `<article class="news-item">
+      <div class="news-item__meta news-item__meta--row">
+        <span>${newsDay(f.date)} · SEC ${escProfile(f.form)}${tone ? ` · <span class="news-item__tag news-item__tag--${tone === 'neg' ? 'neg' : 'pos'}">${tone === 'neg' ? 'Warnzeichen' : 'wichtig'}</span>` : ''}</span>
+        <a class="link-chip news-item__src" href="${escProfile(f.url)}" target="_blank" rel="noopener" title="Meldung bei der SEC öffnen" aria-label="Meldung bei der SEC öffnen">${icons.externalLink}</a>
+      </div>
+      <div class="news-item__title"><a href="${escProfile(f.url)}" target="_blank" rel="noopener">${escProfile(filingLabel(f))}</a></div>
+    </article>`;
+  }).join('');
+  return `<details class="sec-block"${list.some((f) => filingTone(f)) ? ' open' : ''}>
+    <summary>Pflichtmeldungen (SEC) · ${list.length}</summary>${rows}
+    <p class="pv-muted">Stand Monitor-Lauf, letzte 60 Tage</p>
+  </details>`;
+}
+
 function renderNewsTab(c) {
+  return renderSecBlock(c) + renderNewsList(c);
+}
+
+function renderNewsList(c) {
   const sources = [['ROIC.ai', c.company_news], ['TradingView', c.tv_news]];
   const loading = c._news_loading || c._tv_news_loading;
   const failed = sources.filter(([, n]) => n?.error);

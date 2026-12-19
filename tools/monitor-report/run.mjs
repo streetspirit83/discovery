@@ -48,6 +48,8 @@ import { buildScoutPool } from '../ai-scout/lib.mjs';
 import { buildFocus, fetchApeWisdom, buildSocial } from '../ai-scout/social.mjs';
 import { currentDesk } from '../../ui/lib/sector-desk.js';
 import { sectorStats } from './sector-stats.mjs';
+import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
+import { collectSec } from './sec.mjs';
 
 /* Leitindizes, Zins, Rohstoffe, Währung – Einträge im Format von INDEX_GROUPS,
    damit fetchIndexRows die Ticker-Auflösung übernimmt (mehrere Kandidaten je
@@ -110,11 +112,11 @@ globalThis.localStorage ??= { getItem: (k) => mem.get(k) ?? null, setItem: (k, v
 /* ── Backend ──────────────────────────────────────────────────────────────── */
 
 async function storage(auth, body) {
-  const res = await fetch(`${auth.backendUrl}/api/storage`, {
+  const res = await fetchRetry(`${auth.backendUrl}/api/storage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-discovery-secret': auth.secret },
     body: JSON.stringify(body),
-  });
+  }, { idempotent: IDEMPOTENT_OPS.has(body.op), label: `storage ${body.op}/${body.blob_type ?? ''}` });
   const j = await res.json().catch(() => null);
   if (!res.ok || !j?.ok) throw new Error(`storage ${body.op}/${body.blob_type ?? ''}: ${j?.error ?? res.status}`);
   return j.data;
@@ -322,13 +324,25 @@ async function publish(fresh, stale, indices, saveState, auth) {
     console.warn(`Analysten nicht abrufbar (${e.message}) – Bericht ohne Analysten.`);
     report.analyst = { available: false, reason: e.message };
   }
-  const full = JSON.stringify({ ...report, variant: 'full' });
   // Depot-Stand lebt nur in der Merkliste. Ohne ihn werden keine Abgabe-Vorschläge gemacht.
   let depotChecked = false;
   try {
     applyMerklisteEntries(fresh, await fetchMerklisteEntries(auth));
     depotChecked = true;
   } catch (e) { console.warn(`Merkliste nicht lesbar (${e.message}) – Rotation ohne Abgabe-Vorschläge.`); }
+  // SEC-Pflichtmeldungen (8-K/6-K) der US-Titel aus Watchlist und Depot. Nach der Merkliste,
+  // damit ★-Titel dabei sind. Ein Fehler kostet nur den Block.
+  let secByKey = null;
+  try {
+    const sec = await collectSec(fresh, report.trading_day);
+    report.sec_filings = sec.block;
+    secByKey = sec.byKey;
+  } catch (e) {
+    console.warn(`SEC-Meldungen nicht abrufbar (${e.message}) – Bericht ohne Pflichtmeldungen.`);
+    report.sec_filings = { available: false, reason: e.message };
+  }
+  if (analystState && secByKey) analystState.sec = { day: report.trading_day, at: new Date().toISOString(), by_key: secByKey };
+  const full = JSON.stringify({ ...report, variant: 'full' });
   const inbox = await storage(auth, { op: 'read', blob_type: 'inbox' }).catch(() => null);
   // Tagessieger nur mit echten Schlusskursen messen; sonst misst der nächste saubere Lauf.
   const picks = await dailyPicksCheck(fresh, report.trading_day, auth, { measure: timing.ok });

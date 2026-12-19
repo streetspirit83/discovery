@@ -54,10 +54,10 @@ Liste der Quellen, die wir als Adapter erschließen wollen. **Kein Quellen-Manag
 
 | Quelle | Typ | Parse | Region | Signal | Auth | Status | Notiz |
 |---|---|---|---|---|---|---|---|
-| SEC EDGAR Filing-RSS | RSS/Atom | RSS/Atom | US | `filing_8k`, `s1_ipo` | – | 🗓️ | CIK→Ticker-Mapping, strukturiert |
+| SEC EDGAR Submissions-API (8-K/6-K) | API | API | US | `filing_8k` | – (User-Agent mit Kontakt) | ✅ | Seit 19.12.2026 im Monitor-Lauf (`tools/monitor-report/sec.mjs`, Logik `ui/lib/sec-filings.js`): US-Titel aus Watchlist und Depot, `sec_filings` im Bericht, News-Tab der App. Kein CORS, deshalb nur in der Action. S-1/IPO weiterhin offen |
 | Businesswire / GlobeNewswire / PR Newswire | RSS | RSS + Regex/Dict | global | `pr_news` | – | 💡 | Ticker oft in `(NASDAQ: XXX)`-Muster |
 | Finnhub Company News | API | API | global | `news` | API-Key (free) | 💡 | Liefert `related`-Ticker-Feld direkt |
-| DGAP / EQS Ad-hoc (DE) | RSS | RSS + Dict | DE | `adhoc_news` | – | 💡 | Pflichtmeldungen, Firmenname→Symbol |
+| DGAP / EQS Ad-hoc (DE) | RSS | RSS + Dict | DE | `adhoc_news` | – | 💡 | Pflichtmeldungen, Firmenname→Symbol. 19.12.2026: eqs.com/ir-services/eqsnews leitet auf legacy.eqs.com um, Feed nicht belegt, nicht getestet |
 | Seeking Alpha RSS | RSS | RSS + Cashtag | US | `analysis` | – | 💡 | Cashtag im Feed |
 
 ## 5. Social / Sentiment (Cashtag-parsebar)

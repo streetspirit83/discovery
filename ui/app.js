@@ -7,7 +7,7 @@ import { openCompareBoard } from './components/compare-board.js?v=20261213c';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261213a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261218a';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261219a';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -20,8 +20,8 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026121
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261213a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261218a';
-import { latestPickKeys } from './components/daily-picks-panel.js?v=20261218a';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261219a';
+import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
 import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261218b';
@@ -582,6 +582,7 @@ function updateAlertBadge() {
 let lsHistoryMap = null;
 
 let analystEventMap = null;
+let analystSecMap = {};        // SEC-Pflichtmeldungen je Titel (Monitor-Lauf, Feld `sec` im analyst-Blob)
 /* Laufende Abrufe teilen: init() startet die Zusatzdaten parallel zum Bucket-Blob,
    switchBlob() fragt sie erneut an – ohne diese Sperre gingen sie doppelt raus. */
 const inflight = new Map();
@@ -614,6 +615,7 @@ function attachAnalystEvents(candidates) {
     const key = `${String(c.symbol ?? '').toUpperCase()}:${normalizeExchange(c.exchange) || c.exchange || ''}`;
     // Nicht-aufzählbar: abgeleitet, gehört in keinen Blob-Schreibvorgang.
     Object.defineProperty(c, 'analyst_30d', { value: netBalance(analystEventMap[key]), enumerable: false, writable: true, configurable: true });
+    Object.defineProperty(c, 'sec_filings', { value: analystSecMap[key] ?? null, enumerable: false, writable: true, configurable: true });
   }
 }
 
@@ -674,7 +676,9 @@ async function loadAnalystEvents(force = false) {
   if (useMock || !storageClient) return;
   if (force || !analystEventMap) {
     try {
-      analystEventMap = (await shared('analyst', () => storageClient.readBlob('analyst'), force))?.events ?? {};
+      const ab = await shared('analyst', () => storageClient.readBlob('analyst'), force);
+      analystEventMap = ab?.events ?? {};
+      analystSecMap = ab?.sec?.by_key ?? {};
     } catch (err) {
       console.warn('[analyst] load failed:', err.message);
       return;

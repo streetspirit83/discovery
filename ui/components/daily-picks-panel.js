@@ -12,7 +12,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261107a';
-import { picksOf, reviewPicks, leaderboard, poolOf } from '../lib/daily-picks.js?v=20261218a';
+import { picksOf, reviewPicks, leaderboard, poolOf } from '../lib/daily-picks.js?v=20261219a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const dayLabel = (iso, opts = { weekday: 'short', day: 'numeric', month: 'short' }) =>
@@ -75,8 +75,10 @@ function checkCard(rv, method) {
         ${statBlock('Tagessieger · 1 Tag', rv.chosen, '1d')}
         ${statBlock('Tagessieger · 5 Tage', rv.chosen, '5d')}
         ${statBlock('Übriger Pool · 5 Tage', rv.rest, '5d')}
+        ${rv.top_score ? statBlock('Top nach Score · 5 Tage', rv.top_score, '5d') : ''}
       </div>
       <p class="rk-tags">Vorsprung der KI-Auswahl gegen den Filter-Pool (5 Tage): <b class="${cls(rv.edge_5d)}">${rv.edge_5d == null ? 'noch offen' : fmtP(rv.edge_5d).replace(' %', ' Pp.')}</b>
+        ${rv.top_score ? `· gegen die gleiche Anzahl Titel nur nach Score: <b class="${cls(rv.ai_vs_score_5d)}">${rv.ai_vs_score_5d == null ? 'noch offen' : fmtP(rv.ai_vs_score_5d).replace(' %', ' Pp.')}</b>` : ''}
         · Treffer = Kurs höher als beim Auswahl-Schluss · seit ${esc(dayLabel(rv.since, { day: 'numeric', month: 'short' }))}</p>
       ${method?.version ? `<p class="rk-tags">Gewichtung lernt mit: Methode v${esc(method.version)} seit ${esc(dayLabel(method.updated_day, { day: 'numeric', month: 'short' }))}</p>` : '<p class="rk-tags">Gewichtung lernt mit, sobald 30 Messungen nach 5 Tagen vorliegen.</p>'}`;
   return `<section class="dash-card">

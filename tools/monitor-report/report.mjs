@@ -93,6 +93,7 @@ export const FIELD_GUIDE = {
   'signals': 'Technische Ereignisse des Tages. range_*: Kurs über Widerstand bzw. unter Unterstützung (level in Notierungswährung, pct = Abstand). macd_*: MACD-Histogramm wechselt das Vorzeichen. sma_cross_*: Kurs- oder Linienkreuzung der gleitenden Durchschnitte. rsi_*: RSI ≤ 30 bzw. ≥ 70. score_*/momentum_*: Veränderung der Scores (0–100) zum Vortag. trend_radar: Titel, die gerade einen Aufwärtstrend ausbilden (fresh = heute frisch gedreht). clean/broken_trends: 1W, 1M und 3M alle positiv bzw. alle negativ. bias_*: gerichtetes Trend-Bias −100…+100, ab ±50. sma200_far_above/sma200_far_below: die je 10 Titel mit dem grössten Abstand des Schlusskurses über bzw. unter der SMA200 (dist_sma200_pct in %) – weit darüber = überdehnt, Rücksetzer-Risiko; weit darunter = stark abgestraft, Trend gebrochen oder Gegenbewegung möglich. alerts: vom Nutzer gesetzte, heute ausgelöste Kursalarme.',
   'indices': 'Leitindizes, Zinsen, Rohstoffe und Währungen (benchmarks) sowie US-Branchenindizes (sectors, absteigend nach Tagesveränderung). chg_1d/perf_* in %; bei Renditen (US10Y) ist value die Rendite in % und chg_abs die Veränderung in Prozentpunkten.',
   'analyst': 'Analysten. actions: neue Rating- und Kursziel-Meldungen seit dem letzten Lauf, nur für Augen-Titel und Tages-Movers, wichtigste zuerst (dir up/down, rating = Einstufung, target = Kursziel, after_earnings = Nachlauf bis 2 Tage nach den letzten Zahlen, meist wenig neue Information; chg_1d = Kursreaktion des Handelstags). clusters: mindestens 3 Häuser in dieselbe Richtung binnen days Tagen, ohne Kursziel-Nachlauf. consensus_shifts: Veränderung der Empfehlungsverteilung zum Vortag für alle Titel; mark 1 (Strong Buy) bis 3 (Strong Sell), d_mark < 0 = besser. Quelle TradingView (dpa-AFX, Dow Jones). Nicht jede Meldung erscheint dort.',
+  'sec_filings': 'SEC-Pflichtmeldungen (8-K, bei ausländischen Emittenten 6-K) der US-Titel aus Watchlist und Depot seit since (ISO-Datum), Quelle SEC EDGAR. items = 8-K-Nummern (2.02 Geschäftszahlen, 1.01 wesentlicher Vertrag, 5.02 Wechsel im Vorstand, 2.05 Restrukturierung, 4.02 Abschlüsse nicht verlässlich …), label = deutsche Kurzfassung, tone neg = Warnzeichen, key = wichtig, url = Originaldokument. eye/star wie in stocks. available false = Abruf fehlgeschlagen.',
   'headlines': 'Automatisch erzeugte, rein datenbasierte Kernsätze – ohne Nachrichtenbezug.',
   'watch_setups': 'Nur vollständige Fassung: Ausgangslage je aktiv beobachtetem Watchlist-Titel (Augen-Markierung, in stocks eye == true) für den Wochenausblick. dist_sma200_pct = Abstand des Kurses zur SMA200 in %, res/sup = nächste Widerstands-/Unterstützungszone (Preis-Cluster, Notierungswährung), res_dist_pct/sup_dist_pct = Abstand vom Kurs in % (positiv = Marke liegt über dem Kurs, negativ = darunter), res_strength = Gewicht der Zone, high_52w_dist_pct = Abstand zum 52-Wochen-Hoch in % (0 = am Hoch, +10 = Hoch liegt 10 % über dem Kurs), upside_pct/downside_pct = statistisch-strukturelle Spanne für etwa einen Monat (Volatilität, Drift, nächste Marke), pt_upside_pct = Abstand zum Analysten-Kursziel, trend = Trend-Radar 0–100 (trend_fresh = heute gedreht), signals = Signal-Listen, in denen der Titel heute steht.',
   'stocks': 'Alle Titel mit Kennzahlen. chg_1d/perf_* in %, close in currency, rsi 0–100, dist_sma200_pct = Abstand des Schlusskurses zur SMA200 in % (positiv = darüber), score = Qualitäts-Score 0–100 (d_score = Veränderung zum Vortag), bias −100…+100, pt_avg = Analysten-Kursziel Ø, earnings_next = nächster Zahlentermin (ISO-Datum), eye = in der App mit dem Augen-Knopf als aktiv beobachtet markiert.',
@@ -429,6 +430,16 @@ function analystHtml(a) {
   return `<h2>Analysten</h2>\n${table(['Titel', 'Aktion', 'Haus', 'Einstufung · Ziel', 'Heute'], rows)}`;
 }
 
+function secHtml(sf) {
+  if (!sf?.items?.length) return '';
+  const rows = sf.items.slice(0, DOC_TOP).map((x) => [
+    title(x), esc(x.date ?? ''),
+    tone(x.tone === 'neg' ? -1 : x.tone === 'key' ? 1 : 0, x.label),
+    `<a href="${esc(x.url)}">${esc(x.form)}</a>`,
+  ]);
+  return `<h2>Pflichtmeldungen (SEC)</h2>\n${table(['Titel', 'Datum', 'Inhalt', 'Form'], rows)}`;
+}
+
 /* Warnhinweis, wenn die Kurse nicht sauber vom Handelstag stammen. */
 function timingHtml(t) {
   if (!t || t.ok) return '';
@@ -478,6 +489,8 @@ ${table(['Titel', 'Sektor', 'Heute', '1 Woche'], moverRows(rep.movers_1d.top))}
 ${table(['Titel', 'Sektor', 'Heute', '1 Woche'], moverRows(rep.movers_1d.flop))}
 
 ${analystHtml(rep.analyst)}
+
+${secHtml(rep.sec_filings)}
 
 ${rep.movers_volume?.length ? `<h2>Höchstes relatives Volumen</h2>
 ${table(['Titel', 'Volumen', 'Heute', '1 Woche'], rep.movers_volume.slice(0, DOC_TOP).map((x) => [title(x) + (x.earnings ? ' · Zahlen' : ''), `${esc(fmtNum(x.rel_vol))}×`, tPct(x.chg_1d), tPct(x.perf_1w)]))}` : ''}

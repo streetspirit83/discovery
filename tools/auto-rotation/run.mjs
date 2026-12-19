@@ -27,6 +27,7 @@ import { fetchLsPrice } from '../../netlify-backend/netlify/functions/lib/ls-quo
 import { RULES, rowOf, select, whyEnter, whyLeave, protectionOf } from './select.mjs';
 import { HARD, loadExclusions, excludedBy, inboxReasons, lsTradable } from './hard-filter.mjs';
 import { metricsOf } from '../../ui/lib/rankings-filter.js';
+import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
 
 const KEEP_REPORTS = 30;
 const INBOX_MIN_DAYS = 5;        // Inbox-Titel ohne TV-Daten bleiben so lange liegen, dann gelöscht
@@ -42,7 +43,9 @@ for (const k of ['log', 'group', 'groupEnd', 'warn', 'info', 'debug']) console[k
 
 const auth = { backendUrl: process.env.DISCOVERY_BACKEND_URL.replace(/\/$/, ''), secret: process.env.DISCOVERY_SECRET };
 async function storage(body) {
-  const res = await fetch(`${auth.backendUrl}/api/storage`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-discovery-secret': auth.secret }, body: JSON.stringify(body) });
+  // Ein Netzaussetzer soll nicht den ganzen Tageslauf kosten (19.12.2026: „fetch failed“ beim ersten Lesen).
+  const res = await fetchRetry(`${auth.backendUrl}/api/storage`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-discovery-secret': auth.secret }, body: JSON.stringify(body) },
+    { idempotent: IDEMPOTENT_OPS.has(body.op), label: `storage ${body.op}/${body.blob_type ?? body.from_blob ?? ''}`, log });
   const j = await res.json().catch(() => null);
   if (!res.ok || !j?.ok) throw new Error(`storage ${body.op}/${body.blob_type ?? body.from_blob ?? ''}: ${j?.error ?? res.status}`);
   return j.data ?? j;

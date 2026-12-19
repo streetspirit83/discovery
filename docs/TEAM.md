@@ -1,6 +1,6 @@
 # Team der Discovery App
 
-David leitet das Team und entscheidet. Die vier Rollen sind geplante Aufgaben (Claude), dazu laufen GitHub Actions. Stand 18.12.2026.
+David leitet das Team und entscheidet. Die vier Rollen sind geplante Aufgaben (Claude), dazu laufen GitHub Actions. Stand 19.12.2026.
 
 Alle Ergebnisse stehen in der App unter **Briefing › Team** (Verlauf, offene Vorschläge, Aufstellung). Rollen ohne eigenen Reiter (Jonas, Mira; Viktor mit Vorschlägen) speichern dort einen `team`-Eintrag (Format in CLAUDE.md).
 
@@ -35,3 +35,6 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 | 17.12.2026 | Jonas | US-Feiertage nicht als Handelstag berichten, Aktiensplits in der Tagessieger-Messung herausrechnen | Ja, umgesetzt 18.12.2026 |
 | 18.12.2026 | alle | Reiter „Team“ im Briefing: alle Erkenntnisse der Routinen an einem Ort; Jonas und Mira speichern dafür einen Team-Eintrag | Ja, umgesetzt 18.12.2026 |
 | 18.12.2026 | Greta | Scout prüft Social Media (Reddit, ApeWisdom + Websuche), Schwerpunkt ★-Depottitel, dann Augen-Titel | Ja, umgesetzt 18.12.2026 |
+| 19.12.2026 | Jonas | Wiederholung bei Netzfehlern im Speicherzugriff von Auto-Rotation und Monitor-Bericht (`tools/lib/fetch-retry.mjs`) | Ja, umgesetzt 19.12.2026 |
+| 19.12.2026 | Jonas | Tagessieger-Prüfung mit Vergleichsgruppe „Top N nach Score“ (`reviewPicks`: `top_score`, `ai_vs_score_5d`) | Ja, umgesetzt 19.12.2026 |
+| 19.12.2026 | Jonas | Quelle SEC EDGAR: 8-K/6-K-Pflichtmeldungen der US-Titel aus Watchlist und Depot (Monitor-Lauf, News-Tab, Doc) | Ja, umgesetzt 19.12.2026 |
