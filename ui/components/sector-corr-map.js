@@ -10,7 +10,7 @@
  */
 
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
-import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261205t';
+import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261220g';
 import { dimsOf } from '../lib/market-scope.js?v=20261116d';
 import { USD_PER } from '../lib/rankings-filter.js?v=20261126a';
 

@@ -526,6 +526,14 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Sektors. Baumzeile: „These positiv/neutral/negativ“. Laden über `loadRankings` (derselbe Abruf). Der Monitor-Lauf schreibt den geltenden Stand
   plus Kennzahlen je Branche als `sector_desk` {hypo, trend, stats} in „Discovery Rankings.json“ (`tools/monitor-report/sector-stats.mjs`).
   Team, Routinen und Entscheidungen: `docs/TEAM.md`.
+  **Methodik seit 20.12.2026:** Jeder Sektor (19, ohne Government/Miscellaneous) hat eine Grundhypothese, Sub-Sektoren vertieft
+  (bis 32 Einträge, 40 KB). Eingabe ist nicht mehr nur der eigene Bestand: `tools/monitor-report/sector-market.mjs` holt im
+  Monitor-Lauf den ganzen Markt (TV-Scanner 14 Märkte, börsenwertgewichtet wie die Sektor-Map, Breite = Anteil ≥ 500 Mio. USD über
+  SMA50/SMA200) und die Branchen-ETFs samt MSCI World (Yahoo) → `sector_desk.stats[].mkt/.etf`, grosse Sub-Sektoren auch ohne eigene
+  Titel. Je Hypothese bis zu drei messbare Bruchpunkte `checks[{metric, op, value}]` (`CHECK_METRICS` in `sector-desk.js`:
+  mkt_p1/p3/p6, mkt_br50/br200, etf_rel_1m/3m, own_br200/own_p3); `sector_desk.review` (`hypoReview`) rechnet sie täglich nach und
+  misst den Branchen-ETF gegen MSCI World seit dem Tag der Hypothese (`reviewHypo`: richtig/falsch ab 14 Tagen und ±2 Pp).
+  Precious Metals misst gegen GDX. Sektoren mit geteiltem ETF (XLI, XLK, XLY) messen nur grob.
   **Cluster-Rad** (seit 15.12.2026, `components/cluster-radial.js`, im Reiter Sektor-Map zwischen Sektor-Outlook-Leiste und Baum,
   **aufklappbar**, zu beim ersten Mal; Zustand open/hz/scale in localStorage `discovery_crad`): Vieleck mit je einem Segment pro Gruppe
   (oben die fünf Mega-Cluster, dann Sektoren, dann Sub-Sektoren; eigener Pfad `state.crad.path` mit Brotkrumen in der Karte,

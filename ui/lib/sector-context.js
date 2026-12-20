@@ -54,6 +54,7 @@ const SUB_ETF = {
   'Medical Specialties':             { sym: 'IHI', label: 'iShares Medical Devices (IHI)' },
   'Aerospace & Defense':             { sym: 'ITA', label: 'iShares Aerospace & Defense (ITA)' },
   'Regional Banks':                  { sym: 'KRE', label: 'SPDR Regional Banking (KRE)' },
+  'Precious Metals':                 { sym: 'GDX', label: 'VanEck Gold Miners (GDX)' },
   'Real Estate Investment Trusts':   { sym: 'XLRE', label: 'Real Estate Select (XLRE)' },
   'Food Distributors':               { sym: 'XLP', label: 'Consumer Staples (XLP)' },
   'Food Retail':                     { sym: 'XLP', label: 'Consumer Staples (XLP)' },

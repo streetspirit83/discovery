@@ -15,7 +15,7 @@ import { fetchLsQuote } from '../lib/ls-intraday.js?v=20261026a';
 import { normalizeExchange } from '../lib/exchange-map.js';
 import { megaClusterOf } from '../lib/sector-clusters.js?v=20260807a';
 import { atrpCellHTML, ls10Series } from '../lib/spark.js?v=20261103f';
-import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261205t';
+import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261220g';
 import { rangeInputs, rangeView, rangeTrend } from '../lib/range-levels.js?v=20261104a';
 import { levelAlarm } from '../lib/range-alarm.js?v=20261104b';
 import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';

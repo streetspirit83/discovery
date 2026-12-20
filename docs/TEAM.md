@@ -43,3 +43,4 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 | 20.12.2026 | Mira | Sektor-Map auf dem Handy: Detailkopf ohne abgeschnittenen Namen („In Tabelle öffnen“ in eigener Zeile), Detail ohne Baum-Einrückung | Ja, umgesetzt 20.12.2026 |
 | 20.12.2026 | Mira | Viktors Trend-Urteil in der Kopfzeile der Hypothese, „Trend widerspricht“ in der Baumzeile | Ja, umgesetzt 20.12.2026 |
 | 20.12.2026 | David | Vollbild für alle Matrix-Grafiken, Karten, Treemaps und Bäume (`ui/lib/fullscreen.js`); Portfolio: Treemap auf dem Desktop kleiner links neben den Karten, mit Vollbild | Ja, umgesetzt 20.12.2026 |
+| 20.12.2026 | Greta, Viktor, Jonas | Sektor-Hypothesen: alle Sektoren, Marktdaten statt nur eigener Titel, messbare Bruchpunkte und Messung gegen MSCI World | Ja (David), Datenteil umgesetzt 20.12.2026; neue Darstellung wartet auf Abstimmung |

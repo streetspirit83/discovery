@@ -47,7 +47,8 @@ import { buildReport, buildIndices, renderHtml, slimReport, stockRef } from './r
 import { buildScoutPool } from '../ai-scout/lib.mjs';
 import { buildFocus, fetchApeWisdom, buildSocial } from '../ai-scout/social.mjs';
 import { currentDesk } from '../../ui/lib/sector-desk.js';
-import { sectorStats } from './sector-stats.mjs';
+import { sectorStats, hypoReview } from './sector-stats.mjs';
+import { loadSectorMarket } from './sector-market.mjs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
 import { collectSec } from './sec.mjs';
 
@@ -368,7 +369,15 @@ async function publish(fresh, stale, indices, saveState, auth) {
     console.log(`Social: ${social.n_tickers} Reddit-Ticker, ${social.focus.filter((x) => x.match === 'ok').length} von ${focus.length} Fokus-Titeln erwähnt`);
   } catch (e) { console.warn(`Social nicht abrufbar (${e.message})`); social = { available: false, reason: e.message }; }
   let sectorDesk = null;                            // ein Fehler hier hält den Bericht nie auf
-  try { sectorDesk = { ...currentDesk(picks.briefings), stats: sectorStats(fresh) }; }
+  try {
+    // Seit 20.12.2026 (Jonas): Marktdaten aller Sektoren (14 Märkte) und Branchen-ETFs, nicht nur die eigenen Titel.
+    let market = null;
+    try { market = await loadSectorMarket(auth); console.log(`Sektor-Markt: ${market.markets} Märkte, ${Object.keys(market.market).length} Gruppen, ${Object.keys(market.etf).length} ETFs`); }
+    catch (e) { console.warn(`Sektor-Marktdaten nicht abrufbar (${e.message})`); }
+    const desk = currentDesk(picks.briefings);
+    const stats = sectorStats(fresh, market);
+    sectorDesk = { ...desk, stats, review: hypoReview(desk.hypo, stats, market), market_at: market?.at ?? null };
+  }
   catch (e) { console.warn(`Sektor-Kennzahlen nicht gebaut (${e.message})`); sectorDesk = { available: false, reason: e.message }; }
   const rankings = JSON.stringify({ ...rkObj, known_symbols: knownSymbols, scout_pool: scoutPool,
     focus: { depot_checked: depotChecked, n_star: focus.filter((f) => f.star).length, n_eye: focus.filter((f) => f.eye).length, items: focus },

@@ -2,12 +2,12 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261218a';
+import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261220g';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261213a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261219a';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261220g';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -20,7 +20,7 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026121
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261220a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261220a';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261220g';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -30,7 +30,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261218a';
+import { renderControlModal } from './components/control-modal.js?v=20261220g';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -51,8 +51,8 @@ import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261218a';
-import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261215b';
-import { cachedSectorMarket } from './lib/sector-market.js?v=20261214a';
+import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261220g';
+import { cachedSectorMarket } from './lib/sector-market.js?v=20261220g';
 import { buildSectorTree } from './lib/sector-tree.js?v=20261215a';
 import { buildLinks } from './lib/link-builder.js';
 import { normalizeExchange } from './lib/exchange-map.js';
@@ -66,9 +66,9 @@ import { openPortfolioModal } from './components/portfolio-modal.js?v=20261220a'
 import { viewStart, viewEnd, STALE_DAYS, initViewSync } from './lib/view-tracker.js?v=20261208c';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
-import { peerStats, etfRelation, sectorEtf } from './lib/sector-context.js?v=20261205s';
+import { peerStats, etfRelation, sectorEtf } from './lib/sector-context.js?v=20261220g';
 import { fetchEtfBars } from './lib/sector-etf-fetch.js?v=20261205s';
-import { loadSectorEtfs } from './lib/sector-corr.js?v=20261205t';
+import { loadSectorEtfs } from './lib/sector-corr.js?v=20261220g';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
 const luc = (d, s = 20) =>

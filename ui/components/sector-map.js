@@ -16,11 +16,11 @@ import { icons } from '../lib/icons.js?v=20261220a';
 import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v=20261125b';
 import { promptUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { buildSectorTree, findNode, websiteOf, outlookPrompt, SORTS, MAP_HZ, hzOf } from '../lib/sector-tree.js?v=20261215a';
-import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261214a';
+import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261220g';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
 import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261220a';
-import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261215b';
+import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261220g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
