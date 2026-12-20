@@ -55,7 +55,7 @@ export function openCompareBoard(candidates, { pctOf, auth = null, onOpenDetail,
       </div>
       <div class="modal-body cb-body">
         <div class="cb-legend" id="cb-legend"></div>
-        <section class="cb-sec">
+        <section class="cb-sec cb-sec--tree">
           <div class="cb-sec-head"><h3>Sub-Sektoren &amp; Größe</h3>
             <div class="cb-seg" role="group" aria-label="Flächen">
               <button data-sqrt="1" title="Börsenwert gestaucht (Wurzel), kleine Titel bleiben sichtbar">gestaucht</button>
@@ -107,7 +107,9 @@ export function openCompareBoard(candidates, { pctOf, auth = null, onOpenDetail,
     if (!list.length) { el.innerHTML = '<p class="cb-note">Alle Titel ausgeblendet.</p>'; return; }
     const groups = treemapGroups(list, { sqrt: S.sqrt });
     const W = Math.max(260, el.clientWidth || 600);
-    const H = Math.round(Math.min(360, Math.max(250, W * 0.55)));
+    const fs = el.closest('.is-fs');      // Vollbild (lib/fullscreen.js): Höhe bis zum Bildschirmrand
+    const H = fs ? Math.max(300, Math.round(window.innerHeight - el.getBoundingClientRect().top - 24))
+      : Math.round(Math.min(360, Math.max(250, W * 0.55)));
     const d3 = await loadD3();
     if (!d3) {   // Ohne d3: einfache Gruppenliste
       el.style.height = '';
@@ -314,8 +316,11 @@ export function openCompareBoard(candidates, { pctOf, auth = null, onOpenDetail,
   let rsT = null;
   const ro = new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => { if (overlay.style.display !== 'none') { drawTree(); drawChart(); } }, 120); });
   const onKey = (e) => { if (e.key === 'Escape' && overlay.style.display !== 'none') close(); };
+  const onFs = (e) => { if (overlay.contains(e.detail?.el)) drawTree(); };   // Vollbild der Treemap (lib/fullscreen.js)
+  window.addEventListener('discovery:fs', onFs);
   function close() {
     ro.disconnect();
+    window.removeEventListener('discovery:fs', onFs);
     document.removeEventListener('keydown', onKey);
     overlay.remove();
   }

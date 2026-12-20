@@ -12,14 +12,14 @@
  * Oben der Sektor-Outlook für alle Sektoren. Breit (≥ 900 px, `WIDE_MQ`): Detail rechts, schmal unter der Zeile.
  */
 
-import { icons } from '../lib/icons.js?v=20261204b';
+import { icons } from '../lib/icons.js?v=20261220a';
 import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v=20261125b';
 import { promptUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { buildSectorTree, findNode, websiteOf, outlookPrompt, SORTS, MAP_HZ, hzOf } from '../lib/sector-tree.js?v=20261215a';
 import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261214a';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
-import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261217a';
+import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261220a';
 import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261215b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -32,8 +32,12 @@ export const WIDE_MQ = '(min-width: 900px)';
 
 export function defaultSmapState() {
   let oh = '3M';
-  try { oh = localStorage.getItem('discovery_smap_hz') === '12M' ? '12M' : '3M'; } catch { /* privat */ }
-  return { sort: 'perf', open: new Set(), panel: null, listOpen: null, oh, runs: [], _prompts: {},
+  let outOpen = false;
+  try {
+    oh = localStorage.getItem('discovery_smap_hz') === '12M' ? '12M' : '3M';
+    outOpen = localStorage.getItem('discovery_smap_out') === '1';
+  } catch { /* privat */ }
+  return { sort: 'perf', open: new Set(), panel: null, listOpen: null, oh, outOpen, runs: [], _prompts: {},
     market: null, mktProg: null, mktErr: null, desk: null, deskErr: null };
 }
 
@@ -83,13 +87,19 @@ function outlookBarHtml(tree, st) {
     ? `Letzte Bewertung aller Sektoren: ${DE(last.date ?? last.at)} · ${Object.keys(last.codes ?? {}).length} ${Object.keys(last.codes ?? {}).length === 1 ? 'Eintrag' : 'Einträge'}${n ? ` · ${n} Scores ${st.oh} im Baum` : ''}. Ein neuer Lauf prüft die alten Scores gegen die seitherige Entwicklung.`
     : 'Noch keine KI-Scores. Nach der Antwort den Link „Scores in Discovery übernehmen“ antippen, dann erscheinen die Scores im Baum.';
   const data = st.market ? '' : ' Ohne Marktdaten gehen nur die ETF-Kurse mit.';
-  return `<section class="smap-outbar">
-    <div class="smap-outbar__head"><h4>${icons.sparkles} Sektor-Outlook · alle Sektoren · 3M + 12M</h4></div>
+  // Seit 20.12.2026 (Mira) eingeklappt wie das Cluster-Rad, damit der Baum ohne Scrollen sichtbar ist.
+  const sub = last ? `Letzte Bewertung ${DE(last.date ?? last.at)}` : 'KI-Scores 3M + 12M für alle Sektoren';
+  const head = `<button type="button" class="crad-toggle" data-sm-out aria-expanded="${!!st.outOpen}">
+      <span class="dash-card__icon smap-outcard__icon">${icons.sparkles}</span><b>Sektor-Outlook</b>
+      <span class="md-note">${esc(sub)}</span><span class="crad-chev">${st.outOpen ? icons.chevronDown : icons.chevronRight}</span></button>`;
+  if (!st.outOpen) return `<section class="dash-card crad smap-outcard is-closed">${head}</section>`;
+  return `<section class="dash-card crad smap-outcard">${head}
+    <div class="dash-card__body smap-outbar">
     <div class="smap-aibtns">${aiButtons(prompt, 'Sektor-Outlook')}</div>
     <p class="md-note">${status} Eingaben je Sektor: Markt-Performance (TradingView, alle Titel) und Branchen-ETF gegen MSCI World.${data}</p>
     ${promptBox('all', prompt)}
     ${pasteBox()}
-  </section>`;
+  </div></section>`;
 }
 
 /** Rückweg ohne Link-Klick: Antwort oder Link einfügen (z. B. in der Android-App, wo der Link im Browser landet). */
@@ -177,8 +187,8 @@ export function sectorMapHtml(cands, st, { wide = false, known = [], extra = '' 
       ${seg('sm-sort', SORTS, st.sort)}
       ${st.showAll ? '<button type="button" class="btn btn-sm btn-secondary" data-sm-all>Nur mit eigenen Titeln</button>' : ''}
     </div>
-    <div class="smap-status">${marketStatusHtml(st)}</div>
-    <p class="md-note">Balken und Wert = Markt-Performance ${esc(hzOf(st.oh).label)} (alle Titel der Branche, TradingView), darunter der Branchen-ETF; Pille = KI-Score ${st.oh}. Tippen auf einen Sektor klappt die Sub-Sektoren auf, Tippen auf einen Sub-Sektor (oder der KI-Knopf) zeigt Details${wide ? ' rechts' : ' darunter'}.</p>
+    <div class="smap-status">${marketStatusHtml(st)}<details class="smap-help"><summary title="So liest du den Baum" aria-label="So liest du den Baum">${icons.info}</summary>
+      <p class="md-note">Balken und Wert = Markt-Performance ${esc(hzOf(st.oh).label)} (alle Titel der Branche, TradingView), darunter der Branchen-ETF; Pille = KI-Score ${st.oh}. Tippen auf einen Sektor klappt die Sub-Sektoren auf, Tippen auf einen Sub-Sektor (oder der KI-Knopf) zeigt Details${wide ? ' rechts' : ' darunter'}.</p></details></div>
     ${outlookBarHtml(tree, st)}
     ${extra}
     <div class="smap-cols"><div class="smap-main">${treeHtml}</div>${side}</div>
@@ -198,6 +208,12 @@ export function sectorMapClick(e, st) {
   if (e.target.closest('[data-sm-paste]')) return { paste: e.target.closest('.smap-paste')?.querySelector('[data-sm-paste-in]')?.value.trim() ?? '' };
   if (e.target.closest('.smap-paste')) return null;
   if (e.target.closest('[data-sm-all]')) { st.showAll = !st.showAll; return 'render'; }
+  if (e.target.closest('[data-sm-out]')) {
+    st.outOpen = !st.outOpen;
+    try { localStorage.setItem('discovery_smap_out', st.outOpen ? '1' : '0'); } catch { /* privat */ }
+    return 'render';
+  }
+  if (e.target.closest('.smap-help')) return null;
   const so = e.target.closest('[data-sm-sort]');
   if (so) { st.sort = so.dataset.smSort; return 'render'; }
   if (e.target.closest('[data-sm-close]')) { st.panel = null; return 'render'; }

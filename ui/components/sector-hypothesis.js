@@ -3,7 +3,7 @@
  * Sektor und Sub-Sektor: Gretas Hypothese (These, Belege, Gegenargument, Bruchpunkt, passende Titel) und Viktors Trend-Check.
  * Ein Sub-Sektor ohne eigene Hypothese zeigt die des Sektors; ein Sektor listet die Hypothesen seiner Sub-Sektoren.
  */
-import { icons } from '../lib/icons.js?v=20261204b';
+import { icons } from '../lib/icons.js?v=20261220a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const DE = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
@@ -17,9 +17,12 @@ export function stanceOf(desk, key) {
   const h = desk?.hypo?.[key]?.[0];
   return h && h.status !== 'verworfen' ? h.stance : null;
 }
+/** Baumzeile: Haltung, dazu seit 20.12.2026 (Mira) ein Widerspruch von Viktors Trend-Check in Rot. */
 export const stanceTag = (desk, key) => {
   const s = stanceOf(desk, key);
-  return s ? ` · <span class="shy-tag shy-tag--${TONE[s]}">These ${s}</span>` : '';
+  if (!s) return '';
+  const contra = desk?.trend?.[key]?.[0]?.vs_hypo === 'widerspricht';
+  return ` · <span class="shy-tag shy-tag--${TONE[s]}">These ${s}</span>${contra ? ' · <span class="shy-tag shy-tag--neg">Trend widerspricht</span>' : ''}`;
 };
 
 function trendHtml(t, withHypo) {
@@ -43,7 +46,11 @@ export function hypothesisHtml(node, st, known = []) {
   const list = own.length || !isSub ? own : st.desk.hypo[node.sector] ?? [];
   const inherited = isSub && !own.length && list.length > 0;
   const h = list[0];
-  const trend = trendHtml(st.desk.trend[node.key]?.[0] ?? (inherited ? st.desk.trend[node.sector]?.[0] : null), !!h);
+  const tr = st.desk.trend[node.key]?.[0] ?? (inherited ? st.desk.trend[node.sector]?.[0] : null);
+  const trend = trendHtml(tr, !!h);
+  // Seit 20.12.2026 (Mira): Viktors Urteil steht zusätzlich oben in der Kopfzeile, damit ein Widerspruch sofort auffällt.
+  const trendPill = h && tr ? pill(`Trend ${tr.phase}${tr.vs_hypo === 'widerspricht' ? ' · widerspricht' : tr.vs_hypo === 'stützt' ? ' · stützt' : ''}`,
+    tr.vs_hypo === 'widerspricht' ? 'neg' : tr.vs_hypo === 'stützt' ? 'pos' : PHASE_TONE[tr.phase]) : '';
   const subs = isSub ? [] : node.subs.filter((s) => st.desk.hypo[s.key]?.length);
   const subsHtml = subs.length ? `<div class="shy-subs"><b>Hypothesen in Sub-Sektoren</b>${subs.map((s) => {
     const x = st.desk.hypo[s.key][0];
@@ -64,7 +71,7 @@ export function hypothesisHtml(node, st, known = []) {
   }).join('');
   const old = list.slice(1, 6);
   return wrap(`${inherited ? `<p class="md-note">Keine eigene Hypothese für diesen Sub-Sektor. Es gilt die des Sektors ${esc(node.sector)}:</p>` : ''}
-    <div class="shy-head">${pill(h.stance, TONE[h.stance])}${pill(`Sicherheit ${h.confidence}`)}${pill(h.status, h.status === 'verworfen' ? 'neg' : 'mid')}<small>Greta · ${DE(h.day)} · ${esc(h.horizon)}</small></div>
+    <div class="shy-head">${pill(h.stance, TONE[h.stance])}${pill(`Sicherheit ${h.confidence}`)}${pill(h.status, h.status === 'verworfen' ? 'neg' : 'mid')}${trendPill}<small>Greta · ${DE(h.day)} · ${esc(h.horizon)}</small></div>
     <p class="shy-thesis">${esc(h.thesis)}</p>
     ${h.change ? `<p class="md-note">Geändert: ${esc(h.change)}</p>` : ''}
     <dl class="shy-dl"><dt>Belege</dt><dd><ul>${h.evidence.map((e) => `<li>${esc(e.text ?? e)}</li>`).join('')}</ul></dd>

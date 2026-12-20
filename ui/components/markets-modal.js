@@ -15,7 +15,7 @@
 import { icons } from '../lib/icons.js?v=20261103f';
 import { renderSectorHeatmap } from './sector-heatmap.js?v=20260807a';
 import { renderIndicesPanel } from './indices-panel.js?v=20261213a';
-import { createMarketDashboard } from './market-dashboard.js?v=20261116d';
+import { createMarketDashboard } from './market-dashboard.js?v=20261220a';
 import { mountIndexNews } from './index-news.js?v=20261119f';
 
 /* Reiter „Markets (TV)“: seit 09.12.2026 direkt eingebettet (markets/app.js › mountMarkets), kein iframe mehr —
@@ -103,6 +103,9 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
     marketEl.innerHTML = (bucketLabel && md.hasData() ? `<p class="md-note">Basis: ${bucketLabel} · ${candidates.length} Titel</p>` : '') + md.topHtml();
     md.draw(marketEl);
   };
+  // Vollbild der Treemap (lib/fullscreen.js): Kacheln in der neuen Grösse zeichnen.
+  const onFs = (e) => { if (marketEl.contains(e.detail?.el)) md.draw(marketEl); };
+  window.addEventListener('discovery:fs', onFs);
   // click statt pointerup: ein Wisch beim Scrollen soll nichts auslösen.
   marketEl.addEventListener('click', (e) => {
     const act = md.handleClick(e);
@@ -179,6 +182,7 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
   const close = () => {
     overlay.remove();
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('discovery:fs', onFs);
   };
   const hidden = () => overlay.style.display === 'none';
   const ctrl = {

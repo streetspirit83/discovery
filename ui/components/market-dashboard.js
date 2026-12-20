@@ -170,8 +170,8 @@ export function createMarketDashboard({ candidates = [], onFetchIndexRows } = {}
       <div class="md-ctl md-ctl--color"><span class="md-ctl__label">Farbe</span>${seg('color', COLOR_MODES.map((m) => [m.key, m.label]), st.color)}</div>
       ${kpisHtml(sc)}
       ${indicesHtml()}
-      ${crumbsHtml(sc.length)}
-      <div class="md-tm" id="md-tm" role="group" aria-label="Treemap ${esc(PERSPECTIVES[st.view].label)}"></div>
+      <div class="md-tmbox">${crumbsHtml(sc.length)}
+      <div class="md-tm" id="md-tm" role="group" aria-label="Treemap ${esc(PERSPECTIVES[st.view].label)}"></div></div>
       ${noteHtml(sc)}
       ${listHtml(mv)}
       ${moversHtml(mv)}`;
@@ -209,7 +209,9 @@ export function createMarketDashboard({ candidates = [], onFetchIndexRows } = {}
       return;
     }
     el.classList.remove('md-tm--grid');
-    const H = W < 420 ? 280 : 340;
+    // Im Vollbild (lib/fullscreen.js) füllt die Treemap den Bildschirm.
+    const fs = el.closest('.is-fs');
+    const H = fs ? Math.max(320, Math.round(window.innerHeight - el.getBoundingClientRect().top + fs.getBoundingClientRect().top - fs.scrollTop - 24)) : W < 420 ? 280 : 340;
     el.style.height = `${H}px`;
     const h = d3.hierarchy({ children: tiles.map((t) => ({ t })) }).sum((d) => (d.t ? d.t.n : 0)).sort((a, b) => b.value - a.value);
     d3.treemap().size([W, H]).paddingInner(2).round(true)(h);

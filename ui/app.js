@@ -3,7 +3,7 @@
  */
 
 import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261218a';
-import { openCompareBoard } from './components/compare-board.js?v=20261213c';
+import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261213a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
@@ -18,9 +18,9 @@ import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261202a';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261218a';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
-import { renderMarketsModal } from './components/markets-modal.js?v=20261213a';
+import { renderMarketsModal } from './components/markets-modal.js?v=20261220a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261219a';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261220a';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
@@ -58,10 +58,11 @@ import { buildLinks } from './lib/link-builder.js';
 import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
 import { icons } from './lib/icons.js?v=20261204b';
+import { initFullscreen } from './lib/fullscreen.js?v=20261220a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261218a';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261220a';
 import { viewStart, viewEnd, STALE_DAYS, initViewSync } from './lib/view-tracker.js?v=20261208c';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
@@ -3082,6 +3083,7 @@ async function handleExport() {
 }
 
 async function init() {
+  initFullscreen();   // Vollbild-Knopf für Matrix-Grafiken, Karten, Treemaps und Bäume
   performance.mark('app:init');
   // Init storage client
   if (!useMock) {

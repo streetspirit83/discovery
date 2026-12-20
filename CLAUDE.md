@@ -749,6 +749,16 @@ in `netlify-backend/netlify/functions/scrape-proxy.js` and POST
   adapters already store as `yahoo_symbol`.
 
 ## Frontend Conventions
+- **Vollbild für Grafiken** (seit 20.12.2026, `ui/lib/fullscreen.js`, gestartet in `init()`): ein Knopf (Lucide maximize) kommt per
+  MutationObserver automatisch in jede Grafik aus `TARGETS` (alle Zoom-Scatter, EPS-Karte, Setup-Matrix, Sub-Sektor-Heatmap,
+  Signal-Matrix, Cluster-Rad, Sektor-Map-Baum, Markets-Treemap, Vergleichs-Treemap). Vollbild = die Karte selbst wird `.is-fs`
+  (`position:fixed`), bleibt im DOM ihres Modals, Klicks laufen weiter; nach jeder Neuzeichnung setzt das Modul es über den
+  gemerkten Schlüssel wieder. Escape beendet nur das Vollbild. d3-Treemaps hören auf `discovery:fs` und zeichnen in Bildschirmhöhe
+  neu. Neue Grafik: Selektor in `TARGETS` eintragen. Portfolio (Shadow DOM) hat ein eigenes Vollbild (`fsHtml`, `#pf-fs`) und
+  stellt auf dem Desktop (≥ 1024 px) Gesamt + Treemap mitlaufend links neben die Karten (`.pf-duo`, Karten einspaltig).
+- **Sektor-Map-Kopf** (seit 20.12.2026, Mira): Erklärtext hinter ⓘ in der Statuszeile (`.smap-help`), Sektor-Outlook als
+  einklappbare Karte im Look des Cluster-Rads (`data-sm-out`, localStorage `discovery_smap_out`, Klasse `smap-outcard`, die der
+  Klick-Router des Cluster-Rads ausnimmt). Hypothesen-Kopf zeigt Viktors Trend-Urteil als Pille, die Baumzeile „Trend widerspricht“.
 - **Modal-Breiten auf dem Desktop** (seit 14.12.2026, Block am Ende von `styles.css`, ab 1024 px): kleine Dialoge `min(820px, 80vw)`,
   Inhalts-Modals (Monitor, Markets, Briefing, Vergleich, Screener, Alerts, Export …) `min(1600px, 94vw)`; Portfolio und Watch Ranges
   (Shadow DOM) bis 1180/1280 px, Portfolio-Karten dann zweispaltig. Neue Inhalts-Modals dort in die Liste aufnehmen.

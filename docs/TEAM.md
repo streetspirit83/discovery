@@ -39,3 +39,7 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 | 19.12.2026 | Jonas | Tagessieger-Prüfung mit Vergleichsgruppe „Top N nach Score“ (`reviewPicks`: `top_score`, `ai_vs_score_5d`) | Ja, umgesetzt 19.12.2026 |
 | 19.12.2026 | Jonas | Quelle SEC EDGAR: 8-K/6-K-Pflichtmeldungen der US-Titel aus Watchlist und Depot (Monitor-Lauf, News-Tab, Doc) | Ja, umgesetzt 19.12.2026 |
 | 19.12.2026 | Jonas | Samstags bekommt jeder neue Befund (hoch/mittel) gleich einen eigenen Vorschlag mit Code-Stelle; was nicht in die drei Plätze passt, kommt nächsten Samstag zuerst | Ja, Routine angepasst 19.12.2026 |
+| 20.12.2026 | Mira | Sektor-Map: Hilfetext hinter ⓘ, Sektor-Outlook eingeklappt wie das Cluster-Rad (Baum auf dem Handy bei 379 statt 777 px) | Ja, umgesetzt 20.12.2026 |
+| 20.12.2026 | Mira | Sektor-Map auf dem Handy: Detailkopf ohne abgeschnittenen Namen („In Tabelle öffnen“ in eigener Zeile), Detail ohne Baum-Einrückung | Ja, umgesetzt 20.12.2026 |
+| 20.12.2026 | Mira | Viktors Trend-Urteil in der Kopfzeile der Hypothese, „Trend widerspricht“ in der Baumzeile | Ja, umgesetzt 20.12.2026 |
+| 20.12.2026 | David | Vollbild für alle Matrix-Grafiken, Karten, Treemaps und Bäume (`ui/lib/fullscreen.js`); Portfolio: Treemap auf dem Desktop kleiner links neben den Karten, mit Vollbild | Ja, umgesetzt 20.12.2026 |

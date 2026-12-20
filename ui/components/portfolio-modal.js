@@ -14,12 +14,12 @@
  * Läuft im Shadow DOM wie Watch Ranges, damit das CSS der Merkliste unverändert bleiben kann
  * (portfolio-modal.css).
  */
-import { icons } from '../lib/icons.js?v=20261123a';
+import { icons } from '../lib/icons.js?v=20261220a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
 import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261207a';
 import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261218a';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261214a', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261220a', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -181,10 +181,9 @@ function pfPerfFill(perf) {
   return perf >= 0 ? `rgba(53,133,53,${a})` : `rgba(239,66,66,${a})`;
 }
 
-function _pfTreemapSVG(positions, filter) {
+function _pfTreemapSVG(positions, filter, W = 340, H = 160) {
   const filtered = filter === "all" ? positions : positions.filter(t => (t.asset_type || "").toLowerCase() === filter.toLowerCase());
   if (!filtered.length) return `<div class="an-empty">Keine Positionen für „${filter}"</div>`;
-  const W = 340, H = 160;
   const treemap = buildTreemap(filtered, W, H);
   return `<svg class="pf-treemap" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
     ${treemap.map(r => {
@@ -314,11 +313,14 @@ function perfHtml(allPortfolio, filter, cardSort, nkIn) {
   const totalPlAbs = filteredPos.reduce((s, t) => s + (t.position_pl_abs || 0), 0);
   const totalPlPct = totalCost > 0 ? (totalPlAbs / totalCost) * 100 : null;
   const assetSplit = _pfAssetStackedBar(positions);
+  // Seit 20.12.2026: auf dem Desktop stehen Gesamt + Treemap (kleiner, mitlaufend) links neben den Karten (`.pf-duo`),
+  // der Knopf rechts in der Titelzeile zeigt die Treemap im Vollbild (`fsHtml`).
   return `
+    <div class="pf-duo">
     <div class="pf-section">
       <div class="pf-section__title">
         ${filter === "all" ? "Gesamt" : esc(filter)}
-        <span class="pf-section__pills">${tmTabs}</span>
+        <span class="pf-section__pills">${tmTabs}<button class="pc-dir pf-fsbtn" data-pf-fs type="button" aria-label="Treemap im Vollbild" title="Treemap im Vollbild">${icons.maximize}</button></span>
       </div>
       <div class="pf-summary">
         <div class="pf-summary__kpi">
@@ -333,9 +335,21 @@ function perfHtml(allPortfolio, filter, cardSort, nkIn) {
       <div class="pf-treemap-wrap">${_pfTreemapSVG(positions, filter)}</div>
     </div>
     ${positions.length ? pfCards(positions, cardSort, nkIn) : ""}
+    </div>
     ${assetSplit}
     ${positions.length ? pfWaterfall(positions) : ""}
 `;
+}
+
+/* Treemap im Vollbild (seit 20.12.2026): eigene Ebene ausserhalb von `.pm-main` (dort wirkt `zoom`), Kacheln in Pixeln. */
+function fsHtml(allPortfolio, filter) {
+  const positions = allPortfolio.filter(t => t.position_value != null);
+  const types = ["all", ...new Set(positions.map(t => t.asset_type).filter(Boolean))];
+  const pills = types.map(f => `<button class="fpill${filter === f ? " is-active" : ""}" data-pf-tm="${esc(f)}">${esc(f === "all" ? "Alle" : f)}</button>`).join("");
+  const W = Math.max(320, window.innerWidth - 24), H = Math.max(240, window.innerHeight - 76);
+  return `<div class="pf-fs__bar"><b>Portfolio · Treemap</b><span class="pf-section__pills">${pills}</span>
+      <button class="pm-ico" data-pf-fs type="button" aria-label="Vollbild beenden" title="Vollbild beenden">${icons.minimize}</button></div>
+    <div class="pf-fs__map">${_pfTreemapSVG(positions, filter, W, H)}</div>`;
 }
 
 /* = renderArchiveView der Merkliste */
@@ -573,6 +587,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     <div id="archive" hidden></div>
     <div id="info" hidden></div>
   </main>
+  <div class="pf-fs" id="pf-fs" hidden></div>
 </div>`;
   document.body.appendChild(host);
   /* Hell/Dunkel der App an den Host spiegeln (Shadow DOM sieht `html[data-theme]` nicht zuverlässig). */
@@ -626,10 +641,19 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     rows = portfolioRows(S.tickers, { live, fx: getFx?.() ?? null });
     for (const r of rows) Object.assign(r, { an: null, fair: null, biasSvg: null, biasTip: '' }, extra?.(r) ?? {});
     $('perf').innerHTML = perfHtml(rows, S.tm, S.cs, S.nk);
+    renderFs();
     if (S.tab === 'archive') $('archive').innerHTML = archiveHtml(S.tickers, S.sort);
     renderInfo();
     meta();
   }
+  function renderFs() {
+    const el = $('pf-fs');
+    el.hidden = !S.fs;
+    el.innerHTML = S.fs ? fsHtml(rows, S.tm) : '';
+  }
+  function setFs(on) { S.fs = on; renderFs(); }
+  const onResize = () => { if (S.fs) renderFs(); };          // Handy drehen: Kacheln neu
+  window.addEventListener('resize', onResize);
   async function load(force = false) {
     S.busy = true; S.err = ''; meta();
     try {
@@ -654,6 +678,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
 
   function close() {
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
     themeObs.disconnect();
     document.body.style.overflow = prevOverflow;
     host.remove();
@@ -672,6 +697,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   function onKey(e) {
     if (e.key !== 'Escape' || host.hidden) return;
     if (document.querySelector('.nk-modal')) return;            // der Rechner schliesst sich selbst
+    if (S.fs) { setFs(false); return; }                         // erst das Vollbild der Treemap
     close();
   }
   document.addEventListener('keydown', onKey);
@@ -702,6 +728,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     if (pf) { I.filter = pf.dataset.piFilter; I.limit = NEWS_STEP; renderNews(); return; }
     if (e.target.closest('[data-pi-more]')) { I.limit += NEWS_STEP; renderNews(); return; }
     if (e.target.closest('[data-pi-reload]')) { loadAllNews(true); return; }
+    if (e.target.closest('[data-pf-fs]')) { setFs(!S.fs); return; }
     const tm = e.target.closest('[data-pf-tm]');
     if (tm) { S.tm = tm.dataset.pfTm; render(); return; }
     const th = e.target.closest('th[data-archcol]');
@@ -710,7 +737,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     if (e.target.closest('#close')) { close(); return; }
     if (e.target.closest('#reload')) { if (!S.busy) load(true); return; }
     const symEl = e.target.closest('[data-sym]');
-    if (symEl) openSym(symEl.getAttribute('data-sym'));
+    if (symEl) { if (S.fs) setFs(false); openSym(symEl.getAttribute('data-sym')); }
   });
   root.addEventListener('keydown', (e) => {
     if (e.target.matches?.('[data-nk]')) { if (e.key === 'Enter') e.target.blur(); return; }

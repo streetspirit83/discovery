@@ -4097,3 +4097,59 @@ button.shy-sym { color:var(--accent); cursor:pointer; }
 /* Fünf Reiter (Tag · Woche · Watchlist · Scout · Team) passen auch auf 360 px in eine Zeile. */
 .briefing-modal .mb-tabs { padding:0 var(--s-2); gap:0; }
 .briefing-modal .mb-tabs .tab-btn { flex:1 1 0; min-width:0; padding-inline:var(--s-1); text-align:center; white-space:nowrap; }
+
+/* ── Sektor-Map, Mira-Check 20.12.2026: Hilfe hinter ⓘ, Outlook einklappbar, Detail auf dem Handy breiter ── */
+.smap-status { align-items:center; }
+.smap-help > summary { list-style:none; display:inline-grid; place-items:center; width:32px; height:32px; border-radius:var(--r-2); color:var(--accent); cursor:pointer; }
+.smap-help > summary::-webkit-details-marker { display:none; }
+.smap-help > summary svg { width:16px; height:16px; }
+.smap-help[open] { flex-basis:100%; }
+.smap-help .md-note { margin:var(--s-1) 0 0; }
+.smap-outcard { margin:var(--s-2) 0; }
+.smap-outcard__icon svg { color:var(--ai); }
+.smap-outcard .smap-outbar { border:0; border-radius:0; background:none; }
+.smap-ph__t b { overflow-wrap:anywhere; }
+.smap-name small { font-size:12px; }
+.shy-head small { font-size:12px; }
+.shy-tag { font-weight:var(--fw-bold); }
+.smap-ai { width:40px; height:40px; }
+@media (max-width:520px) {
+  .smap-ph { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:var(--s-2); padding:var(--s-3); }
+  .smap-ph__acts { display:contents; }
+  .smap-ph__acts [data-sm-close] { grid-row:1; grid-column:2; }
+  .smap-ph__acts [data-sm-list] { grid-row:2; grid-column:1 / -1; justify-self:start; }
+  .smap-li > .smap-detail { margin-left:-16px; }
+  .smap-li--sub > .smap-detail { margin-left:-32px; }
+}
+.smap-status > .smap-mkt { flex:1 1 0; min-width:0; }
+.smap-help { flex:none; }
+
+/* ── Vollbild für Matrix-Grafiken, Karten, Treemaps und Bäume (seit 20.12.2026, lib/fullscreen.js) ── */
+.fs-btn { width:32px; height:32px; flex:none; }
+.fs-btn svg { width:16px; height:16px; }
+.fs-host { position:relative; }
+.fs-btn--abs { position:absolute; top:4px; right:4px; z-index:2; background:var(--surface-2); }
+.sx-corner .fs-btn { width:28px; height:28px; }
+.smap-root > span, .md-bcrow, .sm-card__head, .sm-head, .cb-sec-head { position:relative; }
+.smap-root > span .fs-btn, .sm-head .fs-btn, .sm-card__head .fs-btn { margin-left:auto; }
+.smap-root > span { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.zs-tools .fs-btn { margin-left:var(--s-1); }
+html.fs-open, html.fs-open body { overflow:hidden; }
+.is-fs {
+  position:fixed !important; inset:0 !important; z-index:1200 !important;
+  margin:0 !important; width:auto !important; max-width:none !important; height:auto !important; max-height:none !important;
+  border-radius:0 !important; border:0 !important; box-shadow:none !important;
+  overflow:auto !important; overscroll-behavior:contain;
+  background:var(--surface-2) !important;
+  padding:max(var(--s-3), env(safe-area-inset-top)) var(--s-3) max(var(--s-3), env(safe-area-inset-bottom)) !important;
+  box-sizing:border-box;
+}
+.is-fs .fs-btn { background:var(--surface); border:1px solid var(--border); }
+.is-fs .fs-btn--abs { position:fixed; top:max(8px, env(safe-area-inset-top)); right:8px; z-index:3; }
+/* Zoom-Scatter: Grafik so gross wie der Bildschirm erlaubt */
+.is-fs.zs .zs-plot, .is-fs .sm-scatter { width:100%; height:auto; max-height:calc(100dvh - 150px); }
+.dyn-main > .sm-card.is-fs { max-width:none; }
+.is-fs .crad-svg { max-width:none; max-height:calc(100dvh - 150px); }
+.is-fs.smap-cols .smap-side { max-height:calc(100dvh - 32px); }
+.is-fs .hm-wrap, .is-fs .sx { max-height:none; }
+.is-fs .zs-plot { max-width:none; }

@@ -61,7 +61,7 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261217a';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261220a';
 import { deskOf } from '../lib/sector-desk.js?v=20261217a';
 import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261215b';
 import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261214a';
@@ -713,7 +713,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   bodyEl.addEventListener('click', async (e) => {
     if (e.target.closest('.grp-sel')) return;
     if (rk.tab === 'smap') {
-      if (e.target.closest('.crad')) {
+      if (e.target.closest('.crad:not(.smap-outcard)')) {   // die Outlook-Leiste nutzt nur den Look des Cluster-Rads
         const r = clusterRadialClick(e, state.crad);
         if (r === 'render') renderSmap();
         else if (r?.list) { const ids = r.list.filter((id) => inBucket.has(id)); if (ids.length) { ctrl.close(); onSelectInList?.(ids); } }

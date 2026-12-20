@@ -337,3 +337,21 @@ svg{flex-shrink:0}
 .pi-src svg{width:13px;height:13px}
 /* Desktop: breiter, Positionskarten zweispaltig (seit 14.12.2026) */
 @media (min-width:1024px){.pm-bar,.pm-tabs,.pm-main{max-width:1180px}.pc-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+
+/* Seit 20.12.2026: Treemap im Vollbild und auf dem Desktop links neben den Karten (kleiner, läuft mit) */
+.pf-fsbtn{margin-left:4px}
+.pf-fs{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box}
+.pf-fs[hidden]{display:none}
+.pf-fs__bar{display:flex;align-items:center;gap:8px;min-height:40px}
+.pf-fs__bar b{font-family:var(--font-sans);font-size:16px;color:var(--text)}
+.pf-fs__bar .pf-section__pills{margin-left:auto}
+.pf-fs__map{flex:1;min-height:0;border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.pf-fs__map .pf-treemap{width:100%;height:100%}
+.pf-fs__map g{cursor:pointer}
+@media (min-width:1024px){
+  .pf-duo{display:grid;grid-template-columns:minmax(260px,.75fr) minmax(0,1.25fr);gap:var(--s-4);align-items:start}
+  .pf-duo>.pf-section{margin-top:var(--s-2)}
+  .pf-duo>.pf-section:first-child{position:sticky;top:76px}   /* unter dem Kopf (92 px ÷ zoom 1,3) */
+  .pf-duo>.pf-section:first-child .pf-treemap-wrap{margin-bottom:0}
+  .pf-duo .pc-list{grid-template-columns:minmax(0,1fr)}
+}
