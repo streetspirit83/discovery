@@ -88,6 +88,20 @@ export function deskOf(briefings) {
   return out;
 }
 
+/**
+ * Kurzstand eines Knotens für ein Badge (Detail-Sheet, seit 20.12.2026): geltende Hypothese plus Viktors Trend.
+ * Nur die eigene Hypothese des Knotens; verworfene zählen nicht. null = keine.
+ */
+export function deskBadge(desk, sector, sub = null) {
+  if (!desk || !sector) return null;
+  const key = sub ? `${sector}\u0001${sub}` : sector;
+  const h = desk.hypo?.[key]?.[0];
+  if (!h || h.status === 'verworfen') return null;
+  const t = desk.trend?.[key]?.[0] ?? null;
+  return { stance: h.stance, confidence: h.confidence, horizon: h.horizon, thesis: h.thesis, day: h.day,
+    trend: t?.phase ?? null, contra: t?.vs_hypo === 'widerspricht' };
+}
+
 /** Nur der geltende Stand je Knoten (für „Discovery Rankings.json“, gelesen von Viktor und Greta). */
 export function currentDesk(briefings) {
   const d = deskOf(briefings);

@@ -534,6 +534,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   mkt_p1/p3/p6, mkt_br50/br200, etf_rel_1m/3m, own_br200/own_p3); `sector_desk.review` (`hypoReview`) rechnet sie täglich nach und
   misst den Branchen-ETF gegen MSCI World seit dem Tag der Hypothese (`reviewHypo`: richtig/falsch ab 14 Tagen und ±2 Pp).
   Precious Metals misst gegen GDX. Sektoren mit geteiltem ETF (XLI, XLK, XLY) messen nur grob.
+  **Detail-Sheet:** Die Badges Sektor und Sub-Sektor im Kopf zeigen die Haltung der geltenden Hypothese (`deskBadge` in
+  `sector-desk.js`): Pfeil trendingUp/trendingDown bzw. Minus (lokales Lucide-SVG `STANCE_FLAT`), Rand in Grün/Rot/Grau, rot
+  gestrichelt, wenn Viktors Trend widerspricht; Tooltip mit Haltung, Sicherheit, Horizont, Trend und These. Nur die eigene
+  Hypothese des Knotens. Daten: `sectorDesk` in `app.js`, gefüllt in `loadDailyPicks` aus demselben market-Blob.
   **Cluster-Rad** (seit 15.12.2026, `components/cluster-radial.js`, im Reiter Sektor-Map zwischen Sektor-Outlook-Leiste und Baum,
   **aufklappbar**, zu beim ersten Mal; Zustand open/hz/scale in localStorage `discovery_crad`): Vieleck mit je einem Segment pro Gruppe
   (oben die fünf Mega-Cluster, dann Sektoren, dann Sub-Sektoren; eigener Pfad `state.crad.path` mit Brotkrumen in der Karte,

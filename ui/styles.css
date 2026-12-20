@@ -3468,6 +3468,18 @@ span.hm-head { cursor:default; }
 /* Detail-Sheet: Sektor-/Sub-Sektor-Badge öffnet die Gruppe in der Tabelle */
 button.tag--group { font:inherit; font-size:var(--fs-1); cursor:pointer; }
 button.tag--group:hover, button.tag--group:focus-visible { background:var(--accent); color:var(--on-accent, #fff); }
+/* Seit 20.12.2026: Haltung der Sektor-Hypothese im Badge (Pfeil + getönter Rand), rot gestrichelt = Viktors Trend widerspricht */
+.tag--stance { border:1px solid transparent; }
+.tag--stance-pos { border-color:color-mix(in srgb, var(--pos) 55%, transparent); }
+.tag--stance-neg { border-color:color-mix(in srgb, var(--neg) 55%, transparent); }
+.tag--stance-mid { border-color:color-mix(in srgb, var(--muted) 55%, transparent); }
+.tag--stance.is-contra { border-style:dashed; border-color:var(--neg); }
+.tag-stance { display:inline-block; vertical-align:-2px; margin-right:4px; line-height:0; }
+.tag-stance svg { width:12px; height:12px; }
+.tag--stance-pos .tag-stance { color:var(--pos); }
+.tag--stance-neg .tag-stance { color:var(--neg); }
+.tag--stance-mid .tag-stance { color:var(--muted); }
+button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stance { color:inherit; }
 
 /* LS-Aktualisierung bei gefilterter Liste: dezentes Label unten links + Aufleuchten frischer Kurse */
 .ls-status { position:fixed; left:var(--s-3); bottom:calc(var(--h-botnav) + env(safe-area-inset-bottom) + var(--s-2));

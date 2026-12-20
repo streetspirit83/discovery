@@ -7,7 +7,7 @@ import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261213a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261220g';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261220h';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -20,8 +20,9 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026121
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261220a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261220g';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261220h';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
+import { deskOf } from './lib/sector-desk.js?v=20261220h';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
 import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261218b';
@@ -653,6 +654,7 @@ async function loadSectorCorr(cands) {
 
 // ── Tagessieger-Abzeichen: neueste Einträge `picks` im market-Blob ───────────
 let dailyPickMap = null;
+let sectorDesk = null;   // Sektor-Hypothesen (Greta) und Trend-Check (Viktor) aus dem market-Blob, fürs Detail-Sheet
 function attachDailyPicks(candidates) {
   for (const c of candidates) {
     const key = `${String(c.symbol ?? '').toUpperCase()}:${String(c.exchange ?? '').toUpperCase()}`;
@@ -664,7 +666,11 @@ function attachDailyPicks(candidates) {
 async function loadDailyPicks(force = false) {
   if (useMock || !storageClient) return;
   if (force || !dailyPickMap) {
-    try { dailyPickMap = latestPickKeys((await shared('market', () => storageClient.readBlob('market'), force))?.briefings ?? []); }
+    try {
+      const briefings = (await shared('market', () => storageClient.readBlob('market'), force))?.briefings ?? [];
+      dailyPickMap = latestPickKeys(briefings);
+      sectorDesk = deskOf(briefings);
+    }
     catch (err) { console.warn('[daily-picks] load failed:', err.message); return; }
   }
   const blob = allBlobs[currentBlobType];
@@ -3118,6 +3124,7 @@ async function init() {
     onClose: closeDetailSheet,
     // Siblings = the candidates in the current table sort order, for prev/next.
     getSiblings: () => (candidateList ? candidateList.getSorted(candidateList.getFiltered()) : []),
+    getDesk: () => sectorDesk,
   });
   initSheetSwipe(document.getElementById('detail-sheet'), {
     onPrev: () => candidateDetail.navigate(-1),

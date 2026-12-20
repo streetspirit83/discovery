@@ -62,7 +62,7 @@ import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
 import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261220g';
-import { deskOf } from '../lib/sector-desk.js?v=20261220g';
+import { deskOf } from '../lib/sector-desk.js?v=20261220h';
 import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261220g';
 import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261220g';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';

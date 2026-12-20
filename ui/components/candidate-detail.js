@@ -32,6 +32,9 @@ import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } 
 import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261127b';
 import { qualityEntry, QE, QE_LEVEL } from '../lib/quality-entry.js?v=20261204q';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
+import { deskBadge } from '../lib/sector-desk.js?v=20261220h';
+// Lucide „minus“ für eine neutrale These (lokal, damit icons.js mit seinen vielen Importen unverändert bleibt).
+const STANCE_FLAT = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { chatUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
@@ -2269,11 +2272,12 @@ function renderEnrichment(enrichment) {
 /* ── Component ────────────────────────────────────────────────────────────── */
 
 export class CandidateDetail {
-  constructor(sheetEl, { onAction, onClose, getSiblings }) {
+  constructor(sheetEl, { onAction, onClose, getSiblings, getDesk }) {
     this.el = sheetEl;
     this.onAction = onAction;
     this.onClose = onClose;
     this.getSiblings = getSiblings;   // () => ordered candidate list (current table sort)
+    this.getDesk = getDesk;           // () => Sektor-Hypothesen ({hypo, trend} aus deskOf) oder null
     this.candidate = null;
     this.bucket = null;       // aktiver Blob (Watch-Label-Toggle nur im Watch-Bucket)
     this.activeTab = 'performance';
@@ -3146,10 +3150,16 @@ export class CandidateDetail {
           <button class="icon-btn" id="detail-close" aria-label="Schließen">${icons.xMark}</button>
         </div>
         <div class="detail-tags">
-            ${[['sector', 'Sektor'], ['sub_sector', 'Sub-Sektor']].map(([f, l]) => c[f]
-              ? `<button type="button" class="tag tag--group" data-group-field="${f}" data-group-value="${escProfile(c[f])}"
-                  title="Alle Titel im ${l} „${escProfile(c[f])}“ in der Tabelle zeigen (aktiver Bucket)">${escProfile(c[f])}</button>`
-              : '').join('')}
+            ${[['sector', 'Sektor'], ['sub_sector', 'Sub-Sektor']].map(([f, l]) => {
+              if (!c[f]) return '';
+              // Seit 20.12.2026: Haltung der Sektor-Hypothese (Greta) als Pfeil im Badge, Rand rot, wenn Viktors Trend widerspricht.
+              const d = deskBadge(this.getDesk?.(), c.sector, f === 'sub_sector' ? c.sub_sector : null);
+              const tone = d ? { positiv: 'pos', negativ: 'neg', neutral: 'mid' }[d.stance] : '';
+              const ic = d ? (d.stance === 'positiv' ? icons.trendingUp : d.stance === 'negativ' ? icons.trendingDown : STANCE_FLAT) : '';
+              const hint = d ? `\nThese ${d.stance} · Sicherheit ${d.confidence} · ${d.horizon}${d.trend ? ` · Trend ${d.trend}${d.contra ? ' (widerspricht)' : ''}` : ''}\n${d.thesis}` : '';
+              return `<button type="button" class="tag tag--group${d ? ` tag--stance tag--stance-${tone}${d.contra ? ' is-contra' : ''}` : ''}" data-group-field="${f}" data-group-value="${escProfile(c[f])}"
+                  title="Alle Titel im ${l} „${escProfile(c[f])}“ in der Tabelle zeigen (aktiver Bucket)${escProfile(hint)}">${d ? `<span class="tag-stance" aria-label="These ${d.stance}">${ic}</span>` : ''}${escProfile(c[f])}</button>`;
+            }).join('')}
         </div>
       </div>
 
