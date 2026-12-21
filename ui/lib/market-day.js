@@ -69,7 +69,7 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const ramp = (x, lo, hi) => clamp01((x - lo) / (hi - lo));
 const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
 const de = (x) => String(r1(x)).replace('.', ',');
-const fmtPct = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${de(Math.abs(x))} %`;
+const fmtPct = (x) => { const v = r1(x); return `${v > 0 ? '+' : v < 0 ? '−' : ''}${de(Math.abs(v))} %`; };
 const median = (a) => {
   const v = a.filter((x) => x != null).sort((x, y) => x - y);
   if (!v.length) return null;
