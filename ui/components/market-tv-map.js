@@ -140,7 +140,7 @@ export function createTvMarketMap({ loadData, getCached, findCandidate } = {}) {
   function topHtml() {
     if (!ensureItems()) {
       if (st.state === 'error') return `<p class="md-note">Marktdaten nicht abrufbar: ${esc(st.err)}</p>`;
-      return '<p class="md-note"><span class="ls-loading"></span> Lade Marktdaten (14 Märkte, wie Markets (TV)) …</p>';
+      return '<p class="md-note"><span class="ls-loading"></span> Lade Marktdaten (14 Märkte) …</p>';
     }
     const sc = scoped();
     const filterSel = st.view === 'sector' ? `<label class="md-ctl__label tm-filter">Markt
@@ -151,7 +151,7 @@ export function createTvMarketMap({ loadData, getCached, findCandidate } = {}) {
       <div class="md-kpis"><span><b>${sc.length.toLocaleString('de-DE')}</b> Titel</span>
         <span class="md-kpis__med">${esc(horizon().label)} gewichtet <b class="${tone(all)}">${fmtPct(all)}</b></span>${filterSel}</div>
       <div class="md-tmbox">${crumbs()}<div class="md-tm" id="tm-map" role="group" aria-label="Treemap Markt"></div></div>
-      <p class="md-note">Fläche = Börsenwert in USD (gestaucht) · Farbe = börsenwertgewichtete Performance ${esc(horizon().label)}${atCompany() ? ` · die ${TOP_COMPANIES} grössten Unternehmen` : ''} · Quelle wie Markets (TV)</p>
+      <p class="md-note">Fläche = Börsenwert in USD (gestaucht) · Farbe = börsenwertgewichtete Performance ${esc(horizon().label)}${atCompany() ? ` · die ${TOP_COMPANIES} grössten Unternehmen` : ''} · TradingView-Scanner, 14 Märkte, Hauptlistings</p>
       ${listHtml(sc)}`;
   }
 

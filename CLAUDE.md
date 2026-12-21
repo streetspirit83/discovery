@@ -416,7 +416,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 - **Markets-Modal, Reiter „Markt“, Quelle „Markt“** (seit 21.12.2026, Standard; Schalter **Markt | Bestand**, gemerkt in
   localStorage `discovery_md_src`): Treemap über den ganzen Markt aus denselben Daten wie „Markets (TV)“ — `lib/tv-market-data.js`
   (`loadTvMarket`: 14 Märkte, Hauptlistings, Spalten `TVM_COLS` inkl. 1T `change` und Währung, einmal je Sitzung, geteilt mit dem
-  TV-Reiter, dessen ⟳ neu lädt). Komponente `components/market-tv-map.js`: Sektoren → Industrie → Unternehmen bzw. Länder → Sektor →
+  früher auch mit dem TV-Reiter). Komponente `components/market-tv-map.js`: Sektoren → Industrie → Unternehmen bzw. Länder → Sektor →
   Industrie → Unternehmen, Markt-Filter (Sektor-Sicht), Horizont 1T/1W/1M/3M; Fläche = √ Börsenwert in USD (`USD_PER`), Farbe =
   börsenwertgewichtete Performance (10.–90. Perzentil gekappt, `capWeighted`); Unternehmensebene = die 40 grössten. Darunter die 15
   grössten Unternehmen: im aktiven Bucket → Detail-Sheet, sonst ankreuzen (auch Kachel tippen) → „Prüfen & in die Inbox“
@@ -439,7 +439,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   scrape-proxy (`fetchIndexHeadlines` in `app.js`, `buildTvNews`, 30 min Cache je Symbol und Sprache). Filter Alle (gemischt,
   Dubletten je Titel und Tag einmal, mit Index-Labels) / ein Index, Sprache DE (dpa-AFX, Reuters dt.) / EN (Reuters,
   Benzinga …), gemerkt in `discovery_idxnews_lang`; lädt erst beim Öffnen des Reiters. Übrige Reiter: „Markets (TV)“
-  (seit 09.12.2026 **kein iframe mehr**: `markets/app.js` exportiert `mountMarkets(el, {onOpenSubs, toast})`, das Modal lädt
+  (**seit 21.12.2026 entfallen** — Marktdaten zeigt Markt › Quelle „Markt“; `markets/app.js` bleibt nur als eigenständige Seite `markets/index.html`; früher: seit 09.12.2026 **kein iframe mehr**: `markets/app.js` exportiert `mountMarkets(el, {onOpenSubs, toast})`, das Modal lädt
   es per dynamischem Import beim ersten Öffnen und hängt `markets/markets.css` ein — alle Regeln unter `.mkt-root`, IDs mit
   `mkt-`-Präfix, wo sie mit der App kollidierten; eigenständig startet die Seite nur mit `#app[data-standalone]`; Daten bleiben
   im Modul und werden beim erneuten Öffnen nicht neu geladen, ⟳ lädt neu; dort Reiter **Rotation** › Rotations-Quadrant seit 09.12.2026 mit
@@ -999,6 +999,13 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Bausteinbalken zeigen den Live-Stand mit Marke für den Morgenwert (`.mt-part__mark`), Rückenwind/Gegenwind dann „heute (live)“, dazu
   „Live-Schlagzeilen“ zu S&P 500, Nasdaq 100 und DAX (`loadLiveIndexNews` in `app.js`, Feed wie Markets › News, 30 min Cache, ohne KI). Die
   gemessene Ampel (Trefferquote) bleibt die von 14:45 Uhr.
+  **AP6 · Erfolgsmessung** (seit 21.12.2026, Jonas): **Teil-Backtest** `tools/backtest/ampel.mjs` (Trend + VIX mit `marketDay`,
+  Yahoo, 5/9 Jahre, Ergebnis `docs/AMPEL_BACKTEST.md`: kein Renditesignal, aber Risikofilter). **Signal-Journal** `ui/lib/signal-journal.js`
+  im Monitor-Lauf (`signalJournal` in `tools/monitor-report/run.mjs`, nur bei `price_timing.ok`): je Handelstag Morgen-Ampel aus
+  `market_day.days` (Basis Vortagesschluss S&P 500) und ME-Stufen der Watchlist zum Schluss (`momentumEntry`, Kontext wie die App) mit
+  Schlusskursen; nachgemessen nach 1/5/21/63 NYSE-Handelstagen (`journalMeasure`, erster Lauf nach Fälligkeit) gegen S&P 500 und übrige
+  Watchlist. Journal im monitor-Blob (`journal`, 90 Einträge, `saveState` reicht es durch), Auswertung `journalSummary` im market-Blob
+  `signal_measure` (zusammen mit `desk_review` geschrieben). Noch keine Anzeige in der App.
   **Greta** ergänzt werktags 14:52 Uhr (geplante Aufgabe „Greta · Markttag: Termine und News“, vorher „Marktbriefing werktags“
   7:07) einen Eintrag `kind: daily` mit `title, lead, agenda[{time|date, text, symbol?, exchange?}], news[{tag|symbol+exchange,
   headline, source, url}], sources` – kein Rückblick mehr, das Artefakt „Marktbriefing“ bekommt keine Tagesbriefings mehr. Sie stösst

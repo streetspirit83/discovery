@@ -46,7 +46,10 @@ import {
 import { buildReport, buildIndices, renderHtml, slimReport, stockRef } from './report.mjs';
 import { buildScoutPool } from '../ai-scout/lib.mjs';
 import { buildFocus, fetchApeWisdom, buildSocial } from '../ai-scout/social.mjs';
-import { currentDesk, thesisTriggers, capState } from '../../ui/lib/sector-desk.js';
+import { currentDesk, thesisTriggers, capState, deskOf } from '../../ui/lib/sector-desk.js';
+import { momentumEntry, setMomentumContext } from '../../ui/lib/momentum-entry.js';
+import { nyseTradingDaysBetween } from '../../ui/lib/market-calendar.js';
+import { journalEntry, journalAdd, journalMeasure, journalSummary, sjKey } from '../../ui/lib/signal-journal.js';
 import { sectorStats, hypoReview } from './sector-stats.mjs';
 import { loadSectorMarket } from './sector-market.mjs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
@@ -238,9 +241,10 @@ async function main() {
   }).filter((c) => !isEtf(c));                       // TV kennt den Typ genauer als die Namensheuristik
 
   const indices = await fetchIndices(auth);
-  await publish(fresh, stale.filter((c) => fresh.includes(c)), indices, async (snapshots, urls) => {
-    await storage(auth, { op: 'write', blob_type: 'monitor', blob: { schema_version: 'discovery-monitor-1.0', report_day: urls.day, doc_url: urls.doc, json_url: urls.json, snapshots } });
-  }, auth);
+  await publish(fresh, stale.filter((c) => fresh.includes(c)), indices, async (snapshots, urls, extra = {}) => {
+    await storage(auth, { op: 'write', blob_type: 'monitor', blob: { schema_version: 'discovery-monitor-1.0', report_day: urls.day, doc_url: urls.doc, json_url: urls.json, snapshots,
+      journal: extra.journal ?? state.journal ?? [] } });
+  }, auth, state.journal ?? []);
 }
 
 const NET_BATCH = 6;
@@ -307,7 +311,7 @@ async function collectAnalyst(report, fresh, auth, now = new Date()) {
 }
 
 /* Bericht bauen und ausliefern. `saveState` schreibt den Vortagszustand erst nach erfolgreichem Upload. */
-async function publish(fresh, stale, indices, saveState, auth) {
+async function publish(fresh, stale, indices, saveState, auth, prevJournal = []) {
   const report = buildReport(fresh, stale, new Date(), indices);
   const timing = report.price_timing;
   const day = report.trading_day;
@@ -347,6 +351,12 @@ async function publish(fresh, stale, indices, saveState, auth) {
   const inbox = await storage(auth, { op: 'read', blob_type: 'inbox' }).catch(() => null);
   // Tagessieger nur mit echten Schlusskursen messen; sonst misst der nächste saubere Lauf.
   const picks = await dailyPicksCheck(fresh, report.trading_day, auth, { measure: timing.ok });
+  // AP6 · Signal-Journal (Ampel + Momentum-Einstieg), nur mit sauberen Schlusskursen. Fehler kosten nur die Messung.
+  let sj = null;
+  if (timing.ok) {
+    try { sj = await signalJournal(fresh, report, prevJournal, auth); }
+    catch (e) { console.warn(`Signal-Journal nicht gerechnet (${e.message}).`); }
+  }
   const rkObj = buildRankings(fresh, { tradingDay: report.trading_day, stale, depotChecked,
     pickWeights: picks.method.weights, pickMethodVersion: picks.method.version });
   rkObj.daily_picks.review = picks.review;
@@ -426,18 +436,25 @@ async function publish(fresh, stale, indices, saveState, auth) {
   // Nur aktuelle Titel → Blob bleibt klein.
   const snapshots = {};
   for (const c of fresh) if (c.tv_data?.snapshot?.length) snapshots[c.id] = c.tv_data.snapshot;
-  await saveState(snapshots, { day, doc: doc.webViewLink, json: js.webViewLink });
+  await saveState(snapshots, { day, doc: doc.webViewLink, json: js.webViewLink }, sj ? { journal: sj.journal } : {});
   console.log(`✓ Vortagszustand: ${Object.keys(snapshots).length} Titel`);
   await picks.save().catch((e) => console.warn(`Tagessieger-Check nicht gespeichert (${e.message}).`));
-  // Zustand der Thesen für die Sektor-Map (seit 21.12.2026): klein, frisch gelesen, nur dieses Feld ersetzt.
+  // Zustand der Thesen (seit 21.12.2026) und Auswertung des Signal-Journals (AP6) für die App: klein, frisch gelesen,
+  // nur diese Felder ersetzt.
+  const patch = {};
+  let items = null;
   if (sectorDesk?.review) {
+    items = sectorDesk.review.map(({ sector, sub_sector, day: hday, health, why, verdict, rel }) => ({ sector, sub_sector, hypo_day: hday, health, why, verdict, rel }));
+    patch.desk_review = { day, at: new Date().toISOString(), items, triggers: sectorDesk.triggers, caps: sectorDesk.caps };
+  }
+  if (sj) patch.signal_measure = sj.summary;
+  if (Object.keys(patch).length) {
     try {
       const cur = (await storage(auth, { op: 'read', blob_type: 'market' })) ?? {};
-      const items = sectorDesk.review.map(({ sector, sub_sector, day: hday, health, why, verdict, rel }) => ({ sector, sub_sector, hypo_day: hday, health, why, verdict, rel }));
-      await storage(auth, { op: 'write', blob_type: 'market', blob: { ...cur, updated_at: new Date().toISOString(),
-        desk_review: { day, at: new Date().toISOString(), items, triggers: sectorDesk.triggers, caps: sectorDesk.caps } } });
-      console.log(`✓ Thesen-Zustand: ${items.length} Hypothesen`);
-    } catch (e) { console.warn(`Thesen-Zustand nicht gespeichert (${e.message})`); }
+      await storage(auth, { op: 'write', blob_type: 'market', blob: { ...cur, updated_at: new Date().toISOString(), ...patch } });
+      if (items) console.log(`✓ Thesen-Zustand: ${items.length} Hypothesen`);
+      if (sj) console.log(`✓ Signal-Messung: ${sj.summary.entries} Tage im Journal, ${sj.summary.measured} gemessen`);
+    } catch (e) { console.warn(`Thesen-Zustand/Signal-Messung nicht gespeichert (${e.message})`); }
   }
   if (analystState) {
     await storage(auth, { op: 'write', blob_type: 'analyst', blob: analystState });
@@ -468,6 +485,27 @@ async function cleanReportExists(day) {
    Gewichte höchstens alle 5 Handelstage anpassen (lib/daily-picks.js). Stand im
    market-Blob (`picks_method`, Einträge `kind: 'picks'`). Ein Fehler hier hält den
    Bericht nie auf – dann rechnet die Vorauswahl mit den Startgewichten. */
+/**
+ * AP6 · Signal-Journal: heutigen Eintrag (Morgen-Ampel aus `market_day`, ME-Stufen der Watchlist zum Schluss) anlegen und
+ * ältere Einträge nach 1/5/21/63 Handelstagen messen (lib/signal-journal.js). Liefert {journal, summary}.
+ */
+async function signalJournal(fresh, report, prevJournal, auth) {
+  const day = report.trading_day;
+  const market = await storage(auth, { op: 'read', blob_type: 'market' }).catch(() => null);
+  setMomentumContext(() => ({ universe: fresh, desk: deskOf(market?.briefings ?? []) }));
+  const spxRow = (report.indices?.benchmarks ?? []).find((b) => b.code === 'SPX');
+  const spx = spxRow ? { close: spxRow.value, change: spxRow.chg_1d } : null;
+  const ampel = (market?.market_day?.days ?? []).find((d) => d.day === day) ?? null;
+  const watch = fresh.filter((c) => c._bucket === 'watch' && c.tv_data?.close > 0)
+    .map((c) => ({ symbol: c.symbol, exchange: normalizeExchange(c.exchange) || c.exchange, close: c.tv_data.close, c }));
+  const entry = journalEntry({ day, watch, ampel, spx, levelOf: (w) => { try { return momentumEntry(w.c)?.level ?? null; } catch { return null; } } });
+  const closes = new Map(fresh.filter((c) => c.tv_data?.close > 0).map((c) => [sjKey({ symbol: c.symbol, exchange: normalizeExchange(c.exchange) || c.exchange }), Number(c.tv_data.close)]));
+  const measured = journalMeasure(journalAdd(prevJournal, entry), { day, closes, spx: spx?.close ?? null, daysBetween: nyseTradingDaysBetween });
+  const g = entry.groups;
+  console.log(`Signal-Journal ${day}: Ampel ${entry.ampel?.light ?? '–'} · ME stark ${g.strong.length} · gut ${g.good.length} · nahe ${g.near.length} · lauert ${g.lurk.length} · Rest ${g.rest.length} · ${measured.added} neue Messungen`);
+  return { journal: measured.journal, summary: journalSummary(measured.journal, { day }) };
+}
+
 async function dailyPicksCheck(fresh, day, auth, { measure = true } = {}) {
   // Kurs plus TradingViews eigene, um Splits bereinigte Performance – damit die Messung
   // einen Aktiensplit erkennt (lib/daily-picks.js, splitCheck).

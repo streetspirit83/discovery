@@ -4,8 +4,8 @@
  * Shows the live market indices (DAX / NASDAQ / NIKKEI / VIX) — moved out of the
  * Intra-Day modal — and the tabs below: "Markt" (market-dashboard.js: Treemap mit
  * Drill-down nach Sektoren oder Ländern über den aktiven Bucket, Index-Kacheln,
- * Top-Mover), "Markets (TV)" (embedded Markets sub-page in an iframe, lädt erst beim
- * Öffnen des Reiters), "Indices" (indices-panel.js: Branchen / Länder) and "Sektoren".
+ * Top-Mover; Quelle „Markt“ = ganzer Markt, market-tv-map.js), "News", "Indices" (indices-panel.js:
+ * Branchen / Länder) and "Sektoren". Der Reiter „Markets (TV)“ ist seit 21.12.2026 entfallen.
  * Opened from the "Markets" slot in the bottom navigation.
  *
  * Returns a controller { overlay, show, hide, close }: the app hides the modal while a
@@ -17,13 +17,8 @@ import { renderSectorHeatmap } from './sector-heatmap.js?v=20260807a';
 import { renderIndicesPanel } from './indices-panel.js?v=20261213a';
 import { createMarketDashboard } from './market-dashboard.js?v=20261220a';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
-import { createTvMarketMap } from './market-tv-map.js?v=20261221g';
+import { createTvMarketMap } from './market-tv-map.js?v=20261221h';
 import { mountIndexNews } from './index-news.js?v=20261119f';
-
-/* Reiter „Markets (TV)“: seit 09.12.2026 direkt eingebettet (markets/app.js › mountMarkets), kein iframe mehr —
-   so teilt er Einstellungen, Origin und Kandidaten mit der App (auch in der APK). Lädt erst beim Öffnen. */
-const MARKETS_JS = '../markets/app.js?v=20261221g';
-const MARKETS_CSS = new URL('../markets/markets.css?v=20261209a', import.meta.url).href;
 
 const DEFAULT_INDICATORS = [
   { label: 'DAX',    value: null, change: null, perf1m: null },
@@ -82,14 +77,12 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
         <div class="tab-bar mk-tabs" role="tablist">
           <button class="tab-btn active" data-mktab="market" role="tab" aria-selected="true">Markt</button>
           <button class="tab-btn" data-mktab="news" role="tab" aria-selected="false">News</button>
-          <button class="tab-btn" data-mktab="markets" role="tab" aria-selected="false">Markets (TV)</button>
           <button class="tab-btn" data-mktab="indices" role="tab" aria-selected="false">Indices</button>
           <button class="tab-btn" data-mktab="sectors" role="tab" aria-selected="false">Sektoren</button>
         </div>
         <div class="mk-tabpanes">
           <div class="tab-panel active" data-mkpane="market" role="tabpanel"><div class="md-main" id="mk-market"></div></div>
           <div class="tab-panel" data-mkpane="news" role="tabpanel"></div>
-          <div class="tab-panel" data-mkpane="markets" role="tabpanel"></div>
           <div class="tab-panel" data-mkpane="indices" role="tabpanel"></div>
           <div class="tab-panel" data-mkpane="sectors" role="tabpanel"></div>
         </div>
@@ -100,7 +93,7 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
   /* Reiter „Markt“: Dashboard über die Kandidaten des aktiven Buckets. Jede Änderung
      (Perspektive, Horizont, Farbe, Kachel, Brotkrumen) zeichnet den Reiter neu. */
   const md = createMarketDashboard({ candidates, onFetchIndexRows });
-  /* Seit 21.12.2026 zwei Quellen: „Markt“ (ganzer Markt wie Markets (TV), components/market-tv-map.js) und „Bestand“
+  /* Seit 21.12.2026 zwei Quellen: „Markt“ (ganzer Markt, 14 Märkte, components/market-tv-map.js) und „Bestand“
      (aktiver Bucket, market-dashboard.js). Gemerkt in localStorage `discovery_md_src`. */
   const candKey = (sym, ex) => `${String(ex ?? '').toUpperCase()}:${String(sym ?? '').toUpperCase()}`;
   const byKey = new Map(candidates.map((c) => [candKey(c.symbol, normalizeExchange(c.exchange)), c]));
@@ -170,7 +163,6 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
   });
 
   // Tab switch; TV sub-page, indices + sector heatmap render lazily on first activation.
-  let frameMounted = false;
   let indicesMounted = false;
   let sectorsMounted = false;
   let newsMounted = false;
@@ -190,36 +182,12 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
         newsMounted = true;
         mountIndexNews(overlay.querySelector('[data-mkpane="news"]'), { onFetch: onFetchHeadlines });
       }
-      if (btn.dataset.mktab === 'markets' && !frameMounted) {
-        frameMounted = true;
-        const pane = overlay.querySelector('[data-mkpane="markets"]');
-        if (!document.querySelector('link[data-markets-css]')) {
-          document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="${MARKETS_CSS}" data-markets-css>`);
-        }
-        pane.innerHTML = '<p class="md-note">Markets (TV) wird geladen …</p>';
-        import(MARKETS_JS).then(({ mountMarkets }) => {
-          const el = document.createElement('div');
-          pane.replaceChildren(el);
-          mountMarkets(el, { onOpenSubs: openSubs });
-        }).catch(() => { pane.innerHTML = '<p class="md-note">Markets (TV) konnte nicht geladen werden.</p>'; });
-      }
       if (btn.dataset.mktab === 'sectors' && !sectorsMounted) {
         sectorsMounted = true;
         renderSectorHeatmap(overlay.querySelector('[data-mkpane="sectors"]'), { getCandidates: getHeatCandidates });
       }
     });
   });
-
-  /* Markets (TV) › Rotation › „In Tabelle öffnen“: Sub-Sektoren (TV-Industrien = `sub_sector`) → die passenden
-     Titel des aktiven Buckets als Trefferliste. Rückgabe = Anzahl (0 → Hinweis im Reiter, Modal bleibt offen). */
-  function openSubs(list) {
-    const subs = new Set((list ?? []).map(String));
-    const ids = candidates.filter((c) => c.sub_sector && subs.has(c.sub_sector)).map((c) => c.id);
-    if (!ids.length) return 0;
-    ctrl.close();
-    onSelectInList?.(ids);
-    return ids.length;
-  }
 
   const close = () => {
     overlay.remove();
