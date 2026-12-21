@@ -127,6 +127,7 @@ async function main() {
   }).filter(Boolean);
 
   const indices = await fetchIndices(auth);
+  for (const [k, v] of Object.entries(indices)) console.log(`Index ${k} ${v.ticker}: Schluss ${v.close} · Δ ${v.change} · SMA20 ${v.sma20} · SMA50 ${v.sma50} · SMA200 ${v.sma200}`);
   const result = marketDay({ universe, indices, setups, now, day: ny.day });
   const prev = days.find((d) => d.day < ny.day);
   result.check = checkPrev(prev, indices.SPX?.change ?? null);
