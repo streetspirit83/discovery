@@ -30,7 +30,7 @@ import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.
 import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
 import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261127b';
-import { qualityEntry, QE, QE_LEVEL } from '../lib/quality-entry.js?v=20261204q';
+import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
 import { deskBadge } from '../lib/sector-desk.js?v=20261220h';
 // Lucide „minus“ für eine neutrale These (lokal, damit icons.js mit seinen vielen Importen unverändert bleibt).
@@ -1272,36 +1272,42 @@ function renderSmaScoreBlock(c) {
     Die Reihe wächst mit jeder TV-Anreicherung um einen Handelstag; geladene Tageskerzen liefern sie sofort.</p>`;
 }
 
-/* Qualitäts-Einstieg (lib/quality-entry.js), wie Spalte „Q-Einst.“ der Standard-Ansicht: Stufe, Pflichten,
+/* Momentum-Einstieg (lib/momentum-entry.js, seit 21.12.2026), wie Spalte „ME“ der Standard-Ansicht: Stufe, Pflichten,
    Balken je Baustein. Nur Prozentwerte — die Lib rechnet in TV-Währung, das Sheet zeigt Preise in EUR. */
 function renderQEntryBlock(c) {
-  const q = qualityEntry(c);
-  const headline = '<h4 class="pv-subhead">Qualitäts-Einstieg</h4>';
+  const q = momentumEntry(c);
+  const headline = '<h4 class="pv-subhead">Momentum-Einstieg</h4>';
   if (!q) return `${headline}<p class="tb-hint">Braucht TV-Schluss und SMA200 aus den TV-Daten.</p>`;
-  const tone = { strong: 'pos', good: 'pos', near: 'qe-warn', none: '' }[q.level];
+  const tone = { strong: 'pos', good: 'pos', near: 'qe-warn', lurk: 'qe-ai', none: '' }[q.level];
   const pct = (v, d = 1) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${fmtN(Math.abs(v), d)}%`);
   const bar = (p) => `<div class="smts-bar"><span>${p.label}</span>
       <span class="smts-bar__track"><span class="smts-bar__fill${p.missing ? ' is-na' : ''}" style="width:${Math.round((p.pts / p.max) * 100)}%"></span></span>
       <span class="smts-bar__val" title="${p.note}">${p.missing ? '—' : `${fmtN(p.pts, 0)}/${p.max}`} · ${p.note}</span></div>`;
   const gates = q.gates.map((g) => `<span class="qe-gate ${g.ok ? 'is-ok' : 'is-miss'}">${g.ok ? '✓' : '✗'} ${g.label}</span>`).join('');
-  const verdict = q.level !== 'none'
-    ? `Stufe <b>${QE_LEVEL[q.level].label}</b>: alle Pflichten erfüllt, ${q.score} von 100 Punkten.`
-    : q.pass ? `Alle Pflichten erfüllt, aber nur ${q.score} Punkte (ab ${QE.levels.near} „nahe“).`
+  const verdict = q.level === 'lurk'
+    ? `Stufe <b>lauert</b>: ruhiger Rücksetzer (Qualitäts-Einstieg ${q.qe?.score}), aber noch nicht gedreht — erst über der EMA20 wird daraus ein Einstieg.`
+    : q.level !== 'none'
+    ? `Stufe <b>${ME_LEVEL[q.level].label}</b>: alle Pflichten erfüllt, ${q.score} von 100 Punkten${q.regimeWeak ? ', wegen schwachen Marktumfelds eine Stufe tiefer' : ''}.`
+    : q.pass ? `Alle Pflichten erfüllt, aber nur ${q.score} Punkte (ab ${ME.levels.near} „nahe“)${q.regimeWeak ? ' bzw. wegen schwachen Marktumfelds abgestuft' : ''}.`
     : `Kein Einstieg im Sinne des Indikators: ${q.gates.filter((g) => !g.ok).map((g) => g.label).join(', ')} nicht erfüllt.`;
+  const notes = [
+    q.earn != null ? `<span class="qe-gate is-miss">Earnings in ${q.earn} T</span>` : '',
+    q.regimeWeak ? `<span class="qe-gate is-miss">Markt schwach: ${Math.round(q.breadth50)} % über SMA50</span>` : '',
+  ].join('');
   return `${headline}
     <div class="tb-stats">
-      ${trendStat('Q-Einstieg', `<span class="${tone}">${q.score}</span>`, q.level !== 'none' ? QE_LEVEL[q.level].label : 'kein Einstieg')}
-      ${trendStat('Rücksetzer', q.pullback == null ? '—' : `−${fmtN(q.pullback, 1)}%`, 'vom 3M-Hoch')}
-      ${trendStat('Unterstützung', q.sup ? pct(-q.sup.dist) : '—', q.sup ? q.sup.label : 'keine in Reichweite')}
-      ${trendStat('RSI', q.rsi == null ? '—' : fmtN(q.rsi, 0), `Ziel ${QE.rsiLo}–${QE.rsiHi}`)}
+      ${trendStat('M-Einstieg', `<span class="${tone}">${q.score}</span>`, q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg')}
+      ${trendStat('Chance-Risiko', q.crv == null ? '—' : `${fmtN(Math.floor(q.crv * 10) / 10, 1)}:1`, q.room == null ? '' : `+${fmtN(q.room, 1)}% / −${fmtN(q.risk, 1)}%`)}
+      ${trendStat('EMA20', q.dEmaAtr == null ? '—' : `${q.dEmaAtr >= 0 ? '+' : '−'}${fmtN(Math.abs(q.dEmaAtr), 1)} ATR`, 'Abstand')}
+      ${trendStat('RSI', q.rsi == null ? '—' : fmtN(q.rsi, 0), `Ziel ${ME.rsiLo}–${ME.rsiHi}`)}
     </div>
-    <div class="qe-gates">${gates}</div>
+    <div class="qe-gates">${gates}${notes}</div>
     <div class="smts-bars">${q.parts.map(bar).join('')}</div>
-    <p class="tb-hint">${verdict} Gesucht ist der Einstieg in einen intakten Aufwärtstrend nach einem ruhigen Rücksetzer:
-    Kurs über der SMA200, RSI ${QE.rsiLo}–${QE.rsiHi}, nahe SMA50 oder einer Unterstützungszone (≤ ${QE.supFull} % voll, bis ${QE.supZero} %),
-    ${QE.pbFullLo}–${QE.pbFullHi} % unter dem 3M-Hoch, fairer Kurs und Analystenziel über dem Kurs (voll ab +${QE.tgtFull} %).
-    Läufe am Allzeithoch zählen nicht. Abstand SMA200 ${pct(q.d200)}, Allzeithoch ${q.athDist == null ? '—' : `−${fmtN(q.athDist, 1)}%`}.
-    Keine Kaufempfehlung.</p>`;
+    <p class="tb-hint">${verdict} Gesucht ist der frisch gedrehte Rücksetzer im Aufwärtstrend mit Luft nach oben: über SMA200,
+    zurück über der EMA20 (höchstens ${ME.atrFresh} ATR darüber voll), MACD über Signal, Chance-Risiko bis zum nächsten Widerstand
+    gegen die nächste Unterstützung (Stopp mindestens 1 ATR bzw. ${ME.minRiskPct} %) ab ${ME.crvZero}:1, voll ab ${ME.crvFull}:1, stärker als der
+    ${q.useSub ? 'Sub-Sektor' : 'Sektor'} und nicht heiß gelaufen (RSI ≤ ${ME.rsiMax}, Woche unter +${ME.wkHot} %, unter dem oberen Bollinger-Band).
+    Allzeithoch ${q.athDist == null ? '—' : pct(-q.athDist)}. Keine Kaufempfehlung.</p>`;
 }
 
 /* Sektor-Entwicklung (lib/sector-context.js, geladen über Aktion `sectorContext` in app.js beim Öffnen des

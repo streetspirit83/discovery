@@ -2,12 +2,12 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261220g';
+import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261221a';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
-import { openColumnEditor } from './components/column-editor.js?v=20261213a';
+import { openColumnEditor } from './components/column-editor.js?v=20261221a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261220h';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261221a';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -20,9 +20,10 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026121
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261220a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261220h';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261221a';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261220h';
+import { setMomentumContext, invalidateMomentumContext } from './lib/momentum-entry.js?v=20261221a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
 import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261218b';
@@ -31,7 +32,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261220g';
+import { renderControlModal } from './components/control-modal.js?v=20261221a';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -63,7 +64,7 @@ import { initFullscreen } from './lib/fullscreen.js?v=20261220a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261220a';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261221a';
 import { viewStart, viewEnd, STALE_DAYS, initViewSync } from './lib/view-tracker.js?v=20261208c';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
@@ -670,6 +671,7 @@ async function loadDailyPicks(force = false) {
       const briefings = (await shared('market', () => storageClient.readBlob('market'), force))?.briefings ?? [];
       dailyPickMap = latestPickKeys(briefings);
       sectorDesk = deskOf(briefings);
+      invalidateMomentumContext();
     }
     catch (err) { console.warn('[daily-picks] load failed:', err.message); return; }
   }
@@ -1361,6 +1363,7 @@ async function revalidateBlob(blobType, shown, etag = null) {
     // Unverändert (Server oder Zeitstempel) oder inzwischen anders geladen → nichts tun.
     if (fresh && allBlobs[blobType] === shown && fresh.updated_at !== shown?.updated_at) {
       allBlobs[blobType] = fresh;
+      invalidateMomentumContext();
       revalidated = true;
     }
   } catch (err) {
@@ -1471,10 +1474,12 @@ function routeAll(sc) {
 async function ensureBlob(blobType) {
   if (blobType === 'all') {
     allBlobs.all = await buildAllBlob();
+    invalidateMomentumContext();
     return allBlobs.all;
   }
   if (!allBlobs[blobType]) {
     allBlobs[blobType] = await loadBlob(blobType);
+    invalidateMomentumContext();
   }
   return allBlobs[blobType];
 }
@@ -3089,6 +3094,12 @@ async function handleExport() {
 }
 
 async function init() {
+  // Momentum-Einstieg (Spalte „ME“): Peers aus allen geladenen Buckets, Sektor-Hypothesen aus dem market-Blob.
+  setMomentumContext(() => ({
+    universe: ['watch', 'archive', 'inbox', 'export'].flatMap((b) => allBlobs[b]?.candidates ?? [])
+      .concat(allBlobs.all?.candidates ?? []),
+    desk: sectorDesk,
+  }));
   initFullscreen();   // Vollbild-Knopf für Matrix-Grafiken, Karten, Treemaps und Bäume
   performance.mark('app:init');
   // Init storage client
@@ -3373,6 +3384,7 @@ async function init() {
       useMock = !isConfigured();
       storageClient = isConfigured() ? routeAll(loadStorageClient()) : null;
       allBlobs = { inbox: null, archive: null, export: null, watch: null, all: null };
+      invalidateMomentumContext();
       updateMockBadge();
       await switchBlob(currentBlobType);
       toast('Einstellungen gespeichert', 'success');

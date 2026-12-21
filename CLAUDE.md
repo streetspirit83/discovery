@@ -210,6 +210,21 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Detail-Sheet › Trend Block **„Qualitäts-Einstieg“** vor SMA Trend Strength (`renderQEntryBlock`: Kennzahlen, Pflichten
   als Pillen, Balken je Baustein, nur Prozente) und Monitor › Dynamik › Setup-Matrix Zeile **„Q-Einstieg“** (`SIGNAL_ROWS`,
   ab Stufe „nahe“; Trefferliste dann nach Q-Punkten sortiert, `Q nn` vorn in der Zeile).
+- **Momentum-Einstieg** (`lib/momentum-entry.js`, seit 21.12.2026, Viktor; löst den Qualitäts-Einstieg in Spalte, Detail-Sheet,
+  Setup-Matrix und Portfolio-Signalen ab, `quality-entry.js` bleibt als Vorstufe): Score 0–100 für den **frisch gedrehten Rücksetzer
+  mit Luft nach oben** — Gedreht 20 (über EMA20 8, MACD > Signal 6, ≤ 1 ATR über EMA20 voll, 2 ATR → 0) · Chance-Risiko 20 (Luft bis
+  zum nächsten Widerstands-Cluster aus `computePriceClusters` ÷ Abstand zur nächsten Unterstützung, Stopp mindestens 1 ATR bzw. 2 %;
+  ohne Widerstand 3 ATR; 1:1 → 0, 2,5:1 voll) · Rücksetzer 15 (Monatstief 6–25 % unter 3M-Hoch, Unterstützung ≤ 5 %) · Momentum 15
+  (Woche, Tag, V/Ø30d aus LS-Historie) · Rel. Stärke 15 (1M gegen Sub-Sektor-Median, sonst Sektor; 3M gegen Bestand; Sub-Sektor 1M) ·
+  Nicht heiß 10 (RSI 40–58 voll, 65 → 0; Woche < +4 % voll) · Bewertung 5. Pflichten: über SMA200, über EMA20, nicht heiß (RSI ≤ 65,
+  ≤ 2,5 ATR über EMA20, Woche < +10 %, unter BB-oben), Chance-Risiko ≥ 1:1, Sektor-/Sub-Sektor-Hypothese nicht `negativ`. Stufen stark
+  ≥ 75 · gut ≥ 60 · nahe ≥ 45; sonst **„lauert“**, wenn der alte Q-Einstieg ≥ „nahe“ und der Kurs noch unter der EMA20 ist. Marktumfeld:
+  < 40 % des Bestands über SMA50 → Stufe −1. Earnings ≤ 7 Tage = Hinweis (`earn`). Peers und Hypothesen über
+  `setMomentumContext` (in `init()`: alle geladenen Buckets + `sectorDesk`), `invalidateMomentumContext()` nach jedem Blob-Laden und
+  nach den Hypothesen. Spalte **„ME“** (Schlüssel bleibt `q_entry`, gespeicherte Layouts gelten): Ring, lauert = `--ai` mit
+  gestrichelter Schiene, Earnings = oranger Punkt (`.qe-ring--earn`); Sortierung Stufen → lauert → Rest, dann Punkte. Detail-Sheet ›
+  Trend Block „Momentum-Einstieg“ (`renderQEntryBlock`), Monitor-Zeile „M-Einstieg“, Portfolio-Chip „M-Einstieg“ ab „nahe“.
+  Probelauf 21.12.2026 über 609 große US-/Xetra-Titel: 14 stark, 61 gut, 13 nahe, 94 lauert; Erfolg noch ungemessen.
 - **Sektor-Entwicklung** (seit 05.12.2026, Detail-Sheet › Trend nach dem Qualitäts-Einstieg, `renderSectorBlock`): Logik
   `lib/sector-context.js` (rein): `peerStats` = Median 1W/1M/3M/6M (`perf_w/perf_1m/perf_3m/perf_6m`) für Sub-Sektor und Sektor
   aus **allen** Buckets (Dubletten einmal, ohne den Titel selbst) plus Rang im Sub-Sektor nach 3M; `sectorEtf` = US-Branchen-ETF

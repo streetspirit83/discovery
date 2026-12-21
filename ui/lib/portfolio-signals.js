@@ -5,16 +5,16 @@
  *  - Signal-Matrix (`signalColumns`, lib/market-signals.js): Score/Mom./PCHS vs. Vortag, MACD-Dreher,
  *    SMA-Kreuzungen, Trend, Trend-Radar, RSI ≤ 30 / ≥ 70, SMA200 weit drüber/drunter
  *  - Setup der Trade-Spalte (`situationKey`), SMA-Trendumkehr (`smaReversal`), Golden/Death Cross,
- *    Resistance gebrochen (`resBreak1d`), Qualitäts-Einstieg ab „nahe“ (`qualityEntry`)
+ *    Resistance gebrochen (`resBreak1d`), Momentum-Einstieg ab „nahe“ (`momentumEntry`)
  * Termine = nächster Quartalsbericht aus TV (`earnings_next_date`, Epoch s) plus der letzte, wenn er
  * höchstens 7 Tage zurückliegt (`earnings_last_date`).
  */
 
 import { signalColumns } from './market-signals.js?v=20261116c';
-import { situationKey, SETUP_TYPES } from './setup-metrics.js?v=20261204q';
+import { situationKey, SETUP_TYPES } from './setup-metrics.js?v=20261221a';
 import { smaReversal } from './sma-trend-score.js?v=20261127b';
 import { resBreak1d } from './res-break.js?v=20261202a';
-import { qualityEntry, qeHit } from './quality-entry.js?v=20261204q';
+import { momentumEntry, meHit } from './momentum-entry.js?v=20261221a';
 
 const DAY = 86400000;
 const tsOf = (v) => {
@@ -74,8 +74,8 @@ export function portfolioSignals(items) {
     if (x && x.age <= 15) it.chips.push({ label: `${x.dir > 0 ? 'Golden' : 'Death'} Cross · ${x.age} T`, tone: x.dir > 0 ? 'pos' : 'neg', tip: 'SMA50 kreuzt SMA200, vor x Handelstagen' });
     const rb = resBreak1d(c);
     if (rb) it.chips.push({ label: `Res gebrochen +${rb.pct.toFixed(1)}%`, tone: 'pos', tip: `über ${rb.label}` });
-    const qe = qualityEntry(c);
-    if (qeHit(qe)) it.chips.push({ label: `Q-Einstieg ${qe.score}`, tone: 'pos', tip: 'Qualitäts-Einstieg: ruhiger Rücksetzer im intakten Aufwärtstrend' });
+    const qe = momentumEntry(c);
+    if (meHit(qe)) it.chips.push({ label: `M-Einstieg ${qe.score}`, tone: 'pos', tip: 'Momentum-Einstieg: frisch gedrehter Rücksetzer mit Luft bis zum Widerstand' });
   }
   return [...bySym.values()].filter((x) => x.chips.length).sort((a, b) => b.chips.length - a.chips.length || a.sym.localeCompare(b.sym));
 }

@@ -1,5 +1,5 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261213a';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261221a';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
@@ -22,7 +22,7 @@ import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
 import { candidateTriggeredCount } from '../lib/alerts.js?v=20261103h';
 import { classifyCluster, tradeTarget, breakoutEntry, pivotSet, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { detectBreakoutSetup, detectBreakdownRisk, detectBottomSignal, MIN_SNAPSHOTS, MIN_SNAPSHOTS_BOTTOM, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
-import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261204q';
+import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261221a';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { lsTrend } from '../lib/ls-trend.js?v=20260807a';
 import { trendScore } from '../lib/trend-radar.js?v=20261103h';
@@ -36,7 +36,7 @@ import { smaTrendScore, TREND_STATUS, SMA_TS, smaReversal, REV } from '../lib/sm
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261208c';
-import { qualityEntry, qualityEntrySort, QE_LEVEL } from '../lib/quality-entry.js?v=20261204q';
+import { momentumEntry, momentumEntrySort, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -436,7 +436,7 @@ function sortValue(c, col) {
     case 'trend_age':   return trendDuration(c)?.days ?? null;
     case 'analyst_net': return c.analyst_30d?.net ?? null;
     case 'setup_mix':   return setupMixSort(c);
-    case 'q_entry':     return qualityEntrySort(c);
+    case 'q_entry':     return momentumEntrySort(c);
     // Nähe zählt, nicht die Richtung: gebrochene Levels stehen ebenfalls oben.
     case 'range_sup':   return rangeOf(c)?.distSup != null ? Math.abs(rangeOf(c).distSup) : null;
     case 'range_res':   return rangeOf(c)?.distRes != null ? Math.abs(rangeOf(c).distRes) : null;
@@ -816,18 +816,22 @@ function fairPctTd(c) {
     'Kein fairer Kurs (negativer FCF oder fehlende TV-Daten)');
 }
 
-/* Standard-Spalte „QE“ (Qualitäts-Einstieg, lib/quality-entry.js) direkt nach „Setup“: kompakter Ring, Bogen =
-   Punkte 0–100, Farbe = Stufe (stark/gut grün, nahe Warnfarbe), grau = eine Pflicht verfehlt, Zahl in der Mitte.
-   Bausteine und verfehlte Pflichten im Tooltip, ausführlich im Detail-Sheet › Trend. Sortiert: bestandene zuerst. */
-const QE_TONE = { strong: '--pos', good: '--pos', near: '--warn', none: '--muted' };
+/* Standard-Spalte „ME“ (Momentum-Einstieg, lib/momentum-entry.js, seit 21.12.2026; Schlüssel bleibt `q_entry`, damit
+   gespeicherte Spalten-Layouts gelten) direkt nach „Setup“: kompakter Ring, Bogen = Punkte 0–100, Farbe = Stufe (stark/gut
+   grün, nahe Warnfarbe, lauert = KI-Farbe, Schiene gestrichelt: ruhiger Rücksetzer, noch nicht gedreht), grau = Pflicht verfehlt.
+   Punkt oben rechts = Earnings in ≤ 7 Tagen. Bausteine im Tooltip, ausführlich im Detail-Sheet › Trend. */
+const ME_TONE = { strong: '--pos', good: '--pos', near: '--warn', lurk: '--ai', none: '--muted' };
 function qEntryTd(c) {
-  const q = qualityEntry(c);
+  const q = momentumEntry(c);
   if (!q) return '<td class="num"><span class="muted-dash" title="Braucht TV-Schluss und SMA200">—</span></td>';
-  const tip = [`Q-Einstieg ${q.score}/100 · ${q.level !== 'none' ? QE_LEVEL[q.level].label : 'kein Einstieg'}`,
+  const tip = [`Momentum-Einstieg ${q.score}/100 · ${q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg'}`,
+    ...(q.level === 'lurk' ? [`Lauert: ruhiger Rücksetzer (Q-Einstieg ${q.qe?.score}), noch nicht gedreht`] : []),
+    ...(q.earn != null ? [`Earnings in ${q.earn} Tagen`] : []),
+    ...(q.regimeWeak ? [`Marktumfeld schwach: nur ${Math.round(q.breadth50)} % des Bestands über SMA50, Stufe −1`] : []),
     ...q.parts.map((p) => `${p.label} ${fmtNum(p.pts, 0)}/${p.max}: ${p.note}`),
     ...q.gates.filter((g) => !g.ok).map((g) => `Pflicht verfehlt: ${g.label}`)].join('\n');
   const R = 10, C = 2 * Math.PI * R, arc = (C * q.score) / 100;
-  return `<td class="num qe-td"><span class="qe-ring qe-ring--${q.level}" style="--qe-c:var(${QE_TONE[q.level]})" title="${tip}">
+  return `<td class="num qe-td"><span class="qe-ring qe-ring--${q.level}${q.earn != null ? ' qe-ring--earn' : ''}" style="--qe-c:var(${ME_TONE[q.level]})" title="${tip}">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="qe-ring__track" cx="13" cy="13" r="${R}"/>
       <circle class="qe-ring__arc" cx="13" cy="13" r="${R}" stroke-dasharray="${arc.toFixed(1)} ${C.toFixed(1)}"/></svg>
     <span class="qe-ring__v">${q.score}</span></span></td>`;
@@ -1481,7 +1485,7 @@ export class CandidateList {
       s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),
       sma_t: () => this.thNum(SMTS_COL.key, SMTS_COL.label, SMTS_COL.title),
       setup_mix: () => this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr'),
-      q_entry: () => this.thNum('q_entry', 'QE', 'Qualitäts-Einstieg 0–100: intakter Aufwärtstrend (über SMA200) im ruhigen Rücksetzer · Trend 20 · RSI 35–55 20 · Nähe SMA50/Unterstützung 20 · Abstand zum 3M-Hoch 8–25 % 20 · fairer Kurs 10 · Analystenziel 10 über dem Kurs · Pflicht: über SMA200, RSI ≤ 60, Unterstützung ≤ 8 % darunter, ≥ 4 % unter 3M-Hoch, kein Lauf am Allzeithoch · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · Ring = Punkte, Farbe = Stufe, grau = Pflicht verfehlt · Details im Tooltip und im Trend-Tab · sortiert: bestandene zuerst'),
+      q_entry: () => this.thNum('q_entry', 'ME', 'Momentum-Einstieg 0–100: frisch gedrehter Rücksetzer im Aufwärtstrend mit Luft nach oben · Gedreht 20 · Chance-Risiko bis zum Widerstand 20 · Rücksetzer 15 · Momentum 15 · relative Stärke/Sub-Sektor 15 · nicht heiß 10 · Bewertung 5 · Pflicht: über SMA200 und EMA20, nicht heiß gelaufen, Chance-Risiko ≥ 1:1, Sektor-These nicht negativ · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · lauert = ruhiger Rücksetzer, noch nicht gedreht (gestrichelt) · Punkt = Earnings ≤ 7 Tage · schwaches Marktumfeld senkt die Stufe · sortiert: Stufen zuerst'),
       trend_age: () => this.thNum('trend_age', 'Dauer', 'Trenddauer in Tagen · gemessen aus der zwischengespeicherten TD-Historie, wenn vorhanden (dann fett) · sonst Tages-Aroon (max. 14 Tage) bzw. „≥…" als Untergrenze aus dem Performance-Fenster · sortierbar nach Tagen'),
       analyst_net: () => this.thNum('analyst_net', 'Ana', 'Analysten, letzte 30 Tage: Hoch- plus Abstufungen und Kurszieländerungen nach oben / unten \u00b7 sortiert nach dem Saldo \u00b7 erfasst für Augen-Titel und Tages-Movers ab dem Monitor-Lauf \u00b7 sonst leer'),
       tv_pt: () => this.thNum('tv_pt', 'PTØ%', 'Analysten-Konsensziel Ø (TradingView, sonst Yahoo) als Abstand zum Kurs (LS, sonst TV-Schluss) · grün = Ziel über dem Kurs, rot = darunter · Zielpreis im Tooltip · sortiert nach Potenzial'),

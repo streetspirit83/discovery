@@ -30,7 +30,7 @@ export const STD_COLUMNS = [
   { id: 's200_dist',        label: '%S200',   group: 'quality',   desc: 'Abstand zur SMA200' },
   { id: 'sma_t',            label: 'SMA-T',   group: 'quality',   desc: 'SMA Trend Strength 0–100' },
   { id: 'setup_mix',        label: 'Setup',   group: 'quality',   desc: 'Setup und SMA-Trendumkehr' },
-  { id: 'q_entry',          label: 'QE',      group: 'quality',   desc: 'Qualitäts-Einstieg 0–100' },
+  { id: 'q_entry',          label: 'ME',      group: 'quality',   desc: 'Momentum-Einstieg 0–100' },
   { id: 'trend_age',        label: 'Dauer',   group: 'quality',   desc: 'Trenddauer in Tagen' },
   { id: 'analyst_net',      label: 'Ana',     group: 'quality',   desc: 'Analysten-Saldo 30 Tage' },
   { id: 'tv_pt',            label: 'PTØ%',    group: 'quality',   desc: 'Analysten-Konsensziel zum Kurs' },

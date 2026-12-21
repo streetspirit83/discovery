@@ -16,7 +16,7 @@
  */
 import { icons } from '../lib/icons.js?v=20261220a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
-import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261207a';
+import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261221a';
 import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261218a';
 
 const CSS_URL = new URL('./portfolio-modal.css?v=20261220a', import.meta.url).href;

@@ -3546,6 +3546,8 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .qe-ring__v { position:relative; font-size:10px; font-weight:var(--fw-bold); font-variant-numeric:tabular-nums; color:var(--qe-c); }
 .qe-ring--none .qe-ring__arc { opacity:.45; }
 .qe-ring--none .qe-ring__v { color:var(--text-muted); font-weight:var(--fw-reg); }
+.qe-ring--lurk .qe-ring__track { stroke-dasharray:2 2; }
+.qe-ring--earn::after { content:''; position:absolute; top:-1px; right:-1px; width:6px; height:6px; border-radius:50%; background:var(--warn); box-shadow:0 0 0 1.5px var(--surface); }
 /* Sektor-Entwicklung (Detail-Sheet › Trend, lib/sector-context.js) */
 .sc-table { width:100%; border-collapse:collapse; margin:var(--s-3) 0 var(--s-2); font-size:var(--fs-1); font-variant-numeric:tabular-nums; }
 .sc-table th, .sc-table td { padding:var(--s-1) var(--s-2); border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
@@ -3564,6 +3566,7 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .sc-key--etf::before { border-top:2px dashed var(--text-muted); }
 .smts.qe--off .smts__v { opacity:.6; }
 .qe-warn { color:var(--warn); }
+.qe-ai { color:var(--ai); }
 .qe-gates { display:flex; flex-wrap:wrap; gap:var(--s-1); margin:var(--s-2) 0 0; }
 .qe-gate { font-size:var(--fs-1); padding:calc(var(--s-1) / 2) var(--s-2); border-radius:var(--r-pill); background:var(--surface-2); white-space:nowrap; }
 .qe-gate.is-ok { color:var(--pos); }
