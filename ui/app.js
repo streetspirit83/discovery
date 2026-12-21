@@ -23,10 +23,11 @@ import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
 import { renderDashboardModal } from './components/dashboard-modal.js?v=20261221c';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
-import { setMomentumContext, invalidateMomentumContext } from './lib/momentum-entry.js?v=20261221a';
+import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261221a';
+import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261221d';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261221c';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261221d';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
@@ -1823,6 +1824,11 @@ function openMarketBriefing(kind = null) {
       return m;
     },
     getDesk: () => sectorDesk,
+    // Live-Ampel (seit 21.12.2026): nur im Browser, nur während des US-Handels, nichts wird gespeichert.
+    liveEveryMs: LIVE_EVERY_MS,
+    liveSession: () => (useMock ? { open: false } : usSession()),
+    loadLive: (prevLight) => loadLiveDay(prevLight),
+    loadLiveNews: () => loadLiveIndexNews(),
     loadCandidates: briefingCandidates,
     onOpenCandidate: (hit, ctrl) => openBriefingHit(hit, ctrl),
     onShowInList: (hits, ctrl) => showBriefingHitsInList(hits, ctrl),
@@ -1830,6 +1836,33 @@ function openMarketBriefing(kind = null) {
     loadScout: () => storageClient.readBlob('scout'),
     kind,
   });
+}
+
+/* Live-Ampel: Bestand aus Watchlist + Archiv, ME-Titel der Watchlist wie in der Tabelle, Kurse frisch über den Scanner. */
+async function loadLiveDay(prevLight) {
+  const backendUrl = localStorage.getItem('discovery_backend_url');
+  const secret = localStorage.getItem('discovery_secret');
+  if (!backendUrl || !secret) throw new Error('Keine Backend-Verbindung');
+  const [watch, archive] = await Promise.all([ensureBlob('watch'), ensureBlob('archive')]);
+  const wl = watch?.candidates ?? [];
+  const setups = wl.map((c) => {
+    const m = momentumEntry(c);
+    return m && (m.level === 'strong' || m.level === 'good') ? { symbol: c.symbol, exchange: c.exchange, level: m.level, score: Math.round(m.score) } : null;
+  }).filter(Boolean);
+  return computeLiveDay({ auth: { backendUrl, secret }, watch: wl, archive: archive?.candidates ?? [], setups, prevLight });
+}
+
+/* Live-Schlagzeilen zu S&P 500, Nasdaq 100 (englisch) und DAX (deutsch): derselbe Feed wie Markets › News, ohne KI. */
+async function loadLiveIndexNews() {
+  const src = [['SP:SPX', 'en', 'S&P 500'], ['NASDAQ:NDX', 'en', 'Nasdaq 100'], ['XETR:DAX', 'de', 'DAX']];
+  const lists = await Promise.all(src.map(([t, lang, label]) => fetchIndexHeadlines(t, lang)
+    .then((n) => (n?.items ?? []).map((it) => ({ ...it, index: label }))).catch(() => [])));
+  const seen = new Set();
+  const today = new Date().toISOString().slice(0, 10);
+  return lists.flat().filter((it) => it.date && it.date.slice(0, 10) === today)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    .filter((it) => { const k = it.title.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, 6);
 }
 
 /* Neueste Rankings und die Berichte der Auto-Rotation aus dem market-Blob, dazu die Symbol-Auflösung. */

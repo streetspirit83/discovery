@@ -21,6 +21,12 @@
  *
  * Dazu `movers` (Top/Flop des Vortags) für „Gestern in Kürze“ im Briefing-Reiter „Heute“.
  * Alle Schwellen in `MD`. Keine Kauf- oder Verkaufsempfehlung, sondern eine Einordnung des Marktumfelds.
+ *
+ * Live-Ampel (seit 21.12.2026, `lib/market-day-live.js`, nur im Browser): Während des US-Handels rechnet die App dieselbe
+ * Ampel mit `session: true` neu. Statt „Vorbörse“ zählt dann „Indextag“ (Mittel der Tagesveränderung von S&P 500 und
+ * Nasdaq 100: −1 % → 0, +0,5 % → voll). `prevLight` gibt eine Hysterese von `MD.hyst` Punkten: Die Farbe wechselt erst,
+ * wenn der Score die Schwelle um so viel überschreitet. Die Ampel von 14:45 Uhr bleibt die gemessene; der Live-Wert wird
+ * nie gespeichert.
  */
 
 export const MD = {
@@ -28,6 +34,8 @@ export const MD = {
   breadth50: [35, 65], advDecl: [0.6, 1.6],
   vix: [15, 25], vixJump: 10, vixCap: 30,
   fut: [-0.6, 0.4],
+  session: [-1, 0.5],
+  hyst: 3,
   volUp: [40, 65],
   setups: 6,
   earnDays: 5,
@@ -38,6 +46,7 @@ export const MD_PARTS = [
   { key: 'breadth', label: 'Marktbreite',  max: 25 },
   { key: 'vix',     label: 'Volatilität',  max: 15 },
   { key: 'futures', label: 'Vorbörse',     max: 15 },
+  { key: 'session', label: 'Indextag',     max: 15 },
   { key: 'volume',  label: 'Volumen',      max: 5 },
   { key: 'setups',  label: 'Einstiege',    max: 10 },
 ];
@@ -149,7 +158,17 @@ export function upcomingEarnings(universe, now = new Date()) {
  *           setups?: Array<{symbol,exchange,name,level,score}>, now?: Date, day: string }} input
  *   indices-Schlüssel: SPX, NDX, VIX, ES, NQ (fehlende sind erlaubt)
  */
-export function marketDay({ universe = [], indices = {}, setups = [], now = new Date(), day }) {
+/** Farbe aus dem Score; mit `prev` (Live) wechselt sie erst `MD.hyst` Punkte hinter der Schwelle. */
+export function lightOf(score, prev = null) {
+  if (score == null) return null;
+  const rank = { red: 0, yellow: 1, green: 2 }[prev] ?? null;
+  const h = rank == null ? 0 : MD.hyst;
+  const g = MD.green + (rank === 2 ? -h : h);
+  const y = MD.yellow + (rank != null && rank >= 1 ? -h : h);
+  return score >= g ? 'green' : score >= y ? 'yellow' : 'red';
+}
+
+export function marketDay({ universe = [], indices = {}, setups = [], now = new Date(), day, session = false, prevLight = null }) {
   const parts = [];
   const notes = [];
   const b = breadthOf(universe);
@@ -193,9 +212,16 @@ export function marketDay({ universe = [], indices = {}, setups = [], now = new 
       text: `VIX ${de(num(vix.close))}${num(vix.change) != null ? ` (${fmtPct(num(vix.change))})` : ''}${jump ? ' · Sprung' : ''}` });
   }
 
-  // Futures
+  // Futures (vor der Eröffnung) bzw. Indextag (live während des Handels)
   const fut = ['ES', 'NQ'].map((k) => num(indices[k]?.change)).filter((x) => x != null);
-  if (fut.length) {
+  const sess = ['SPX', 'NDX'].map((k) => num(indices[k]?.change)).filter((x) => x != null);
+  if (session) {
+    if (sess.length) {
+      const m = sess.reduce((s, x) => s + x, 0) / sess.length;
+      parts.push({ key: 'session', points: ramp(m, ...MD.session) * 15, max: 15,
+        text: [['SPX', 'S&P 500'], ['NDX', 'Nasdaq 100']].filter(([k]) => num(indices[k]?.change) != null).map(([k, l]) => `${l} ${fmtPct(num(indices[k].change))}`).join(' · ') });
+    }
+  } else if (fut.length) {
     const m = fut.reduce((s, x) => s + x, 0) / fut.length;
     parts.push({ key: 'futures', points: ramp(m, ...MD.fut) * 15, max: 15,
       text: ['ES', 'NQ'].filter((k) => num(indices[k]?.change) != null).map((k) => `${k} ${fmtPct(num(indices[k].change))}`).join(' · ') });
@@ -215,7 +241,7 @@ export function marketDay({ universe = [], indices = {}, setups = [], now = new 
   const max = parts.reduce((s, p) => s + p.max, 0);
   const raw = parts.reduce((s, p) => s + p.points, 0);
   const score = max ? Math.round((raw / max) * 100) : null;
-  let light = score == null ? null : score >= MD.green ? 'green' : score >= MD.yellow ? 'yellow' : 'red';
+  let light = lightOf(score, session ? prevLight : null);
   const caps = [];
   if (vix && num(vix.close) >= MD.vixCap) { light = 'red'; caps.push(`VIX über ${MD.vixCap}`); }
   if (spx?.s200 === false && ndx?.s200 === false && light === 'green') { light = 'yellow'; caps.push('S&P 500 und Nasdaq 100 unter SMA200'); }

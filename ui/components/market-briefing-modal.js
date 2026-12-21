@@ -241,10 +241,43 @@ function stanceHtml(desk, sector, sub = null) {
   return ch ? ` <span class="${cls}" title="${esc(`These ${b.stance}: ${b.thesis ?? ''}`)}">${ch}</span>` : '';
 }
 
+/* Live-Ampel (seit 21.12.2026): Zustand für den heutigen Tag, gesetzt vom Modal (`LIVE.day`, `res`, `err`, `loading`, `news`).
+   Sie steht neben der Morgen-Ampel, ersetzt sie nie und wird nicht gespeichert. */
+let LIVE = null;
+const LIVE_COLOR = { green: 'grün', yellow: 'gelb', red: 'rot' };
+
+function liveRow(md) {
+  if (!LIVE) return '';
+  const btn = `<button type="button" class="icon-btn mt-live__btn${LIVE.loading ? ' is-busy' : ''}" data-live-refresh aria-label="Live-Ampel neu laden" title="Neu laden">${icons.refreshCw}</button>`;
+  const res = LIVE.res;
+  if (!res) {
+    return `<div class="mt-live"><span class="mt-live__tag">Live</span><span class="mt-live__txt">${LIVE.err ? `Nicht abrufbar: ${esc(LIVE.err)}` : '<span class="ls-loading"></span> Rechne mit aktuellen Kursen …'}</span>${btn}</div>`;
+  }
+  const d = md?.score != null && res.score != null ? res.score - md.score : null;
+  const delta = d == null || d === 0 ? '' : `<span class="mb-num--sm ${d > 0 ? 'pos' : 'neg'}" title="gegenüber 14:45 Uhr">${d > 0 ? '↑ +' : '↓ −'}${Math.abs(d)}</span>`;
+  const L = res.light ? LIGHT[res.light] : null;
+  const cover = res.live?.total ? ` · ${res.live.fresh}/${res.live.total} Titel` : '';
+  return `<div class="mt-live${LIVE.err ? ' mt-live--stale' : ''}" title="${esc(`Live gerechnet${cover}. Statt „Vorbörse“ zählt der Indextag. Die Farbe wechselt erst 3 Punkte hinter der Schwelle.${LIVE.err ? ` Letzter Abruf fehlgeschlagen: ${LIVE.err}` : ''}`)}">
+    <span class="mt-live__tag">Live</span>
+    ${L ? `<span class="mt-dot mt-dot--sm mt-dot--${res.light}"></span><b class="${L.cls}">${esc(LIVE_COLOR[res.light])}</b>` : '<b>keine Ampel</b>'}
+    <span class="mt-live__txt">${esc(res.score ?? '–')} Pkt. · ${esc(timeOf(res.at))}</span>${delta}${btn}</div>`;
+}
+
+function liveNewsBlock() {
+  const ns = LIVE?.news ?? [];
+  if (!ns.length) return '';
+  const item = (n) => `<li class="mt-news">
+      <span class="mt-news__tag"><span class="mt-chip">${esc(n.index)}</span></span>
+      <span class="mt-news__text">${esc(n.title)} <span class="mb-tag">· ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
+      ${n.source_url || n.search_url ? `<a class="link-chip" href="${esc(n.source_url || n.search_url)}" target="_blank" rel="noopener" aria-label="Meldung öffnen">${icons.externalLink}</a>` : ''}
+    </li>`;
+  return `<section class="bf-section"><h3 class="bf-h">Live-Schlagzeilen <span class="mb-tag">· S&P 500, Nasdaq 100, DAX</span></h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
+}
+
 function ampelCard(md, note) {
   if (!md?.light) {
     return `<div class="mt-card mt-card--none"><div class="mt-card__head"><span class="mt-dot"></span><div class="mt-card__main">
-      <div class="mt-card__label">Keine Ampel</div><div class="mt-card__meta">${md ? esc(md.notes?.[0] ?? 'Zu wenig Daten.') : 'Sie entsteht an US-Handelstagen um 14:45 Uhr.'}</div></div></div></div>`;
+      <div class="mt-card__label">Keine Ampel</div><div class="mt-card__meta">${md ? esc(md.notes?.[0] ?? 'Zu wenig Daten.') : 'Sie entsteht an US-Handelstagen um 14:45 Uhr.'}</div></div></div>${liveRow(md)}</div>`;
   }
   const L = LIGHT[md.light];
   const COLOR = { green: 'grün', yellow: 'gelb', red: 'rot' };
@@ -256,20 +289,26 @@ function ampelCard(md, note) {
         <div class="mt-card__meta">${esc(md.score)} Punkte · ${esc(timeOf(md.at))} Uhr</div></div>
       ${chk || hr ? `<div class="mt-card__check" title="${md.check ? esc(`S&P 500 ${pct(md.check.spx_chg)} am ${shortDay(md.check.prev_day)}`) : ''}">${chk}${chk && hr ? '<br>' : ''}${hr}</div>` : ''}
     </div>
+    ${liveRow(md)}
     ${md.reasons?.length ? `<ul class="mt-reasons">${md.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
     ${note?.lead ? `<p class="mt-lead">${esc(note.lead)}</p>` : ''}
   </div>`;
 }
 
-function partsBlock(md) {
-  if (!md?.parts?.length) return '';
+/* Bausteine; mit Live-Ampel zeigen die Balken den Live-Stand, die Marke den Wert von 14:45 Uhr („Indextag“ ersetzt „Vorbörse“). */
+function partsBlock(md, live = null) {
+  const list = live?.parts?.length ? live.parts : md?.parts;
+  if (!list?.length) return '';
+  const morning = new Map((md?.parts ?? []).map((p) => [p.key === 'futures' ? 'session' : p.key, p]));
   const bar = (p) => {
     const q = p.max ? p.points / p.max : 0;
     const cls = q >= 0.6 ? 'pos' : q <= 0.4 ? 'neg' : 'warn';
+    const m = live ? morning.get(p.key) : null;
+    const mark = m && m.max ? `<i class="mt-part__mark" style="left:${Math.round((m.points / m.max) * 100)}%" title="${esc(`14:45 Uhr: ${nf(0).format(m.points)}/${m.max}`)}"></i>` : '';
     return `<div class="mt-part" title="${esc(p.text)}"><div class="mt-part__lab"><span>${esc(p.label)}</span><span class="mb-num--sm">${esc(nf(0).format(p.points))}/${esc(p.max)}</span></div>
-      <div class="mt-part__rail"><i class="mt-part__fill mt-part__fill--${cls}" style="width:${Math.round(q * 100)}%"></i></div></div>`;
+      <div class="mt-part__rail"><i class="mt-part__fill mt-part__fill--${cls}" style="width:${Math.round(q * 100)}%"></i>${mark}</div></div>`;
   };
-  return `<div class="mt-parts">${md.parts.map(bar).join('')}</div>`;
+  return `<div class="mt-parts">${list.map(bar).join('')}</div>`;
 }
 
 function agendaBlock(md, note, find) {
@@ -297,11 +336,11 @@ function setupsBlock(md, find, desk) {
     <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
 }
 
-function windBlock(md, desk) {
+function windBlock(md, desk, isLive = false) {
   const b = md?.breadth;
   if (!b?.sector_best?.length) return '';
   const it = (x) => `<li class="mb-sec"><span class="mb-sec__name">${esc(x.sector)}${stanceHtml(desk, x.sector)}</span><span class="mb-num ${tone(x.median_chg)}">${esc(pct(x.median_chg))}</span></li>`;
-  return `<section class="bf-section"><h3 class="bf-h">Rückenwind · Gegenwind <span class="mb-tag">· Sektoren am Vortag, Pfeil = These</span></h3>
+  return `<section class="bf-section"><h3 class="bf-h">Rückenwind · Gegenwind <span class="mb-tag">· Sektoren ${isLive ? 'heute (live)' : 'am Vortag'}, Pfeil = These</span></h3>
     <div class="mb-secs"><ul class="mb-list">${b.sector_best.map(it).join('')}</ul><ul class="mb-list">${b.sector_worst.map(it).join('')}</ul></div></section>`;
 }
 
@@ -343,16 +382,22 @@ function yesterdayBlock(md, note, find) {
 function renderToday(x, find, desk) {
   if (!x) return '<p class="pv-muted">Für diesen Tag liegt nichts vor.</p>';
   const { md, note } = x;
-  return `
+  const live = LIVE?.day === x.day ? LIVE : null;
+  const saved = LIVE;
+  if (!live) LIVE = null;            // Live-Zeile nur am heutigen Tag
+  const html = `
     <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
     ${ampelCard(md, note)}
-    ${partsBlock(md)}
+    ${partsBlock(md, live?.res)}
     ${agendaBlock(md, note, find)}
     ${setupsBlock(md, find, desk)}
-    ${windBlock(md, desk)}
+    ${windBlock(live?.res?.breadth?.sector_best?.length ? live.res : md, desk, !!live?.res?.breadth?.sector_best?.length)}
     ${newsRefBlock(note, find)}
+    ${live ? liveNewsBlock() : ''}
     ${yesterdayBlock(md, note, find)}
     ${md ? '<p class="bf-foot pv-muted">Regelbasierte Einordnung des Marktumfelds, keine Kauf- oder Verkaufsempfehlung.</p>' : ''}`;
+  LIVE = saved;
+  return html;
 }
 
 /* Tage aus Ampel und Gretas Einträgen zusammenführen, neueste zuerst. */
@@ -1013,7 +1058,7 @@ export function renderMarketBriefingModal(opts = {}) {
   const ctrl = {
     hide: () => { overlay.style.display = 'none'; },
     show: () => { overlay.style.display = ''; },
-    close: () => { document.removeEventListener('keydown', onKey); overlay.remove(); },
+    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = null; overlay.remove(); },
   };
   const onKey = (e) => { if (e.key === 'Escape' && !hidden()) ctrl.close(); };
   overlay.querySelector('#mb-close').addEventListener('pointerup', ctrl.close);
@@ -1024,6 +1069,8 @@ export function renderMarketBriefingModal(opts = {}) {
   const pick = overlay.querySelector('#mb-pick');
   let index = { bySym: new Map(), byId: new Map() };
   let current = [];
+  let liveTick = null;
+  let runLive = () => {};
 
   /* Symbol (+ Börse) → Kandidat. Ohne passende Börse gewinnt der erste Treffer
      in der Reihenfolge, in der loadCandidates liefert (Watch zuerst). */
@@ -1049,6 +1096,7 @@ export function renderMarketBriefingModal(opts = {}) {
     onTap: (key, id) => { const hit = index.byId.get(id); if (hit) opts.onOpenCandidate?.(hit, ctrl); },
   });
   body.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-live-refresh]')) { runLive(true); return; }
     if (zsClick(e, scoutZs)) { remountScout(); return; }
     if (e.target.closest('[data-zs-show]')) {
       const r = current[Number(pick.value) || 0];
@@ -1156,9 +1204,34 @@ export function renderMarketBriefingModal(opts = {}) {
       const at = current.indexOf(e.ref);
       if (at > 0) { pick.value = String(at); mount(at); }
     };
-    pick.addEventListener('change', () => { scoutZs.map.zoom = []; mount(Number(pick.value)); });
-    tabs.forEach((t) => t.addEventListener('click', () => showKind(t.dataset.kind)));
+    pick.addEventListener('change', () => { scoutZs.map.zoom = []; mount(Number(pick.value)); runLive(); });
+    tabs.forEach((t) => t.addEventListener('click', () => { showKind(t.dataset.kind); runLive(); }));
+
+    /* Live-Ampel (seit 21.12.2026): nur im Reiter „Heute“ am heutigen Tag, nur während des US-Handels, höchstens alle
+       `liveEveryMs` (die Kosten trägt die scrape-proxy). Der Minutentakt prüft nur; gerechnet wird erst nach Ablauf. */
+    const shownDay = () => (activeKey === 'daily' ? current[Number(pick.value) || 0]?.day : null);
+    const remountLive = () => { if (LIVE && shownDay() === LIVE.day) mount(Number(pick.value) || 0, true); };
+    runLive = async (force = false) => {
+      const sess = opts.liveSession?.();
+      if (!sess?.open || !opts.loadLive || shownDay() !== sess.day) return;
+      if (hidden() || document.visibilityState !== 'visible') return;
+      if (LIVE?.day !== sess.day) LIVE = { day: sess.day, res: null, err: null, loading: false, news: [], at: 0 };
+      if (LIVE.loading) return;
+      if (!force && LIVE.at && Date.now() - LIVE.at < (opts.liveEveryMs ?? 900e3) - 30e3) return;
+      LIVE.loading = true;
+      LIVE.at = Date.now();
+      remountLive();
+      const morning = current[Number(pick.value) || 0]?.md?.light ?? null;
+      const [res, news] = await Promise.allSettled([opts.loadLive(LIVE.res?.light ?? morning), opts.loadLiveNews?.() ?? Promise.resolve([])]);
+      if (!LIVE) return;                       // Modal inzwischen geschlossen
+      if (res.status === 'fulfilled') { LIVE.res = res.value; LIVE.err = null; } else LIVE.err = res.reason?.message ?? String(res.reason);
+      if (news.status === 'fulfilled') LIVE.news = news.value ?? [];
+      LIVE.loading = false;
+      remountLive();
+    };
+    liveTick = setInterval(() => runLive(), 60e3);
     showKind(opts.kind && KINDS.some((k) => k.key === opts.kind) ? opts.kind : 'daily');
+    runLive();
   })();
 
   return ctrl;

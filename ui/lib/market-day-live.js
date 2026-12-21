@@ -1,0 +1,104 @@
+/**
+ * Live-Ampel (seit 21.12.2026, Jonas/Viktor/Mira): dieselbe Rechnung wie die Markttag-Ampel (`market-day.js`), aber im
+ * Browser während des US-Handels. Kein eigener Server, keine Netlify-Function: Indizes, VIX und die Tageswerte des
+ * Bestands kommen frisch aus dem TradingView-Scanner über die scrape-proxy.
+ *
+ * Kosten je Runde: ein Scanner-Abruf für Indizes/VIX plus einer je Markt des Bestands (gut 10 Proxy-Runden).
+ * Die App ruft das nur, solange Briefing › Heute offen ist, höchstens alle `LIVE_EVERY_MS`, an NYSE-Handelstagen
+ * zwischen 9:30 Uhr und Handelsschluss New York (meist 15:30–22:00 Uhr Berlin, frühe Schlüsse beachtet). Gespeichert wird nichts: Die gemessene Ampel bleibt
+ * die von 14:45 Uhr.
+ */
+import { marketDay, dedupeUniverse } from './market-day.js?v=20261221d';
+import { isNyseTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
+import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261218a';
+import { normalizeExchange } from './exchange-map.js';
+
+export const LIVE_EVERY_MS = 15 * 60e3;
+const INDEX_TICKERS = { SPX: 'SP:SPX', NDX: 'NASDAQ:NDX', VIX: 'TVC:VIX' };
+const IDX_COLS = ['close', 'change', 'SMA20', 'SMA50', 'SMA200'];
+const ROW_COLS = ['close', 'change', 'SMA50', 'SMA200', 'volume', 'average_volume_30d_calc'];
+const CHUNK = 400;
+
+/** New-York-Tag und Minuten seit Mitternacht. */
+export function nyClock(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+/** Läuft gerade der US-Handel? → { open, day } */
+export function usSession(now = new Date()) {
+  const ny = nyClock(now);
+  const open = isNyseTradingDay(ny.day) && ny.minutes >= 9 * 60 + 30 && ny.minutes < nyseCloseMinutes(ny.day);
+  return { open, day: ny.day };
+}
+
+async function scan({ backendUrl, secret }, market, tickers, columns) {
+  const res = await fetch(`${backendUrl.replace(/\/$/, '')}/api/scrape-proxy`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-discovery-secret': secret },
+    body: JSON.stringify({
+      url: `https://scanner.tradingview.com/${market}/scan`, method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: { symbols: { tickers, query: { types: [] } }, columns },
+    }),
+  });
+  const w = await res.json().catch(() => null);
+  if (!res.ok || !w?.ok) throw new Error(`Proxy: ${w?.error ?? res.status}`);
+  if (w.status !== 200) throw new Error(`TV HTTP ${w.status}`);
+  return new Map((JSON.parse(w.body)?.data ?? []).map((r) => [r.s, r.d]));
+}
+
+async function liveIndices(auth) {
+  const data = await scan(auth, 'america', Object.values(INDEX_TICKERS), IDX_COLS);
+  const out = {};
+  for (const [code, t] of Object.entries(INDEX_TICKERS)) {
+    const d = data.get(t);
+    if (d?.[0] != null) out[code] = { ticker: t, close: d[0], change: d[1], sma20: d[2], sma50: d[3], sma200: d[4] };
+  }
+  return out;
+}
+
+/** Bestand mit frischen Tageswerten: flache Kopien, `tv_data` nur in diesen Feldern überschrieben. */
+async function liveUniverse(auth, universe) {
+  const groups = new Map();
+  for (const c of universe) {
+    const ex = normalizeExchange(c.exchange);
+    const market = EXCHANGE_TO_MARKET[ex], prefix = TV_PREFIX_MAP[ex];
+    if (!market || !prefix) continue;
+    if (!groups.has(market)) groups.set(market, []);
+    groups.get(market).push([`${prefix}:${c.symbol}`, c]);
+  }
+  const fresh = new Map();
+  let failed = 0;
+  await Promise.all([...groups].map(async ([market, rows]) => {
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const part = rows.slice(i, i + CHUNK);
+      try {
+        const data = await scan(auth, market, part.map(([t]) => t), ROW_COLS);
+        for (const [t, c] of part) if (data.get(t)?.[0] != null) fresh.set(c, data.get(t));
+      } catch { failed += part.length; }
+    }
+  }));
+  const out = universe.map((c) => {
+    const d = fresh.get(c);
+    if (!d) return c;
+    return { ...c, tv_data: { ...c.tv_data, close: d[0], change_1d: d[1], sma50: d[2], sma200: d[3], volume: d[4], average_volume_30d_calc: d[5] } };
+  });
+  return { universe: out, fresh: fresh.size, failed };
+}
+
+/**
+ * Live-Ampel rechnen.
+ * @param {{ auth:{backendUrl,secret}, watch:object[], archive:object[], setups:object[], prevLight?:string|null, now?:Date }} p
+ *   `setups` = ME-Titel der Watchlist ({symbol, exchange, level, score}), wie die App sie ohnehin rechnet.
+ */
+export async function computeLiveDay({ auth, watch = [], archive = [], setups = [], prevLight = null, now = new Date() }) {
+  const base = dedupeUniverse([watch, archive]);
+  const [indices, live] = await Promise.all([liveIndices(auth), liveUniverse(auth, base)]);
+  if (!Object.keys(indices).length && !live.fresh) throw new Error('Keine Live-Daten vom Scanner');
+  const res = marketDay({ universe: live.universe, indices, setups, now, day: nyClock(now).day, session: true, prevLight });
+  return { ...res, live: { fresh: live.fresh, total: base.length, failed: live.failed } };
+}
