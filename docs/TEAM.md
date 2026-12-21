@@ -8,7 +8,7 @@ Alle Ergebnisse stehen in der App unter **Briefing › Team** (Verlauf, offene V
 
 | Rolle | Auftrag | Geplante Aufgaben | GitHub Actions in ihrer Zuständigkeit |
 |---|---|---|---|
-| **Greta**, Investment Managerin | Märkte, Hypothesen je Sektor, Social Media (Reddit) mit Fokus auf ★-Depot und Augen-Titel | Sektor-Hypothesen, Marktbriefing werktags, Wochenvorschau Montag, Discovery Scout (mit Reddit-Check) | upgrade-scout (Inhalt) |
+| **Greta**, Investment Managerin | Märkte, Hypothesen je Sektor, Social Media (Reddit) mit Fokus auf ★-Depot und Augen-Titel | Sektor-Hypothesen, Markttag: Termine und News (werktags 14:52), Wochenvorschau Montag, Discovery Scout (mit Reddit-Check) | upgrade-scout (Inhalt) |
 | **Viktor**, Trends & Signale | Trends prüfen, Signalregeln verbessern | Trend-Check, Discovery Tagessieger, Discovery Rankings, Watchlist-Wochenrückblick | auto-rotation (Regeln) |
 | **Jonas**, Daten & Quellen | Daten korrekt, aktuell, konsistent; Erfolgskontrolle; neue externe Quellen finden | Datencheck (samstags mit Wochenbericht und Quellen-Radar), Discovery Research (beide) | monitor-report, refresh-buckets, Adapter, indices-snapshot, dossier |
 | **Mira**, User Interface | App schneller lesbar und einfacher | UI-Check | deploy-pages, android-app |
@@ -46,3 +46,4 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 | 20.12.2026 | Greta, Viktor, Jonas | Sektor-Hypothesen: alle Sektoren, Marktdaten statt nur eigener Titel, messbare Bruchpunkte und Messung gegen MSCI World | Ja (David), Datenteil umgesetzt 20.12.2026; neue Darstellung wartet auf Abstimmung |
 | 21.12.2026 | Viktor, Mira | Qualitäts-Einstieg zum Momentum-Einstieg (ME) umgebaut: frisch gedreht, Chance-Risiko bis zum Widerstand, kurzfristiges Momentum, relative Stärke/Sub-Sektor, nicht heiß gelaufen; alter QE als Stufe „lauert“; Spalte „ME“ in der Standardansicht | Ja, umgesetzt 21.12.2026 |
 | 21.12.2026 | David, Viktor, Greta | Projekt „Score schärfen“: Morgen-Briefing und Ziel-4-Routine werden zur Routine „Markttag“ (Ampel vor der US-Eröffnung, regelbasiert aus eigenen Daten, `market-day.yml`); Greta entwickelt fortlaufend neue Sektor-Thesen (Auslöser, Kettenformat, Deckel) | Ja; Ampel-Rechnung umgesetzt 21.12.2026, Anzeige und Thesen-Routine folgen |
+| 21.12.2026 | David, Greta, Mira | Briefing-Reiter „Heute“ statt „Tag“: Ampel-Karte, Bausteine, Termine, ME-Kandidaten, Rückenwind, News mit Bezug, Rückblick zugeklappt; Greta schreibt werktags 14:52 nur noch Termine und News (Morgen-Briefing 7:07 entfällt), Kandidaten vorerst nur ME | Ja, umgesetzt 21.12.2026 |

@@ -26,7 +26,7 @@ import { deskOf } from './lib/sector-desk.js?v=20261220h';
 import { setMomentumContext, invalidateMomentumContext } from './lib/momentum-entry.js?v=20261221a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261218b';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261221b';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
@@ -664,11 +664,26 @@ function attachDailyPicks(candidates) {
     Object.defineProperty(c, 'daily_pick', { value: hit, enumerable: false, writable: true, configurable: true });
   }
 }
+/* Ampelpunkt am Briefing-Knopf (seit 21.12.2026): nur, wenn die Markttag-Ampel von heute (Berliner Datum) ist. */
+function setBriefingDot(md) {
+  const btn = document.getElementById('nav-briefing');
+  if (!btn) return;
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const light = md?.day === today && md.light ? md.light : null;
+  let dot = btn.querySelector('.nav-ampel');
+  if (!light) { dot?.remove(); return; }
+  if (!dot) { dot = document.createElement('span'); dot.className = 'nav-ampel'; btn.querySelector('#nav-briefing-icon')?.after(dot); }
+  dot.className = `nav-ampel nav-ampel--${light}`;
+  btn.title = `Markttag: ${({ green: 'Einstiegstag', yellow: 'selektiv', red: 'abwarten' })[light]}`;
+}
+
 async function loadDailyPicks(force = false) {
   if (useMock || !storageClient) return;
   if (force || !dailyPickMap) {
     try {
-      const briefings = (await shared('market', () => storageClient.readBlob('market'), force))?.briefings ?? [];
+      const market = await shared('market', () => storageClient.readBlob('market'), force);
+      const briefings = market?.briefings ?? [];
+      setBriefingDot(market?.market_day?.days?.[0]);
       dailyPickMap = latestPickKeys(briefings);
       sectorDesk = deskOf(briefings);
       invalidateMomentumContext();
@@ -1802,7 +1817,12 @@ function openMarketBriefing(kind = null) {
     return;
   }
   renderMarketBriefingModal({
-    loadBriefings: async () => (await storageClient.readBlob('market'))?.briefings ?? [],
+    loadMarket: async () => {
+      const m = await storageClient.readBlob('market');
+      setBriefingDot(m?.market_day?.days?.[0]);
+      return m;
+    },
+    getDesk: () => sectorDesk,
     loadCandidates: briefingCandidates,
     onOpenCandidate: (hit, ctrl) => openBriefingHit(hit, ctrl),
     onShowInList: (hits, ctrl) => showBriefingHitsInList(hits, ctrl),

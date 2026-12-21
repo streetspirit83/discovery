@@ -15,7 +15,7 @@
 export const TEAM = [
   { key: 'greta', name: 'Greta', role: 'Investment Managerin', focus: 'Märkte, Hypothesen je Sektor, neue Titel, Social Media',
     routines: [
-      { name: 'Marktbriefing', when: 'Di–Sa 7:07' },
+      { name: 'Markttag: Termine und News', when: 'Mo–Fr 14:52' },
       { name: 'Wochenvorschau', when: 'Mo 7:08' },
       { name: 'Scout mit Reddit-Check', when: 'Sa 10:41' },
       { name: 'Sektor-Hypothesen', when: 'So 13:21' },
@@ -38,7 +38,7 @@ export const TEAM = [
 
 /* Wer liefert welche Art. `tab` = Briefing-Reiter, in dem der volle Eintrag steht; `where` sonst. */
 export const KIND_OWNER = {
-  daily:   { member: 'greta',  routine: 'Marktbriefing',       tab: 'daily' },
+  daily:   { member: 'greta',  routine: 'Markttag',            tab: 'daily' },
   preview: { member: 'greta',  routine: 'Wochenvorschau',      tab: 'preview' },
   scout:   { member: 'greta',  routine: 'Scout',               tab: 'scout' },
   hypo:    { member: 'greta',  routine: 'Sektor-Hypothesen',   where: 'Monitor › Sektor-Map' },

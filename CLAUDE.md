@@ -906,8 +906,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Im market-Blob je Art und Tag ein Eintrag (30 je Art); im
   Artefakt doc_id = Tag (daily), `preview-<Tag>` bzw. `watch-<Tag>`. Deep Link
   `#briefing=preview|watch` öffnet den Reiter.
-  **Automatisch (geplante Aufgaben):** „Marktbriefing werktags“ Di–Sa 7:07 Uhr (Vortag,
-  also Freitag am Samstag), „Wochenvorschau Montag“ Mo 7:08 Uhr, „Watchlist-Wochenrückblick
+  **Automatisch (geplante Aufgaben):** ~~„Marktbriefing werktags“ Di–Sa 7:07 Uhr~~ (seit 21.12.2026 ersetzt durch Gretas
+  Markttag-Eintrag 14:52 Uhr, siehe „Markttag-Ampel“; der oben beschriebene Ablauf auf „Go“ gilt nur noch für alte Einträge), „Wochenvorschau Montag“ Mo 7:08 Uhr, „Watchlist-Wochenrückblick
   und -ausblick“ So 9:34 Uhr (liest „Discovery Monitor – vollständig.json“, filtert `eye == true`,
   Prognose-Check → Methode anpassen → Ranking).
   Jede überspringt einen Eintrag, der im Artefakt schon steht.
@@ -951,8 +951,20 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   „selektiv“ · rot „abwarten“; Deckel VIX ≥ 30 → rot, beide Indizes unter SMA200 → höchstens gelb. Dazu `reasons` (drei Zeilen aus den
   Bausteinen), Earnings ★/Auge ≤ 5 Tage, beste Sektoren des Vortags, ME-Titel stark/gut und `check` (Vortages-Ampel gegen den S&P 500:
   grün ≥ 0 %, rot ≤ 0 %, gelb ±1 %) samt `hit_rate`. Speicher: market-Blob `market_day.days` (30, neueste zuerst; der Lauf liest
-  frisch und ersetzt nur dieses Feld). Von Hand: `force` (Fenster ignorieren), `dry` (nur Log). Schwellen in `MD`. Anzeige in der App
-  folgt (AP2), Greta ergänzt dann News; keine Kauf- oder Verkaufsempfehlung.
+  frisch und ersetzt nur dieses Feld). Von Hand: `force` (Fenster ignorieren), `dry` (nur Log). Schwellen in `MD`. Dazu `movers`
+  (Top/Flop des Vortags ab 1 Mrd.), `setups_total` und je ME-Titel `crv`. Keine Kauf- oder Verkaufsempfehlung.
+  **App: Briefing › „Heute“** (seit 21.12.2026, ersetzt den Reiter „Tag“; `renderToday` in `market-briefing-modal.js`, CSS `.mt-*`):
+  je Tag (`todayDays`: Vereinigung aus `market_day.days` und Gretas `kind: daily`) Ampel-Karte (Punkt, Urteil, Punkte, Uhrzeit,
+  Vortag ✓/✗ und Trefferquote, Gründe, Gretas lead), sechs Bausteine als Balken, „Heute im Blick“ (Gretas `agenda` + Earnings
+  ★/Auge ≤ 5 T, höchstens 6), Einstiegskandidaten (ME stark/gut mit Sub-Sektor und Thesen-Pfeil aus `deskBadge`, CRV, Earnings-Punkt),
+  Rückenwind/Gegenwind (Sektoren des Vortags mit Thesen-Pfeil), „News mit Bezug“ (Gretas `news`: `tag` = These oder `symbol`) und
+  zugeklappt „Gestern in Kürze“ (alte Tagesbriefings mit ihrem Inhalt, neue Tage aus Indizes/Breite/`movers` der Ampel). Ohne
+  Inhaltsverzeichnis. Die App lädt den market-Blob über `loadMarket` (ganzer Blob) und reicht `getDesk` (Sektor-Desk) durch.
+  **Ampelpunkt** am Briefing-Knopf der unteren Leiste (`setBriefingDot` in `app.js`, `.nav-ampel`), nur für die Ampel von heute.
+  **Greta** ergänzt werktags 14:52 Uhr (geplante Aufgabe „Greta · Markttag: Termine und News“, vorher „Marktbriefing werktags“
+  7:07) einen Eintrag `kind: daily` mit `title, lead, agenda[{time|date, text, symbol?, exchange?}], news[{tag|symbol+exchange,
+  headline, source, url}], sources` – kein Rückblick mehr, das Artefakt „Marktbriefing“ bekommt keine Tagesbriefings mehr. Sie stösst
+  den Monitor-Bericht an, wenn seit gestern 20 Uhr kein erfolgreicher Lauf da ist.
 - **Briefing › Team** (seit 18.12.2026, fünfter Reiter, `#briefing=team`; Logik `ui/lib/team.js`, Anzeige `renderTeam` in
   `market-briefing-modal.js`): ein Verlauf über alle Ergebnisse der Rollen aus `docs/TEAM.md` (Greta, Viktor, Jonas, Mira), neueste
   zuerst, Filter je Rolle, oben „Offene Vorschläge“ der letzten 14 Tage, unten die Teamaufstellung mit Zeitplan (`TEAM`, bei neuen

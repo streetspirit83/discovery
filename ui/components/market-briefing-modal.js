@@ -25,7 +25,8 @@
 
 import { icons } from '../lib/icons.js?v=20261123a';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
-import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261218a';
+import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261221b';
+import { deskBadge } from '../lib/sector-desk.js?v=20261220h';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -222,6 +223,149 @@ function renderEntry(b, find) {
     ${sourcesBlock(b.sources)}`;
 }
 
+
+/* ── Heute (seit 21.12.2026): Markttag-Ampel + Gretas Termine/News, Rückblick zugeklappt ──────────────
+   Ein Tag = { kind:'daily', day, md, note }: md aus market_day.days (tools/market-day), note = Gretas Eintrag
+   kind 'daily' desselben Tages (neu: agenda[], news[]; alte Tagesbriefings tragen indices/top/flop …). */
+const LIGHT = { green: { label: 'Einstiegstag', cls: 'pos' }, yellow: { label: 'Selektiv', cls: 'warn' }, red: { label: 'Abwarten', cls: 'neg' } };
+const LEVEL = { strong: 'stark', good: 'gut' };
+const timeOf = (iso) => (iso ? new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }) : '');
+const wdOf = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+
+/* Haltung der Sektor-These als Pfeil (positiv ↑, negativ ↓, neutral –), sonst nichts. */
+function stanceHtml(desk, sector, sub = null) {
+  const b = (sub && deskBadge(desk, sector, sub)) || deskBadge(desk, sector);
+  if (!b) return '';
+  const map = { positiv: ['↑', 'pos'], negativ: ['↓', 'neg'], neutral: ['–', 'mb-muted'] };
+  const [ch, cls] = map[b.stance] ?? ['', ''];
+  return ch ? ` <span class="${cls}" title="${esc(`These ${b.stance}: ${b.thesis ?? ''}`)}">${ch}</span>` : '';
+}
+
+function ampelCard(md, note) {
+  if (!md?.light) {
+    return `<div class="mt-card mt-card--none"><div class="mt-card__head"><span class="mt-dot"></span><div class="mt-card__main">
+      <div class="mt-card__label">Keine Ampel</div><div class="mt-card__meta">${md ? esc(md.notes?.[0] ?? 'Zu wenig Daten.') : 'Sie entsteht an US-Handelstagen um 14:45 Uhr.'}</div></div></div></div>`;
+  }
+  const L = LIGHT[md.light];
+  const COLOR = { green: 'grün', yellow: 'gelb', red: 'rot' };
+  const chk = md.check ? `Vortag ${esc(COLOR[md.check.prev_light] ?? md.check.prev_light)} ${md.check.hit ? '✓' : '✗'}` : '';
+  const hr = md.hit_rate ? `Treffer ${md.hit_rate.hits}/${md.hit_rate.n}` : '';
+  return `<div class="mt-card mt-card--${md.light}">
+    <div class="mt-card__head"><span class="mt-dot mt-dot--${md.light}"></span>
+      <div class="mt-card__main"><div class="mt-card__label ${L.cls}">${esc(L.label)}</div>
+        <div class="mt-card__meta">${esc(md.score)} Punkte · ${esc(timeOf(md.at))} Uhr</div></div>
+      ${chk || hr ? `<div class="mt-card__check" title="${md.check ? esc(`S&P 500 ${pct(md.check.spx_chg)} am ${shortDay(md.check.prev_day)}`) : ''}">${chk}${chk && hr ? '<br>' : ''}${hr}</div>` : ''}
+    </div>
+    ${md.reasons?.length ? `<ul class="mt-reasons">${md.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+    ${note?.lead ? `<p class="mt-lead">${esc(note.lead)}</p>` : ''}
+  </div>`;
+}
+
+function partsBlock(md) {
+  if (!md?.parts?.length) return '';
+  const bar = (p) => {
+    const q = p.max ? p.points / p.max : 0;
+    const cls = q >= 0.6 ? 'pos' : q <= 0.4 ? 'neg' : 'warn';
+    return `<div class="mt-part" title="${esc(p.text)}"><div class="mt-part__lab"><span>${esc(p.label)}</span><span class="mb-num--sm">${esc(nf(0).format(p.points))}/${esc(p.max)}</span></div>
+      <div class="mt-part__rail"><i class="mt-part__fill mt-part__fill--${cls}" style="width:${Math.round(q * 100)}%"></i></div></div>`;
+  };
+  return `<div class="mt-parts">${md.parts.map(bar).join('')}</div>`;
+}
+
+function agendaBlock(md, note, find) {
+  const ag = (note?.agenda ?? []).map((a) => `<li class="mt-ag"><span class="mt-ag__when">${esc(a.time ?? (a.date ? wdOf(a.date) : ''))}</span>
+    <span class="mt-ag__text">${a.symbol ? `${symHtml(a, find)} ` : ''}${esc(a.text)}</span></li>`);
+  const seen = new Set((note?.agenda ?? []).filter((a) => a.symbol).map((a) => String(a.symbol).toUpperCase()));
+  const erAll = (md?.earnings ?? []).filter((e) => !seen.has(String(e.symbol).toUpperCase()));
+  const er = erAll.slice(0, 6).map((e) => `<li class="mt-ag"><span class="mt-ag__when">${esc(e.days === 0 ? 'heute' : wdOf(e.date))}</span>
+    <span class="mt-ag__text">${e.star ? '★ ' : ''}${symHtml(e, find)} Earnings</span></li>`);
+  if (!ag.length && !er.length) return '';
+  const more = erAll.length > 6 ? `<li class="mt-ag"><span class="mt-ag__when"></span><span class="mt-ag__text mb-muted">+ ${erAll.length - 6} weitere Earnings in 5 Tagen</span></li>` : '';
+  return `<section class="bf-section"><h3 class="bf-h">Heute im Blick</h3><ul class="mb-list mt-agenda">${[...ag, ...er].join('')}${more}</ul></section>`;
+}
+
+function setupsBlock(md, find, desk) {
+  const rows = md?.setups ?? [];
+  if (!rows.length) return '';
+  const row = (x) => `<li class="mt-setup">
+      <span class="mt-ring mt-ring--${esc(x.level)}" title="Momentum-Einstieg ${esc(LEVEL[x.level] ?? x.level)}">${esc(x.score)}</span>
+      ${symHtml(x, find)}
+      <span class="mt-setup__sub">${esc(x.sub_sector ?? x.sector ?? '')}${stanceHtml(desk, x.sector, x.sub_sector)}</span>
+      ${x.earn ? '<span class="mt-earn" title="Earnings in den nächsten 7 Tagen">● Earn.</span>' : x.crv != null ? `<span class="mb-num--sm pos" title="Chance-Risiko bis zum Widerstand">CRV ${esc(nf(1).format(x.crv))}</span>` : ''}
+    </li>`;
+  return `<section class="bf-section"><h3 class="bf-h">Einstiegskandidaten <span class="mb-tag">· ${md.setups_total ?? rows.length} Watchlist-Titel stark/gut${(md.setups_total ?? 0) > rows.length ? `, die besten ${rows.length}` : ''}</span></h3>
+    <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
+}
+
+function windBlock(md, desk) {
+  const b = md?.breadth;
+  if (!b?.sector_best?.length) return '';
+  const it = (x) => `<li class="mb-sec"><span class="mb-sec__name">${esc(x.sector)}${stanceHtml(desk, x.sector)}</span><span class="mb-num ${tone(x.median_chg)}">${esc(pct(x.median_chg))}</span></li>`;
+  return `<section class="bf-section"><h3 class="bf-h">Rückenwind · Gegenwind <span class="mb-tag">· Sektoren am Vortag, Pfeil = These</span></h3>
+    <div class="mb-secs"><ul class="mb-list">${b.sector_best.map(it).join('')}</ul><ul class="mb-list">${b.sector_worst.map(it).join('')}</ul></div></section>`;
+}
+
+function newsRefBlock(note, find) {
+  const ns = (note?.news ?? []).filter((n) => n?.headline);
+  if (!ns.length) return '';
+  const item = (n) => `<li class="mt-news">
+      <span class="mt-news__tag">${n.symbol ? symHtml(n, find) : `<span class="mt-chip">${esc(n.tag ?? '')}</span>`}</span>
+      <span class="mt-news__text">${esc(n.headline)}${n.source ? ` <span class="mb-tag">· ${esc(n.source)}</span>` : ''}</span>
+      ${n.url ? `<a class="link-chip" href="${esc(n.url)}" target="_blank" rel="noopener" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
+    </li>`;
+  return `<section class="bf-section"><h3 class="bf-h">News mit Bezug</h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
+}
+
+/* „Gestern in Kürze“: alte Tagesbriefings zeigen ihren Inhalt, neue Tage die Werte der Ampel-Rechnung. */
+function yesterdayBlock(md, note, find) {
+  let inner = '';
+  if (note && (note.indices || note.top || note.breadth)) {
+    inner = `${indicesBlock(note.indices)}${breadthBlock(note.breadth)}${moverBlock('Top Movers', note.top, find)}${moverBlock('Flops', note.flop, find)}
+      ${note.fazit ? `<section class="bf-section"><h3 class="bf-h">Fazit</h3><div class="mb-fazit">${esc(note.fazit)}</div></section>` : ''}`;
+  } else if (md) {
+    const ix = md.indices ?? {};
+    const tile = (k, label) => `<div class="bf-tile mb-idx"><div class="bf-tile__label">${esc(label)}</div>
+      <div class="mb-idx__day ${tone(ix[k]?.change)}">${esc(ix[k]?.change != null ? pctT(ix[k].change) : '–')}</div>
+      <div class="mb-idx__abs">${esc(absVal(ix[k]?.close))}</div></div>`;
+    const b = md.breadth ?? {};
+    const n = (b.advancers ?? 0) + (b.decliners ?? 0);
+    const ap = n ? Math.round(b.advancers / n * 100) : 0;
+    const mv = (x) => `<li class="mb-sec"><span class="mb-sec__name">${symHtml(x, find)} <span class="mb-tag">${esc(x.name ?? '')}</span></span><span class="mb-num ${tone(x.chg_1d)}">${esc(pct(x.chg_1d))}</span></li>`;
+    inner = `<div class="bf-tiles">${tile('SPX', 'S&P 500')}${tile('NDX', 'Nasdaq 100')}${tile('VIX', 'VIX')}${tile('ES', 'ES-Future')}</div>
+      ${n ? `<div class="mb-adv" aria-hidden="true"><i class="pos" style="width:${ap}%"></i><i class="neg" style="width:${100 - ap}%"></i></div>
+      <div class="mb-advlab"><span>${b.advancers} im Plus</span><span>${b.above_sma50_pct != null ? nf(0).format(b.above_sma50_pct) : '–'} % über SMA50</span><span>${b.decliners} im Minus</span></div>` : ''}
+      ${md.movers ? `<div class="mb-secs"><ul class="mb-list">${md.movers.top.map(mv).join('')}</ul><ul class="mb-list">${md.movers.flop.map(mv).join('')}</ul></div>` : ''}`;
+  }
+  if (!inner.trim()) return '';
+  return `<details class="mt-yday"><summary>Gestern in Kürze <span class="mb-tag">· Indizes, Breite, Top/Flop</span></summary><div class="mt-yday__body">${inner}</div></details>`;
+}
+
+function renderToday(x, find, desk) {
+  if (!x) return '<p class="pv-muted">Für diesen Tag liegt nichts vor.</p>';
+  const { md, note } = x;
+  return `
+    <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
+    ${ampelCard(md, note)}
+    ${partsBlock(md)}
+    ${agendaBlock(md, note, find)}
+    ${setupsBlock(md, find, desk)}
+    ${windBlock(md, desk)}
+    ${newsRefBlock(note, find)}
+    ${yesterdayBlock(md, note, find)}
+    ${md ? '<p class="bf-foot pv-muted">Regelbasierte Einordnung des Marktumfelds, keine Kauf- oder Verkaufsempfehlung.</p>' : ''}`;
+}
+
+/* Tage aus Ampel und Gretas Einträgen zusammenführen, neueste zuerst. */
+function todayDays(briefings, mdDays) {
+  const by = new Map();
+  for (const d of mdDays ?? []) if (d?.day) by.set(d.day, { kind: 'daily', day: d.day, md: d, note: null });
+  for (const b of briefings) if (kindOf(b) === 'daily') {
+    const cur = by.get(b.day) ?? { kind: 'daily', day: b.day, md: null, note: null };
+    cur.note = b;
+    by.set(b.day, cur);
+  }
+  return [...by.values()].sort((a, b) => (a.day < b.day ? 1 : -1));
+}
 
 /* ── Wochenvorschau (kind "preview", montags) ─────────────────────────────── */
 
@@ -822,7 +966,7 @@ function renderTeam(feed, filter) {
 }
 
 const KINDS = [
-  { key: 'daily',   label: 'Tag',       render: (b, f) => renderEntry(b, f),   empty: 'Noch kein Tagesbriefing gespeichert. Es entsteht dienstags bis samstags morgens für den Vortag.' },
+  { key: 'daily',   label: 'Heute',     render: (b, f, d) => renderToday(b, f, d), empty: 'Noch keine Markttag-Ampel gespeichert. Sie entsteht an US-Handelstagen um 14:45 Uhr.' },
   { key: 'preview', label: 'Woche',     render: (b, f) => renderPreview(b, f), empty: 'Noch keine Wochenvorschau gespeichert. Sie entsteht montags morgens.' },
   { key: 'watch',   label: 'Watchlist', render: (b, f) => renderWatch(b, f),   empty: 'Noch kein Watchlist-Rückblick gespeichert. Er entsteht sonntags, mit Ausblick auf die neue Woche.' },
   { key: 'scout',   label: 'Scout',     render: (b, f) => (b.kind === 'scout_day' ? renderScoutDay(b, f) : renderScout(b, f)), empty: 'Noch kein Scout gespeichert. Er entsteht einmal pro Woche.' },
@@ -942,12 +1086,15 @@ export function renderMarketBriefingModal(opts = {}) {
 
   (async () => {
     let briefings = [];
+    let mdDays = [];
     try {
-      const [list, cands, scout] = await Promise.all([
-        opts.loadBriefings?.() ?? [],
+      const [market, cands, scout] = await Promise.all([
+        opts.loadMarket?.() ?? (async () => ({ briefings: await opts.loadBriefings?.() ?? [] }))(),
         opts.loadCandidates?.().catch(() => []) ?? [],
         opts.loadScout?.().catch(() => null) ?? null,
       ]);
+      const list = market?.briefings ?? [];
+      mdDays = market?.market_day?.days ?? [];
       scoutReports = (scout?.reports ?? []).filter((r) => r?.day).map((r) => ({ ...r, kind: 'scout_day' })).sort((a, b) => (a.day < b.day ? 1 : -1));
       briefings = Array.isArray(list)
         ? list.filter((b) => b?.day && b.kind !== 'team' && KINDS.some((k) => k.key === kindOf(b))).sort((a, b) => (a.day < b.day ? 1 : -1))
@@ -968,8 +1115,8 @@ export function renderMarketBriefingModal(opts = {}) {
     const scoutBar = () => (activeKey === 'scout' ? scoutModeBar(scoutView) : '');
     const mount = (i, keep = false) => {
       const top = body.scrollTop;
-      body.innerHTML = scoutBar() + KINDS.find((k) => k.key === kindOf(current[i])).render(current[i], find);
-      addToc(body);
+      body.innerHTML = scoutBar() + KINDS.find((k) => k.key === kindOf(current[i])).render(current[i], find, opts.getDesk?.() ?? null);
+      if (activeKey !== 'daily') addToc(body);   // „Heute“ ist kurz und beginnt mit der Ampel, ohne Inhaltsverzeichnis
       body.scrollTop = keep ? top : 0;
     };
     remountScout = () => { if (activeKey === 'scout' && current.length) mount(Number(pick.value) || 0, true); };
@@ -983,7 +1130,9 @@ export function renderMarketBriefingModal(opts = {}) {
         body.scrollTop = 0;
         return;
       }
-      current = key === 'scout' && scoutView === 'day' ? scoutReports : briefings.filter((b) => kindOf(b) === key);
+      current = key === 'scout' && scoutView === 'day' ? scoutReports
+        : key === 'daily' ? todayDays(briefings, mdDays)
+        : briefings.filter((b) => kindOf(b) === key);
       if (!current.length) {
         pick.hidden = true;
         const empty = key === 'scout' && scoutView === 'day'

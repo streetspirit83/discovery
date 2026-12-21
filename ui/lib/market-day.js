@@ -19,6 +19,7 @@
  * Rückblick: Die Ampel des Vortags gilt als getroffen, wenn der S&P 500 am Folgetag grün ≥ 0 %, rot ≤ 0 %,
  * gelb innerhalb ±1 % schloss (`checkPrev`).
  *
+ * Dazu `movers` (Top/Flop des Vortags) für „Gestern in Kürze“ im Briefing-Reiter „Heute“.
  * Alle Schwellen in `MD`. Keine Kauf- oder Verkaufsempfehlung, sondern eine Einordnung des Marktumfelds.
  */
 
@@ -113,6 +114,16 @@ function idxState(ix) {
   const cl = num(ix.close);
   const over = (s) => (num(s) > 0 ? cl > num(s) : null);
   return { s20: over(ix.sma20), s50: over(ix.sma50), s200: over(ix.sma200) };
+}
+
+/** Top/Flop des Vortags für „Gestern in Kürze“: je 3 Titel ab 1 Mrd. Börsenwert (ohne Börsenwert zählen alle). */
+export function moversOf(universe, n = 3) {
+  const rows = universe.map((c) => ({ c, ch: num(c.tv_data.change_1d), mc: num(c.tv_data.market_cap) }))
+    .filter((r) => r.ch != null && (r.mc == null || r.mc >= 1e9))
+    .map((r) => ({ symbol: r.c.symbol, exchange: r.c.exchange, name: r.c.tv_data.description ?? r.c.name ?? null,
+      sector: r.c.sector ?? null, chg_1d: r1(r.ch), eye: !!r.c.watch_flag, star: !!r.c.in_portfolio }))
+    .sort((a, b) => b.chg_1d - a.chg_1d);
+  return { top: rows.slice(0, n), flop: rows.slice(-n).reverse() };
 }
 
 /** Earnings der Fokus-Titel (★, Auge) in den nächsten `MD.earnDays` Tagen. */
@@ -225,6 +236,8 @@ export function marketDay({ universe = [], indices = {}, setups = [], now = new 
       ...(idxState(v) ?? {}),
     }])),
     earnings: upcomingEarnings(universe, now),
+    movers: moversOf(universe),
+    setups_total: good.length,
     setups: good.sort((x, y) => (y.score ?? 0) - (x.score ?? 0)).slice(0, 10),
     reasons: reasonsOf(parts, caps),
   };
