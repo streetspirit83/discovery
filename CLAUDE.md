@@ -549,6 +549,17 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   mkt_p1/p3/p6, mkt_br50/br200, etf_rel_1m/3m, own_br200/own_p3); `sector_desk.review` (`hypoReview`) rechnet sie täglich nach und
   misst den Branchen-ETF gegen MSCI World seit dem Tag der Hypothese (`reviewHypo`: richtig/falsch ab 14 Tagen und ±2 Pp).
   Precious Metals misst gegen GDX. Sektoren mit geteiltem ETF (XLI, XLK, XLY) messen nur grob.
+  **Thesen v2** (seit 21.12.2026, AP3 „Score schärfen“, Ziel 3; Logik in `sector-desk.js`): Greta legt fortlaufend neue Sub-Sektor-Thesen
+  an. **Kette** `chain {driver, effect, winners[], losers[], confirm}` = Treiber → Wirkung → Profiteure/Verlierer → Bestätigung, Bruch =
+  `invalid_if` + `checks`; Pflicht für Hypothesen mit Status neu/angepasst ab `CHAIN_SINCE` (22.12.2026), ältere bleiben gültig. Optional
+  `trigger` (Anlass). **Deckel** `THESIS_CAPS`: höchstens 3 neue Sub-Sektor-Thesen je ISO-Woche, höchstens 15 aktive (die Sektor-Grundhypothesen
+  zählen nicht); `push.mjs` lehnt mehr mit „Briefing ungültig“ ab (`capErrors`, `capState`), Platz entsteht durch Verwerfen. **Auslöser**
+  `thesisTriggers`: Sub-Sektoren ohne geltende These mit ETF 1M ≥ ±4 Pp gegen MSCI World, Markt 1M/3M ≥ ±5/±8 Pp gegen den Sektor, Breite SMA50
+  ≥ ±20 Pp gegen den Sektor (Schwellen `TRIGGER`, höchstens 8, nur mit Marktdaten). **Zustand** `hypoHealth`: widerlegt (Bruchpunkt ausgelöst) ·
+  schwächer (Bruchpunkt nah `NEAR`, Messung „falsch“ oder Viktors Trend widerspricht) · intakt. Der Monitor-Lauf schreibt `review[].health/why`,
+  `triggers` und `caps` in `sector_desk` von „Discovery Rankings.json“ und legt Zustand, Auslöser und Deckel als **`desk_review`** in den
+  market-Blob (nur dieses Feld, frisch gelesen). Die App reicht es über `loadRankings` (`deskReview`) an `deskOf(briefings, review)` →
+  `desk.health`; die Sektor-Map zeigt Zustand als Pille (Baumzeile nur schwächer/widerlegt), Gründe, Anlass und die Kette (`.shy-chain`).
   **Detail-Sheet:** Die Badges Sektor und Sub-Sektor im Kopf zeigen die Haltung der geltenden Hypothese (`deskBadge` in
   `sector-desk.js`): Pfeil trendingUp/trendingDown bzw. Minus (lokales Lucide-SVG `STANCE_FLAT`), Rand in Grün/Rot/Grau, rot
   gestrichelt, wenn Viktors Trend widerspricht; Tooltip mit Haltung, Sicherheit, Horizont, Trend und These. Nur die eigene

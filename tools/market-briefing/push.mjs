@@ -22,7 +22,7 @@
  */
 
 import { verifyAndAppend } from '../ai-scout/lib.mjs';
-import { validateDesk } from '../../ui/lib/sector-desk.js';
+import { validateDesk, capErrors } from '../../ui/lib/sector-desk.js';
 import { validateTeam } from '../../ui/lib/team.js';
 
 const KEEP = 30;                  // je Art
@@ -116,6 +116,9 @@ async function main() {
   const delKey = del ? `${process.env.DELETE_KIND || 'daily'}:${del}${process.env.DELETE_KIND === 'team' && process.env.DELETE_MEMBER ? `:${process.env.DELETE_MEMBER.toLowerCase()}` : ''}` : null;
   const list = (Array.isArray(doc.briefings) ? doc.briefings : []).filter((b) => keyOf(b) !== (delKey ?? keyOf(entry)));
   if (entry?.kind === 'ranking') addPrevRanks(entry, list);
+  // Thesen v2: Deckel gegen den Bestand im Blob (3 neue Sub-Sektor-Thesen je Woche, 15 aktive).
+  const capErr = entry ? capErrors(list, entry) : [];
+  if (capErr.length) throw new Error(`Briefing ungültig: ${capErr.join('; ')}`);
   if (entry) list.push(entry);
   list.sort((a, b) => (a.day < b.day ? 1 : -1));
   // höchstens KEEP je Art, neueste zuerst

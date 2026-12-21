@@ -7,7 +7,7 @@ import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261221a';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261221a';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261221c';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -20,13 +20,13 @@ import { openPeerImportModal } from './components/peer-import-modal.js?v=2026121
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261220a';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261221a';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261221c';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
-import { deskOf } from './lib/sector-desk.js?v=20261220h';
+import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext } from './lib/momentum-entry.js?v=20261221a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261221b';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261221c';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
@@ -1842,7 +1842,7 @@ async function loadRankings() {
     return list.find((c) => String(c.exchange ?? '').toUpperCase() === String(exchange ?? '').toUpperCase()) ?? list[0] ?? null;
   };
   return { ranking: latest('ranking'), auto: market?.auto_rotation ?? null, find, byId,
-    briefings: market?.briefings ?? [], method: market?.picks_method ?? null };
+    briefings: market?.briefings ?? [], method: market?.picks_method ?? null, deskReview: market?.desk_review ?? null };
 }
 
 /** Scout-Titel: dasselbe Prüffenster wie die Alternativen aus dem Chat. */

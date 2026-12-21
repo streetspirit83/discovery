@@ -19,7 +19,7 @@ import { buildSectorTree, findNode, websiteOf, outlookPrompt, SORTS, MAP_HZ, hzO
 import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261220g';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
-import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261220a';
+import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261221c';
 import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261220g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));

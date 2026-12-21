@@ -26,7 +26,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261221b';
-import { deskBadge } from '../lib/sector-desk.js?v=20261220h';
+import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });

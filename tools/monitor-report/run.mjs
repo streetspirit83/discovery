@@ -46,7 +46,7 @@ import {
 import { buildReport, buildIndices, renderHtml, slimReport, stockRef } from './report.mjs';
 import { buildScoutPool } from '../ai-scout/lib.mjs';
 import { buildFocus, fetchApeWisdom, buildSocial } from '../ai-scout/social.mjs';
-import { currentDesk } from '../../ui/lib/sector-desk.js';
+import { currentDesk, thesisTriggers, capState } from '../../ui/lib/sector-desk.js';
 import { sectorStats, hypoReview } from './sector-stats.mjs';
 import { loadSectorMarket } from './sector-market.mjs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
@@ -376,7 +376,12 @@ async function publish(fresh, stale, indices, saveState, auth) {
     catch (e) { console.warn(`Sektor-Marktdaten nicht abrufbar (${e.message})`); }
     const desk = currentDesk(picks.briefings);
     const stats = sectorStats(fresh, market);
-    sectorDesk = { ...desk, stats, review: hypoReview(desk.hypo, stats, market), market_at: market?.at ?? null };
+    const review = hypoReview(desk.hypo, stats, market, desk.trend);
+    // Thesen v2 (21.12.2026): auffällige Sub-Sektoren ohne These und Stand der Deckel für Gretas Routine.
+    const triggers = market ? thesisTriggers(stats, desk.hypo) : [];
+    const caps = capState(picks.briefings, null, report.trading_day);
+    sectorDesk = { ...desk, stats, review, triggers, caps, market_at: market?.at ?? null };
+    console.log(`Thesen: ${review.filter((x) => x.health === 'widerlegt').length} widerlegt, ${review.filter((x) => x.health === 'schwächer').length} schwächer · ${triggers.length} Auslöser · Sub-Thesen ${caps.active_sub}/${caps.caps.activeSub}, neu diese Woche ${caps.new_week}/${caps.caps.newPerWeek}`);
   }
   catch (e) { console.warn(`Sektor-Kennzahlen nicht gebaut (${e.message})`); sectorDesk = { available: false, reason: e.message }; }
   const rankings = JSON.stringify({ ...rkObj, known_symbols: knownSymbols, scout_pool: scoutPool,
@@ -424,6 +429,16 @@ async function publish(fresh, stale, indices, saveState, auth) {
   await saveState(snapshots, { day, doc: doc.webViewLink, json: js.webViewLink });
   console.log(`✓ Vortagszustand: ${Object.keys(snapshots).length} Titel`);
   await picks.save().catch((e) => console.warn(`Tagessieger-Check nicht gespeichert (${e.message}).`));
+  // Zustand der Thesen für die Sektor-Map (seit 21.12.2026): klein, frisch gelesen, nur dieses Feld ersetzt.
+  if (sectorDesk?.review) {
+    try {
+      const cur = (await storage(auth, { op: 'read', blob_type: 'market' })) ?? {};
+      const items = sectorDesk.review.map(({ sector, sub_sector, day: hday, health, why, verdict, rel }) => ({ sector, sub_sector, hypo_day: hday, health, why, verdict, rel }));
+      await storage(auth, { op: 'write', blob_type: 'market', blob: { ...cur, updated_at: new Date().toISOString(),
+        desk_review: { day, at: new Date().toISOString(), items, triggers: sectorDesk.triggers, caps: sectorDesk.caps } } });
+      console.log(`✓ Thesen-Zustand: ${items.length} Hypothesen`);
+    } catch (e) { console.warn(`Thesen-Zustand nicht gespeichert (${e.message})`); }
+  }
   if (analystState) {
     await storage(auth, { op: 'write', blob_type: 'analyst', blob: analystState });
     console.log(`✓ Analysten: ${report.analyst.actions_total} neue Aktionen, ${report.analyst.consensus_shifts.length} Konsens-Änderungen`);
