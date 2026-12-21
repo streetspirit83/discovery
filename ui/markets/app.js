@@ -3,12 +3,15 @@ import { MARKETS } from '../lib/tv-fields.js?v=20261123a';
 import { loadStorageClient } from '../lib/storage-client.js?v=20261107f';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
 import { renderRotation } from './rotation.js?v=20261209a';
+import { loadTvMarket, TVM_COLS } from '../lib/tv-market-data.js?v=20261221g';
 
 // ─── Column layout sent to the TradingView scanner ─────────────────────────────
-const COLUMNS = ['description', 'sector', 'Perf.W', 'Perf.1M', 'Perf.3M', 'Perf.6M', 'Perf.Y', 'market_cap_basic', 'industry'];
-// d[0]=name  d[1]=sector  d[2]=1W  d[3]=1M  d[4]=3M  d[5]=6M  d[6]=1Y  d[7]=mcap  d[8]=industry
+// Seit 21.12.2026 aus lib/tv-market-data.js (geteilt mit Markets › Markt), dazu 1T und Währung.
+const COLUMNS = TVM_COLS;
+// d[0]=name  d[1]=sector  d[2]=1W  d[3]=1M  d[4]=3M  d[5]=6M  d[6]=1Y  d[7]=mcap  d[8]=industry  d[9]=1T  d[10]=Währung
 
 const PERF_COLS = [
+  { key: 'pd', label: '1T', idx: 9 },
   { key: 'pw', label: '1W', idx: 2 },
   { key: 'pm', label: '1M', idx: 3 },
   { key: 'pq', label: '3M', idx: 4 },
@@ -88,7 +91,7 @@ function weightedAvg(rows, pidx, bounds = winsorBounds(rows, pidx)) {
 }
 
 function mkAgg(rows) {
-  return { n: rows.length, pw: weightedAvg(rows, 2), pm: weightedAvg(rows, 3), pq: weightedAvg(rows, 4), ph: weightedAvg(rows, 5), py: weightedAvg(rows, 6) };
+  return { n: rows.length, pd: weightedAvg(rows, 9), pw: weightedAvg(rows, 2), pm: weightedAvg(rows, 3), pq: weightedAvg(rows, 4), ph: weightedAvg(rows, 5), py: weightedAvg(rows, 6) };
 }
 
 function fmtPct(v) {
@@ -172,59 +175,21 @@ function sectorAgg(sector, filterSlug) {
   return { rows, ...mkAgg(rows) };
 }
 
-// ─── Row cleanup ───────────────────────────────────────────────────────────────
-/**
- * Collapse rows that are the same company on different regional venues
- * (XETR/TRADEGATE/GETTEX/FWB/STU/... – confirmed via debug probe to carry
- * identical `description`/market_cap_basic for the same stock) down to one
- * row. Dedupe by description rather than (exchange, symbol): some venues
- * (e.g. Lang & Schwarz / LS, LSX) report the same company under a different,
- * WKN-style numeric symbol, so symbol-based keys miss those duplicates.
- */
-function dedupeRows(rows) {
-  const seen = new Map();
-  for (const row of rows) {
-    const colon = row.s.indexOf(':');
-    const name = (row.d?.[0] ?? '').trim().toLowerCase();
-    const exch = colon === -1 ? row.s : normalizeExchange(row.s.slice(0, colon));
-    const symbol = colon === -1 ? '' : row.s.slice(colon + 1);
-    const key = name || `${exch}:${symbol}`;
-    if (!seen.has(key)) seen.set(key, row);
-  }
-  return [...seen.values()];
-}
-
 // ─── Data loading ──────────────────────────────────────────────────────────────
-async function loadData() {
+async function loadData(force = true) {
   if (!backendUrl || !secret) return;
   loading = true; loadDone = 0; marketData = {}; drill = null;
   renderContent();
-
-  const auth = { backendUrl, secret };
-  await Promise.allSettled(MARKETS.map(async (m) => {
-    try {
-      // Confirmed via live debug probe: TradingView's per-market scan includes
-      // every stock *tradable* on that market's venues – foreign cross-listings
-      // (Nvidia/Apple on Xetra) plus ~10 regional-venue duplicates per company –
-      // which flood the fetch budget before distinct domestic companies appear.
-      // `is_primary == true` returns exactly one row per company (the primary
-      // listing), excluding both the cross-listings and the venue duplicates at
-      // the source, so the fetch budget counts distinct companies. Verified:
-      // Germany -> 442 distinct names, all on XETR, no foreign leakage.
-      const filter = [{ left: 'is_primary', operation: 'equal', right: true }];
-      const { rows } = await runScreen({
-        market: m.slug, filter, columns: COLUMNS,
-        sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' }, count: 10000,
-      }, auth);
-      marketData[m.slug] = { label: m.label, rows: dedupeRows(rows) };
-    } catch {
-      marketData[m.slug] = { label: m.label, rows: [] };
-    }
-    loadDone++;
-    const prog = document.getElementById('mkt-progress');
-    if (prog) prog.textContent = `⏳ ${loadDone}/${MARKETS.length} Märkte geladen …`;
-  }));
-
+  // Gemeinsamer Speicher mit Markets › Markt (lib/tv-market-data.js): ⟳ lädt neu, sonst einmal je Sitzung.
+  const data = await loadTvMarket({ backendUrl, secret }, {
+    force,
+    onProgress: (n, total) => {
+      loadDone = n;
+      const prog = document.getElementById('mkt-progress');
+      if (prog) prog.textContent = `⏳ ${n}/${total} Märkte geladen …`;
+    },
+  });
+  marketData = data.markets;
   loading = false;
   computeAggregates();
   renderContent();
@@ -298,7 +263,7 @@ function render() {
       <div id="mkt-content"></div>
     </div>`;
 
-  document.getElementById('mkt-btn-refresh').addEventListener('click', loadData);
+  document.getElementById('mkt-btn-refresh').addEventListener('click', () => loadData(true));
   document.getElementById('mkt-btn-settings').addEventListener('click', () => {
     root.innerHTML = `
       <div class="mkt-container">
@@ -424,7 +389,7 @@ function renderCountries(el) {
   const rows = sorted(countryAggs, sortKey, sortDir).map((r) => {
     const sel = drill?.rootType === 'country' && drill.rootKey === r.slug;
     return `<tr class="${sel ? 'selected' : ''}" data-slug="${r.slug}">
-      <td>${r.label}</td>${hc(r.pw)}${hc(r.pm)}${hc(r.pq)}${hc(r.ph)}${hc(r.py)}
+      <td>${r.label}</td>${hc(r.pd)}${hc(r.pw)}${hc(r.pm)}${hc(r.pq)}${hc(r.ph)}${hc(r.py)}
       <td class="n-badge-cell"><span class="n-badge">${r.n}</span></td>
       <td class="arrow-cell">→</td>
     </tr>`;
@@ -469,7 +434,7 @@ function renderSectors(el) {
   const sRows = sorted(aggs, sortKey, sortDir).map((r) => {
     const sel = drill?.rootType === 'sector' && drill.rootKey === r.sector;
     return `<tr class="${sel ? 'selected' : ''}" data-sector="${r.sector}">
-      <td>${r.sector}</td>${hc(r.pw)}${hc(r.pm)}${hc(r.pq)}${hc(r.ph)}${hc(r.py)}
+      <td>${r.sector}</td>${hc(r.pd)}${hc(r.pw)}${hc(r.pm)}${hc(r.pq)}${hc(r.ph)}${hc(r.py)}
       <td class="n-badge-cell"><span class="n-badge">${r.n}</span></td>
       <td class="arrow-cell">→</td>
     </tr>`;
@@ -650,7 +615,7 @@ function renderDrillGroups(slot, rows, dim) {
   const bodyRows = sortedAggs.map((a) => `
     <tr data-group="${encodeURIComponent(a.value)}">
       <td style="text-align:left">${a.value}</td>
-      ${hc(a.pw)}${hc(a.pm)}${hc(a.pq)}${hc(a.ph)}${hc(a.py)}
+      ${hc(a.pd)}${hc(a.pw)}${hc(a.pm)}${hc(a.pq)}${hc(a.ph)}${hc(a.py)}
       <td class="n-badge-cell"><span class="n-badge">${a.n}</span></td>
       <td class="arrow-cell">→</td>
     </tr>`).join('');
@@ -670,7 +635,7 @@ function renderDrillGroups(slot, rows, dim) {
             ${head}
             <th>n</th><th></th>
           </tr></thead>
-          <tbody>${bodyRows || '<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:1rem">Keine Daten</td></tr>'}</tbody>
+          <tbody>${bodyRows || '<tr><td colspan="9" style="text-align:center; color:var(--muted); padding:1rem">Keine Daten</td></tr>'}</tbody>
         </table>
       </div>
     </div>`;
@@ -731,7 +696,7 @@ function renderDrillTickers(slot, baseRows) {
       <td style="text-align:center; width:1.8rem"><input type="checkbox" class="drill-check" data-s="${row.s}" ${checked}></td>
       <td><strong>${sym}</strong></td>
       <td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; font-size:.8rem; color:var(--muted)">${name}</td>
-      ${hc(d[2])}${hc(d[3])}${hc(d[4])}${hc(d[5])}${hc(d[6])}
+      ${hc(d[9])}${hc(d[2])}${hc(d[3])}${hc(d[4])}${hc(d[5])}${hc(d[6])}
       <td style="color:var(--muted); font-size:.75rem">${fmtMcap(d[7])}</td>
     </tr>`;
   }).join('');
@@ -756,7 +721,7 @@ function renderDrillTickers(slot, baseRows) {
             <th style="width:1.8rem; text-align:center"><input type="checkbox" id="drill-check-all" title="Alle auswählen"></th>
             ${headCells}
           </tr></thead>
-          <tbody>${stockRows || '<tr><td colspan="9" style="text-align:center; color:var(--muted); padding:1rem">Keine Daten</td></tr>'}</tbody>
+          <tbody>${stockRows || '<tr><td colspan="10" style="text-align:center; color:var(--muted); padding:1rem">Keine Daten</td></tr>'}</tbody>
         </table>
       </div>
     </div>`;
@@ -945,7 +910,7 @@ export function mountMarkets(el, opts = {}) {
   root.classList.add('mkt-root', 'mkt-root--embed');
   readSettings();
   render();
-  if (backendUrl && secret && !loading && !Object.keys(marketData).length) loadData();
+  if (backendUrl && secret && !loading && !Object.keys(marketData).length) loadData(false);
 }
 
 // Eigenständige Seite (markets/index.html, #app mit data-standalone).

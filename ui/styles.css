@@ -4228,3 +4228,20 @@ html.fs-open, html.fs-open body { overflow:hidden; }
 .mt-dot--sm { width:12px; height:12px; }
 .mt-part__rail { position:relative; overflow:visible; }
 .mt-part__mark { position:absolute; top:-3px; width:2px; height:10px; margin-left:-1px; border-radius:1px; background:var(--text); opacity:.55; }
+
+/* Markets › Markt, Quelle „Markt“ (components/market-tv-map.js, seit 21.12.2026) */
+.md-ctl--src { margin-bottom: 6px; }
+.tm-filter { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.tm-filter select { font: inherit; font-size: 12px; padding: 2px 6px; border-radius: var(--radius-sm, 6px); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+.tm-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.tm-row:last-of-type { border-bottom: 0; }
+.tm-row__main { display: flex; align-items: baseline; gap: 8px; min-width: 0; background: none; border: 0; padding: 0; color: inherit; text-align: left; cursor: pointer; }
+.tm-row__name { color: var(--text-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-row__meta { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+.tm-own { color: var(--accent); display: inline-flex; }
+.tm-own svg { width: 16px; height: 16px; }
+.tm-chk { width: 16px; height: 16px; margin: 0; }
+.tm-selbar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0 2px; background: var(--surface); }
+.tm-selbar span { margin-right: auto; font-size: 13px; }
+.md-tile.is-sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 480px) { .tm-row__meta { display: none; } .tm-row { grid-template-columns: 22px minmax(0, 1fr) auto; } }

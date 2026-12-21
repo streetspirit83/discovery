@@ -16,11 +16,13 @@ import { icons } from '../lib/icons.js?v=20261103f';
 import { renderSectorHeatmap } from './sector-heatmap.js?v=20260807a';
 import { renderIndicesPanel } from './indices-panel.js?v=20261213a';
 import { createMarketDashboard } from './market-dashboard.js?v=20261220a';
+import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
+import { createTvMarketMap } from './market-tv-map.js?v=20261221g';
 import { mountIndexNews } from './index-news.js?v=20261119f';
 
 /* Reiter „Markets (TV)“: seit 09.12.2026 direkt eingebettet (markets/app.js › mountMarkets), kein iframe mehr —
    so teilt er Einstellungen, Origin und Kandidaten mit der App (auch in der APK). Lädt erst beim Öffnen. */
-const MARKETS_JS = '../markets/app.js?v=20261209b';
+const MARKETS_JS = '../markets/app.js?v=20261221g';
 const MARKETS_CSS = new URL('../markets/markets.css?v=20261209a', import.meta.url).href;
 
 const DEFAULT_INDICATORS = [
@@ -59,7 +61,7 @@ function indicatorChip(i) {
 }
 
 export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndexRows, onFetchHeadlines = null, getHeatCandidates,
-  candidates = [], bucketLabel = '', onOpenDetail, onSelectInList } = {}) {
+  candidates = [], bucketLabel = '', onOpenDetail, onSelectInList, onLoadTvMarket = null, getTvMarketCached = null, onImportTitles = null } = {}) {
   if (document.getElementById('markets-modal-overlay')) return null;
   let inds = indicators?.length ? indicators : DEFAULT_INDICATORS;
 
@@ -98,16 +100,56 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
   /* Reiter „Markt“: Dashboard über die Kandidaten des aktiven Buckets. Jede Änderung
      (Perspektive, Horizont, Farbe, Kachel, Brotkrumen) zeichnet den Reiter neu. */
   const md = createMarketDashboard({ candidates, onFetchIndexRows });
+  /* Seit 21.12.2026 zwei Quellen: „Markt“ (ganzer Markt wie Markets (TV), components/market-tv-map.js) und „Bestand“
+     (aktiver Bucket, market-dashboard.js). Gemerkt in localStorage `discovery_md_src`. */
+  const candKey = (sym, ex) => `${String(ex ?? '').toUpperCase()}:${String(sym ?? '').toUpperCase()}`;
+  const byKey = new Map(candidates.map((c) => [candKey(c.symbol, normalizeExchange(c.exchange)), c]));
+  const tm = createTvMarketMap({
+    loadData: onLoadTvMarket, getCached: getTvMarketCached,
+    findCandidate: (sym, ex) => byKey.get(candKey(sym, ex)) ?? null,
+  });
+  let src = 'market';
+  try { src = localStorage.getItem('discovery_md_src') === 'own' ? 'own' : 'market'; } catch {}
+  if (!onLoadTvMarket) src = 'own';
   const marketEl = overlay.querySelector('#mk-market');
+  const srcBar = () => (onLoadTvMarket ? `<div class="md-ctl md-ctl--src"><span class="md-ctl__label">Quelle</span><div class="dash-seg">${[['market', 'Markt'], ['own', 'Bestand']]
+    .map(([k, l]) => `<button type="button" class="dash-seg__btn${k === src ? ' is-active' : ''}" data-md-src="${k}">${l}</button>`).join('')}</div></div>` : '');
   const renderMarket = () => {
-    marketEl.innerHTML = (bucketLabel && md.hasData() ? `<p class="md-note">Basis: ${bucketLabel} · ${candidates.length} Titel</p>` : '') + md.topHtml();
+    if (src === 'market') {
+      marketEl.innerHTML = srcBar() + tm.topHtml();
+      tm.draw(marketEl);
+      tm.ensure(renderMarket);
+      return;
+    }
+    marketEl.innerHTML = srcBar() + (bucketLabel && md.hasData() ? `<p class="md-note">Basis: ${bucketLabel} · ${candidates.length} Titel</p>` : '') + md.topHtml();
     md.draw(marketEl);
   };
+  marketEl.addEventListener('change', (e) => { if (src === 'market' && tm.handleChange(e)) renderMarket(); });
   // Vollbild der Treemap (lib/fullscreen.js): Kacheln in der neuen Grösse zeichnen.
-  const onFs = (e) => { if (marketEl.contains(e.detail?.el)) md.draw(marketEl); };
+  const onFs = (e) => { if (marketEl.contains(e.detail?.el)) (src === 'market' ? tm : md).draw(marketEl); };
   window.addEventListener('discovery:fs', onFs);
   // click statt pointerup: ein Wisch beim Scrollen soll nichts auslösen.
   marketEl.addEventListener('click', (e) => {
+    const sb = e.target.closest('[data-md-src]');
+    if (sb) {
+      if (sb.dataset.mdSrc !== src) { src = sb.dataset.mdSrc; try { localStorage.setItem('discovery_md_src', src); } catch {} renderMarket(); }
+      return;
+    }
+    if (src === 'market') {
+      const ta = tm.handleClick(e);
+      if (ta?.import) { tm.clearSel(); ctrl.close(); onImportTitles?.(ta.import); return; }
+      if (ta?.changed) {
+        const y = marketEl.closest('.modal-body')?.scrollTop;
+        renderMarket();
+        if (e.target.closest('[data-tm-tile],[data-tm-bc],[data-tm-view]')) marketEl.querySelector('.md-bc')?.scrollIntoView({ block: 'nearest' });
+        else if (y != null) marketEl.closest('.modal-body').scrollTop = y;
+        return;
+      }
+      const hit = e.target.closest('[data-id]');
+      const cand = hit && candidates.find((c) => c.id === hit.dataset.id);
+      if (cand) onOpenDetail?.(cand, ctrl);
+      return;
+    }
     const act = md.handleClick(e);
     if (act?.show) {
       if (!act.show.length) return;

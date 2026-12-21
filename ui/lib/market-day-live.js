@@ -9,8 +9,8 @@
  * zwischen 9:30 Uhr und Handelsschluss New York (meist 15:30–22:00 Uhr Berlin, frühe Schlüsse beachtet). Gespeichert wird nichts: Die gemessene Ampel bleibt
  * die von 14:45 Uhr.
  */
-import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261221f';
-import { fetchIndices, fetchMarketRows, fetchSlopes } from './market-day-data.js?v=20261221f';
+import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261221g';
+import { fetchIndices, fetchMarketRows, fetchSlopes } from './market-day-data.js?v=20261221g';
 import { isNyseTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
 import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261218a';
 import { normalizeExchange } from './exchange-map.js';

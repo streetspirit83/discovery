@@ -413,7 +413,15 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   f, at}; `f` = EUR je Notierungs-Einheit (impliziert, Median über gemeinsame
   Tage — gleicht GBX/Pence automatisch aus). Range-Levels × `f`, Chart/5T aus
   `eur_basis.c`, Kurs aus LS.
-- **Markets-Modal, Reiter „Markt“** (`markets-modal.js` + `market-dashboard.js`, seit Nov. 2026; erster Reiter, davor kurz
+- **Markets-Modal, Reiter „Markt“, Quelle „Markt“** (seit 21.12.2026, Standard; Schalter **Markt | Bestand**, gemerkt in
+  localStorage `discovery_md_src`): Treemap über den ganzen Markt aus denselben Daten wie „Markets (TV)“ — `lib/tv-market-data.js`
+  (`loadTvMarket`: 14 Märkte, Hauptlistings, Spalten `TVM_COLS` inkl. 1T `change` und Währung, einmal je Sitzung, geteilt mit dem
+  TV-Reiter, dessen ⟳ neu lädt). Komponente `components/market-tv-map.js`: Sektoren → Industrie → Unternehmen bzw. Länder → Sektor →
+  Industrie → Unternehmen, Markt-Filter (Sektor-Sicht), Horizont 1T/1W/1M/3M; Fläche = √ Börsenwert in USD (`USD_PER`), Farbe =
+  börsenwertgewichtete Performance (10.–90. Perzentil gekappt, `capWeighted`); Unternehmensebene = die 40 grössten. Darunter die 15
+  grössten Unternehmen: im aktiven Bucket → Detail-Sheet, sonst ankreuzen (auch Kachel tippen) → „Prüfen & in die Inbox“
+  (`onImportTitles` → `openImportCheck`, Quelle `tv-market`). „Markets (TV)“ zeigt seitdem auch die Spalte 1T.
+- **Markets-Modal, Reiter „Markt“, Quelle „Bestand“** (`markets-modal.js` + `market-dashboard.js`, seit Nov. 2026; erster Reiter, davor kurz
   im Monitor): interaktives Dashboard über den **aktiven Bucket**. Schalter **Sektoren** (Sektor → Sub-Sektor → Titel) /
   **Länder** (Land → Sektor → Titel), immer eine Ebene zur Zeit; Mega-Cluster bzw. Region stehen als Zusatzzeile auf
   den Kacheln der obersten Ebene. Horizont 1T/1W/1M/3M. Treemap über d3-hierarchy
@@ -977,7 +985,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   je Tag (`todayDays`: Vereinigung aus `market_day.days` und Gretas `kind: daily`) Ampel-Karte (Punkt, Urteil, Punkte, Uhrzeit,
   Vortag ✓/✗ und Trefferquote, Gründe, Gretas lead), sechs Bausteine als Balken, „Heute im Blick“ (Gretas `agenda` + Earnings
   ★/Auge ≤ 5 T, höchstens 6), Einstiegskandidaten (ME stark/gut mit Sub-Sektor und Thesen-Pfeil aus `deskBadge`, CRV, Earnings-Punkt),
-  Rückenwind/Gegenwind (Sektoren des Vortags mit Thesen-Pfeil), „News mit Bezug“ (Gretas `news`: `tag` = These oder `symbol`) und
+  Rückenwind/Gegenwind (Sektoren des Vortags mit Thesen-Pfeil; seit 21.12.2026 aus dem ganzen US-Markt ab 2 Mrd. USD, börsenwertgewichtete Tagesveränderung je Sektor ab 10 Titeln, Einzelwerte ±15 % gekappt — `sectorWind` über dieselbe Scanner-Abfrage `fetchMarketRows`, `MARKET_COLS` um `sector` und `market_cap_basic` ergänzt, kein Zusatzabruf; eigener Bestand nur als Ersatz, `breadth.sector_src`), „News mit Bezug“ (Gretas `news`: `tag` = These oder `symbol`) und
   zugeklappt „Gestern in Kürze“ (alte Tagesbriefings mit ihrem Inhalt, neue Tage aus Indizes/Breite/`movers` der Ampel). Ohne
   Inhaltsverzeichnis. Die App lädt den market-Blob über `loadMarket` (ganzer Blob) und reicht `getDesk` (Sektor-Desk) durch.
   **Ampelpunkt** am Briefing-Knopf der unteren Leiste (`setBriefingDot` in `app.js`, `.nav-ampel`), nur für die Ampel von heute.

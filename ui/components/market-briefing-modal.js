@@ -348,7 +348,7 @@ function windBlock(md, desk, isLive = false) {
   const b = md?.breadth;
   if (!b?.sector_best?.length) return '';
   const it = (x) => `<li class="mb-sec"><span class="mb-sec__name">${esc(x.sector)}${stanceHtml(desk, x.sector)}</span><span class="mb-num ${tone(x.median_chg)}">${esc(pct(x.median_chg))}</span></li>`;
-  return `<section class="bf-section"><h3 class="bf-h">Rückenwind · Gegenwind <span class="mb-tag">· Sektoren ${isLive ? 'heute (live)' : 'am Vortag'}, Pfeil = These</span></h3>
+  return `<section class="bf-section"><h3 class="bf-h">Rückenwind · Gegenwind <span class="mb-tag">· Sektoren ${isLive ? 'heute (live)' : 'am Vortag'}${b.sector_src === 'market' ? ' · US-Markt ab 2 Mrd., nach Börsenwert' : ' · eigener Bestand'}, Pfeil = These</span></h3>
     <div class="mb-secs"><ul class="mb-list">${b.sector_best.map(it).join('')}</ul><ul class="mb-list">${b.sector_worst.map(it).join('')}</ul></div></section>`;
 }
 

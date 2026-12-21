@@ -166,12 +166,15 @@ export function upcomingEarnings(universe, now = new Date()) {
  * Volumen-Kennzahl: Anteil der volumengewichteten Bewegung nach oben = Σ rv·max(Δ,0) / Σ rv·|Δ| mit rv = relatives
  * Volumen (gekappt bei `MD.rvCap`). Ein Titel mit −8 % bei hohem Umsatz zählt damit viel stärker als einer mit −0,1 %.
  */
-export const MARKET_COLS = ['close', 'SMA50', 'change', 'volume', 'average_volume_30d_calc'];
+export const MARKET_COLS = ['close', 'SMA50', 'change', 'volume', 'average_volume_30d_calc', 'sector', 'market_cap_basic'];
 export function marketBreadthOf(rows, { sessionFrac = 1 } = {}) {
   let n50 = 0, a50 = 0, adv = 0, dec = 0, up = 0, all = 0;
   const frac = Math.max(0.1, Math.min(1, sessionFrac));
+  const bySector = new Map();   // Sektor → [{ch, w}], seit 21.12.2026 für Rückenwind/Gegenwind aus dem ganzen Markt
   for (const d of rows ?? []) {
-    const [cl, s50, ch, v, avg] = (d ?? []).map(num);
+    const [cl, s50, ch, v, avg] = (d ?? []).slice(0, 5).map(num);
+    const sec = d?.[5], cap = num(d?.[6]);
+    if (sec && ch != null && cap > 0) (bySector.get(sec) ?? bySector.set(sec, []).get(sec)).push({ ch, w: cap });
     if (cl > 0 && s50 > 0) { n50++; if (cl > s50) a50++; }
     if (ch == null) continue;
     if (ch > 0) adv++; else if (ch < 0) dec++;
@@ -187,7 +190,17 @@ export function marketBreadthOf(rows, { sessionFrac = 1 } = {}) {
     advancers: adv, decliners: dec,
     adv_decl: dec > 0 ? Math.round((adv / dec) * 100) / 100 : (adv > 0 ? 9.99 : null),
     vol_up_pct: all > 0 ? r1((up / all) * 100) : null,
+    ...sectorWind(bySector),
   };
+}
+
+/** Börsenwertgewichtete Tagesveränderung je Sektor (ab 10 Titeln, Einzelwerte auf ±15 % gekappt). */
+export function sectorWind(bySector) {
+  const secs = [...bySector].filter(([, v]) => v.length >= 10).map(([sector, v]) => {
+    const w = v.reduce((s, x) => s + x.w, 0);
+    return { sector, n: v.length, median_chg: r1(v.reduce((s, x) => s + Math.max(-15, Math.min(15, x.ch)) * x.w, 0) / w), weighted: true };
+  }).sort((a, b) => b.median_chg - a.median_chg);
+  return secs.length >= 6 ? { sector_best: secs.slice(0, 3), sector_worst: secs.slice(-3).reverse() } : {};
 }
 
 /** Steigung der SMA50 über 20 Handelstage in % aus Tagesschlüssen (älteste zuerst). null bei zu kurzer Reihe. */
@@ -230,6 +243,8 @@ export function marketDay({ universe = [], indices = {}, market = null, watchN =
   const parts = [];
   const notes = [];
   const b = breadthOf(universe);
+  // Rückenwind/Gegenwind: aus dem ganzen US-Markt, wenn vorhanden (Bestand bleibt Ersatz).
+  if (market?.sector_best?.length) { b.sector_best = market.sector_best; b.sector_worst = market.sector_worst; b.sector_src = 'market'; }
 
   // Indextrend: je Index 15 = Abstand zur SMA200 (−3 % → 0, +5 % → 7) · über SMA50 3 · über SMA20 2 · SMA50-Steigung 20 T (−1 % → 0, +2 % → 3)
   const spx = idxState(indices.SPX), ndx = idxState(indices.NDX);

@@ -18,16 +18,17 @@ import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261202a';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261218a';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
-import { renderMarketsModal } from './components/markets-modal.js?v=20261220a';
+import { renderMarketsModal } from './components/markets-modal.js?v=20261221g';
+import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
 import { renderDashboardModal } from './components/dashboard-modal.js?v=20261221c';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261221a';
-import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261221f';
+import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261221g';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261221e';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261221g';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
@@ -3483,6 +3484,14 @@ async function init() {
       candidates: allBlobs[currentBlobType]?.candidates ?? [],
       bucketLabel: ({ inbox: 'Inbox', archive: 'Archiv', export: 'Export', watch: 'Watchlist', all: 'Watch + Archiv' })[currentBlobType] ?? currentBlobType,
       onSelectInList: (ids) => showInList(ids),
+      // Quelle „Markt“ im Reiter Markt: dieselben Scanner-Daten wie Markets (TV), einmal je Sitzung.
+      onLoadTvMarket: (useMock || !localStorage.getItem('discovery_backend_url') || !localStorage.getItem('discovery_secret')) ? null
+        : () => loadTvMarket({ backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') }),
+      getTvMarketCached: tvMarketCached,
+      onImportTitles: (items) => openImportCheck({
+        items: items.map((x) => ({ symbol: String(x.symbol).toUpperCase(), exchange: normalizeExchange(x.exchange) || '', adapter: 'tv-market', note: `Markt-Treemap · ${x.name}` })),
+        peer: null,
+      }, 'Markt-Treemap'),
       onOpenDetail: (candidate, ctrl) => {
         ctrl?.hide();
         returnToMonitor = () => ctrl?.show(); returnClose = () => ctrl?.close?.();
