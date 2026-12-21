@@ -5,17 +5,20 @@
  * Daten, die ohnehin anfallen: Watchlist + Archiv (TV-Daten vom Bucket-Refresh), Leitindizes samt VIX und US-Futures
  * aus dem TV-Scanner, Momentum-Einstieg (ME) der Watchlist.
  *
- * Sechs Bausteine (Punkte, Summe 100; fehlt ein Baustein, wird auf die vorhandenen normiert):
- *   trend    30  S&P 500 und Nasdaq 100 über SMA20 / SMA50 / SMA200 (je 5)
- *   breadth  25  Anteil des Bestands über SMA50 (35 % → 0, 65 % → 15) und Gewinner/Verlierer am Vortag (0,6 → 0, 1,6 → 10)
- *   vix      15  VIX ≤ 15 voll, 25 → 0; Tagesanstieg ab +10 % halbiert
- *   futures  15  Mittel aus ES und NQ: −0,6 % → 0, +0,4 % → voll
- *   volume    5  Unter den Titeln mit V/Ø30d > 100 %: Anteil Gewinner (40 % → 0, 65 % → voll; Verteilungstage zählen gegen)
- *   setups   10  ME-Titel der Watchlist in Stufe stark/gut: 0 → 0, 6 → voll
+ * Bausteine (Ampel v2 seit 21.12.2026 nach kritischer Prüfung; Punkte, Summe 100; fehlende werden auf die vorhandenen
+ * normiert, ab `MD.missingCap` fehlenden Punkten aber höchstens gelb):
+ *   trend    30  je Index 15: Abstand zur SMA200 (−3 % → 0, +5 % → 7) · über SMA50 3 · über SMA20 2 · SMA50-Steigung 20 T (−1 % → 0, +2 % → 3)
+ *   breadth  30  ganzer US-Markt ab 2 Mrd. (`marketBreadthOf`): Anteil über SMA50 (35 % → 0, 65 % → 18) · Gewinner/Verlierer (0,6 → 0, 1,6 → 12);
+ *                ohne Marktdaten ersatzweise der eigene Bestand
+ *   vix      15  VIX ≤ 15 voll, 25 → 0; halbiert nur bei Sprung ≥ +10 % UND (VIX ≥ 18 oder ≥ +2 Punkte)
+ *   futures  10  Mittel aus ES und NQ: −0,6 % → 0, +0,4 % → voll (live statt dessen session/Indextag)
+ *   volume    5  Anteil der volumengewichteten Bewegung nach oben Σ rv·max(Δ,0)/Σ rv·|Δ| (40 % → 0, 65 % → voll)
+ *   setups   10  Anteil der Watchlist im Momentum-Einstieg stark/gut (0 % → 0, 12 % → voll)
  *
  * Ampel: grün ≥ 65 („Einstiegstag“) · gelb ≥ 45 („selektiv“) · rot darunter („abwarten“); unter 50 von 100 möglichen
  * Punkten an Bausteinen keine Ampel.
- * Harte Deckel: VIX ≥ 30 → rot; S&P 500 und Nasdaq 100 beide unter SMA200 → höchstens gelb.
+ * Harte Deckel: VIX ≥ 30 → rot; S&P 500 und Nasdaq 100 beide unter SMA200 → höchstens gelb; ≥ 15 Punkte fehlen → höchstens gelb.
+ * `trend` = Score gegen die Ampel vor 5 und 20 Handelstagen (`scoreTrend`), `quality` = vorhandene Punkte von 100.
  * Rückblick: Die Ampel des Vortags gilt als getroffen, wenn der S&P 500 am Folgetag grün ≥ 0 %, rot ≤ 0 %,
  * gelb innerhalb ±1 % schloss (`checkPrev`).
  *
@@ -32,24 +35,28 @@
 export const MD = {
   green: 65, yellow: 45,
   breadth50: [35, 65], advDecl: [0.6, 1.6],
-  vix: [15, 25], vixJump: 10, vixCap: 30,
+  d200: [-3, 5], slope50: [-1, 2],
+  vix: [15, 25], vixJump: 10, vixJumpLevel: 18, vixJumpAbs: 2, vixCap: 30,
   fut: [-0.6, 0.4],
   session: [-1, 0.5],
+  volUp: [40, 65], rvCap: 5,
+  setupShare: 12,
+  missingCap: 15,
   hyst: 3,
-  volUp: [40, 65],
-  setups: 6,
   earnDays: 5,
 };
 
+/* Ampel v2 (21.12.2026, nach kritischer Prüfung): Breite 30 statt 25, Vorbörse/Indextag 10 statt 15. */
 export const MD_PARTS = [
   { key: 'trend',   label: 'Indextrend',   max: 30 },
-  { key: 'breadth', label: 'Marktbreite',  max: 25 },
+  { key: 'breadth', label: 'Marktbreite',  max: 30 },
   { key: 'vix',     label: 'Volatilität',  max: 15 },
-  { key: 'futures', label: 'Vorbörse',     max: 15 },
-  { key: 'session', label: 'Indextag',     max: 15 },
+  { key: 'futures', label: 'Vorbörse',     max: 10 },
+  { key: 'session', label: 'Indextag',     max: 10 },
   { key: 'volume',  label: 'Volumen',      max: 5 },
   { key: 'setups',  label: 'Einstiege',    max: 10 },
 ];
+const MAX = Object.fromEntries(MD_PARTS.map((p) => [p.key, p.max]));
 
 export const MD_LIGHT = {
   green:  { label: 'Einstiegstag', tone: 'pos' },
@@ -153,11 +160,45 @@ export function upcomingEarnings(universe, now = new Date()) {
 }
 
 /**
- * Ampel berechnen.
- * @param {{ universe: object[], indices: Record<string, {close,change,sma20,sma50,sma200}>,
- *           setups?: Array<{symbol,exchange,name,level,score}>, now?: Date, day: string }} input
- *   indices-Schlüssel: SPX, NDX, VIX, ES, NQ (fehlende sind erlaubt)
+ * Marktbreite des ganzen US-Markts (seit 21.12.2026, Ampel v2): Zeilen aus dem TV-Scanner `america`, Aktien ab 2 Mrd. USD,
+ * Hauptlisting; Spalten [close, SMA50, change, volume, average_volume_30d_calc] (`MARKET_COLS`). `sessionFrac` = Anteil
+ * des laufenden Handelstags (live), damit das Tagesvolumen mittags nicht als „wenig“ gilt; vor der Eröffnung 1.
+ * Volumen-Kennzahl: Anteil der volumengewichteten Bewegung nach oben = Σ rv·max(Δ,0) / Σ rv·|Δ| mit rv = relatives
+ * Volumen (gekappt bei `MD.rvCap`). Ein Titel mit −8 % bei hohem Umsatz zählt damit viel stärker als einer mit −0,1 %.
  */
+export const MARKET_COLS = ['close', 'SMA50', 'change', 'volume', 'average_volume_30d_calc'];
+export function marketBreadthOf(rows, { sessionFrac = 1 } = {}) {
+  let n50 = 0, a50 = 0, adv = 0, dec = 0, up = 0, all = 0;
+  const frac = Math.max(0.1, Math.min(1, sessionFrac));
+  for (const d of rows ?? []) {
+    const [cl, s50, ch, v, avg] = (d ?? []).map(num);
+    if (cl > 0 && s50 > 0) { n50++; if (cl > s50) a50++; }
+    if (ch == null) continue;
+    if (ch > 0) adv++; else if (ch < 0) dec++;
+    if (v != null && avg > 0) {
+      const rv = Math.min(MD.rvCap, v / (avg * frac));
+      up += rv * Math.max(ch, 0);
+      all += rv * Math.abs(ch);
+    }
+  }
+  return {
+    n: (rows ?? []).length,
+    above_sma50_pct: n50 >= 100 ? r1((a50 / n50) * 100) : null,
+    advancers: adv, decliners: dec,
+    adv_decl: dec > 0 ? Math.round((adv / dec) * 100) / 100 : (adv > 0 ? 9.99 : null),
+    vol_up_pct: all > 0 ? r1((up / all) * 100) : null,
+  };
+}
+
+/** Steigung der SMA50 über 20 Handelstage in % aus Tagesschlüssen (älteste zuerst). null bei zu kurzer Reihe. */
+export function smaSlope(closes, period = 50, lag = 20) {
+  const c = (closes ?? []).map(num).filter((x) => x != null);
+  if (c.length < period + lag) return null;
+  const avg = (end) => c.slice(end - period, end).reduce((s, x) => s + x, 0) / period;
+  const now = avg(c.length), then = avg(c.length - lag);
+  return then > 0 ? r1((now / then - 1) * 100) : null;
+}
+
 /** Farbe aus dem Score; mit `prev` (Live) wechselt sie erst `MD.hyst` Punkte hinter der Schwelle. */
 export function lightOf(score, prev = null) {
   if (score == null) return null;
@@ -168,75 +209,100 @@ export function lightOf(score, prev = null) {
   return score >= g ? 'green' : score >= y ? 'yellow' : 'red';
 }
 
-export function marketDay({ universe = [], indices = {}, setups = [], now = new Date(), day, session = false, prevLight = null }) {
+/** Veränderung des Scores gegen die Ampel vor 5 und 20 gespeicherten Handelstagen (`days` neueste zuerst, ohne heute). */
+export function scoreTrend(score, days) {
+  const at = (k) => {
+    const d = (days ?? []).filter((x) => x?.score != null)[k - 1];
+    return d && score != null ? { delta: score - d.score, day: d.day } : null;
+  };
+  return { d5: at(5), d20: at(20) };
+}
+
+/**
+ * Ampel berechnen.
+ * @param {{ universe: object[], indices: Record<string, {close,change,sma20,sma50,sma200,slope50?}>,
+ *           market?: ReturnType<typeof marketBreadthOf>|null, watchN?: number,
+ *           setups?: Array<{symbol,exchange,name,level,score}>, now?: Date, day: string }} input
+ *   indices-Schlüssel: SPX, NDX, VIX, ES, NQ (fehlende sind erlaubt). `market` = Breite des ganzen US-Markts; fehlt sie,
+ *   zählt ersatzweise die Breite des eigenen Bestands (und das steht in `notes`). `watchN` = Watchlist-Titel mit Daten.
+ */
+export function marketDay({ universe = [], indices = {}, market = null, watchN = null, setups = [], now = new Date(), day, session = false, prevLight = null }) {
   const parts = [];
   const notes = [];
   const b = breadthOf(universe);
 
-  // Indextrend
+  // Indextrend: je Index 15 = Abstand zur SMA200 (−3 % → 0, +5 % → 7) · über SMA50 3 · über SMA20 2 · SMA50-Steigung 20 T (−1 % → 0, +2 % → 3)
   const spx = idxState(indices.SPX), ndx = idxState(indices.NDX);
   if (spx || ndx) {
-    let pts = 0, n = 0;
-    for (const s of [spx, ndx]) {
-      if (!s) continue;
-      for (const k of ['s20', 's50', 's200']) if (s[k] != null) { n++; if (s[k]) pts++; }
-    }
-    const share = n ? pts / n : null;
-    if (share != null) {
-      const lab = (s, name) => {
-        if (!s) return null;
-        const over = ['s20', 's50', 's200'].filter((k) => s[k]).map((k) => k.slice(1));
-        return over.length ? `${name} über ${over.join('/')}` : `${name} unter allen SMA`;
-      };
-      parts.push({ key: 'trend', points: share * 30, max: 30,
-        text: [lab(spx, 'S&P 500'), lab(ndx, 'Nasdaq 100')].filter(Boolean).join(' · ') });
-    }
-  }
-
-  // Marktbreite
-  if (b.above_sma50_pct != null || b.adv_decl != null) {
     let pts = 0, max = 0;
-    if (b.above_sma50_pct != null) { pts += ramp(b.above_sma50_pct, ...MD.breadth50) * 15; max += 15; }
-    if (b.adv_decl != null) { pts += ramp(b.adv_decl, ...MD.advDecl) * 10; max += 10; }
-    parts.push({ key: 'breadth', points: (pts / max) * 25, max: 25,
-      text: `${b.above_sma50_pct == null ? '–' : de(b.above_sma50_pct)} % über SMA50 · ${b.advancers} steigen, ${b.decliners} fallen` });
+    const bits = [];
+    for (const [k, name] of [['SPX', 'S&P 500'], ['NDX', 'Nasdaq 100']]) {
+      const ix = indices[k], cl = num(ix?.close);
+      if (cl == null) continue;
+      const s200 = num(ix.sma200), s50 = num(ix.sma50), s20 = num(ix.sma20), sl = num(ix.slope50);
+      const part = [];
+      if (s200 > 0) { const d = (cl / s200 - 1) * 100; pts += ramp(d, ...MD.d200) * 7; max += 7; part.push(`SMA200 ${fmtPct(d)}`); }
+      if (s50 > 0) { pts += cl > s50 ? 3 : 0; max += 3; part.push(cl > s50 ? 'über SMA50' : 'unter SMA50'); }
+      if (s20 > 0) { pts += cl > s20 ? 2 : 0; max += 2; }
+      if (sl != null) { pts += ramp(sl, ...MD.slope50) * 3; max += 3; part.push(`SMA50 ${sl >= 0 ? 'steigt' : 'fällt'} (${fmtPct(sl)})`); }
+      bits.push(`${name}: ${part.join(', ')}`);
+    }
+    if (max) parts.push({ key: 'trend', points: (pts / max) * 30, max: 30, text: bits.join(' · ') });
   }
 
-  // VIX
+  // Marktbreite: ganzer US-Markt ab 2 Mrd. (Anteil über SMA50 18 + Gewinner/Verlierer 12); sonst Ersatz aus dem Bestand
+  const mb = market?.above_sma50_pct != null || market?.adv_decl != null ? market : null;
+  const src = mb ?? b;
+  if (!mb) notes.push('Keine Marktdaten – Marktbreite aus dem eigenen Bestand.');
+  if (src.above_sma50_pct != null || src.adv_decl != null) {
+    let pts = 0, max = 0;
+    if (src.above_sma50_pct != null) { pts += ramp(src.above_sma50_pct, ...MD.breadth50) * 18; max += 18; }
+    if (src.adv_decl != null) { pts += ramp(src.adv_decl, ...MD.advDecl) * 12; max += 12; }
+    parts.push({ key: 'breadth', points: (pts / max) * 30, max: 30,
+      text: `${mb ? 'US-Markt' : 'Bestand'}: ${src.above_sma50_pct == null ? '–' : de(src.above_sma50_pct)} % über SMA50 · ${src.advancers} steigen, ${src.decliners} fallen` });
+  }
+
+  // VIX: ≤ 15 voll, 25 → 0; halbiert nur bei echtem Sprung (≥ +10 % UND VIX ≥ 18 oder ≥ +2 Punkte)
   const vix = indices.VIX && num(indices.VIX.close) != null ? indices.VIX : null;
   if (vix) {
-    let p = (1 - ramp(num(vix.close), ...MD.vix)) * 15;
-    const jump = num(vix.change) != null && num(vix.change) >= MD.vixJump;
+    const vc = num(vix.close), vch = num(vix.change);
+    let p = (1 - ramp(vc, ...MD.vix)) * 15;
+    const abs = vch != null ? vc - vc / (1 + vch / 100) : null;
+    const jump = vch != null && vch >= MD.vixJump && (vc >= MD.vixJumpLevel || abs >= MD.vixJumpAbs);
     if (jump) p /= 2;
     parts.push({ key: 'vix', points: p, max: 15,
-      text: `VIX ${de(num(vix.close))}${num(vix.change) != null ? ` (${fmtPct(num(vix.change))})` : ''}${jump ? ' · Sprung' : ''}` });
+      text: `VIX ${de(vc)}${vch != null ? ` (${fmtPct(vch)})` : ''}${jump ? ' · Sprung' : ''}` });
   }
 
-  // Futures (vor der Eröffnung) bzw. Indextag (live während des Handels)
+  // Vorbörse (vor der Eröffnung) bzw. Indextag (live), je 10
   const fut = ['ES', 'NQ'].map((k) => num(indices[k]?.change)).filter((x) => x != null);
   const sess = ['SPX', 'NDX'].map((k) => num(indices[k]?.change)).filter((x) => x != null);
   if (session) {
     if (sess.length) {
       const m = sess.reduce((s, x) => s + x, 0) / sess.length;
-      parts.push({ key: 'session', points: ramp(m, ...MD.session) * 15, max: 15,
+      parts.push({ key: 'session', points: ramp(m, ...MD.session) * MAX.session, max: MAX.session,
         text: [['SPX', 'S&P 500'], ['NDX', 'Nasdaq 100']].filter(([k]) => num(indices[k]?.change) != null).map(([k, l]) => `${l} ${fmtPct(num(indices[k].change))}`).join(' · ') });
     }
   } else if (fut.length) {
     const m = fut.reduce((s, x) => s + x, 0) / fut.length;
-    parts.push({ key: 'futures', points: ramp(m, ...MD.fut) * 15, max: 15,
+    parts.push({ key: 'futures', points: ramp(m, ...MD.fut) * MAX.futures, max: MAX.futures,
       text: ['ES', 'NQ'].filter((k) => num(indices[k]?.change) != null).map((k) => `${k} ${fmtPct(num(indices[k].change))}`).join(' · ') });
   } else notes.push('Keine Futures-Kurse – Vorbörse fehlt in der Rechnung.');
 
-  // Volumen
-  if (b.vol_up_pct != null) {
-    parts.push({ key: 'volume', points: ramp(b.vol_up_pct, ...MD.volUp) * 5, max: 5,
-      text: `${b.vol_n} Titel mit erhöhtem Volumen, davon ${de(b.vol_up_pct)} % im Plus` });
+  // Volumen: volumengewichteter Anteil der Bewegung nach oben (ganzer Markt; Ersatz: alte Zählung im Bestand)
+  const volPct = mb?.vol_up_pct ?? b.vol_up_pct;
+  if (volPct != null) {
+    parts.push({ key: 'volume', points: ramp(volPct, ...MD.volUp) * 5, max: 5,
+      text: mb?.vol_up_pct != null ? `${de(volPct)} % der volumengewichteten Bewegung nach oben` : `${b.vol_n} Titel mit erhöhtem Volumen, davon ${de(volPct)} % im Plus` });
   }
 
-  // Einstiege (ME)
+  // Einstiege: Anteil der Watchlist im Momentum-Einstieg stark/gut (0 % → 0, 12 % → voll)
   const good = setups.filter((s) => s.level === 'strong' || s.level === 'good');
-  if (universe.length) parts.push({ key: 'setups', points: Math.min(1, good.length / MD.setups) * 10, max: 10,
-    text: `${good.length} Watchlist-Titel mit Momentum-Einstieg stark/gut` });
+  if (universe.length) {
+    const share = watchN > 0 ? (good.length / watchN) * 100 : null;
+    parts.push({ key: 'setups', points: share != null ? Math.min(1, share / MD.setupShare) * 10 : Math.min(1, good.length / 6) * 10, max: 10,
+      text: share != null ? `${good.length} von ${watchN} Watchlist-Titeln (${de(share)} %) mit Momentum-Einstieg stark/gut` : `${good.length} Watchlist-Titel mit Momentum-Einstieg stark/gut` });
+  }
 
   const max = parts.reduce((s, p) => s + p.max, 0);
   const raw = parts.reduce((s, p) => s + p.points, 0);
@@ -245,6 +311,7 @@ export function marketDay({ universe = [], indices = {}, setups = [], now = new 
   const caps = [];
   if (vix && num(vix.close) >= MD.vixCap) { light = 'red'; caps.push(`VIX über ${MD.vixCap}`); }
   if (spx?.s200 === false && ndx?.s200 === false && light === 'green') { light = 'yellow'; caps.push('S&P 500 und Nasdaq 100 unter SMA200'); }
+  if (100 - max >= MD.missingCap && light === 'green') { light = 'yellow'; caps.push(`Daten unvollständig (${max} von 100 Punkten)`); }
   if (max < 50) { light = null; notes.push('Weniger als die Hälfte der Bausteine verfügbar – keine Ampel.'); }
 
   const order = Object.fromEntries(MD_PARTS.map((p, i) => [p.key, i]));
@@ -252,18 +319,22 @@ export function marketDay({ universe = [], indices = {}, setups = [], now = new 
   for (const p of parts) { p.points = Math.round(p.points * 10) / 10; p.label = MD_PARTS[order[p.key]].label; }
 
   return {
+    version: 2,
     day,
     at: now.toISOString(),
     light, label: light ? MD_LIGHT[light].label : null, score, caps, notes,
+    quality: max,
     parts,
     breadth: b,
+    market: mb,
     indices: Object.fromEntries(Object.entries(indices).map(([k, v]) => [k, {
-      close: num(v?.close), change: r1(num(v?.change)),
+      close: num(v?.close), change: r1(num(v?.change)), slope50: num(v?.slope50),
       ...(idxState(v) ?? {}),
     }])),
     earnings: upcomingEarnings(universe, now),
     movers: moversOf(universe),
     setups_total: good.length,
+    watch_n: watchN,
     setups: good.sort((x, y) => (y.score ?? 0) - (x.score ?? 0)).slice(0, 10),
     reasons: reasonsOf(parts, caps),
   };

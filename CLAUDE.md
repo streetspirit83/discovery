@@ -959,7 +959,16 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   scrape-proxy) und Momentum-Einstieg der Watchlist. Bausteine (`MD_PARTS`): Indextrend 30 · Marktbreite 25 (Anteil über SMA50,
   Gewinner/Verlierer) · Volatilität 15 · Vorbörse 15 · Volumen 5 (Anteil Gewinner unter V/Ø30d > 100 %) · Einstiege 10 (ME
   stark/gut); fehlende Bausteine werden herausgerechnet, unter 50 von 100 Punkten keine Ampel. Grün ≥ 65 „Einstiegstag“ · gelb ≥ 45
-  „selektiv“ · rot „abwarten“; Deckel VIX ≥ 30 → rot, beide Indizes unter SMA200 → höchstens gelb. Dazu `reasons` (drei Zeilen aus den
+  „selektiv“ · rot „abwarten“; Deckel VIX ≥ 30 → rot, beide Indizes unter SMA200 → höchstens gelb.
+  **Ampel v2** (seit 21.12.2026 nach kritischer Prüfung, Datenabruf gemeinsam für Lauf und Live in `ui/lib/market-day-data.js`):
+  Gewichte Indextrend 30 · Marktbreite 30 · Volatilität 15 · Vorbörse/Indextag 10 · Volumen 5 · Einstiege 10. Indextrend je Index
+  graduell (Abstand SMA200 −3 % → 0, +5 % → voll, dazu über SMA50/SMA20 und SMA50-Steigung über 20 Tage aus Yahoo ^GSPC/^NDX, weil der
+  Scanner keine zurückliegenden SMA liefert). Marktbreite und Volumen aus dem **ganzen US-Markt** (Scanner `america`, Aktien ab 2 Mrd. USD,
+  Hauptlisting, ein Abruf, `fetchMarketRows`/`marketBreadthOf`); die Breite des eigenen Bestands bleibt in `breadth` als Ersatz und für
+  Rückenwind/Gegenwind. Volumen = Anteil der volumengewichteten Bewegung nach oben (relatives Volumen × Kursbewegung, live auf den Tag
+  hochgerechnet). Einstiege als Anteil der Watchlist (12 % → voll). VIX-Halbierung nur bei Sprung ≥ 10 % und VIX ≥ 18 oder ≥ +2 Punkten.
+  Fehlen ≥ 15 Punkte, höchstens gelb (`quality`, Karte zeigt „Daten x %“). `trend` = Score gegen 5 und 20 Handelstage zuvor (Karte
+  „5 T ±n · 20 T ±n“). Gewichte und Schwellen sind Ausgangshypothesen, die Festlegung folgt nach Teil-Backtest und Messung (AP6). Dazu `reasons` (drei Zeilen aus den
   Bausteinen), Earnings ★/Auge ≤ 5 Tage, beste Sektoren des Vortags, ME-Titel stark/gut und `check` (Vortages-Ampel gegen den S&P 500:
   grün ≥ 0 %, rot ≤ 0 %, gelb ±1 %) samt `hit_rate`. Speicher: market-Blob `market_day.days` (30, neueste zuerst; der Lauf liest
   frisch und ersetzt nur dieses Feld). Von Hand: `force` (Fenster ignorieren), `dry` (nur Log). Schwellen in `MD`. Dazu `movers`

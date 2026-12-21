@@ -14,7 +14,8 @@
 
 import { writeFileSync } from 'node:fs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
-import { marketDay, dedupeUniverse, checkPrev, hitRate } from '../../ui/lib/market-day.js';
+import { marketDay, dedupeUniverse, checkPrev, hitRate, marketBreadthOf, scoreTrend } from '../../ui/lib/market-day.js';
+import { fetchIndices, fetchMarketRows, fetchSlopes } from '../../ui/lib/market-day-data.js';
 import { isNyseTradingDay } from '../../ui/lib/market-calendar.js';
 import { momentumEntry, setMomentumContext } from '../../ui/lib/momentum-entry.js';
 import { deskOf } from '../../ui/lib/sector-desk.js';
@@ -22,16 +23,6 @@ import { deskOf } from '../../ui/lib/sector-desk.js';
 const KEEP = 30;
 const FORCE = process.env.FORCE === '1';
 const DRY_RUN = process.env.DRY_RUN === '1';
-
-/** Scanner-Ticker je Baustein; der erste mit Daten gewinnt. */
-export const MD_TICKERS = {
-  SPX: { market: 'america', tickers: ['SP:SPX'] },
-  NDX: { market: 'america', tickers: ['NASDAQ:NDX'] },
-  VIX: { market: 'america', tickers: ['TVC:VIX', 'CBOE:VIX'] },
-  ES:  { market: 'futures', tickers: ['CME_MINI:ES1!'] },
-  NQ:  { market: 'futures', tickers: ['CME_MINI:NQ1!'] },
-};
-const COLUMNS = ['close', 'change', 'SMA20', 'SMA50', 'SMA200'];
 
 const env = (k) => {
   const v = process.env[k];
@@ -50,44 +41,18 @@ async function storage(auth, body) {
   return j.data;
 }
 
-async function scan(auth, market, tickers) {
-  const res = await fetchRetry(`${auth.backendUrl}/api/scrape-proxy`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-discovery-secret': auth.secret },
-    body: JSON.stringify({
-      url: `https://scanner.tradingview.com/${market}/scan`, method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: { symbols: { tickers, query: { types: [] } }, columns: COLUMNS },
-    }),
-  }, { idempotent: true, label: `scan ${market}` });
-  // scrape-proxy antwortet als { ok, status, body:string, error } (wie tv-indices.js)
-  const w = await res.json().catch(() => null);
-  if (!res.ok || !w?.ok) throw new Error(`Proxy: ${w?.error ?? res.status}`);
-  if (w.status !== 200) throw new Error(`TV HTTP ${w.status}`);
-  const rows = JSON.parse(w.body)?.data ?? [];
-  return new Map(rows.map((r) => [r.s, r.d]));
-}
-
-/** Indizes und Futures: je Markt ein Abruf, Fehler kosten nur den Baustein. */
-async function fetchIndices(auth) {
-  const byMarket = new Map();
-  for (const { market, tickers } of Object.values(MD_TICKERS)) {
-    (byMarket.get(market) ?? byMarket.set(market, new Set()).get(market));
-    for (const t of tickers) byMarket.get(market).add(t);
-  }
-  const data = new Map();
-  await Promise.all([...byMarket].map(async ([market, set]) => {
-    try { for (const [t, d] of await scan(auth, market, [...set])) data.set(t, d); }
-    catch (e) { console.warn(`Scanner ${market}: ${e.message}`); }
-  }));
-  const out = {};
-  for (const [code, { tickers }] of Object.entries(MD_TICKERS)) {
-    const t = tickers.find((x) => data.get(x)?.[0] != null);
-    if (!t) { console.warn(`ohne Daten: ${code} (${tickers.join(', ')})`); continue; }
-    const d = data.get(t);
-    out[code] = { ticker: t, close: d[0], change: d[1], sma20: d[2], sma50: d[3], sma200: d[4] };
-  }
-  return out;
+/** Transport über die scrape-proxy (gleiches Format wie die App): → { status, text }. */
+function proxyOf(auth) {
+  return async (url, { method = 'GET', headers = {}, body } = {}) => {
+    const res = await fetchRetry(`${auth.backendUrl}/api/scrape-proxy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-discovery-secret': auth.secret },
+      body: JSON.stringify({ url, method, headers, body }),
+    }, { idempotent: true, label: `proxy ${new URL(url).host}` });
+    const w = await res.json().catch(() => null);
+    if (!res.ok || !w?.ok) throw new Error(`Proxy: ${w?.error ?? res.status}`);
+    return { status: w.status, text: w.body ?? '' };
+  };
 }
 
 /** New-York-Uhrzeit und -Tag. */
@@ -127,9 +92,20 @@ async function main() {
       crv: Number.isFinite(m.crv) ? Math.round(m.crv * 10) / 10 : null } : null;
   }).filter(Boolean);
 
-  const indices = await fetchIndices(auth);
-  for (const [k, v] of Object.entries(indices)) console.log(`Index ${k} ${v.ticker}: Schluss ${v.close} · Δ ${v.change} · SMA20 ${v.sma20} · SMA50 ${v.sma50} · SMA200 ${v.sma200}`);
-  const result = marketDay({ universe, indices, setups, now, day: ny.day });
+  const proxy = proxyOf(auth);
+  const log = (m) => console.warn(m);
+  const [indices, rows, slopes] = await Promise.all([
+    fetchIndices(proxy, { log }),
+    fetchMarketRows(proxy).catch((e) => { log(`US-Markt: ${e.message}`); return null; }),
+    fetchSlopes(proxy, { log }),
+  ]);
+  for (const k of ['SPX', 'NDX']) if (indices[k]) indices[k].slope50 = slopes[k] ?? null;
+  for (const [k, v] of Object.entries(indices)) console.log(`Index ${k} ${v.ticker}: Schluss ${v.close} · Δ ${v.change} · SMA20 ${v.sma20} · SMA50 ${v.sma50} · SMA200 ${v.sma200}${v.slope50 != null ? ` · SMA50-Steigung ${v.slope50} %` : ''}`);
+  const usMarket = rows?.length ? marketBreadthOf(rows) : null;
+  if (usMarket) console.log(`US-Markt: ${usMarket.n} Titel · ${usMarket.above_sma50_pct} % über SMA50 · ${usMarket.advancers}/${usMarket.decliners} · Volumen auf ${usMarket.vol_up_pct} %`);
+  const watchN = universe.filter((c) => watchKeys.has(`${c.symbol}:${c.exchange}`)).length;
+  const result = marketDay({ universe, indices, market: usMarket, watchN, setups, now, day: ny.day });
+  result.trend = scoreTrend(result.score, days.filter((d) => d.day < ny.day));
   const prev = days.find((d) => d.day < ny.day);
   result.check = checkPrev(prev, indices.SPX?.change ?? null);
   result.hit_rate = hitRate([result, ...days]);

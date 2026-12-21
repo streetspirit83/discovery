@@ -3,19 +3,19 @@
  * Browser während des US-Handels. Kein eigener Server, keine Netlify-Function: Indizes, VIX und die Tageswerte des
  * Bestands kommen frisch aus dem TradingView-Scanner über die scrape-proxy.
  *
- * Kosten je Runde: ein Scanner-Abruf für Indizes/VIX plus einer je Markt des Bestands (gut 10 Proxy-Runden).
+ * Kosten je Runde: Scanner-Abrufe für Indizes/VIX, den ganzen US-Markt (Breite, Volumen) und je Markt des Bestands (gut 10
+ * Proxy-Runden); die SMA50-Steigung (Yahoo, 2 Runden) nur einmal je Tag.
  * Die App ruft das nur, solange Briefing › Heute offen ist, höchstens alle `LIVE_EVERY_MS`, an NYSE-Handelstagen
  * zwischen 9:30 Uhr und Handelsschluss New York (meist 15:30–22:00 Uhr Berlin, frühe Schlüsse beachtet). Gespeichert wird nichts: Die gemessene Ampel bleibt
  * die von 14:45 Uhr.
  */
-import { marketDay, dedupeUniverse } from './market-day.js?v=20261221d';
+import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261221e';
+import { fetchIndices, fetchMarketRows, fetchSlopes } from './market-day-data.js?v=20261221e';
 import { isNyseTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
 import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261218a';
 import { normalizeExchange } from './exchange-map.js';
 
 export const LIVE_EVERY_MS = 15 * 60e3;
-const INDEX_TICKERS = { SPX: 'SP:SPX', NDX: 'NASDAQ:NDX', VIX: 'TVC:VIX' };
-const IDX_COLS = ['close', 'change', 'SMA20', 'SMA50', 'SMA200'];
 const ROW_COLS = ['close', 'change', 'SMA50', 'SMA200', 'volume', 'average_volume_30d_calc'];
 const CHUNK = 400;
 
@@ -51,15 +51,21 @@ async function scan({ backendUrl, secret }, market, tickers, columns) {
   return new Map((JSON.parse(w.body)?.data ?? []).map((r) => [r.s, r.d]));
 }
 
-async function liveIndices(auth) {
-  const data = await scan(auth, 'america', Object.values(INDEX_TICKERS), IDX_COLS);
-  const out = {};
-  for (const [code, t] of Object.entries(INDEX_TICKERS)) {
-    const d = data.get(t);
-    if (d?.[0] != null) out[code] = { ticker: t, close: d[0], change: d[1], sma20: d[2], sma50: d[3], sma200: d[4] };
-  }
-  return out;
+/** Transport über die scrape-proxy → { status, text } (für market-day-data.js). */
+function proxyOf({ backendUrl, secret }) {
+  return async (url, { method = 'GET', headers = {}, body } = {}) => {
+    const res = await fetch(`${backendUrl.replace(/\/$/, '')}/api/scrape-proxy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-discovery-secret': secret },
+      body: JSON.stringify({ url, method, headers, body }),
+    });
+    const w = await res.json().catch(() => null);
+    if (!res.ok || !w?.ok) throw new Error(`Proxy: ${w?.error ?? res.status}`);
+    return { status: w.status, text: w.body ?? '' };
+  };
 }
+
+let slopeCache = null;   // { day, slopes } – die SMA50-Steigung ändert sich im Tagesverlauf kaum
 
 /** Bestand mit frischen Tageswerten: flache Kopien, `tv_data` nur in diesen Feldern überschrieben. */
 async function liveUniverse(auth, universe) {
@@ -97,8 +103,22 @@ async function liveUniverse(auth, universe) {
  */
 export async function computeLiveDay({ auth, watch = [], archive = [], setups = [], prevLight = null, now = new Date() }) {
   const base = dedupeUniverse([watch, archive]);
-  const [indices, live] = await Promise.all([liveIndices(auth), liveUniverse(auth, base)]);
+  const proxy = proxyOf(auth);
+  const ny = nyClock(now);
+  const slopesP = slopeCache?.day === ny.day ? Promise.resolve(slopeCache.slopes)
+    : fetchSlopes(proxy).then((sl) => { slopeCache = { day: ny.day, slopes: sl }; return sl; });
+  const [indices, rows, slopes, live] = await Promise.all([
+    fetchIndices(proxy, { futures: false }),
+    fetchMarketRows(proxy).catch(() => null),
+    slopesP.catch(() => ({})),
+    liveUniverse(auth, base),
+  ]);
   if (!Object.keys(indices).length && !live.fresh) throw new Error('Keine Live-Daten vom Scanner');
-  const res = marketDay({ universe: live.universe, indices, setups, now, day: nyClock(now).day, session: true, prevLight });
+  for (const k of ['SPX', 'NDX']) if (indices[k]) indices[k].slope50 = slopes?.[k] ?? null;
+  const frac = (ny.minutes - 570) / (nyseCloseMinutes(ny.day) - 570);
+  const market = rows?.length ? marketBreadthOf(rows, { sessionFrac: frac }) : null;
+  const watchKeys = new Set(watch.map((c) => `${c.symbol}:${c.exchange}`));
+  const watchN = base.filter((c) => watchKeys.has(`${c.symbol}:${c.exchange}`)).length;
+  const res = marketDay({ universe: live.universe, indices, market, watchN, setups, now, day: ny.day, session: true, prevLight });
   return { ...res, live: { fresh: live.fresh, total: base.length, failed: live.failed } };
 }

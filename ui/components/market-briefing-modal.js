@@ -274,6 +274,14 @@ function liveNewsBlock() {
   return `<section class="bf-section"><h3 class="bf-h">Live-Schlagzeilen <span class="mb-tag">· S&P 500, Nasdaq 100, DAX</span></h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
 }
 
+/* Ampel v2: Veränderung gegen die Ampel vor 5 und 20 Handelstagen. */
+function trendMeta(md) {
+  const t = md?.trend;
+  const f = (x, lab) => (x ? `<span class="${x.delta > 0 ? 'pos' : x.delta < 0 ? 'neg' : ''}" title="${esc(`gegen ${shortDay(x.day)}`)}">${lab} ${x.delta > 0 ? '+' : x.delta < 0 ? '−' : '±'}${Math.abs(x.delta)}</span>` : '');
+  const parts = [f(t?.d5, '5 T'), f(t?.d20, '20 T')].filter(Boolean);
+  return parts.length ? ` · ${parts.join(' · ')}` : '';
+}
+
 function ampelCard(md, note) {
   if (!md?.light) {
     return `<div class="mt-card mt-card--none"><div class="mt-card__head"><span class="mt-dot"></span><div class="mt-card__main">
@@ -286,7 +294,7 @@ function ampelCard(md, note) {
   return `<div class="mt-card mt-card--${md.light}">
     <div class="mt-card__head"><span class="mt-dot mt-dot--${md.light}"></span>
       <div class="mt-card__main"><div class="mt-card__label ${L.cls}">${esc(L.label)}</div>
-        <div class="mt-card__meta">${esc(md.score)} Punkte · ${esc(timeOf(md.at))} Uhr</div></div>
+        <div class="mt-card__meta">${esc(md.score)} Punkte · ${esc(timeOf(md.at))} Uhr${trendMeta(md)}${md.quality != null && md.quality < 100 ? ` · <span class="warn" title="Fehlende Bausteine werden hochgerechnet; ab 15 fehlenden Punkten höchstens gelb">Daten ${esc(md.quality)} %</span>` : ''}</div></div>
       ${chk || hr ? `<div class="mt-card__check" title="${md.check ? esc(`S&P 500 ${pct(md.check.spx_chg)} am ${shortDay(md.check.prev_day)}`) : ''}">${chk}${chk && hr ? '<br>' : ''}${hr}</div>` : ''}
     </div>
     ${liveRow(md)}
