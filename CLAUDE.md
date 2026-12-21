@@ -941,6 +941,18 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   `tools/market-briefing/push.mjs` schreibt in den market-Blob (Upsert je Tag;
   `-f delete_day=JJJJ-MM-TT` löscht). Für andere KIs liegt der Prompt als
   „Discovery Monitor – Prompt.md“ im Drive-Ordner.
+- **Markttag-Ampel** (seit 21.12.2026, Ziel 4 „Ist heute ein guter Einstiegstag?“; Logik `ui/lib/market-day.js` rein, I/O
+  `tools/market-day/run.mjs`, Workflow `market-day.yml` werktags 12:45 und 13:45 UTC, gerechnet wird nur bei New York 8:15–9:25,
+  einmal je NYSE-Handelstag): regelbasiert, **ohne KI**, nur aus eigenen Daten — Watchlist + Archiv (TV-Daten vom Bucket-Refresh
+  11:53 UTC, also US-Vortag), S&P 500 / Nasdaq 100 über SMA20/50/200, VIX, US-Futures ES/NQ (TV-Scanner Markt `futures`, über die
+  scrape-proxy) und Momentum-Einstieg der Watchlist. Bausteine (`MD_PARTS`): Indextrend 30 · Marktbreite 25 (Anteil über SMA50,
+  Gewinner/Verlierer) · Volatilität 15 · Vorbörse 15 · Volumen 5 (Anteil Gewinner unter V/Ø30d > 100 %) · Einstiege 10 (ME
+  stark/gut); fehlende Bausteine werden herausgerechnet, unter 50 von 100 Punkten keine Ampel. Grün ≥ 65 „Einstiegstag“ · gelb ≥ 45
+  „selektiv“ · rot „abwarten“; Deckel VIX ≥ 30 → rot, beide Indizes unter SMA200 → höchstens gelb. Dazu `reasons` (drei Zeilen aus den
+  Bausteinen), Earnings ★/Auge ≤ 5 Tage, beste Sektoren des Vortags, ME-Titel stark/gut und `check` (Vortages-Ampel gegen den S&P 500:
+  grün ≥ 0 %, rot ≤ 0 %, gelb ±1 %) samt `hit_rate`. Speicher: market-Blob `market_day.days` (30, neueste zuerst; der Lauf liest
+  frisch und ersetzt nur dieses Feld). Von Hand: `force` (Fenster ignorieren), `dry` (nur Log). Schwellen in `MD`. Anzeige in der App
+  folgt (AP2), Greta ergänzt dann News; keine Kauf- oder Verkaufsempfehlung.
 - **Briefing › Team** (seit 18.12.2026, fünfter Reiter, `#briefing=team`; Logik `ui/lib/team.js`, Anzeige `renderTeam` in
   `market-briefing-modal.js`): ein Verlauf über alle Ergebnisse der Rollen aus `docs/TEAM.md` (Greta, Viktor, Jonas, Mira), neueste
   zuerst, Filter je Rolle, oben „Offene Vorschläge“ der letzten 14 Tage, unten die Teamaufstellung mit Zeitplan (`TEAM`, bei neuen

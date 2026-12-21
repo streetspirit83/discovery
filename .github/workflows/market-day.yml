@@ -1,0 +1,39 @@
+name: Markttag-Ampel (vor der US-Eröffnung)
+
+# Ziel 4: Ist heute ein guter Einstiegstag? Regelbasiert, ohne KI (tools/market-day/run.mjs, ui/lib/market-day.js).
+# GitHub rechnet in UTC, die USA stellen an anderen Tagen auf Sommerzeit um als Europa. Deshalb zwei Zeiten;
+# das Skript rechnet nur, wenn es in New York 8:15–9:25 Uhr ist (Ziel 8:45 = 14:45 Berlin), und nur einmal je Tag.
+on:
+  schedule:
+    - cron: '45 12 * * 1-5'
+    - cron: '45 13 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Zeitfenster und Handelstag ignorieren (Test)'
+        type: boolean
+        default: false
+      dry:
+        description: 'Nur rechnen und ins Log schreiben, nichts speichern'
+        type: boolean
+        default: true
+
+# Schreibt den market-Blob wie market-briefing.yml.
+concurrency:
+  group: market-briefing
+  cancel-in-progress: false
+
+jobs:
+  ampel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/market-day/run.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && '1' || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}
