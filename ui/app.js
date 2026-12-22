@@ -28,7 +28,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261221g';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261221g';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261222a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';

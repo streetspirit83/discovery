@@ -344,6 +344,24 @@ function setupsBlock(md, find, desk) {
     <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
 }
 
+/* Tagessieger des Tages (kind "picks", werktags 7:39 Uhr, nur Watchlist): kompakt, Auslöser/Risiko im Tooltip. */
+function picksBlock(pk, find) {
+  const rows = [...(pk?.picks ?? [])].sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9));
+  if (!rows.length) return '';
+  const row = (p) => {
+    const tip = [p.catalyst ? `Auslöser: ${p.catalyst}` : '', p.risk ? `Risiko: ${p.risk}` : ''].filter(Boolean).join('\n');
+    return `<li class="mt-pick" title="${esc(tip)}">
+      <div class="mt-setup"><span class="mt-pick__rank">${esc(p.rank ?? '')}</span>${symHtml(p, find)}
+        <span class="mt-setup__sub">${esc(p.setup ?? p.name ?? '')}</span>
+        <span class="mb-num--sm" title="Filter-Score 0–100">${esc(p.score != null ? Math.round(p.score) : '–')}</span></div>
+      ${p.reason ? `<p class="mt-pick__why">${esc(p.reason)}</p>` : ''}
+    </li>`;
+  };
+  const td = pk.trading_day ? ` · Schluss ${pk.trading_day.slice(8, 10)}.${pk.trading_day.slice(5, 7)}.` : '';
+  return `<section class="bf-section"><h3 class="bf-h">Tagessieger <span class="mb-tag">· Watchlist${esc(td)}, Signallage</span></h3>
+    <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
+}
+
 function windBlock(md, desk, isLive = false) {
   const b = md?.breadth;
   if (!b?.sector_best?.length) return '';
@@ -389,7 +407,7 @@ function yesterdayBlock(md, note, find) {
 
 function renderToday(x, find, desk) {
   if (!x) return '<p class="pv-muted">Für diesen Tag liegt nichts vor.</p>';
-  const { md, note } = x;
+  const { md, note, picks } = x;
   const live = LIVE?.day === x.day ? LIVE : null;
   const saved = LIVE;
   if (!live) LIVE = null;            // Live-Zeile nur am heutigen Tag
@@ -399,6 +417,7 @@ function renderToday(x, find, desk) {
     ${partsBlock(md, live?.res)}
     ${agendaBlock(md, note, find)}
     ${setupsBlock(md, find, desk)}
+    ${picksBlock(picks, find)}
     ${windBlock(live?.res?.breadth?.sector_best?.length ? live.res : md, desk, !!live?.res?.breadth?.sector_best?.length)}
     ${newsRefBlock(note, find)}
     ${live ? liveNewsBlock() : ''}
@@ -409,11 +428,12 @@ function renderToday(x, find, desk) {
 }
 
 /* Tage aus Ampel und Gretas Einträgen zusammenführen, neueste zuerst. */
-function todayDays(briefings, mdDays) {
+function todayDays(briefings, mdDays, picks = []) {
   const by = new Map();
   for (const d of mdDays ?? []) if (d?.day) by.set(d.day, { kind: 'daily', day: d.day, md: d, note: null });
+  for (const p of picks) if (p?.day && by.has(p.day)) by.get(p.day).picks = p;
   for (const b of briefings) if (kindOf(b) === 'daily') {
-    const cur = by.get(b.day) ?? { kind: 'daily', day: b.day, md: null, note: null };
+    const cur = by.get(b.day) ?? { kind: 'daily', day: b.day, md: null, note: null, picks: picks.find((p) => p?.day === b.day) };
     cur.note = b;
     by.set(b.day, cur);
   }
@@ -1143,6 +1163,7 @@ export function renderMarketBriefingModal(opts = {}) {
   (async () => {
     let briefings = [];
     let mdDays = [];
+    let picksAll = [];
     try {
       const [market, cands, scout] = await Promise.all([
         opts.loadMarket?.() ?? (async () => ({ briefings: await opts.loadBriefings?.() ?? [] }))(),
@@ -1151,6 +1172,7 @@ export function renderMarketBriefingModal(opts = {}) {
       ]);
       const list = market?.briefings ?? [];
       mdDays = market?.market_day?.days ?? [];
+      picksAll = Array.isArray(list) ? list.filter((b) => b?.kind === 'picks' && b.day) : [];
       scoutReports = (scout?.reports ?? []).filter((r) => r?.day).map((r) => ({ ...r, kind: 'scout_day' })).sort((a, b) => (a.day < b.day ? 1 : -1));
       briefings = Array.isArray(list)
         ? list.filter((b) => b?.day && b.kind !== 'team' && KINDS.some((k) => k.key === kindOf(b))).sort((a, b) => (a.day < b.day ? 1 : -1))
@@ -1187,7 +1209,7 @@ export function renderMarketBriefingModal(opts = {}) {
         return;
       }
       current = key === 'scout' && scoutView === 'day' ? scoutReports
-        : key === 'daily' ? todayDays(briefings, mdDays)
+        : key === 'daily' ? todayDays(briefings, mdDays, picksAll)
         : briefings.filter((b) => kindOf(b) === key);
       if (!current.length) {
         pick.hidden = true;

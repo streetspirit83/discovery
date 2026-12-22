@@ -4201,6 +4201,12 @@ html.fs-open, html.fs-open body { overflow:hidden; }
   font-size:11px; font-variant-numeric:tabular-nums; border:2px solid var(--pos); }
 .mt-ring--good { border-color:color-mix(in srgb,var(--pos) 55%,var(--surface)); }
 .mt-earn { color:var(--warn); white-space:nowrap; }
+.mt-pick { border-bottom:1px solid var(--border); padding-bottom:var(--s-1); }
+.mt-pick:last-child { border-bottom:0; }
+.mt-pick .mt-setup { border-bottom:0; padding-bottom:0; }
+.mt-pick__rank { flex:0 0 1.2em; color:var(--muted); font-variant-numeric:tabular-nums; text-align:right; }
+.mt-pick__why { margin:2px 0 0 calc(1.2em + var(--s-2)); font-size:var(--fs-1); color:var(--muted); line-height:1.4;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .mt-news { display:flex; gap:var(--s-2); align-items:baseline; font-size:var(--fs-2); }
 .mt-news__tag { flex:0 0 auto; }
 .mt-news__text { flex:1 1 auto; min-width:0; line-height:1.45; }
