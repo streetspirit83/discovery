@@ -8,7 +8,7 @@ Alle Ergebnisse stehen in der App unter **Briefing › Team** (Verlauf, offene V
 
 | Rolle | Auftrag | Geplante Aufgaben | GitHub Actions in ihrer Zuständigkeit |
 |---|---|---|---|
-| **Greta**, Investment Managerin | Märkte, Hypothesen je Sektor, Social Media (Reddit) mit Fokus auf ★-Depot und Augen-Titel | Sektor-Hypothesen, Markttag: Termine und News (werktags 14:52), Wochenvorschau Montag, Discovery Scout (mit Reddit-Check) | upgrade-scout (Inhalt) |
+| **Greta**, Investment Managerin | Märkte, Hypothesen je Sektor, Social Media (Reddit) mit Fokus auf ★-Depot und Augen-Titel | Sektor-Hypothesen, Markttag: Ampel anstossen, Termine und News (werktags 14:45), Wochenvorschau Montag, Discovery Scout (mit Reddit-Check) | upgrade-scout (Inhalt) |
 | **Viktor**, Trends & Signale | Trends prüfen, Signalregeln verbessern | Trend-Check, Discovery Tagessieger, Discovery Rankings, Watchlist-Wochenrückblick | auto-rotation (Regeln) |
 | **Jonas**, Daten & Quellen | Daten korrekt, aktuell, konsistent; Erfolgskontrolle; neue externe Quellen finden | Datencheck (samstags mit Wochenbericht und Quellen-Radar), Discovery Research (beide) | monitor-report, refresh-buckets, Adapter, indices-snapshot, dossier |
 | **Mira**, User Interface | App schneller lesbar und einfacher | UI-Check | deploy-pages, android-app |
@@ -54,3 +54,4 @@ Die Routinen lesen diese Tabelle zuerst. Abgelehntes kommt nur mit neuen Belegen
 | 21.12.2026 | David, Jonas, Viktor | AP6 gestartet: Teil-Backtest Trend + VIX über 5 und 9 Jahre (kein Renditesignal, aber Risikofilter, siehe docs/AMPEL_BACKTEST.md), Ampel-Gewichte bleiben; Signal-Journal im Monitor-Lauf misst Ampel und Momentum-Einstieg nach 1/5/21/63 Handelstagen. Markets › Markets (TV) entfällt | Ja, umgesetzt 21.12.2026 |
 | 22.12.2026 | David, Mira | Tagessieger im Briefing › Heute unter den Einstiegskandidaten (Rang, Setup, Score, Begründung) | Ja, umgesetzt 22.12.2026 |
 | 22.12.2026 | Jonas | Monitor-Vortag nach Handelstag statt UTC-Datum: Score-Deltas, MACD-Dreher und SMA-Kreuzungen rechneten montags gegen einen Refresh mitten im US-Handel (21.12.: 63 von 660 Deltas passten zum Freitag); `tools/monitor-report/snapshots.mjs` | Ja (David), umgesetzt 22.12.2026 |
+| 22.12.2026 | David, Greta | Greta stösst die gemessene Ampel um 8:45 Uhr New York selbst an, weil der GitHub-Zeitplan Stunden zu spät startet; Zeitplan bleibt Reserve | Ja, Routine angepasst 22.12.2026 |

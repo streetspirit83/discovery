@@ -938,7 +938,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Artefakt doc_id = Tag (daily), `preview-<Tag>` bzw. `watch-<Tag>`. Deep Link
   `#briefing=preview|watch` öffnet den Reiter.
   **Automatisch (geplante Aufgaben):** ~~„Marktbriefing werktags“ Di–Sa 7:07 Uhr~~ (seit 21.12.2026 ersetzt durch Gretas
-  Markttag-Eintrag 14:52 Uhr, siehe „Markttag-Ampel“; der oben beschriebene Ablauf auf „Go“ gilt nur noch für alte Einträge), „Wochenvorschau Montag“ Mo 7:08 Uhr, „Watchlist-Wochenrückblick
+  Markttag-Eintrag 14:45 Uhr, siehe „Markttag-Ampel“; der oben beschriebene Ablauf auf „Go“ gilt nur noch für alte Einträge), „Wochenvorschau Montag“ Mo 7:08 Uhr, „Watchlist-Wochenrückblick
   und -ausblick“ So 9:34 Uhr (liest „Discovery Monitor – vollständig.json“, filtert `eye == true`,
   Prognose-Check → Methode anpassen → Ranking).
   Jede überspringt einen Eintrag, der im Artefakt schon steht.
@@ -1012,13 +1012,17 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   „Live-Schlagzeilen“ zu S&P 500, Nasdaq 100 und DAX (`loadLiveIndexNews` in `app.js`, Feed wie Markets › News, 30 min Cache, ohne KI). Die
   gemessene Ampel (Trefferquote) bleibt die von 14:45 Uhr.
   **Vorläufige Ampel** (seit 22.12.2026, `usSession().phase`: `pre` ab 6:00 Berlin bis zur Eröffnung · `live` · `post` Schlussstand, automatisch nur
-  einmal; nur an NYSE-Handelstagen): Briefing › Heute zeigt den heutigen Tag auch ohne Ampel von 14:45 (`todayDays(…, today)`), Zeile
-  „Vorläufig“ mit ⟳. Grundlage sind dieselben 100 Punkte (Trend, Breite, Volumen vom letzten US-Schluss, Futures und VIX aktuell, Einstiege aus dem
-  gespeicherten Stand) plus drei Zusatzbausteine aus `ui/lib/market-world.js`: Asien 8 (Nikkei 225, KOSPI) · Europa 12 (DAX, Euro Stoxx 50) ·
-  DAX-News 5 (`newsMood`: Regel über die neuesten bis zu 6 DAX-Schlagzeilen von heute aus dem TV-News-Feed, ohne KI, nur der Hauptsatz zählt; ab 2
-  Meldungen); Score = Punkte ÷ vorhandene Punkte. Ein Index zählt nur mit Kurs von heute (`time_business_day`), an Feiertagen steht die Kachel blass mit
-  Datum. Block „Asien und Europa“ (`worldBlock`). Nichts wird gespeichert, die gemessene Ampel und ihre Trefferquote bleiben unverändert.
-  Gewichte sind Ausgangshypothesen, ungemessen.
+  einmal; nur an NYSE-Handelstagen): Briefing › Heute zeigt den heutigen Tag auch ohne Ampel von 14:45 (`todayDays(…, today)`), Stand
+  „vorläufig“ mit ⟳. Grundlage sind dieselben 100 Punkte (Trend, Breite, Volumen vom letzten US-Schluss, Futures und VIX aktuell, Einstiege aus dem
+  gespeicherten Stand). Nichts wird gespeichert, die gemessene Ampel und ihre Trefferquote bleiben unverändert.
+  **Drei Ampeln** (seit 22.12.2026 abends): Leiste `phaseStrip` (`.mt-segs`) **Asien/Europa | US-Vorbörse | US-Börse**, die massgebliche umrandet;
+  darunter gross nur diese (`ampelCard`): vor der Eröffnung die gemessene, sonst die vorläufige; ab der Eröffnung die der US-Börse mit Abstand zur
+  Vorbörse. Vergangene Tage zeigen die gemessene ohne Leiste. **Asien/Europa** ist eine eigene Ampel (`abroadOf` → `res.abroad`, in allen Phasen, ein
+  Abruf mehr) aus `ui/lib/market-world.js`: Asien 8 (Nikkei 225, KOSPI) · Europa 12 (DAX, Euro Stoxx 50) · DAX-News 5 (`newsMood`: Wortregel über bis zu
+  6 DAX-Schlagzeilen von heute, ohne KI, ab 2 Meldungen), auf 0–100 normiert, gleiche Schwellen; sie zählt **nicht** zur US-Ampel (vorher flossen die
+  Bausteine in die vorläufige ein). Ein Index zählt nur mit Kurs von heute (`time_business_day`), sonst blass mit Datum (`worldBlock`). Gewichte ungemessen.
+  **US-Marktdaten** (`dataBlock`, `.mt-data`): acht Kacheln mit den Eingaben der Rechnung (S&P 500/Nasdaq 100 bzw. Futures · VIX · Trend = mittlerer Abstand zur
+  SMA200 · Gewinner · Breite über SMA50 · Volumen aufwärts · Einstiege); Farbe = Beitrag zur Ampel, bei den Indizes das Vorzeichen.
   **AP6 · Erfolgsmessung** (seit 21.12.2026, Jonas): **Teil-Backtest** `tools/backtest/ampel.mjs` (Trend + VIX mit `marketDay`,
   Yahoo, 5/9 Jahre, Ergebnis `docs/AMPEL_BACKTEST.md`: kein Renditesignal, aber Risikofilter). **Signal-Journal** `ui/lib/signal-journal.js`
   im Monitor-Lauf (`signalJournal` in `tools/monitor-report/run.mjs`, nur bei `price_timing.ok`): je Handelstag Morgen-Ampel aus
@@ -1026,7 +1030,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Schlusskursen; nachgemessen nach 1/5/21/63 NYSE-Handelstagen (`journalMeasure`, erster Lauf nach Fälligkeit) gegen S&P 500 und übrige
   Watchlist. Journal im monitor-Blob (`journal`, 90 Einträge, `saveState` reicht es durch), Auswertung `journalSummary` im market-Blob
   `signal_measure` (zusammen mit `desk_review` geschrieben). Noch keine Anzeige in der App.
-  **Greta** ergänzt werktags 14:52 Uhr (geplante Aufgabe „Greta · Markttag: Termine und News“, vorher „Marktbriefing werktags“
+  **Greta** stösst seit 22.12.2026 um 8:45 Uhr New York (meist 14:45 Berlin) zuerst `market-day.yml` an (`dry=false`, ohne `force`; der GitHub-Zeitplan startete bis zu 8 h zu spät und
+  damit ausserhalb des Rechenfensters, er bleibt nur Reserve) und ergänzt dann (geplante Aufgabe „Greta · Markttag: Termine und News“, vorher „Marktbriefing werktags“
   7:07) einen Eintrag `kind: daily` mit `title, lead, agenda[{time|date, text, symbol?, exchange?}], news[{tag|symbol+exchange,
   headline, source, url}], sources` – kein Rückblick mehr, das Artefakt „Marktbriefing“ bekommt keine Tagesbriefings mehr. Sie stösst
   den Monitor-Bericht an, wenn seit gestern 20 Uhr kein erfolgreicher Lauf da ist.

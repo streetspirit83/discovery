@@ -31,9 +31,9 @@
  * wenn der Score die Schwelle um so viel überschreitet. Die Ampel von 14:45 Uhr bleibt die gemessene; der Live-Wert wird
  * nie gespeichert.
  *
- * Vorläufige Ampel (seit 22.12.2026, vor der US-Eröffnung, nur im Browser): mit `world`/`mood` kommen Asien 8, Europa 12 und
- * DAX-Nachrichten 5 zu den 100 Punkten hinzu (`lib/market-world.js`), der Score wird auf alle vorhandenen Punkte normiert.
- * `quality`, Datendeckel und Mindestmenge beziehen sich weiter nur auf die 100 Grundpunkte.
+ * Asien und Europa (seit 22.12.2026, nur im Browser): `world`/`mood` ergeben eine eigene Ampel `abroad` aus Asien 8, Europa 12
+ * und DAX-Nachrichten 5 (`lib/market-world.js`), auf 0–100 normiert. Sie zählt nicht zur US-Ampel; so bleiben US-Vorbörse
+ * (vorläufig wie gemessen) und US-Börse vergleichbar.
  */
 import { WORLD, WORLD_RAMP, regionMean } from './market-world.js?v=20261222b';
 
@@ -60,12 +60,28 @@ export const MD_PARTS = [
   { key: 'session', label: 'Indextag',     max: 10 },
   { key: 'volume',  label: 'Volumen',      max: 5 },
   { key: 'setups',  label: 'Einstiege',    max: 10 },
-  // Nur in der vorläufigen Ampel, zusätzlich zu den 100 Grundpunkten
+  // Eigene Ampel `abroad` (Asien · Europa), zählt nicht zu den 100 US-Punkten
   { key: 'asia',    label: 'Asien',        max: 8, extra: true },
   { key: 'europe',  label: 'Europa',       max: 12, extra: true },
   { key: 'news',    label: 'DAX-News',     max: 5, extra: true },
 ];
 const MAX = Object.fromEntries(MD_PARTS.map((p) => [p.key, p.max]));
+
+/** Ampel „Asien · Europa“ aus Weltmärkten und DAX-Schlagzeilen → { score, light, parts } oder null (ohne frischen Index). */
+export function abroadOf(world, mood) {
+  const parts = [];
+  for (const region of ['asia', 'europe']) {
+    const m = regionMean(world, region);
+    if (m) parts.push({ key: region, points: ramp(m.mean, ...WORLD_RAMP[region]) * MAX[region], max: MAX[region],
+      text: m.codes.map((k) => `${WORLD[k].label} ${fmtPct(world[k].change)}`).join(' · ') });
+  }
+  if (!parts.length) return null;
+  if (mood) parts.push({ key: 'news', points: ramp(mood.score, ...WORLD_RAMP.news) * MAX.news, max: MAX.news,
+    text: `${mood.up} positiv, ${mood.down} negativ, ${mood.flat} neutral` });
+  const score = Math.round((parts.reduce((s, p) => s + p.points, 0) / parts.reduce((s, p) => s + p.max, 0)) * 100);
+  for (const p of parts) { p.points = Math.round(p.points * 10) / 10; p.label = MD_PARTS.find((x) => x.key === p.key).label; }
+  return { score, light: lightOf(score), parts };
+}
 
 export const MD_LIGHT = {
   green:  { label: 'Einstiegstag', tone: 'pos' },
@@ -328,17 +344,9 @@ export function marketDay({ universe = [], indices = {}, market = null, watchN =
       text: share != null ? `${good.length} von ${watchN} Watchlist-Titeln (${de(share)} %) mit Momentum-Einstieg stark/gut` : `${good.length} Watchlist-Titel mit Momentum-Einstieg stark/gut` });
   }
 
-  const max = parts.reduce((s, p) => s + p.max, 0);   // nur Grundpunkte: Datenqualität und Deckel
-  for (const region of ['asia', 'europe']) {
-    const m = regionMean(world, region);
-    if (m) parts.push({ key: region, points: ramp(m.mean, ...WORLD_RAMP[region]) * MAX[region], max: MAX[region],
-      text: m.codes.map((k) => `${WORLD[k].label} ${fmtPct(world[k].change)}`).join(' · ') });
-  }
-  if (mood) parts.push({ key: 'news', points: ramp(mood.score, ...WORLD_RAMP.news) * MAX.news, max: MAX.news,
-    text: `${mood.up} positiv, ${mood.down} negativ, ${mood.flat} neutral` });
-  const all = parts.reduce((s, p) => s + p.max, 0);
+  const max = parts.reduce((s, p) => s + p.max, 0);
   const raw = parts.reduce((s, p) => s + p.points, 0);
-  const score = all ? Math.round((raw / all) * 100) : null;
+  const score = max ? Math.round((raw / max) * 100) : null;
   let light = lightOf(score, session ? prevLight : null);
   const caps = [];
   if (vix && num(vix.close) >= MD.vixCap) { light = 'red'; caps.push(`VIX über ${MD.vixCap}`); }
@@ -361,6 +369,7 @@ export function marketDay({ universe = [], indices = {}, market = null, watchN =
     market: mb,
     indices: Object.fromEntries(Object.entries(indices).map(([k, v]) => [k, {
       close: num(v?.close), change: r1(num(v?.change)), slope50: num(v?.slope50),
+      d200: num(v?.close) != null && num(v?.sma200) > 0 ? r1((num(v.close) / num(v.sma200) - 1) * 100) : null,
       ...(idxState(v) ?? {}),
     }])),
     earnings: upcomingEarnings(universe, now),
@@ -369,6 +378,7 @@ export function marketDay({ universe = [], indices = {}, market = null, watchN =
     watch_n: watchN,
     setups: good.sort((x, y) => (y.score ?? 0) - (x.score ?? 0)).slice(0, 10),
     reasons: reasonsOf(parts, caps),
+    ...(world ? { abroad: abroadOf(world, mood) } : {}),
   };
 }
 

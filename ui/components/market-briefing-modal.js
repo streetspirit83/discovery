@@ -26,7 +26,7 @@
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
-import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261221b';
+import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -248,27 +248,63 @@ let LIVE = null;
 const LIVE_COLOR = { green: 'grün', yellow: 'gelb', red: 'rot' };
 
 const PHASE = {
-  pre:  { tag: 'Vorläufig', hint: 'Vor der US-Eröffnung: Indextrend, Breite und Volumen vom letzten US-Schluss, dazu Futures, VIX, Asien, Europa und DAX-Schlagzeilen von heute. Zählt nicht zur Trefferquote.' },
-  live: { tag: 'Live', hint: 'Live gerechnet. Statt „Vorbörse“ zählt der Indextag. Die Farbe wechselt erst 3 Punkte hinter der Schwelle.' },
-  post: { tag: 'US-Schluss', hint: 'Mit den US-Schlusskursen von heute gerechnet. Zählt nicht zur Trefferquote.' },
+  pre:  { state: 'vorläufig', hint: 'Vor der US-Eröffnung: Indextrend, Breite und Volumen vom letzten US-Schluss, dazu US-Futures und VIX von jetzt. Zählt nicht zur Trefferquote.' },
+  live: { state: 'live',      hint: 'Mit laufenden US-Kursen gerechnet. Statt der Futures zählt der Indextag. Die Farbe wechselt erst 3 Punkte hinter der Schwelle. Zählt nicht zur Trefferquote.' },
+  post: { state: 'Schluss',   hint: 'Mit den US-Schlusskursen von heute gerechnet. Zählt nicht zur Trefferquote.' },
 };
+const ABROAD = { green: 'freundlich', yellow: 'gemischt', red: 'schwach' };
 
-function liveRow(md) {
+/* Drei Ampeln nebeneinander (seit 22.12.2026): Asien · Europa | US-Vorbörse | US-Börse. Die gerade massgebliche ist hervorgehoben. */
+function phaseStrip(md) {
   if (!LIVE) return '';
-  const btn = `<button type="button" class="icon-btn mt-live__btn${LIVE.loading ? ' is-busy' : ''}" data-live-refresh aria-label="Live-Ampel neu laden" title="Neu laden">${icons.refreshCw}</button>`;
-  const res = LIVE.res;
-  const P = PHASE[LIVE.phase] ?? PHASE.live;
-  if (!res) {
-    return `<div class="mt-live"><span class="mt-live__tag">${P.tag}</span><span class="mt-live__txt">${LIVE.err ? `Nicht abrufbar: ${esc(LIVE.err)}` : '<span class="ls-loading"></span> Rechne mit aktuellen Kursen …'}</span>${btn}</div>`;
-  }
-  const d = md?.score != null && res.score != null ? res.score - md.score : null;
-  const delta = d == null || d === 0 ? '' : `<span class="mb-num--sm ${d > 0 ? 'pos' : 'neg'}" title="gegenüber 14:45 Uhr">${d > 0 ? '↑ +' : '↓ −'}${Math.abs(d)}</span>`;
-  const L = res.light ? LIGHT[res.light] : null;
-  const cover = res.live?.total && LIVE.phase !== 'pre' ? ` · ${res.live.fresh}/${res.live.total} Titel` : '';
-  return `<div class="mt-live${LIVE.err ? ' mt-live--stale' : ''}" title="${esc(`${P.hint}${cover}${LIVE.err ? ` Letzter Abruf fehlgeschlagen: ${LIVE.err}` : ''}`)}">
-    <span class="mt-live__tag">${P.tag}</span>
-    ${L ? `<span class="mt-dot mt-dot--sm mt-dot--${res.light}"></span><b class="${L.cls}">${esc(LIVE_COLOR[res.light])}</b>` : '<b>keine Ampel</b>'}
-    <span class="mt-live__txt">${esc(res.score ?? '–')} Pkt. · ${esc(timeOf(res.at))}</span>${delta}${btn}</div>`;
+  const res = LIVE.res, ph = LIVE.phase;
+  const wait = LIVE.loading ? 'rechnet …' : 'keine Daten';
+  const ab = res?.abroad;
+  const euOpen = Object.entries(WORLD).some(([k, d]) => d.region === 'europe' && res?.world?.[k]?.fresh && res.world[k].open);
+  const seg = (name, light, score, state, on, tip) => `<div class="mt-seg${on ? ' is-on' : ''}${light ? '' : ' mt-seg--none'}" title="${esc(tip)}">
+      <span class="mt-seg__name">${esc(name)}</span>
+      <span class="mt-seg__val"><span class="mt-dot mt-dot--sm${light ? ` mt-dot--${light}` : ''}"></span>${esc(score ?? '–')}</span>
+      <span class="mt-seg__state">${esc(state)}</span></div>`;
+  const us = ph === 'pre' ? null : res;
+  const pre = md?.light ? md : ph === 'pre' ? res : null;
+  return `<div class="mt-segs">
+    ${seg('Asien/Europa', ab?.light, ab?.score, ab ? (euOpen ? 'läuft' : 'Schluss') : res ? 'kein Handel' : wait, false, `${ab ? `${ABROAD[ab.light]} – ` : ''}Nicht-US-Märkte: Nikkei, KOSPI, DAX, Euro Stoxx 50 und DAX-Schlagzeilen. Zählt nicht zur US-Ampel.`)}
+    ${seg('US-Vorbörse', pre?.light, pre?.score, md?.light ? `um ${timeOf(md.at)}` : ph !== 'pre' ? 'fehlt heute' : res ? 'vorläufig' : wait, ph === 'pre', 'Stand vor der US-Eröffnung mit US-Futures. Nur die um 14:45 Uhr gemessene zählt zur Trefferquote.')}
+    ${seg('US-Börse', us?.light, us?.score, ph === 'pre' ? 'noch zu' : us ? (ph === 'live' ? `live ${timeOf(us.at)}` : 'Schluss') : wait, ph !== 'pre', PHASE.live.hint)}
+  </div>`;
+}
+
+const refreshBtn = () => `<button type="button" class="icon-btn mt-live__btn${LIVE.loading ? ' is-busy' : ''}" data-live-refresh aria-label="Marktdaten neu laden" title="Neu laden">${icons.refreshCw}</button>`;
+
+/* Marktdaten hinter der Ampel (seit 22.12.2026): dieselben Werte, aus denen `marketDay` rechnet. Farbe = Beitrag des Bausteins, nicht das Vorzeichen. */
+function dataBlock(live) {
+  const res = live?.res;
+  if (!res) return '';
+  const pre = live.phase === 'pre';
+  const ix = res.indices ?? {}, m = res.market ?? {}, part = new Map((res.parts ?? []).map((p) => [p.key, p]));
+  const cls = (k) => { const p = part.get(k); const q = p?.max ? p.points / p.max : null; return q == null ? '' : q >= 0.6 ? 'pos' : q <= 0.4 ? 'neg' : 'warn'; };
+  const tile = (label, val, subv, c, tip) => `<div class="bf-tile mb-idx" title="${esc(tip)}"><div class="bf-tile__label">${esc(label)}</div>
+      <div class="mb-idx__day ${c}">${esc(val)}</div><div class="mb-idx__abs">${esc(subv)}</div></div>`;
+  const idx = (k, label) => tile(label, ix[k]?.change != null ? pctT(ix[k].change) : '–', absVal(ix[k]?.close), tone(ix[k]?.change), label);
+  const n = (m.advancers ?? 0) + (m.decliners ?? 0);
+  const p0 = (v) => (v == null ? '–' : `${nf(0).format(v)}%`);
+  const d200 = ['SPX', 'NDX'].map((k) => ix[k]?.d200).filter((v) => v != null);
+  const last = pre ? ' (letzter US-Schluss)' : '';
+  const row1 = [
+    pre ? idx('ES', 'S&P Fut') : idx('SPX', 'S&P 500'),
+    pre ? idx('NQ', 'NQ Fut') : idx('NDX', 'Nasdaq'),
+    tile('VIX', ix.VIX?.close != null ? nf(1).format(ix.VIX.close) : '–', ix.VIX?.change != null ? pctT(ix.VIX.change) : '–', cls('vix'), 'Volatilität: bis 15 volle Punkte, ab 25 keine'),
+    tile('Trend', d200.length ? pctT(d200.reduce((s, v) => s + v, 0) / d200.length) : '–', 'zu S200', cls('trend'), `S&P 500 und Nasdaq 100: mittlerer Abstand zur SMA200. ${part.get('trend')?.text ?? ''}`),
+  ];
+  const row2 = [
+    tile('Gewinner', n ? p0((m.advancers / n) * 100) : '–', n ? `${nf(0).format(m.advancers)}:${nf(0).format(m.decliners)}` : '–', n ? (m.adv_decl >= 1.2 ? 'pos' : m.adv_decl <= 1 ? 'neg' : 'warn') : '', `US-Aktien ab 2 Mrd. USD: steigend zu fallend${last}`),
+    tile('Breite', p0(m.above_sma50_pct), 'üb. S50', m.above_sma50_pct == null ? '' : m.above_sma50_pct >= 53 ? 'pos' : m.above_sma50_pct <= 47 ? 'neg' : 'warn', `Anteil der US-Aktien ab 2 Mrd. USD über ihrer SMA50${last}`),
+    tile('Volumen', p0(m.vol_up_pct), 'aufwärts', cls('volume'), `Anteil der volumengewichteten Bewegung nach oben${last}`),
+    tile('Einstiege', res.setups_total ?? '–', res.watch_n ? `von ${res.watch_n}` : 'Watchlist', cls('setups'), 'Watchlist-Titel mit Momentum-Einstieg stark/gut'),
+  ];
+  const when = pre ? `Futures/VIX ${timeOf(res.at)}, sonst US-Schluss` : live.phase === 'live' ? `live ${timeOf(res.at)}` : 'Schlussstand';
+  return `<section class="bf-section"><h3 class="bf-h">US-Marktdaten <span class="mb-tag">· ${esc(when)}</span></h3>
+    <div class="bf-tiles mt-data">${row1.join('')}</div><div class="bf-tiles mt-data">${row2.join('')}</div></section>`;
 }
 
 function liveNewsBlock() {
@@ -290,26 +326,38 @@ function trendMeta(md) {
   return parts.length ? ` · ${parts.join(' · ')}` : '';
 }
 
+/* Hauptkarte: zeigt die gerade massgebliche US-Ampel (seit 22.12.2026) – vor der Eröffnung die gemessene bzw. vorläufige
+   Vorbörsen-Ampel, ab der Eröffnung die der US-Börse. Vergangene Tage zeigen die gemessene. */
 function ampelCard(md, note) {
-  if (!md?.light) {
-    return `<div class="mt-card mt-card--none"><div class="mt-card__head"><span class="mt-dot"></span><div class="mt-card__main">
-      <div class="mt-card__label">${LIVE ? 'Noch keine Ampel' : 'Keine Ampel'}</div><div class="mt-card__meta">${md ? esc(md.notes?.[0] ?? 'Zu wenig Daten.') : 'Die gemessene Ampel entsteht an US-Handelstagen um 14:45 Uhr.'}</div></div></div>${liveRow(md)}
-      ${LIVE?.res?.reasons?.length ? `<ul class="mt-reasons">${LIVE.res.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
-      ${note?.lead ? `<p class="mt-lead">${esc(note.lead)}</p>` : ''}</div>`;
-  }
-  const L = LIGHT[md.light];
-  const COLOR = { green: 'grün', yellow: 'gelb', red: 'rot' };
-  const chk = md.check ? `Vortag ${esc(COLOR[md.check.prev_light] ?? md.check.prev_light)} ${md.check.hit ? '✓' : '✗'}` : '';
-  const hr = md.hit_rate ? `Treffer ${md.hit_rate.hits}/${md.hit_rate.n}` : '';
-  return `<div class="mt-card mt-card--${md.light}">
-    <div class="mt-card__head"><span class="mt-dot mt-dot--${md.light}"></span>
-      <div class="mt-card__main"><div class="mt-card__label ${L.cls}">${esc(L.label)}</div>
-        <div class="mt-card__meta">${esc(md.score)} Punkte · ${esc(timeOf(md.at))} Uhr${trendMeta(md)}${md.quality != null && md.quality < 100 ? ` · <span class="warn" title="Fehlende Bausteine werden hochgerechnet; ab 15 fehlenden Punkten höchstens gelb">Daten ${esc(md.quality)} %</span>` : ''}</div></div>
-      ${chk || hr ? `<div class="mt-card__check" title="${md.check ? esc(`S&P 500 ${pct(md.check.spx_chg)} am ${shortDay(md.check.prev_day)}`) : ''}">${chk}${chk && hr ? '<br>' : ''}${hr}</div>` : ''}
+  const res = LIVE?.res ?? null, ph = LIVE?.phase ?? null;
+  const measured = !!md?.light && (!res || ph === 'pre');
+  const x = measured ? md : res ?? md;
+  const L = x?.light ? LIGHT[x.light] : null;
+  const market = ph && ph !== 'pre' && !measured ? 'US-Börse' : 'US-Vorbörse';
+  const state = measured ? `gemessen ${timeOf(md.at)}` : res ? (ph === 'live' ? `live ${timeOf(res.at)}` : ph === 'post' ? 'Schlussstand' : `vorläufig ${timeOf(res.at)}`) : '';
+  const delta = !measured && ph !== 'pre' && md?.score != null && res?.score != null ? res.score - md.score : null;
+  const meta = [];
+  if (x?.score != null) meta.push(`${esc(x.score)} Punkte`);
+  if (measured && res?.score != null) meta.push(`<span title="${esc(PHASE.pre.hint)}">aktuell ${esc(res.score)}</span>`);
+  if (delta != null) meta.push(`<span class="${tone(delta)}">${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${Math.abs(delta)} zur Vorbörse</span>`);
+  const label = L ? L.label : x ? 'Keine Ampel' : LIVE?.err ? 'Nicht abrufbar' : LIVE ? 'Rechne …' : 'Keine Ampel';
+  const metaHtml = x
+    ? `${meta.join(' · ')}${measured ? trendMeta(md) : ''}${x.quality != null && x.quality < 100 ? ` · <span class="warn" title="Fehlende Bausteine werden hochgerechnet; ab 15 fehlenden Punkten höchstens gelb">Daten ${esc(x.quality)} %</span>` : ''}`
+    : esc(LIVE?.err ?? (LIVE ? 'Aktuelle Kurse werden geladen.' : 'Für diesen Tag wurde keine Ampel gemessen.'));
+  const chk = md?.check ? `Vortag ${esc(LIVE_COLOR[md.check.prev_light] ?? md.check.prev_light)} ${md.check.hit ? '✓' : '✗'}` : '';
+  const hr = md?.hit_rate ? `Treffer ${md.hit_rate.hits}/${md.hit_rate.n}` : '';
+  return `<div class="mt-card mt-card--${x?.light ?? 'none'}">
+    ${phaseStrip(md)}
+    <div class="mt-card__head"><span class="mt-dot${x?.light ? ` mt-dot--${x.light}` : ''}"></span>
+      <div class="mt-card__main"><div class="mt-card__kicker">${market}${state ? ` · ${esc(state)}` : ''}</div>
+        <div class="mt-card__label ${L?.cls ?? ''}">${esc(label)}</div>
+        <div class="mt-card__meta">${metaHtml}</div></div>
+      ${LIVE ? refreshBtn() : ''}
     </div>
-    ${liveRow(md)}
-    ${md.reasons?.length ? `<ul class="mt-reasons">${md.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
-    ${note?.lead ? `<p class="mt-lead">${esc(note.lead)}</p>` : ''}
+    ${LIVE?.err && res ? `<p class="mt-card__meta warn">Letzter Abruf fehlgeschlagen: ${esc(LIVE.err)}. Gezeigt ist der Stand von ${esc(timeOf(res.at))}.</p>` : ''}
+    ${x?.reasons?.length ? `<ul class="mt-reasons">${x.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+    ${chk || hr ? `<div class="mt-card__check" title="${md.check ? esc(`S&P 500 ${pct(md.check.spx_chg)} am ${shortDay(md.check.prev_day)}`) : ''}">Vorbörsen-Ampel: ${[chk, hr].filter(Boolean).join(' · ')}</div>` : ''}
+    ${note?.lead ? `<p class="mt-lead">${ph && ph !== 'pre' ? '<span class="mb-tag">Vor der Eröffnung:</span> ' : ''}${esc(note.lead)}</p>` : ''}
   </div>`;
 }
 
@@ -326,7 +374,7 @@ function partsBlock(md, live = null) {
     return `<div class="mt-part" title="${esc(p.text)}"><div class="mt-part__lab"><span>${esc(p.label)}</span><span class="mb-num--sm">${esc(nf(0).format(p.points))}/${esc(p.max)}</span></div>
       <div class="mt-part__rail"><i class="mt-part__fill mt-part__fill--${cls}" style="width:${Math.round(q * 100)}%"></i>${mark}</div></div>`;
   };
-  return `<div class="mt-parts">${list.map(bar).join('')}</div>`;
+  return `<section class="bf-section"><h3 class="bf-h">Punkte der US-Ampel${live && morning.size ? ' <span class="mb-tag">· Strich = 14:45 Uhr</span>' : ''}</h3><div class="mt-parts">${list.map(bar).join('')}</div></section>`;
 }
 
 function agendaBlock(md, note, find) {
@@ -373,7 +421,7 @@ function picksBlock(pk, find) {
     <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
 }
 
-/* Weltmärkte der vorläufigen Ampel: Schluss bzw. laufender Stand; Werte eines früheren Tages (Feiertag, vor Eröffnung) blass, sie zählen nicht. */
+/* Weltmärkte hinter der Ampel Asien · Europa: Schluss bzw. laufender Stand; Werte eines früheren Tages (Feiertag, vor Eröffnung) blass, sie zählen nicht. */
 function worldBlock(res) {
   const w = res?.world;
   if (!w || !Object.keys(w).length) return '';
@@ -385,10 +433,10 @@ function worldBlock(res) {
       <div class="mb-idx__day ${tone(x.change)}">${esc(x.change != null ? pctT(x.change) : '–')}</div>
       <div class="mb-idx__abs">${esc(absVal(x.close))}</div><div class="mb-idx__abs mt-state">${esc(state)}</div></div>`;
   };
-  const news = res.parts?.find((p) => p.key === 'news');
-  return `<section class="bf-section"><h3 class="bf-h">Asien und Europa <span class="mb-tag">· heute</span></h3>
-    <div class="bf-tiles">${Object.entries(WORLD).map(tile).join('')}</div>
-    <p class="bf-foot pv-muted">${esc(news ? `DAX-Schlagzeilen: ${news.text}.` : 'DAX-Schlagzeilen: heute noch zu wenige für eine Wertung.')}</p></section>`;
+  const ab = res.abroad;
+  return `<section class="bf-section"><h3 class="bf-h">Asien und Europa <span class="mb-tag">· zählt nicht zur US-Ampel</span></h3>
+    <div class="bf-tiles mt-data">${Object.entries(WORLD).map(tile).join('')}</div>
+    <p class="bf-foot pv-muted">${esc(ab ? ab.parts.map((p) => `${p.label} ${nf(0).format(p.points)}/${p.max}${p.key === 'news' ? ` (${p.text})` : ''}`).join(' · ') : 'Heute kein Handel in Asien und Europa.')}</p></section>`;
 }
 
 function windBlock(md, desk, isLive = false) {
@@ -444,8 +492,9 @@ function renderToday(x, find, desk) {
   const html = `
     <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
     ${ampelCard(md, note)}
+    ${dataBlock(live)}
     ${partsBlock(md, live?.res)}
-    ${live?.phase === 'pre' ? worldBlock(live.res) : ''}
+    ${live ? worldBlock(live.res) : ''}
     ${agendaBlock(base, note, find)}
     ${setupsBlock(base, find, desk)}
     ${picksBlock(picks, find)}

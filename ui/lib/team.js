@@ -15,7 +15,7 @@
 export const TEAM = [
   { key: 'greta', name: 'Greta', role: 'Investment Managerin', focus: 'Märkte, Hypothesen je Sektor, neue Titel, Social Media',
     routines: [
-      { name: 'Markttag: Termine und News', when: 'Mo–Fr 14:52' },
+      { name: 'Markttag: Ampel, Termine und News', when: 'Mo–Fr 14:45' },
       { name: 'Wochenvorschau', when: 'Mo 7:08' },
       { name: 'Scout mit Reddit-Check', when: 'Sa 10:41' },
       { name: 'Sektor-Hypothesen', when: 'So 13:21' },

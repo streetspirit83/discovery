@@ -10,12 +10,13 @@
  * die von 14:45 Uhr.
  *
  * Seit 22.12.2026 drei Phasen (`usSession().phase`), alle nur an NYSE-Handelstagen: `pre` (6:00 Berlin bis Eröffnung) =
- * vorläufige Ampel aus US-Schluss vom Vortag, Futures, VIX plus Asien, Europa und DAX-Schlagzeilen von heute; `live` = wie
+ * vorläufige US-Ampel aus US-Schluss vom Vortag, Futures und VIX; `live` = wie
  * oben; `post` (nach US-Schluss bis Mitternacht New York) = Schlussstand, automatisch nur einmal gerechnet.
+ * In jeder Phase dazu `abroad` = eigene Ampel Asien · Europa mit DAX-Schlagzeilen von heute (ein Abruf mehr), ohne Einfluss auf die US-Ampel.
  */
-import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261222b';
+import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261222f';
 import { newsMood } from './market-world.js?v=20261222b';
-import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261222b';
+import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261222f';
 import { isNyseTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
 import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261218a';
 import { normalizeExchange } from './exchange-map.js';
@@ -106,8 +107,8 @@ async function liveUniverse(auth, universe) {
 
 /**
  * Live-Ampel rechnen.
- * Vor der Eröffnung (`phase: 'pre'`) bleiben die Titelwerte auf dem gespeicherten Stand; dazu kommen Weltmärkte und `daxNews`
- * (Schlagzeilen {title, date}).
+ * Vor der Eröffnung (`phase: 'pre'`) bleiben die Titelwerte auf dem gespeicherten Stand. Weltmärkte und `daxNews`
+ * (Schlagzeilen {title, date}) ergeben die getrennte Ampel `abroad`.
  * @param {{ auth:{backendUrl,secret}, watch:object[], archive:object[], setups:object[], prevLight?:string|null, now?:Date }} p
  *   `setups` = ME-Titel der Watchlist ({symbol, exchange, level, score}), wie die App sie ohnehin rechnet.
  */
@@ -124,7 +125,7 @@ export async function computeLiveDay({ auth, watch = [], archive = [], setups = 
     fetchMarketRows(proxy).catch(() => null),
     slopesP.catch(() => ({})),
     pre ? { universe: base, fresh: 0, failed: 0 } : liveUniverse(auth, base),
-    pre ? fetchWorld(proxy, today).catch(() => null) : null,
+    fetchWorld(proxy, today).catch(() => null),
   ]);
   if (!Object.keys(indices).length && !live.fresh) throw new Error('Keine Live-Daten vom Scanner');
   for (const k of ['SPX', 'NDX']) if (indices[k]) indices[k].slope50 = slopes?.[k] ?? null;
@@ -133,6 +134,6 @@ export async function computeLiveDay({ auth, watch = [], archive = [], setups = 
   const watchKeys = new Set(watch.map((c) => `${c.symbol}:${c.exchange}`));
   const watchN = base.filter((c) => watchKeys.has(`${c.symbol}:${c.exchange}`)).length;
   const res = marketDay({ universe: live.universe, indices, market, watchN, setups, now, day: ny.day, session: !pre, prevLight: pre ? null : prevLight,
-    world, mood: pre ? newsMood(daxNews, today, berlinDay) : null });
+    world, mood: newsMood(daxNews, today, berlinDay) });
   return { ...res, world, phase: pre ? 'pre' : usSession(now).phase, live: { fresh: live.fresh, total: base.length, failed: live.failed } };
 }

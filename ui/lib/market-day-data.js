@@ -9,7 +9,7 @@
  *    zurückliegenden SMA-Werte liefert (`SMA50[5]` = null, gemessen 21.12.2026).
  * Fehler kosten nur den jeweiligen Baustein.
  */
-import { MARKET_COLS, smaSlope } from './market-day.js?v=20261222b';
+import { MARKET_COLS, smaSlope } from './market-day.js?v=20261222f';
 import { WORLD, WORLD_COLS, worldRow } from './market-world.js?v=20261222b';
 
 export const MD_TICKERS = {

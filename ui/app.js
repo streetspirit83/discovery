@@ -25,10 +25,10 @@ import { renderDashboardModal } from './components/dashboard-modal.js?v=20261222
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261221a';
-import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261222b';
+import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261222f';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261222b';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261222f';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
@@ -1851,8 +1851,8 @@ async function loadLiveDay(prevLight) {
     return m && (m.level === 'strong' || m.level === 'good') ? { symbol: c.symbol, exchange: c.exchange, level: m.level, score: Math.round(m.score),
       sector: c.sector ?? null, sub_sector: c.sub_sector ?? null, earn: m.earn != null, crv: m.crv != null ? Math.floor(m.crv * 10) / 10 : null } : null;
   }).filter(Boolean);
-  // Vor der US-Eröffnung fliesst die DAX-Nachrichtenlage ein (derselbe Feed und Cache wie Markets › News).
-  const daxNews = usSession().phase === 'pre' ? (await fetchIndexHeadlines('XETR:DAX', 'de').catch(() => null))?.items ?? [] : [];
+  // DAX-Nachrichtenlage für die Ampel Asien · Europa (derselbe Feed und Cache wie Markets › News).
+  const daxNews = (await fetchIndexHeadlines('XETR:DAX', 'de').catch(() => null))?.items ?? [];
   return computeLiveDay({ daxNews, auth: { backendUrl, secret }, watch: wl, archive: archive?.candidates ?? [], setups, prevLight });
 }
 
