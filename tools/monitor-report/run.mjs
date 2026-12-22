@@ -43,7 +43,8 @@ import { fetchTvNews } from '../../ui/lib/tv-news.js';
 import {
   eventsFromNews, mergeEvents, consensusOf, rollConsensus, buildAnalystBlock, tally,
 } from '../../ui/lib/analyst-events.js';
-import { buildReport, buildIndices, renderHtml, slimReport, stockRef } from './report.mjs';
+import { buildReport, buildIndices, renderHtml, slimReport, stockRef, tradingDay } from './report.mjs';
+import { normalizeState, mergeSnapshots, stateSeries, SNAP_LABEL } from './snapshots.mjs';
 import { buildScoutPool } from '../ai-scout/lib.mjs';
 import { buildFocus, fetchApeWisdom, buildSocial } from '../ai-scout/social.mjs';
 import { currentDesk, thesisTriggers, capState, deskOf } from '../../ui/lib/sector-desk.js';
@@ -97,7 +98,6 @@ async function fetchIndices(auth) {
 const DRY_RUN = process.env.DRY_RUN === '1';
 const NAME = process.env.MONITOR_NAME || 'Discovery Monitor';
 const ARCHIVE_FOLDER = 'Monitor Archiv';
-const SNAPSHOT_MAX = 5;          // wie tv-enrichment.js
 const DOC = 'application/vnd.google-apps.document';
 const FOLDER = 'application/vnd.google-apps.folder';
 const JSON_MIME = 'application/json';
@@ -140,15 +140,6 @@ function mergeBuckets(watch, archive) {
     }
   }
   return out;
-}
-
-const dayOf = (s) => s?.d ?? (s?.at ? String(s.at).slice(0, 10) : null);
-
-/* Tagesreihe aus monitor-Blob und eigenem tv_data.snapshot vereinen (neueste zuerst). */
-function mergeSnapshots(a, b) {
-  const byDay = new Map();
-  for (const s of [...(b ?? []), ...(a ?? [])]) { const d = dayOf(s); if (d) byDay.set(d, s); }
-  return [...byDay.entries()].sort((x, y) => (x[0] < y[0] ? 1 : -1)).map(([, s]) => s).slice(0, SNAPSHOT_MAX);
 }
 
 /* ── Google Drive ─────────────────────────────────────────────────────────── */
@@ -212,13 +203,15 @@ async function main() {
   let state = { snapshots: {} };
   try { state = (await storage(auth, { op: 'read', blob_type: 'monitor' })) ?? state; }
   catch (e) { console.warn(`monitor-Blob nicht lesbar (${e.message}) – Bericht ohne Vortagswerte.`); }
-  const prevSnaps = state.snapshots ?? {};
+  // Vortag nach Handelstag, nicht nach UTC-Datum (tools/monitor-report/snapshots.mjs).
+  const prevSnaps = normalizeState(state);
+  const runDay = tradingDay(new Date());
 
   const merged = mergeBuckets(watch?.candidates ?? [], archive?.candidates ?? []);
   const cands = merged.filter((c) => !isEtf(c)).map((c) => ({
     ...c,
     ls_history: lsHist?.history?.[c.id]?.snapshots ?? c.ls_history ?? null,
-    tv_data: c.tv_data ? { ...c.tv_data, snapshot: mergeSnapshots(prevSnaps[c.id], c.tv_data.snapshot) } : null,
+    tv_data: c.tv_data ? { ...c.tv_data, snapshot: mergeSnapshots(prevSnaps[c.id], c.tv_data.snapshot, runDay) } : null,
   }));
   console.log(`Titel: ${cands.length} Aktien (Watch ${watch?.candidates?.length ?? 0}, Archiv ${archive?.candidates?.length ?? 0}; ${merged.length - cands.length} ETFs entfernt)`);
 
@@ -242,7 +235,7 @@ async function main() {
 
   const indices = await fetchIndices(auth);
   await publish(fresh, stale.filter((c) => fresh.includes(c)), indices, async (snapshots, urls, extra = {}) => {
-    await storage(auth, { op: 'write', blob_type: 'monitor', blob: { schema_version: 'discovery-monitor-1.0', report_day: urls.day, doc_url: urls.doc, json_url: urls.json, snapshots,
+    await storage(auth, { op: 'write', blob_type: 'monitor', blob: { schema_version: 'discovery-monitor-1.0', snapshot_label: SNAP_LABEL, report_day: urls.day, doc_url: urls.doc, json_url: urls.json, snapshots,
       journal: extra.journal ?? state.journal ?? [] } });
   }, auth, state.journal ?? []);
 }
@@ -435,7 +428,7 @@ async function publish(fresh, stale, indices, saveState, auth, prevJournal = [])
 
   // Nur aktuelle Titel → Blob bleibt klein.
   const snapshots = {};
-  for (const c of fresh) if (c.tv_data?.snapshot?.length) snapshots[c.id] = c.tv_data.snapshot;
+  for (const c of fresh) { const s = stateSeries(c.tv_data?.snapshot, day); if (s) snapshots[c.id] = s; }
   await saveState(snapshots, { day, doc: doc.webViewLink, json: js.webViewLink }, sj ? { journal: sj.journal } : {});
   console.log(`✓ Vortagszustand: ${Object.keys(snapshots).length} Titel`);
   await picks.save().catch((e) => console.warn(`Tagessieger-Check nicht gespeichert (${e.message}).`));

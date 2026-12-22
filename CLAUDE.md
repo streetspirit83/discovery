@@ -859,7 +859,9 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   KI-neutraler Auswertungsprompt für Claude/Gemini); im Unterordner „Monitor Archiv"
   je Tag Doc + vollständiges JSON. TV-Daten holt die Action für alle Titel frisch, die
   Kandidaten-Blobs beschreibt sie **nicht**. Der Vortagszustand (Score-Tagesreihe je
-  Titel) liegt im Blob **`monitor`** — ohne ihn gäbe es für Archiv-Titel keine Deltas.
+  Titel) liegt im Blob **`monitor`** — ohne ihn gäbe es für Archiv-Titel keine Deltas. Seit 22.12.2026 nach **Handelstag**
+  beschriftet (`snapshot_label: 'trading_day'`, `tools/monitor-report/snapshots.mjs`): Einträge ab dem aktuellen Handelstag
+  (auch ein Bucket-Refresh mitten im US-Handel) fallen vor der Rechnung weg, der Vortag ist immer der letzte berichtete Schluss.
   **Analysten (Block `analyst`, Blob `analyst`, Logik `ui/lib/analyst-events.js`):** Konsens
   aller Titel gegen den Vortag (`consensus_shifts`, aus dem Scanner) und neue Rating-Meldungen
   für Augen-Titel plus Tages-Movers (`actions`, `clusters`, je Titel eine Proxy-Runde über
