@@ -1026,11 +1026,15 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Bausteine in die vorläufige ein). Ein Index zählt nur mit Kurs von heute (`time_business_day`), sonst blass mit Datum (`worldBlock`). Gewichte ungemessen.
   **US-Marktdaten** (`dataBlock`, `.mt-data`): acht Kacheln mit den Eingaben der Rechnung (S&P 500/Nasdaq 100 bzw. Futures · VIX · Trend = mittlerer Abstand zur
   SMA200 · Gewinner · Breite über SMA50 · Volumen aufwärts · Einstiege); Farbe = Beitrag zur Ampel, bei den Indizes das Vorzeichen.
-  **Kacheln sind Knöpfe** (seit 22.12.2026, `data-mt-go` → `goFromBriefing` in `app.js`): S&P 500/Nasdaq/Futures/DAX → Markets › News (Index vorgewählt) ·
-  VIX → Monitor-Karte RSI · Sentiment · Trend → Monitor-Karte Trend (beide ungefiltert; aus Inbox/Export wechselt die App nach „Watch + Archiv“) · Gewinner → Markets › Markt,
-  Quelle Markt · Breite/Volumen/Einstiege → eigene Titel in der Tabelle (`res.own` aus `computeLiveDay`: über SMA50 · 20 im Plus mit höchstem rel. Volumen ·
-  ME stark/gut) · Nikkei/KOSPI/Stoxx → Markets › Indices › Länder. Das Briefing wartet solange im Hintergrund (`parkModal`) und kommt nach dem Schliessen zurück.
-  Sprungziele: `openMarkets({tab,index,group,src})`, `openMonitor({map,unfiltered})`.
+  **Kacheln** (seit 22.12.2026): Indizes, VIX, Futures und Weltmärkte sind Links in den TradingView-Chart (`tileLink`, Extern-Symbol, Ticker aus
+  `MD_TICKERS`/`WORLD`). Die übrigen springen in die App (`data-mt-go` → `goFromBriefing` in `app.js`): Trend → Monitor-Karte Trend (ungefiltert; aus
+  Inbox/Export wechselt die App nach „Watch + Archiv“) · Gewinner → Markets › Markt, Quelle Markt · Breite/Volumen/Einstiege → eigene Titel in der Tabelle
+  (`res.own` aus `computeLiveDay`: über SMA50 · 20 im Plus mit höchstem rel. Volumen · ME stark/gut). Das Briefing wartet solange im Hintergrund
+  (`parkModal`) und kommt nach dem Schliessen zurück.
+  **Reihenfolge ab der Eröffnung** (`renderToday`): Ampel · US-Marktdaten · Rückenwind/Gegenwind (live) · Markt-Schlagzeilen · Asien/Europa und Punkte
+  (nach Europas Schluss getauscht), dann „Fester Tagesstand“ (`.mt-split`): Termine · Einstiegskandidaten (ohne Live-Kurse) · Tagessieger · „Zu deinen
+  Titeln und Thesen“ (Gretas `news`, Uhrzeit = `saved_at`) · Gestern in Kürze. Ab der Eröffnung ersetzt die **Live-Zusammenfassung**
+  (`ui/lib/market-summary.js`, `liveSummary`, Regeln ohne KI) Gretas `lead` und die Gründe; ohne Live-Daten bleiben die Gründe der gemessenen Ampel.
   **AP6 · Erfolgsmessung** (seit 21.12.2026, Jonas): **Teil-Backtest** `tools/backtest/ampel.mjs` (Trend + VIX mit `marketDay`,
   Yahoo, 5/9 Jahre, Ergebnis `docs/AMPEL_BACKTEST.md`: kein Renditesignal, aber Risikofilter). **Signal-Journal** `ui/lib/signal-journal.js`
   im Monitor-Lauf (`signalJournal` in `tools/monitor-report/run.mjs`, nur bei `price_timing.ok`): je Handelstag Morgen-Ampel aus

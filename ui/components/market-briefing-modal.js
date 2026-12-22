@@ -24,6 +24,8 @@
  */
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
+import { MD_TICKERS } from '../lib/market-day-data.js?v=20261222f';
+import { liveSummary } from '../lib/market-summary.js?v=20261222h';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
@@ -277,8 +279,10 @@ function phaseStrip(md) {
 
 const refreshBtn = () => `<button type="button" class="icon-btn mt-live__btn${LIVE.loading ? ' is-busy' : ''}" data-live-refresh aria-label="Marktdaten neu laden" title="Neu laden">${icons.refreshCw}</button>`;
 
-/* Kachel als Knopf: `go` = Ziel in der App (`onGo` in app.js: list:… Tabelle · news:… Markets › News · map:… Monitor-Karte ·
-   market Markt-Treemap · indices Markets › Indices). */
+/* Index-Kachel als Link in den TradingView-Chart (seit 22.12.2026), erkennbar am Extern-Symbol. */
+const tileLink = (ticker, tip, inner, cls = '') => `<a class="bf-tile mb-idx mt-go mt-ext${cls}" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(ticker)}&amp;interval=1D" target="_blank" rel="noopener" title="${esc(tip)}">${inner}<span class="mt-go__i" aria-hidden="true">${icons.externalLink}</span></a>`;
+
+/* Kachel als Knopf: `go` = Ziel in der App (`onGo` in app.js: list:… Tabelle · map:… Monitor-Karte · market Markt-Treemap). */
 const tileBtn = (go, tip, inner, cls = '') => `<button type="button" class="bf-tile mb-idx mt-go${cls}" data-mt-go="${esc(go)}" title="${esc(tip)}">${inner}<span class="mt-go__i" aria-hidden="true">${icons.chevronRight}</span></button>`;
 
 /* Marktdaten hinter der Ampel (seit 22.12.2026): dieselben Werte, aus denen `marketDay` rechnet. Farbe = Beitrag des Bausteins, nicht das Vorzeichen. */
@@ -288,9 +292,10 @@ function dataBlock(live) {
   const pre = live.phase === 'pre';
   const ix = res.indices ?? {}, m = res.market ?? {}, part = new Map((res.parts ?? []).map((p) => [p.key, p]));
   const cls = (k) => { const p = part.get(k); const q = p?.max ? p.points / p.max : null; return q == null ? '' : q >= 0.6 ? 'pos' : q <= 0.4 ? 'neg' : 'warn'; };
-  const tile = (label, val, subv, c, tip, go) => tileBtn(go, tip, `<span class="bf-tile__label">${esc(label)}</span>
-      <span class="mb-idx__day ${c}">${esc(val)}</span><span class="mb-idx__abs">${esc(subv)}</span>`);
-  const idx = (k, label) => tile(label, ix[k]?.change != null ? pctT(ix[k].change) : '–', absVal(ix[k]?.close), tone(ix[k]?.change), `${label}: Schlagzeilen`, k === 'SPX' || k === 'ES' ? 'news:spx' : 'news:ndx');
+  const tile = (label, val, subv, c, tip, go) => (go.startsWith('tv:') ? tileLink(MD_TICKERS[go.slice(3)].tickers[0], tip, inner(label, val, subv, c)) : tileBtn(go, tip, inner(label, val, subv, c)));
+  const inner = (label, val, subv, c) => `<span class="bf-tile__label">${esc(label)}</span>
+      <span class="mb-idx__day ${c}">${esc(val)}</span><span class="mb-idx__abs">${esc(subv)}</span>`;
+  const idx = (k, label) => tile(label, ix[k]?.change != null ? pctT(ix[k].change) : '–', absVal(ix[k]?.close), tone(ix[k]?.change), `${label}: Chart in TradingView`, `tv:${k}`);
   const n = (m.advancers ?? 0) + (m.decliners ?? 0);
   const p0 = (v) => (v == null ? '–' : `${nf(0).format(v)}%`);
   const d200 = ['SPX', 'NDX'].map((k) => ix[k]?.d200).filter((v) => v != null);
@@ -298,7 +303,7 @@ function dataBlock(live) {
   const row1 = [
     pre ? idx('ES', 'S&P Fut') : idx('SPX', 'S&P 500'),
     pre ? idx('NQ', 'NQ Fut') : idx('NDX', 'Nasdaq'),
-    tile('VIX', ix.VIX?.close != null ? nf(1).format(ix.VIX.close) : '–', ix.VIX?.change != null ? pctT(ix.VIX.change) : '–', cls('vix'), 'Volatilität: bis 15 volle Punkte, ab 25 keine. Öffnet Monitor › RSI · Sentiment deiner Titel', 'map:rsm'),
+    tile('VIX', ix.VIX?.close != null ? nf(1).format(ix.VIX.close) : '–', ix.VIX?.change != null ? pctT(ix.VIX.change) : '–', cls('vix'), 'Volatilität: bis 15 volle Punkte, ab 25 keine. Öffnet den Chart in TradingView', 'tv:VIX'),
     tile('Trend', d200.length ? pctT(d200.reduce((s, v) => s + v, 0) / d200.length) : '–', 'zu S200', cls('trend'), `S&P 500 und Nasdaq 100: mittlerer Abstand zur SMA200. ${part.get('trend')?.text ?? ''}. Öffnet die Trend-Karte deiner Titel`, 'map:trend'),
   ];
   const row2 = [
@@ -320,7 +325,7 @@ function liveNewsBlock() {
       <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.title, source: n.source, date: n.date, index: n.index }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.title)}</a> <span class="mb-tag">· ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
       ${n.source_url ? `<a class="link-chip" href="${esc(n.source_url)}" target="_blank" rel="noopener" title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
-  return `<section class="bf-section"><h3 class="bf-h">Live-Schlagzeilen <span class="mb-tag">· S&P 500, Nasdaq 100, DAX</span></h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
+  return `<section class="bf-section"><h3 class="bf-h">Markt-Schlagzeilen <span class="mb-tag">· ${LIVE.phase === 'post' ? `Stand ${esc(timeOf(new Date(LIVE.at).toISOString()))}` : 'live'} · S&P 500, Nasdaq 100, DAX</span></h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
 }
 
 /* Ampel v2: Veränderung gegen die Ampel vor 5 und 20 Handelstagen. */
@@ -338,6 +343,8 @@ function ampelCard(md, note) {
   const measured = !!md?.light && (!res || ph === 'pre');
   const x = measured ? md : res ?? md;
   const L = x?.light ? LIGHT[x.light] : null;
+  const opened = !!ph && ph !== 'pre';   // ab der Eröffnung: Live-Zusammenfassung statt Gretas Text und der Gründe
+  const summary = opened ? liveSummary(res) : '';
   const market = ph && ph !== 'pre' && !measured ? 'US-Börse' : 'US-Vorbörse';
   const state = measured ? `gemessen ${timeOf(md.at)}` : res ? (ph === 'live' ? `live ${timeOf(res.at)}` : ph === 'post' ? 'Schlussstand' : `vorläufig ${timeOf(res.at)}`) : '';
   const delta = !measured && ph !== 'pre' && md?.score != null && res?.score != null ? res.score - md.score : null;
@@ -360,9 +367,9 @@ function ampelCard(md, note) {
       ${LIVE ? refreshBtn() : ''}
     </div>
     ${LIVE?.err && res ? `<p class="mt-card__meta warn">Letzter Abruf fehlgeschlagen: ${esc(LIVE.err)}. Gezeigt ist der Stand von ${esc(timeOf(res.at))}.</p>` : ''}
-    ${x?.reasons?.length ? `<ul class="mt-reasons">${x.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+    ${summary ? `<p class="mt-lead">${esc(summary)}</p>` : x?.reasons?.length ? `<ul class="mt-reasons">${x.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
     ${chk || hr ? `<div class="mt-card__check" title="${md.check ? esc(`S&P 500 ${pct(md.check.spx_chg)} am ${shortDay(md.check.prev_day)}`) : ''}">Vorbörsen-Ampel: ${[chk, hr].filter(Boolean).join(' · ')}</div>` : ''}
-    ${note?.lead ? `<p class="mt-lead">${ph && ph !== 'pre' ? '<span class="mb-tag">Vor der Eröffnung:</span> ' : ''}${esc(note.lead)}</p>` : ''}
+    ${note?.lead && !opened ? `<p class="mt-lead">${esc(note.lead)}</p>` : ''}
   </div>`;
 }
 
@@ -394,7 +401,7 @@ function agendaBlock(md, note, find) {
   return `<section class="bf-section"><h3 class="bf-h">Heute im Blick</h3><ul class="mb-list mt-agenda">${[...ag, ...er].join('')}${more}</ul></section>`;
 }
 
-function setupsBlock(md, find, desk) {
+function setupsBlock(md, find, desk, stale = false) {
   const rows = md?.setups ?? [];
   if (!rows.length) return '';
   const row = (x) => `<li class="mt-setup">
@@ -404,7 +411,7 @@ function setupsBlock(md, find, desk) {
       ${x.earn ? '<span class="mt-earn" title="Earnings in den nächsten 7 Tagen">● Earn.</span>' : ''}
       ${x.crv != null ? `<span class="mb-num--sm pos" title="Chance-Risiko bis zum Widerstand">CRV ${esc(nf(1).format(x.crv))}</span>` : ''}
     </li>`;
-  return `<section class="bf-section"><h3 class="bf-h">Einstiegskandidaten <span class="mb-tag">· ${md.setups_total ?? rows.length} Watchlist-Titel stark/gut${(md.setups_total ?? 0) > rows.length ? `, die besten ${rows.length}` : ''}</span></h3>
+  return `<section class="bf-section"><h3 class="bf-h">Einstiegskandidaten <span class="mb-tag">· ${md.setups_total ?? rows.length} Watchlist-Titel stark/gut${(md.setups_total ?? 0) > rows.length ? `, die besten ${rows.length}` : ''}${stale ? ' · ohne Live-Kurse' : ''}</span></h3>
     <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
 }
 
@@ -434,7 +441,7 @@ function worldBlock(res) {
     const x = w[k];
     if (!x) return '';
     const state = !x.fresh ? (x.day ? shortDay(x.day) : 'alt') : x.open ? 'läuft' : 'Schluss';
-    return tileBtn(k === 'DAX' ? 'news:dax' : 'indices', `${d.label}${x.fresh ? '' : ': heute kein Kurs, zählt nicht'}. Öffnet ${k === 'DAX' ? 'DAX-Schlagzeilen' : 'Markets › Indices, Länder'}`,
+    return tileLink(d.ticker, `${d.label}${x.fresh ? '' : ': heute kein Kurs, zählt nicht'}. Chart in TradingView`,
       `<span class="bf-tile__label">${esc(d.label)}</span>
       <span class="mb-idx__day ${tone(x.change)}">${esc(x.change != null ? pctT(x.change) : '–')}</span>
       <span class="mb-idx__abs">${esc(absVal(x.close))}</span><span class="mb-idx__abs mt-state">${esc(state)}</span>`, x.fresh ? '' : ' mt-old');
@@ -449,7 +456,7 @@ function windBlock(md, desk, isLive = false) {
   const b = md?.breadth;
   if (!b?.sector_best?.length) return '';
   const it = (x) => `<li class="mb-sec"><span class="mb-sec__name">${esc(x.sector)}${stanceHtml(desk, x.sector)}</span><span class="mb-num ${tone(x.median_chg)}">${esc(pct(x.median_chg))}</span></li>`;
-  return `<section class="bf-section"><h3 class="bf-h">Rückenwind · Gegenwind <span class="mb-tag">· Sektoren ${isLive ? 'heute (live)' : 'am Vortag'}${b.sector_src === 'market' ? ' · US-Markt ab 2 Mrd., nach Börsenwert' : ' · eigener Bestand'}, Pfeil = These</span></h3>
+  return `<section class="bf-section"><h3 class="bf-h">Rückenwind · Gegenwind <span class="mb-tag">· Sektoren ${isLive ? (LIVE?.phase === 'post' ? 'heute (Schluss)' : 'heute (live)') : 'am Vortag'}${b.sector_src === 'market' ? ' · US-Markt ab 2 Mrd., nach Börsenwert' : ' · eigener Bestand'}, Pfeil = These</span></h3>
     <div class="mb-secs"><ul class="mb-list">${b.sector_best.map(it).join('')}</ul><ul class="mb-list">${b.sector_worst.map(it).join('')}</ul></div></section>`;
 }
 
@@ -461,7 +468,7 @@ function newsRefBlock(note, find) {
       <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.headline, source: n.source, date: note.day, c: n.symbol ? find(n.symbol, n.exchange)?.cand ?? null : null, symbol: n.symbol, exchange: n.exchange, facts: n.tag ? [n.tag] : [] }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.headline)}</a>${n.source ? ` <span class="mb-tag">· ${esc(n.source)}</span>` : ''}</span>
       ${n.url ? `<a class="link-chip" href="${esc(n.url)}" target="_blank" rel="noopener" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
-  return `<section class="bf-section"><h3 class="bf-h">News mit Bezug</h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
+  return `<section class="bf-section"><h3 class="bf-h">Zu deinen Titeln und Thesen${note.saved_at ? ` <span class="mb-tag">· Stand ${esc(timeOf(note.saved_at))}</span>` : ''}</h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
 }
 
 /* „Gestern in Kürze“: alte Tagesbriefings zeigen ihren Inhalt, neue Tage die Werte der Ampel-Rechnung. */
@@ -495,19 +502,28 @@ function renderToday(x, find, desk) {
   const saved = LIVE;
   const base = md ?? live?.res ?? null;   // vor 14:45 Uhr trägt die vorläufige Rechnung Termine und Kandidaten
   if (!live) LIVE = null;            // Live-Zeile nur am heutigen Tag
+  const opened = !!live && live.phase !== 'pre';
+  const euOpen = Object.entries(WORLD).some(([k, d]) => d.region === 'europe' && live?.res?.world?.[k]?.fresh && live.res.world[k].open);
+  const liveWind = opened && !!live.res?.breadth?.sector_best?.length;
+  const parts = partsBlock(md, live?.res);
+  const world = live ? worldBlock(live.res) : '';
+  const agenda = agendaBlock(base, note, find);
+  const setups = setupsBlock(opened ? live.res ?? base : base, find, desk, opened);
+  const wind = windBlock(live?.res?.breadth?.sector_best?.length ? live.res : md, desk, liveWind);
+  const news = live ? liveNewsBlock() : '';
+  const picksHtml = picksBlock(picks, find), ref = newsRefBlock(note, find);
+  const yday = yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find);
+  /* Reihenfolge (seit 22.12.2026): ab der Eröffnung zuerst alles Laufende, darunter der feste Tagesstand. Ohne Live-Sektoren
+     (Abruf lädt oder fehlgeschlagen) gehört der Vortags-Block nach unten. Davor stehen Termine direkt unter den Marktdaten. */
+  const fixed = [agenda, setups, picksHtml, ref, liveWind ? '' : wind, yday].join('');
+  const order = opened
+    ? [wind && liveWind ? wind : '', news, ...(euOpen ? [world, parts] : [parts, world]), fixed ? `<div class="mt-split">Fester Tagesstand</div>${fixed}` : '']
+    : [agenda, parts, world, setups, picksHtml, wind, ref, news, yday];
   const html = `
     <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
     ${ampelCard(md, note)}
     ${dataBlock(live)}
-    ${partsBlock(md, live?.res)}
-    ${live ? worldBlock(live.res) : ''}
-    ${agendaBlock(base, note, find)}
-    ${setupsBlock(base, find, desk)}
-    ${picksBlock(picks, find)}
-    ${windBlock(live?.res?.breadth?.sector_best?.length ? live.res : md, desk, live?.phase !== 'pre' && !!live?.res?.breadth?.sector_best?.length)}
-    ${newsRefBlock(note, find)}
-    ${live ? liveNewsBlock() : ''}
-    ${yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find)}
+    ${order.join('')}
     ${base ? '<p class="bf-foot pv-muted">Regelbasierte Einordnung des Marktumfelds, keine Kauf- oder Verkaufsempfehlung.</p>' : ''}`;
   LIVE = saved;
   return html;

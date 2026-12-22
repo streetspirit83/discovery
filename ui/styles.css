@@ -4261,6 +4261,9 @@ html.fs-open, html.fs-open body { overflow:hidden; }
 .mt-data .mb-tag, .bf-h .mb-tag { text-transform:none; letter-spacing:0; }
 .mt-state { font-size:var(--fs-1); }
 .mt-old { opacity:.5; }
+a.mt-ext { text-decoration:none; }
+.mt-split { display:flex; align-items:center; gap:8px; margin:20px 0 4px; font-size:var(--fs-1); color:var(--muted); }
+.mt-split::before, .mt-split::after { content:''; flex:1; border-top:1px solid var(--border); }
 .mt-live__btn { margin-left:auto; flex:0 0 auto; min-width:40px; min-height:40px; }
 .mt-live__btn.is-busy svg { animation:spin 1s linear infinite; }
 .mt-dot--sm { width:12px; height:12px; }
