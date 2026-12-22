@@ -18,6 +18,7 @@ import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../l
 import { regimeStats, detectDivergence, WARMUP as BIAS_WARMUP } from '../lib/tv-bias-history.js?v=20260807a';
 import { bollinger, supertrend, cci, smaSeries } from '../lib/chart-indicators.js?v=20260818a';
 import { transcriptLlmText } from '../lib/company-profile.js?v=20261101b';
+import { businessFocus } from '../lib/business-focus.js?v=20261222c';
 import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261218a';
 import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
@@ -710,6 +711,15 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
 /* ── Firmenprofil unter dem Chart (TV business_description / Yahoo) ────────── */
 
 const escProfile = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+
+/* Business Focus: bis zu drei Schlagwörter aus dem Firmenprofil (regelbasiert, `lib/business-focus.js`), im Kopf unter
+   Sektor/Sub-Sektor. Nur Anzeige; ohne Profil oder ohne klare Belege fehlt die Zeile. Tooltip = Fundstellen im Text. */
+function focusHTML(c) {
+  const f = businessFocus(c);
+  if (!f.length) return '';
+  return `<div class="detail-focus" aria-label="Business Focus">${f.map((t) =>
+    `<span class="focus-chip" data-focus="${t.key}" title="Business Focus aus dem Firmenprofil: ${escProfile(t.hits.slice(0, 5).join(', '))}">${escProfile(t.label)}</span>`).join('')}</div>`;
+}
 
 function profileHTML(c) {
   if (c._profile_loading) {
@@ -3172,6 +3182,7 @@ export class CandidateDetail {
                   title="Alle Titel im ${l} „${escProfile(c[f])}“ in der Tabelle zeigen (aktiver Bucket)${escProfile(hint)}">${d ? `<span class="tag-stance" aria-label="These ${d.stance}">${ic}</span>` : ''}${escProfile(c[f])}</button>`;
             }).join('')}
         </div>
+        ${focusHTML(c)}
       </div>
 
       ${(() => {

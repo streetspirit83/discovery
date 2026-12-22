@@ -696,6 +696,12 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Profile, die vorher nur im localStorage-Cache lagen, übernimmt `detailOpened`
   einmalig ohne Netz in den Blob (`cachedCompanyProfile`). Das Dossier nutzt das
   gespeicherte Profil zuerst.
+- **Business Focus** (seit 22.12.2026, `lib/business-focus.js`, rein, ohne KI): bis zu drei Schlagwörter aus `company_profile.description`, im
+  Detail-Sheet unter Sektor/Sub-Sektor (`focusHTML`, `.detail-focus`, nur Anzeige, Tooltip = Fundstellen). Fester Themenkatalog `T`
+  [key, label, Muster, Gewicht, `same`-Sub-Sektoren, `over`-Oberthemen]; `key` ist der stabile Schlüssel für spätere Sektor-Hypothesen, nicht
+  umbenennen. Punkte nach Lage im Text, Gewicht und Wiederholung; Umfirmierung, Partnerschaften, Vertriebswege und Kundenbranchen zählen
+  nicht. Zu wenig Belege = weniger als drei. Wird beim Zeichnen gerechnet (WeakMap-Cache), nichts im Blob; Titel ohne geladenes Profil haben
+  keinen Focus. Neues Thema: Zeile in `T`.
 - Schreiben: `storage-client.js` serialisiert `updateCandidate`/`bulkUpdateCandidates` je Blob
   (`#enqueue`) und fasst Aufgelaufenes zu einem Bulk zusammen, weil `update_candidate` ohne Sperre
   den ganzen Blob liest und schreibt. Parallele Einzelaufrufe überschrieben sich vorher gegenseitig.
