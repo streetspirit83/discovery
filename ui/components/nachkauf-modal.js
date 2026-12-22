@@ -165,15 +165,15 @@ export function openNachkaufModal(c, { pct = null, layer = null } = {}) {
   priceEl.addEventListener('input', recompute);
 
   const close = () => {
-    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('keydown', onKey, true);
     overlay.remove();
   };
-  function onKey(e) { if (e.key === 'Escape') close(); }
+  function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }   // nur den Rechner, nicht das Detail-Sheet darunter
 
   $('#nk-close').addEventListener('pointerup', close);
   $('#nk-done').addEventListener('pointerup', close);
   overlay.addEventListener('pointerup', (e) => { if (e.target === overlay) close(); });
-  document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', onKey, true);
 
   recompute();
 }

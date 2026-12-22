@@ -2,19 +2,19 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261221a';
+import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261222b';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
-import { openColumnEditor } from './components/column-editor.js?v=20261221a';
+import { openColumnEditor } from './components/column-editor.js?v=20261222b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261221c';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261222b';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
 import { renderExportModal } from './components/export-modal.js';
 import { renderAlertModal } from './components/alert-modal.js?v=20261103h';
 import { openTriggerEditor } from './components/trigger-modal.js?v=20261104b';
-import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261202a';
+import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261222b';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261218a';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
@@ -25,16 +25,16 @@ import { renderDashboardModal } from './components/dashboard-modal.js?v=20261221
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261221a';
-import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261221g';
+import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261222b';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261222a';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261222b';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261221a';
+import { renderControlModal } from './components/control-modal.js?v=20261222b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -1827,7 +1827,7 @@ function openMarketBriefing(kind = null) {
     getDesk: () => sectorDesk,
     // Live-Ampel (seit 21.12.2026): nur im Browser, nur während des US-Handels, nichts wird gespeichert.
     liveEveryMs: LIVE_EVERY_MS,
-    liveSession: () => (useMock ? { open: false } : usSession()),
+    liveSession: () => (useMock ? { open: false, phase: null } : usSession()),
     loadLive: (prevLight) => loadLiveDay(prevLight),
     loadLiveNews: () => loadLiveIndexNews(),
     loadCandidates: briefingCandidates,
@@ -1848,9 +1848,12 @@ async function loadLiveDay(prevLight) {
   const wl = watch?.candidates ?? [];
   const setups = wl.map((c) => {
     const m = momentumEntry(c);
-    return m && (m.level === 'strong' || m.level === 'good') ? { symbol: c.symbol, exchange: c.exchange, level: m.level, score: Math.round(m.score) } : null;
+    return m && (m.level === 'strong' || m.level === 'good') ? { symbol: c.symbol, exchange: c.exchange, level: m.level, score: Math.round(m.score),
+      sector: c.sector ?? null, sub_sector: c.sub_sector ?? null, earn: m.earn != null, crv: m.crv != null ? Math.floor(m.crv * 10) / 10 : null } : null;
   }).filter(Boolean);
-  return computeLiveDay({ auth: { backendUrl, secret }, watch: wl, archive: archive?.candidates ?? [], setups, prevLight });
+  // Vor der US-Eröffnung fliesst die DAX-Nachrichtenlage ein (derselbe Feed und Cache wie Markets › News).
+  const daxNews = usSession().phase === 'pre' ? (await fetchIndexHeadlines('XETR:DAX', 'de').catch(() => null))?.items ?? [] : [];
+  return computeLiveDay({ daxNews, auth: { backendUrl, secret }, watch: wl, archive: archive?.candidates ?? [], setups, prevLight });
 }
 
 /* Live-Schlagzeilen zu S&P 500, Nasdaq 100 (englisch) und DAX (deutsch): derselbe Feed wie Markets › News, ohne KI. */

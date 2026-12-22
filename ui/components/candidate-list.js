@@ -1,5 +1,5 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261221a';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261222b';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
@@ -36,7 +36,7 @@ import { smaTrendScore, TREND_STATUS, SMA_TS, smaReversal, REV } from '../lib/sm
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261208c';
-import { momentumEntry, momentumEntrySort, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
+import { momentumEntry, momentumEntrySort, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -437,6 +437,7 @@ function sortValue(c, col) {
     case 'analyst_net': return c.analyst_30d?.net ?? null;
     case 'setup_mix':   return setupMixSort(c);
     case 'q_entry':     return momentumEntrySort(c);
+    case 'crv':         return momentumEntry(c)?.crv ?? null;
     // Nähe zählt, nicht die Richtung: gebrochene Levels stehen ebenfalls oben.
     case 'range_sup':   return rangeOf(c)?.distSup != null ? Math.abs(rangeOf(c).distSup) : null;
     case 'range_res':   return rangeOf(c)?.distRes != null ? Math.abs(rangeOf(c).distRes) : null;
@@ -733,7 +734,7 @@ const DETAIL_CHART_KEYS = new Set(['range_sup', 'range_pos', 'range_res']);
 const DETAIL_TAB_BY_KEY = {
   ls_price: 'performance', ls_chg: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
-  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend',
+  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend',
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend',
   tv_pt: 'forecast', tv_fair: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
@@ -835,6 +836,15 @@ function qEntryTd(c) {
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="qe-ring__track" cx="13" cy="13" r="${R}"/>
       <circle class="qe-ring__arc" cx="13" cy="13" r="${R}" stroke-dasharray="${arc.toFixed(1)} ${C.toFixed(1)}"/></svg>
     <span class="qe-ring__v">${q.score}</span></span></td>`;
+}
+
+/* Standard-Spalte „CRV“ (seit 22.12.2026, wählbar): Chance-Risiko aus dem Momentum-Einstieg = Luft bis zum nächsten Widerstand ÷
+   Abstand zum Stopp, abgerundet wie im Detail-Sheet. Grün ab 2,5 (volle Punkte im ME), rot unter 1 (Pflicht verfehlt). */
+function crvCell(c) {
+  const q = momentumEntry(c);
+  if (q?.crv == null) return '<span class="muted-dash" title="Braucht TV-Schluss, SMA200 und Kurslevels">—</span>';
+  const tip = `Chance-Risiko ${fmtNum(Math.floor(q.crv * 10) / 10, 1)}:1 · Luft +${fmtNum(q.room, 1)}% ${q.res ? `bis ${q.res.members.map((m) => m.label).slice(0, 2).join(' · ')}` : '(kein Widerstand darüber, 3 ATR angesetzt)'} · Stopp −${fmtNum(q.risk, 1)}%`;
+  return `<span class="${q.crv >= ME.crvFull ? 'pos' : q.crv < ME.crvZero ? 'neg' : ''}" title="${tip}">${fmtNum(Math.floor(q.crv * 10) / 10, 1)}</span>`;
 }
 
 /* Standard-Spalte „Setup": Setup-Icon aus der Trade-Ansicht + Umkehr-Signal (Score-Ansicht) kompakt,
@@ -1486,6 +1496,7 @@ export class CandidateList {
       sma_t: () => this.thNum(SMTS_COL.key, SMTS_COL.label, SMTS_COL.title),
       setup_mix: () => this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr'),
       q_entry: () => this.thNum('q_entry', 'ME', 'Momentum-Einstieg 0–100: frisch gedrehter Rücksetzer im Aufwärtstrend mit Luft nach oben · Gedreht 20 · Chance-Risiko bis zum Widerstand 20 · Rücksetzer 15 · Momentum 15 · relative Stärke/Sub-Sektor 15 · nicht heiß 10 · Bewertung 5 · Pflicht: über SMA200 und EMA20, nicht heiß gelaufen, Chance-Risiko ≥ 1:1, Sektor-These nicht negativ · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · lauert = ruhiger Rücksetzer, noch nicht gedreht (gestrichelt) · Punkt = Earnings ≤ 7 Tage · schwaches Marktumfeld senkt die Stufe · sortiert: Stufen zuerst'),
+      crv: () => this.thNum('crv', 'CRV', 'Chance-Risiko-Verhältnis: Luft bis zum nächsten Widerstand ÷ Abstand zum Stopp (nächste Unterstützung, mindestens 1 ATR bzw. 2 %) · TV-Schluss · grün ab 2,5, rot unter 1 · ohne Widerstand darüber 3 ATR'),
       trend_age: () => this.thNum('trend_age', 'Dauer', 'Trenddauer in Tagen · gemessen aus der zwischengespeicherten TD-Historie, wenn vorhanden (dann fett) · sonst Tages-Aroon (max. 14 Tage) bzw. „≥…" als Untergrenze aus dem Performance-Fenster · sortierbar nach Tagen'),
       analyst_net: () => this.thNum('analyst_net', 'Ana', 'Analysten, letzte 30 Tage: Hoch- plus Abstufungen und Kurszieländerungen nach oben / unten \u00b7 sortiert nach dem Saldo \u00b7 erfasst für Augen-Titel und Tages-Movers ab dem Monitor-Lauf \u00b7 sonst leer'),
       tv_pt: () => this.thNum('tv_pt', 'PTØ%', 'Analysten-Konsensziel Ø (TradingView, sonst Yahoo) als Abstand zum Kurs (LS, sonst TV-Schluss) · grün = Ziel über dem Kurs, rot = darunter · Zielpreis im Tooltip · sortiert nach Potenzial'),
@@ -1752,6 +1763,7 @@ export class CandidateList {
           sma_t: () => `<td class="num">${SMTS_COL.fmt(c)}</td>`,
           setup_mix: () => `<td class="num">${setupMixCell(c)}</td>`,
           q_entry: () => qEntryTd(c),
+          crv: () => `<td class="num">${crvCell(c)}</td>`,
           trend_age: () => `<td class="num">${renderTrendAge(c)}</td>`,
           analyst_net: () => `<td class="num">${analystNetCell(c)}</td>`,
           tv_pt: () => ptPctTd(c),

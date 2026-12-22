@@ -31,6 +31,7 @@ export const STD_COLUMNS = [
   { id: 'sma_t',            label: 'SMA-T',   group: 'quality',   desc: 'SMA Trend Strength 0–100' },
   { id: 'setup_mix',        label: 'Setup',   group: 'quality',   desc: 'Setup und SMA-Trendumkehr' },
   { id: 'q_entry',          label: 'ME',      group: 'quality',   desc: 'Momentum-Einstieg 0–100' },
+  { id: 'crv',              label: 'CRV',     group: 'quality',   desc: 'Chance-Risiko: Luft bis Widerstand ÷ Abstand zum Stopp' },
   { id: 'trend_age',        label: 'Dauer',   group: 'quality',   desc: 'Trenddauer in Tagen' },
   { id: 'analyst_net',      label: 'Ana',     group: 'quality',   desc: 'Analysten-Saldo 30 Tage' },
   { id: 'tv_pt',            label: 'PTØ%',    group: 'quality',   desc: 'Analysten-Konsensziel zum Kurs' },
@@ -61,14 +62,16 @@ export const EXTRA_IDS = STD_COLUMNS.filter((c) => c.group === 'extra').map((c) 
 export const COLUMN_BY_ID = new Map(STD_COLUMNS.map((c) => [c.id, c]));
 
 const LIVE_ONLY = ['ls_price', 'ls_chg', 'atrp'];
+/** Seit 22.12.2026 wählbar, ausgeliefert ausgeblendet. */
+const OPTIONAL = ['crv'];
 const RANGE = ['range_sup', 'range_pos', 'range_res'];
 
 /** Ausgelieferte Layouts: Standard ohne LS- und S/R-Spalten, Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. */
 export const DEFAULT_LAYOUTS = {
-  standard: { order: [...ALL_IDS], off: [...LIVE_ONLY, ...RANGE, ...EXTRA_IDS] },
+  standard: { order: [...ALL_IDS], off: [...LIVE_ONLY, ...RANGE, ...OPTIONAL, ...EXTRA_IDS] },
   live: {
     order: [...LIVE_ONLY, ...RANGE, ...ALL_IDS.filter((id) => !LIVE_ONLY.includes(id) && !RANGE.includes(id))],
-    off: ['name', ...EXTRA_IDS],
+    off: ['name', ...OPTIONAL, ...EXTRA_IDS],
   },
 };
 

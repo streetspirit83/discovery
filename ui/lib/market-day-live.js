@@ -8,9 +8,14 @@
  * Die App ruft das nur, solange Briefing › Heute offen ist, höchstens alle `LIVE_EVERY_MS`, an NYSE-Handelstagen
  * zwischen 9:30 Uhr und Handelsschluss New York (meist 15:30–22:00 Uhr Berlin, frühe Schlüsse beachtet). Gespeichert wird nichts: Die gemessene Ampel bleibt
  * die von 14:45 Uhr.
+ *
+ * Seit 22.12.2026 drei Phasen (`usSession().phase`), alle nur an NYSE-Handelstagen: `pre` (6:00 Berlin bis Eröffnung) =
+ * vorläufige Ampel aus US-Schluss vom Vortag, Futures, VIX plus Asien, Europa und DAX-Schlagzeilen von heute; `live` = wie
+ * oben; `post` (nach US-Schluss bis Mitternacht New York) = Schlussstand, automatisch nur einmal gerechnet.
  */
-import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261221g';
-import { fetchIndices, fetchMarketRows, fetchSlopes } from './market-day-data.js?v=20261221g';
+import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261222b';
+import { newsMood } from './market-world.js?v=20261222b';
+import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261222b';
 import { isNyseTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
 import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261218a';
 import { normalizeExchange } from './exchange-map.js';
@@ -28,11 +33,14 @@ export function nyClock(now = new Date()) {
   return { day: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
 }
 
-/** Läuft gerade der US-Handel? → { open, day } */
+/** Kalendertag in Berlin (JJJJ-MM-TT). */
+export const berlinDay = (d = new Date()) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(d));
+
+/** US-Handelstag → { open, day, phase: 'pre'|'live'|'post'|null } */
 export function usSession(now = new Date()) {
   const ny = nyClock(now);
-  const open = isNyseTradingDay(ny.day) && ny.minutes >= 9 * 60 + 30 && ny.minutes < nyseCloseMinutes(ny.day);
-  return { open, day: ny.day };
+  const phase = !isNyseTradingDay(ny.day) ? null : ny.minutes < 9 * 60 + 30 ? 'pre' : ny.minutes < nyseCloseMinutes(ny.day) ? 'live' : 'post';
+  return { open: phase === 'live', day: ny.day, phase };
 }
 
 async function scan({ backendUrl, secret }, market, tickers, columns) {
@@ -98,27 +106,33 @@ async function liveUniverse(auth, universe) {
 
 /**
  * Live-Ampel rechnen.
+ * Vor der Eröffnung (`phase: 'pre'`) bleiben die Titelwerte auf dem gespeicherten Stand; dazu kommen Weltmärkte und `daxNews`
+ * (Schlagzeilen {title, date}).
  * @param {{ auth:{backendUrl,secret}, watch:object[], archive:object[], setups:object[], prevLight?:string|null, now?:Date }} p
  *   `setups` = ME-Titel der Watchlist ({symbol, exchange, level, score}), wie die App sie ohnehin rechnet.
  */
-export async function computeLiveDay({ auth, watch = [], archive = [], setups = [], prevLight = null, now = new Date() }) {
+export async function computeLiveDay({ auth, watch = [], archive = [], setups = [], prevLight = null, daxNews = [], now = new Date() }) {
   const base = dedupeUniverse([watch, archive]);
   const proxy = proxyOf(auth);
   const ny = nyClock(now);
+  const pre = usSession(now).phase === 'pre';
+  const today = berlinDay(now);
   const slopesP = slopeCache?.day === ny.day ? Promise.resolve(slopeCache.slopes)
     : fetchSlopes(proxy).then((sl) => { slopeCache = { day: ny.day, slopes: sl }; return sl; });
-  const [indices, rows, slopes, live] = await Promise.all([
-    fetchIndices(proxy, { futures: false }),
+  const [indices, rows, slopes, live, world] = await Promise.all([
+    fetchIndices(proxy, { futures: pre }),
     fetchMarketRows(proxy).catch(() => null),
     slopesP.catch(() => ({})),
-    liveUniverse(auth, base),
+    pre ? { universe: base, fresh: 0, failed: 0 } : liveUniverse(auth, base),
+    pre ? fetchWorld(proxy, today).catch(() => null) : null,
   ]);
   if (!Object.keys(indices).length && !live.fresh) throw new Error('Keine Live-Daten vom Scanner');
   for (const k of ['SPX', 'NDX']) if (indices[k]) indices[k].slope50 = slopes?.[k] ?? null;
   const frac = (ny.minutes - 570) / (nyseCloseMinutes(ny.day) - 570);
-  const market = rows?.length ? marketBreadthOf(rows, { sessionFrac: frac }) : null;
+  const market = rows?.length ? marketBreadthOf(rows, { sessionFrac: pre ? 1 : frac }) : null;
   const watchKeys = new Set(watch.map((c) => `${c.symbol}:${c.exchange}`));
   const watchN = base.filter((c) => watchKeys.has(`${c.symbol}:${c.exchange}`)).length;
-  const res = marketDay({ universe: live.universe, indices, market, watchN, setups, now, day: ny.day, session: true, prevLight });
-  return { ...res, live: { fresh: live.fresh, total: base.length, failed: live.failed } };
+  const res = marketDay({ universe: live.universe, indices, market, watchN, setups, now, day: ny.day, session: !pre, prevLight: pre ? null : prevLight,
+    world, mood: pre ? newsMood(daxNews, today, berlinDay) : null });
+  return { ...res, world, phase: pre ? 'pre' : usSession(now).phase, live: { fresh: live.fresh, total: base.length, failed: live.failed } };
 }

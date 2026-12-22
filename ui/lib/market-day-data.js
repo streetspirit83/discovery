@@ -9,7 +9,8 @@
  *    zurückliegenden SMA-Werte liefert (`SMA50[5]` = null, gemessen 21.12.2026).
  * Fehler kosten nur den jeweiligen Baustein.
  */
-import { MARKET_COLS, smaSlope } from './market-day.js?v=20261221g';
+import { MARKET_COLS, smaSlope } from './market-day.js?v=20261222b';
+import { WORLD, WORLD_COLS, worldRow } from './market-world.js?v=20261222b';
 
 export const MD_TICKERS = {
   SPX: { market: 'america', tickers: ['SP:SPX'] },
@@ -53,6 +54,15 @@ export async function fetchIndices(proxy, { futures = true, log = () => {} } = {
     out[code] = { ticker: t, close: d[0], change: d[1], sma20: d[2], sma50: d[3], sma200: d[4] };
   }
   return out;
+}
+
+/** Weltmärkte (Nikkei 225, KOSPI, DAX, Euro Stoxx 50), ein Abruf → { NI225: {close, change, day, open, fresh}, … } */
+export async function fetchWorld(proxy, today) {
+  const codes = Object.keys(WORLD);
+  const rows = new Map((await scan(proxy, 'global', {
+    symbols: { tickers: codes.map((c) => WORLD[c].ticker), query: { types: [] } }, columns: WORLD_COLS,
+  })).map((r) => [r.s, r.d]));
+  return Object.fromEntries(codes.map((c) => [c, worldRow(rows.get(WORLD[c].ticker), today)]).filter(([, v]) => v));
 }
 
 /** Ganzer US-Markt ab 2 Mrd. USD (Hauptlisting, Aktien) → Scanner-Zeilen in `MARKET_COLS`-Reihenfolge. */

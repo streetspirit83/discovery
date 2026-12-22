@@ -4227,6 +4227,8 @@ html.fs-open, html.fs-open body { overflow:hidden; }
 /* Live-Ampel (21.12.2026): Zeile in der Ampel-Karte, Marke für den Morgenwert in den Bausteinen */
 .mt-live { display:flex; align-items:center; gap:8px; flex-wrap:nowrap; white-space:nowrap; margin-top:var(--s-2); padding-top:var(--s-2); border-top:1px dashed var(--border); font-size:var(--fs-1); }
 .mt-live--stale { opacity:.75; }
+.mt-state { font-size:var(--fs-1); }
+.mt-old { opacity:.5; }
 .mt-live__tag { padding:1px 6px; border-radius:var(--r-pill); font-size:11px; font-weight:var(--fw-bold); letter-spacing:.02em; text-transform:uppercase; color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); }
 .mt-live__txt { color:var(--muted); min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .mt-live__btn { margin-left:auto; flex:0 0 auto; min-width:40px; min-height:40px; }

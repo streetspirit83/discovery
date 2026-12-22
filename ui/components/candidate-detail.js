@@ -372,7 +372,8 @@ function positionBlock(c) {
     }).join('')}</tbody></table>` : '<p class="pos-trades__empty">Keine Trades im Tagebuch hinterlegt.</p>';
   const link = `${MK_URL}#t=${encodeURIComponent(c.mk_symbol || c.merkliste_symbol || c.symbol || '')}`;
   return `<h4 class="pv-subhead pos-head">Position <span class="pos-head__src">aus der Merkliste</span>
-      <a class="icon-btn pos-head__link" href="${e(link)}" target="_blank" rel="noopener" title="In der Merkliste bearbeiten (Trades eintragen)" aria-label="In der Merkliste bearbeiten">${icons.externalLink}</a></h4>
+      <button type="button" class="icon-btn pos-head__link" data-nachkauf title="Nachkauf-Rechner" aria-label="Nachkauf-Rechner öffnen">${icons.calculator}</button>
+      <a class="icon-btn" href="${e(link)}" target="_blank" rel="noopener" title="In der Merkliste bearbeiten (Trades eintragen)" aria-label="In der Merkliste bearbeiten">${icons.externalLink}</a></h4>
     <div class="ticket">
       ${row('Stück', sh != null ? Number(sh).toLocaleString('de-DE') : '—')}
       ${row('Ø Einstand', eur(entry))}
@@ -2300,6 +2301,10 @@ export class CandidateDetail {
     this._chartWrap = null;   // #chart-fs (auch wenn er gerade im <body> hängt)
     this._fsAnchor = null;    // Platzhalter, an den der Block zurückwandert
     this._fsKey = null;       // Escape-Handler des Vollbilds
+    // Trade › Position: Nachkauf-Rechner (delegiert, übersteht jedes Neuzeichnen)
+    sheetEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-nachkauf]') && this.candidate) this.onAction?.('openNachkauf', this.candidate);
+    });
   }
 
   destroyChart() {

@@ -275,7 +275,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   **nur Gerät** (localStorage `discovery_std_cols` {standard|live: {order, off}}). Ausgeliefert: Standard ohne LS · LSΔ · ATRP und ohne
   Sup · Range · Res; Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. Symbol, ★ und Aktion sind fest. Kopf und Zellen der
   Standard-Ansicht entstehen aus denselben Maps (`H` in `renderThead`, `C` in `renderRows`) über `stdCols()`; Trenner `col-group-start`
-  an jedem Gruppenwechsel (`withGroupStart`). Seit 08.12.2026 zusätzlich Gruppe **„extra“** (Andere Ansicht, ausgeliefert aus): RSI · Trend · Mom · Health · Perf1M · Perf3M · V/Ø30d · Brk↑% · MCap · KGV (seit 13.12.2026, `tv_pe`, Tippen → Reiter Fund.) · Earnings; Kopf und Zelle kommen über `viewColumn(key)` aus `VIEWS` (id = Schlüssel der anderen Ansicht), keine Einträge in den Maps nötig. **Neue Standard-Spalte:** in `STD_COLUMNS` und in beiden Maps eintragen, sie erscheint
+  an jedem Gruppenwechsel (`withGroupStart`). Seit 08.12.2026 zusätzlich Gruppe **„extra“** (Andere Ansicht, ausgeliefert aus): RSI · Trend · Mom · Health · Perf1M · Perf3M · V/Ø30d · Brk↑% · MCap · KGV (seit 13.12.2026, `tv_pe`, Tippen → Reiter Fund.) · Earnings; Seit 22.12.2026 wählbar (ausgeliefert aus): **„CRV“** (`crv`, `crvCell`): Chance-Risiko aus `momentumEntry(c).crv`, Einzelheiten im Tooltip, grün ab 2,5, rot unter 1. Kopf und Zelle kommen über `viewColumn(key)` aus `VIEWS` (id = Schlüssel der anderen Ansicht), keine Einträge in den Maps nötig. **Neue Standard-Spalte:** in `STD_COLUMNS` und in beiden Maps eintragen, sie erscheint
   bei allen gespeicherten Layouts hinten. Er steuert zugleich jeden automatischen LS-Abruf (siehe Startzeit › LS).
 - **Marker-Band links** (seit 05.12.2026, CSS `row-eye`/`row-star` an der Checkbox-Zelle, wo vorher nur der Ungesehen-Balken stand):
   Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt. Seit 06.12.2026
@@ -379,7 +379,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Ziel-Felder sind Anzeige, Strategie-Ziele fest 50/30/20 (liegen in der Merkliste nur lokal im Browser). Symbole öffnen
   das Detail-Sheet (`openBriefingHit`, Rückkehr ins Fenster), ⟳ lädt die Merkliste neu, der Link-Knopf öffnet sie.
   **Detail-Sheet › Trade:** Block „Position“ unter dem Ticket (`positionBlock`, nur ★-Titel): Stück, Ø Einstand, Wert,
-  P/L offen zum LS-Kurs, Realisiert, Trades des Titels (`mk_trades`/`mk_symbol`, nicht-aufzählbar aus
+  P/L offen zum LS-Kurs, im Kopf der Nachkauf-Rechner (seit 22.12.2026, Aktion `openNachkauf`), Realisiert, Trades des Titels (`mk_trades`/`mk_symbol`, nicht-aufzählbar aus
   `applyMerklisteEntries`); der Link öffnet `merkliste-app.netlify.app/#t=SYMBOL` → dort das Bearbeiten-Fenster mit Trades.
 - `ai-prompt-modal.js` – die fünf Recherche-Prompts eines Titels zum Kopieren
   (reiner Kopier-Dialog, ruft nichts ab und speichert nichts).
@@ -1001,6 +1001,14 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Bausteinbalken zeigen den Live-Stand mit Marke für den Morgenwert (`.mt-part__mark`), Rückenwind/Gegenwind dann „heute (live)“, dazu
   „Live-Schlagzeilen“ zu S&P 500, Nasdaq 100 und DAX (`loadLiveIndexNews` in `app.js`, Feed wie Markets › News, 30 min Cache, ohne KI). Die
   gemessene Ampel (Trefferquote) bleibt die von 14:45 Uhr.
+  **Vorläufige Ampel** (seit 22.12.2026, `usSession().phase`: `pre` ab 6:00 Berlin bis zur Eröffnung · `live` · `post` Schlussstand, automatisch nur
+  einmal; nur an NYSE-Handelstagen): Briefing › Heute zeigt den heutigen Tag auch ohne Ampel von 14:45 (`todayDays(…, today)`), Zeile
+  „Vorläufig“ mit ⟳. Grundlage sind dieselben 100 Punkte (Trend, Breite, Volumen vom letzten US-Schluss, Futures und VIX aktuell, Einstiege aus dem
+  gespeicherten Stand) plus drei Zusatzbausteine aus `ui/lib/market-world.js`: Asien 8 (Nikkei 225, KOSPI) · Europa 12 (DAX, Euro Stoxx 50) ·
+  DAX-News 5 (`newsMood`: Regel über die neuesten bis zu 6 DAX-Schlagzeilen von heute aus dem TV-News-Feed, ohne KI, nur der Hauptsatz zählt; ab 2
+  Meldungen); Score = Punkte ÷ vorhandene Punkte. Ein Index zählt nur mit Kurs von heute (`time_business_day`), an Feiertagen steht die Kachel blass mit
+  Datum. Block „Asien und Europa“ (`worldBlock`). Nichts wird gespeichert, die gemessene Ampel und ihre Trefferquote bleiben unverändert.
+  Gewichte sind Ausgangshypothesen, ungemessen.
   **AP6 · Erfolgsmessung** (seit 21.12.2026, Jonas): **Teil-Backtest** `tools/backtest/ampel.mjs` (Trend + VIX mit `marketDay`,
   Yahoo, 5/9 Jahre, Ergebnis `docs/AMPEL_BACKTEST.md`: kein Renditesignal, aber Risikofilter). **Signal-Journal** `ui/lib/signal-journal.js`
   im Monitor-Lauf (`signalJournal` in `tools/monitor-report/run.mjs`, nur bei `price_timing.ok`): je Handelstag Morgen-Ampel aus

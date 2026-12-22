@@ -30,7 +30,12 @@
  * Nasdaq 100: −1 % → 0, +0,5 % → voll). `prevLight` gibt eine Hysterese von `MD.hyst` Punkten: Die Farbe wechselt erst,
  * wenn der Score die Schwelle um so viel überschreitet. Die Ampel von 14:45 Uhr bleibt die gemessene; der Live-Wert wird
  * nie gespeichert.
+ *
+ * Vorläufige Ampel (seit 22.12.2026, vor der US-Eröffnung, nur im Browser): mit `world`/`mood` kommen Asien 8, Europa 12 und
+ * DAX-Nachrichten 5 zu den 100 Punkten hinzu (`lib/market-world.js`), der Score wird auf alle vorhandenen Punkte normiert.
+ * `quality`, Datendeckel und Mindestmenge beziehen sich weiter nur auf die 100 Grundpunkte.
  */
+import { WORLD, WORLD_RAMP, regionMean } from './market-world.js?v=20261222b';
 
 export const MD = {
   green: 65, yellow: 45,
@@ -55,6 +60,10 @@ export const MD_PARTS = [
   { key: 'session', label: 'Indextag',     max: 10 },
   { key: 'volume',  label: 'Volumen',      max: 5 },
   { key: 'setups',  label: 'Einstiege',    max: 10 },
+  // Nur in der vorläufigen Ampel, zusätzlich zu den 100 Grundpunkten
+  { key: 'asia',    label: 'Asien',        max: 8, extra: true },
+  { key: 'europe',  label: 'Europa',       max: 12, extra: true },
+  { key: 'news',    label: 'DAX-News',     max: 5, extra: true },
 ];
 const MAX = Object.fromEntries(MD_PARTS.map((p) => [p.key, p.max]));
 
@@ -239,7 +248,7 @@ export function scoreTrend(score, days) {
  *   indices-Schlüssel: SPX, NDX, VIX, ES, NQ (fehlende sind erlaubt). `market` = Breite des ganzen US-Markts; fehlt sie,
  *   zählt ersatzweise die Breite des eigenen Bestands (und das steht in `notes`). `watchN` = Watchlist-Titel mit Daten.
  */
-export function marketDay({ universe = [], indices = {}, market = null, watchN = null, setups = [], now = new Date(), day, session = false, prevLight = null }) {
+export function marketDay({ universe = [], indices = {}, market = null, watchN = null, setups = [], now = new Date(), day, session = false, prevLight = null, world = null, mood = null }) {
   const parts = [];
   const notes = [];
   const b = breadthOf(universe);
@@ -319,9 +328,17 @@ export function marketDay({ universe = [], indices = {}, market = null, watchN =
       text: share != null ? `${good.length} von ${watchN} Watchlist-Titeln (${de(share)} %) mit Momentum-Einstieg stark/gut` : `${good.length} Watchlist-Titel mit Momentum-Einstieg stark/gut` });
   }
 
-  const max = parts.reduce((s, p) => s + p.max, 0);
+  const max = parts.reduce((s, p) => s + p.max, 0);   // nur Grundpunkte: Datenqualität und Deckel
+  for (const region of ['asia', 'europe']) {
+    const m = regionMean(world, region);
+    if (m) parts.push({ key: region, points: ramp(m.mean, ...WORLD_RAMP[region]) * MAX[region], max: MAX[region],
+      text: m.codes.map((k) => `${WORLD[k].label} ${fmtPct(world[k].change)}`).join(' · ') });
+  }
+  if (mood) parts.push({ key: 'news', points: ramp(mood.score, ...WORLD_RAMP.news) * MAX.news, max: MAX.news,
+    text: `${mood.up} positiv, ${mood.down} negativ, ${mood.flat} neutral` });
+  const all = parts.reduce((s, p) => s + p.max, 0);
   const raw = parts.reduce((s, p) => s + p.points, 0);
-  const score = max ? Math.round((raw / max) * 100) : null;
+  const score = all ? Math.round((raw / all) * 100) : null;
   let light = lightOf(score, session ? prevLight : null);
   const caps = [];
   if (vix && num(vix.close) >= MD.vixCap) { light = 'red'; caps.push(`VIX über ${MD.vixCap}`); }
