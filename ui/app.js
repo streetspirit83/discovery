@@ -7,7 +7,7 @@ import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261222b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261222c';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261222d';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -21,7 +21,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261221h';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261221c';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261222d';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261221a';
@@ -2077,6 +2077,16 @@ async function handleAction(action, candidate, extras = {}) {
     return;
   }
 
+  // Pfeil neben dem Business Focus → Hypothese der Branche in Monitor › Sektor-Map.
+  if (action === 'openHypothesis') {
+    const close = returnClose;
+    returnToMonitor = null;            // das bisherige Modal wird durch die Sektor-Map ersetzt
+    candidateDetail.hide();
+    close?.();
+    openMonitor({ tab: 'smap', focusOf: candidate });
+    return;
+  }
+
   if (action === 'isinCopied') {
     toast(`📋 ${extras.value} kopiert – in TR-Suche einfügen`, 'success', 2500);
     return;
@@ -3525,15 +3535,18 @@ async function init() {
 }
 
 /** Monitor öffnen (Slot unten oder nach Übernahme von KI-Scores mit `tab: 'smap'`). */
-function openMonitor({ tab = 'dynamics' } = {}) {
+function openMonitor({ tab = 'dynamics', focusOf = null } = {}) {
     // Ausschnitt: gefilterte Hauptliste, sonst der ganze Bucket (leerer Filter → Bucket).
-    const universe = allBlobs[currentBlobType]?.candidates ?? [];
-    const shown = candidateList ? candidateList.getFiltered() : universe;
+    // focusOf (Pfeil im Detail-Sheet): ungefiltert und samt diesem Titel, damit seine Branche sicher im Baum steht.
+    let universe = allBlobs[currentBlobType]?.candidates ?? [];
+    if (focusOf && !universe.some((c) => c.id === focusOf.id)) universe = [focusOf, ...universe];
+    const shown = candidateList && !focusOf ? candidateList.getFiltered() : universe;
     const candidates = shown.length && shown.length < universe.length ? shown : universe;
     renderDashboardModal({
       candidates,
       universe,
       tab,
+      smapFocus: focusOf ? (focusOf.sub_sector ? `${focusOf.sector}\u0001${focusOf.sub_sector}` : focusOf.sector) : null,
       outlookClient: !useMock ? storageClient : null,
       onImportScores: (text) => { const p = parseScoreHash(text); if (!p) return false; importScores(p); return true; },
       marketAuth: !useMock ? { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') } : null,

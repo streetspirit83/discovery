@@ -712,13 +712,15 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
 
 const escProfile = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
-/* Business Focus: bis zu drei Schlagwörter aus dem Firmenprofil (regelbasiert, `lib/business-focus.js`), im Kopf unter
-   Sektor/Sub-Sektor. Nur Anzeige; ohne Profil oder ohne klare Belege fehlt die Zeile. Tooltip = Fundstellen im Text. */
+/* Business Focus: bis zu drei Schlagwörter aus dem Firmenprofil (regelbasiert, `lib/business-focus.js`), klein unter
+   Sektor/Sub-Sektor, Tooltip = Fundstellen im Text. Am Ende der Pfeil zur Hypothese der Branche (Monitor › Sektor-Map). */
+const ARROW_RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 function focusHTML(c) {
   const f = businessFocus(c);
-  if (!f.length) return '';
-  return `<div class="detail-focus" aria-label="Business Focus">${f.map((t) =>
-    `<span class="focus-chip" data-focus="${t.key}" title="Business Focus aus dem Firmenprofil: ${escProfile(t.hits.slice(0, 5).join(', '))}">${escProfile(t.label)}</span>`).join('')}</div>`;
+  if (!f.length && !c.sector) return '';
+  const words = f.map((t) => `<span data-focus="${t.key}" title="Business Focus aus dem Firmenprofil: ${escProfile(t.hits.slice(0, 5).join(', '))}">${escProfile(t.label)}</span>`).join(' · ');
+  const link = c.sector ? `<button type="button" class="detail-focus__go" id="detail-hypo" title="Zur Hypothese: ${escProfile(c.sub_sector || c.sector)}" aria-label="Zur Investmenthypothese ${escProfile(c.sub_sector || c.sector)}">${f.length ? '' : 'Hypothese'}${ARROW_RIGHT}</button>` : '';
+  return `<div class="detail-focus">${words}${link}</div>`;
 }
 
 function profileHTML(c) {
@@ -3249,6 +3251,7 @@ export class CandidateDetail {
     this.el.querySelector('#detail-close').addEventListener('pointerup', () => this.hide());
 
     // Sektor-/Sub-Sektor-Badge: gefilterte Liste des aktiven Buckets in der Tabelle (app.js `showGroup`).
+    this.el.querySelector('#detail-hypo')?.addEventListener('click', () => this.onAction?.('openHypothesis', this.candidate));
     this.el.querySelectorAll('[data-group-field]').forEach((b) => b.addEventListener('click', () =>
       this.onAction?.('showGroup', c, { field: b.dataset.groupField, value: c[b.dataset.groupField] })));
 

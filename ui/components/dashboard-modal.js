@@ -114,13 +114,17 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics' } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics', smapFocus = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
   const all = universe ?? candidates;
   const state = { rkList: 'momentum', rkSub: 'live', sig: null,
     setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), scr: defaultScrState(), rev: defaultRevState(), mapView: storedMapView(), smap: defaultSmapState(), crad: defaultRadialState() };
+  // Sprung aus dem Detail-Sheet: Knoten der Sektor-Map vorwählen; bis zur ersten Berührung bleibt seine Hypothese im Bild,
+  // auch wenn Marktdaten und Hypothesen nachladen und der Baum sich umsortiert.
+  let smapJump = !!smapFocus;
+  if (smapFocus) { state.smap.panel = smapFocus; state.smap.open.add(smapFocus.split('\u0001')[0]); }
   const rk = { tab: 'dynamics', data: null, err: null, loading: false };
   // Dynamik: Drill-down-Pfad über die Perspektive `cluster` (Mega-Cluster → Sektor → Sub-Sektor).
   const base = withData(candidates);
@@ -567,8 +571,10 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     const top = bodyEl.scrollTop;
     bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all, extra: clusterRadialHtml(base, state.crad) });
     bodyEl.scrollTop = top;
+    if (smapJump) (bodyEl.querySelector('.smap-detail .shy') ?? bodyEl.querySelector('.smap-row.is-sel'))?.scrollIntoView({ block: 'center' });
     if (first) { loadSmapMarket(); loadSmapEtfs(); loadData(); }
   }
+  for (const ev of ['pointerdown', 'wheel', 'keydown']) overlay.addEventListener(ev, () => { smapJump = false; }, { passive: true });
   const onWide = () => renderSmap();
   wideMq.addEventListener?.('change', onWide);
   // Auf-/Zuklappen der Titelliste merken, damit eine Neuzeichnung sie nicht zurücksetzt.
