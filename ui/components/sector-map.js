@@ -17,6 +17,7 @@ import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v
 import { promptUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { buildSectorTree, findNode, websiteOf, outlookPrompt, SORTS, MAP_HZ, hzOf } from '../lib/sector-tree.js?v=20261215a';
 import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20261220g';
+import { BEST_HZ, bestRanking } from '../lib/sector-best.js?v=20261222e';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
 import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261221c';
@@ -38,6 +39,7 @@ export function defaultSmapState() {
     outOpen = localStorage.getItem('discovery_smap_out') === '1';
   } catch { /* privat */ }
   return { sort: 'perf', open: new Set(), panel: null, listOpen: null, oh, outOpen, runs: [], _prompts: {},
+    best: { h: 'p3', all: false, more: false, sel: new Set(), key: null, data: null, err: null, find: null },
     market: null, mktProg: null, mktErr: null, desk: null, deskErr: null };
 }
 
@@ -198,6 +200,7 @@ export function sectorMapHtml(cands, st, { wide = false, known = [], extra = '' 
 /**
  * Klicks im Reiter. Rückgabe: 'render' (neu zeichnen), { open: id } (Detail-Sheet), { copy: key } (Prompt kopieren:
  * best | score | all, Text in `st._prompts[key]`),
+ * { bestOpen: id } / { bestImport: items } (Block Best Performer),
  * { list: ids } (Titel des gewählten Knotens als Trefferliste in der Haupttabelle),
  * null (nicht zuständig). Sektor-Zeile = auf-/zuklappen, Sub-Sektor-Zeile oder KI-Knopf = Auswahl (nochmal = aufheben).
  */
@@ -214,6 +217,8 @@ export function sectorMapClick(e, st) {
     return 'render';
   }
   if (e.target.closest('.smap-help')) return null;
+  const best = bestClick(e, st);
+  if (best) return best;
   const so = e.target.closest('[data-sm-sort]');
   if (so) { st.sort = so.dataset.smSort; return 'render'; }
   if (e.target.closest('[data-sm-close]')) { st.panel = null; return 'render'; }
@@ -235,6 +240,55 @@ export function sectorMapClick(e, st) {
   const key = row.dataset.smNode;
   if (!key.includes('\u0001')) { st.open.has(key) ? st.open.delete(key) : st.open.add(key); return 'render'; }
   st.panel = st.panel === key ? null : key;
+  return 'render';
+}
+
+/* ── Best Performer aus TradingView (seit 22.12.2026, lib/sector-best.js) ────── */
+
+const SHORT_COUNTRY = { 'United States': 'USA', 'United Kingdom': 'UK' };
+const BEST_N = 8, BEST_MORE = 30;
+function bestHtml(node, st) {
+  const b = st.best;
+  const wrap = (body, ctl = '') => `<section class="smap-out smap-best"><h4>${icons.trendingUp} Best Performer</h4>${ctl}${body}</section>`;
+  if (b.err) return wrap(`<p class="md-note">TradingView-Daten nicht abrufbar: ${esc(b.err)}</p><button type="button" class="btn btn-sm btn-secondary" data-sm-bretry>Erneut versuchen</button>`);
+  if (b.key !== node.key || !b.data) return wrap('<p class="md-note"><span class="ls-loading"></span> Lade Titel der Branche …</p>');
+  const hz = BEST_HZ.find((x) => x.key === b.h) ?? BEST_HZ[1];
+  const list = bestRanking(b.data.rows, { h: b.h, find: b.find ?? undefined, onlyNew: !b.all });
+  const shown = list.slice(0, b.more ? BEST_MORE : BEST_N);
+  const seg = (items) => `<div class="dash-seg">${items.join('')}</div>`;
+  const btn = (attr, on, label, title = '') => `<button type="button" class="dash-seg__btn${on ? ' is-active' : ''}" ${attr}${title ? ` title="${title}"` : ''}>${label}</button>`;
+  const ctl = `<div class="md-ctl">${seg(BEST_HZ.map((x) => btn(`data-sm-bh="${x.key}"`, x.key === b.h, x.label)))}${seg([
+    btn('data-sm-ball="0"', !b.all, 'Nur neue', 'Titel ausblenden, die schon in Discovery liegen'), btn('data-sm-ball="1"', b.all, 'Alle')])}</div>`;
+  const rows = shown.map((r) => {
+    const lead = r.own ? `<span class="tm-own" title="Schon in Discovery">${icons.eye}</span>`
+      : `<input type="checkbox" class="tm-chk" data-sm-bsel="${esc(r.s)}"${b.sel.has(r.s) ? ' checked' : ''} aria-label="${esc(r.name)} auswählen">`;
+    const hints = [SHORT_COUNTRY[r.country] ?? r.country, `${cap(r.cap)} $`, r.s200 != null ? `S200 ${r.s200 > 0 ? '+' : '−'}${NF0.format(Math.abs(r.s200))} %` : null, r.rsi != null ? `RSI ${NF0.format(r.rsi)}` : null].filter(Boolean).map(esc).join(' · ');
+    const flag = r.rsi >= 70 ? '<span class="smap-best__flag" title="RSI ab 70">heiß</span>' : r.s200 != null && r.s200 < 0 ? '<span class="smap-best__flag" title="Kurs unter der SMA200">unter SMA200</span>' : '';
+    return `<li>${lead}<button type="button" class="smap-best__main" ${r.own ? `data-sm-bopen="${esc(r.own.id)}"` : `data-sm-bsel="${esc(r.s)}"`}>
+        <span class="smap-best__t"><b>${esc(r.symbol)}</b> ${esc(r.name)}</span><small title="S200 = Abstand des Kurses zur SMA200">${hints}${flag}</small></button>
+      <span class="dash-num ${tone(r[b.h])}">${pct(r[b.h])}</span></li>`;
+  }).join('');
+  const n = b.sel.size;
+  return wrap(`${shown.length ? `<ul class="smap-best__list">${rows}</ul>` : `<p class="md-note">${b.data.rows.length && !b.all ? 'Alle Titel dieser Branche liegen schon in Discovery.' : 'Keine Titel ab 1 Mrd. $ in dieser Branche.'}</p>`}
+    ${list.length > shown.length && !b.more ? `<button type="button" class="btn btn-sm btn-secondary" data-sm-bmore>Mehr zeigen</button>` : ''}
+    ${n ? `<div class="tm-selbar"><span>${n} ausgewählt</span><button type="button" class="btn btn-sm btn-secondary" data-sm-bclear>Aufheben</button>
+      <button type="button" class="btn btn-sm btn-primary" data-sm-bimport>Prüfen &amp; in die Inbox</button></div>` : ''}
+    <p class="md-note">Stärkste Titel über ${esc(hz.label)} · USA und Europa ab 1 Mrd. $ · TradingView${b.data.missing.length ? ` · ${b.data.missing.join(' und ')} gerade nicht abrufbar` : ''}. Rückblick, keine Kaufempfehlung.</p>`, ctl);
+}
+
+/** Klicks im Block; null = nicht zuständig. { bestOpen: id } · { bestImport: [{symbol, exchange, name}] } · 'render'. */
+function bestClick(e, st) {
+  const t = e.target.closest('[data-sm-bh],[data-sm-ball],[data-sm-bmore],[data-sm-bsel],[data-sm-bclear],[data-sm-bimport],[data-sm-bopen],[data-sm-bretry]');
+  if (!t) return null;
+  const b = st.best, d = t.dataset;
+  if (d.smBopen) return { bestOpen: d.smBopen };
+  if (d.smBimport != null) return { bestImport: b.data.rows.filter((r) => b.sel.has(r.s)).map(({ symbol, exchange, name }) => ({ symbol, exchange, name })) };
+  if (d.smBh) b.h = d.smBh;
+  else if (d.smBall) b.all = d.smBall === '1';
+  else if (d.smBmore != null) b.more = true;
+  else if (d.smBsel) { if (!b.sel.delete(d.smBsel)) b.sel.add(d.smBsel); }
+  else if (d.smBclear != null) b.sel.clear();
+  else if (d.smBretry != null) { b.err = null; b.key = null; }
   return 'render';
 }
 
@@ -317,16 +371,17 @@ export function sectorPanelHtml(st, known = [], wide = false) {
     <div class="smap-pb">
       <div class="smap-kpis">${kpi}</div>
       ${hypothesisHtml(node, st, known)}
+      ${NO_SECTOR.test(node.name) ? '' : bestHtml(node, st)}
       ${scoreBlock}
       ${scoreOut}
       <section class="smap-out">
-        <h4>${icons.sparkles} Best Performer suchen</h4>
+        <h4>${icons.sparkles} Ausblick und Suche per KI</h4>
         <p class="md-note">Lage, Ausblick 3–6 Monate mit Katalysatoren und 6 Best Performer, die du noch nicht hast. Die Antwort endet mit „In Discovery prüfen“: Der Link öffnet das Prüffenster, bestätigte Titel landen in der Inbox.</p>
         <div class="smap-aibtns">${ai}</div>
         ${promptBox('best', prompt)}
       </section>
       ${node.n ? `<details class="smap-list"${(st.listOpen ?? wide) ? ' open' : ''}><summary>Eigene Titel · ${node.n} <span class="md-note">nach Börsenwert</span></summary>
         <ul>${rows}</ul>
-      </details>` : '<p class="md-note">Keine eigenen Titel in dieser Branche – die Best-Performer-Suche oben findet welche.</p>'}
+      </details>` : '<p class="md-note">Keine eigenen Titel in dieser Branche – die Best Performer oben zeigen welche.</p>'}
     </div>`;
 }

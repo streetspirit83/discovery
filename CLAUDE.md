@@ -540,6 +540,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   `onSelectInList`, Monitor schliesst), Kennzahlen, **KI-Outlook** (Claude · ChatGPT · Perplexity,
   `outlookPrompt`: Lage, Ausblick 3–6 Monate, Katalysatoren, 6 Best Performer ohne die vorhandenen Titel der Gruppe aus dem ganzen
   Bucket, Import-Link `#add=…&sub=<Name>` → Prüffenster → Inbox, Quelle `ai-subsector`), „Prompt ansehen“ mit Kopieren und
+  davor (seit 22.12.2026) **„Best Performer“ aus TradingView ohne KI** (`bestHtml`, Logik `lib/sector-best.js`: zwei Proxy-Runden je Knoten, USA +
+  Europa-Gruppe, Hauptlistings ab 1 Mrd. USD, 30 min je Sitzung; 1M/3M/6M/12M, Nur neue | Alle, Abgleich mit allen Buckets nach Symbol+Börse, sonst
+  Firmenname; Häkchen → „Prüfen & in die Inbox“ über `openImportCheck`, Quelle `tv-sector-best`; vorhandene öffnen das Detail-Sheet), und
   aufklappbar alle Titel nach Börsenwert (breit offen; Symbol öffnet das Detail-Sheet, voller Name, `firstSentence` des Firmenprofils,
   Webseite aus `company_profile.website`, ohne Webseite eine Websuche).
   **Investmenthypothese** (seit 17.12.2026, `components/sector-hypothesis.js`, Logik `lib/sector-desk.js`): Bereich im Detail von Sektor

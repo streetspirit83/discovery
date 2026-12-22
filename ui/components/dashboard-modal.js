@@ -61,8 +61,9 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261221c';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261222e';
 import { deskOf } from '../lib/sector-desk.js?v=20261221c';
+import { loadBest, knownFinder } from '../lib/sector-best.js?v=20261222e';
 import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261220g';
 import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261220g';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261202a';
@@ -114,7 +115,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics', smapFocus = null } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics', smapFocus = null, loadKnown = null, onImportTitles = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -558,8 +559,23 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     const syms = state.smap._tree.flatMap((s) => [s, ...s.subs]).map(etfOfNode).filter(Boolean).map((e) => e.sym);
     loadEtfs(syms, marketAuth, renderSmapSoon).catch(() => {});
   }
+  /* Best Performer des gewählten Knotens (TradingView, lib/sector-best.js): ein Abruf je Knoten, Bestand aus allen Buckets. */
+  function ensureBest() {
+    const b = state.smap.best, key = state.smap.panel;
+    if (!key || b.key === key) return;
+    Object.assign(b, { key, data: null, err: null, more: false });
+    b.sel.clear();
+    const [sec, sub] = key.split('\u0001');
+    if (!marketAuth) { b.err = 'keine Backend-Verbindung'; return; }
+    const node = sub ? { key, level: 'sub', name: sub, sector: sec } : { key, level: 'sector', name: sec };
+    Promise.all([loadBest(node, marketAuth), loadKnown?.().catch(() => null)])
+      .then(([data, list]) => { if (b.key === key) { b.data = data; b.find = knownFinder(list ?? all); } })
+      .catch((err) => { if (b.key === key) b.err = err.message; })
+      .finally(() => { if (b.key === key && !closed) renderSmap(); });
+  }
   function renderSmap() {
     if (rk.tab !== 'smap') return;
+    ensureBest();
     const first = !smapSynced;
     if (first) {
       smapSynced = true;
@@ -568,9 +584,12 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     // Investmenthypothesen (market-Blob, derselbe Abruf wie Rankings); ohne Backend leer statt „Lade …“.
     state.smap.deskErr = outlookClient ? rk.err : null;
     if (!state.smap.desk && (rk.data || !loadRankings || !outlookClient)) state.smap.desk = deskOf(rk.data?.briefings, rk.data?.deskReview);
-    const top = bodyEl.scrollTop;
+    const top = bodyEl.scrollTop, sideKey = state.smap._sideKey, sideTop = bodyEl.querySelector('.smap-side')?.scrollTop ?? 0;
+    state.smap._sideKey = state.smap.panel;
     bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all, extra: clusterRadialHtml(base, state.crad) });
     bodyEl.scrollTop = top;
+    const side = bodyEl.querySelector('.smap-side');
+    if (side && sideKey === state.smap.panel) side.scrollTop = sideTop;
     if (smapJump) (bodyEl.querySelector('.smap-detail .shy') ?? bodyEl.querySelector('.smap-row.is-sel'))?.scrollIntoView({ block: 'center' });
     if (first) { loadSmapMarket(); loadSmapEtfs(); loadData(); }
   }
@@ -727,6 +746,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       }
       const r = sectorMapClick(e, state.smap);
       if (r === 'render') renderSmap();
+      else if (r?.bestOpen) onOpenHit?.(state.smap.best.find.byId(r.bestOpen), ctrl);
+      else if (r?.bestImport) { if (r.bestImport.length) { ctrl.close(); onImportTitles?.(r.bestImport, state.smap.panel.split('\u0001').pop()); } }
       else if (r?.reload) { loadSmapMarket(true); renderSmap(); }
       else if (r?.paste != null) {
         let text = r.paste;

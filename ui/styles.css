@@ -3899,6 +3899,15 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .smap-out h4 { margin:0; display:flex; align-items:center; gap:6px; font-size:var(--fs-2); }
 .smap-out h4 svg { width:16px; height:16px; color:var(--ai); }
 .smap-out .md-note { margin:0; }
+/* Best Performer aus TradingView (seit 22.12.2026) */
+.smap-tree .smap-best__list, .smap-best__list { list-style:none; margin:0; padding:0; border:0; }
+.smap-best .tm-selbar { background:var(--surface-2); }
+.smap-best__list li { display:grid; grid-template-columns:22px minmax(0, 1fr) auto; align-items:center; gap:var(--s-2); border-bottom:1px solid var(--border); }
+.smap-best__list li:last-child { border-bottom:0; }
+.smap-best__main { display:flex; flex-direction:column; min-width:0; padding:var(--s-1) 0; background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.smap-best__t { font-size:var(--fs-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.smap-best__main small { font-size:12px; color:var(--muted); }
+.smap-best__flag { margin-left:var(--s-1); color:var(--warn); white-space:nowrap; }
 .smap-aibtns { display:flex; flex-wrap:wrap; gap:var(--s-2); }
 .smap-aibtn {
   display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 var(--s-3); border:1px solid var(--border);

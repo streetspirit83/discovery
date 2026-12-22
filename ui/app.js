@@ -21,7 +21,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261221h';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261222d';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261222e';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261221a';
@@ -3552,6 +3552,11 @@ function openMonitor({ tab = 'dynamics', focusOf = null } = {}) {
       marketAuth: !useMock ? { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') } : null,
       bucket: currentBlobType,
       loadRankings,
+      loadKnown: briefingCandidates,         // Best Performer: was liegt schon in Watch, Archiv, Export oder Inbox
+      onImportTitles: (items, group) => openImportCheck({
+        items: items.map((x) => ({ symbol: String(x.symbol).toUpperCase(), exchange: x.exchange, adapter: 'tv-sector-best', note: `Best Performer ${group} · ${x.name}` })),
+        peer: null,
+      }, `Best Performer · ${group}`),
       onRefreshLs: (ids, opts) => refreshLsFor(ids, opts),
       liveOn: () => !!uiState.liveCols,      // Ticker/erste Runde nur mit Live-Schalter
       onOpenHit: (hit, ctrl) => openBriefingHit(hit, ctrl),
