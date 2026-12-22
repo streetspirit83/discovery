@@ -135,5 +135,13 @@ export async function computeLiveDay({ auth, watch = [], archive = [], setups = 
   const watchN = base.filter((c) => watchKeys.has(`${c.symbol}:${c.exchange}`)).length;
   const res = marketDay({ universe: live.universe, indices, market, watchN, setups, now, day: ny.day, session: !pre, prevLight: pre ? null : prevLight,
     world, mood: newsMood(daxNews, today, berlinDay) });
-  return { ...res, world, phase: pre ? 'pre' : usSession(now).phase, live: { fresh: live.fresh, total: base.length, failed: live.failed } };
+  // Eigene Titel hinter den Kacheln „Breite“, „Volumen“ und „Einstiege“ (Schlüssel SYMBOL:BÖRSE), mit denselben Kursen wie die Rechnung.
+  const key = (c) => `${c.symbol}:${c.exchange}`;
+  const rv = (t) => (t.volume != null && t.average_volume_30d_calc > 0 ? t.volume / t.average_volume_30d_calc : 0);
+  const own = {
+    above50: live.universe.filter((c) => c.tv_data.sma50 > 0 && c.tv_data.close > c.tv_data.sma50).map(key),
+    volUp: live.universe.filter((c) => c.tv_data.change_1d > 0 && rv(c.tv_data) > 0).sort((a, b) => rv(b.tv_data) - rv(a.tv_data)).slice(0, 20).map(key),
+    setups: setups.filter((s) => s.level === 'strong' || s.level === 'good').map(key),
+  };
+  return { ...res, own, world, phase: pre ? 'pre' : usSession(now).phase, live: { fresh: live.fresh, total: base.length, failed: live.failed } };
 }

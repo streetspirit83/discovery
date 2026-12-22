@@ -38,6 +38,7 @@ import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 const STANCE_FLAT = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { chatUrl } from '../lib/quick-take-prompt.js?v=20261204a';
+import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
 import { walkTrades, sortedTrades } from '../lib/portfolio-calc.js?v=20261201a';
 
@@ -761,7 +762,7 @@ function profileHTML(c) {
 /* ── Tab: News (ROIC.ai + TradingView, on-demand beim Tab-Öffnen) ─────────────
    Beide Quellen laden getrennt und liegen in eigenen Feldern (`company_news`,
    `tv_news`); gemischt wird nur hier bei der Anzeige. TV-Headlines verlinken auf
-   die Google-News-Suche, das Icon rechts führt zur Quelle. Bestätigungen
+   einen ChatGPT-Chat mit Kennzahlen des Titels (headline-prompt.js), das Icon rechts führt zur Quelle. Bestätigungen
    („belässt", `maintains`) stehen ausgegraut im Verlauf. */
 
 function newsDay(iso) {
@@ -775,9 +776,9 @@ function newsDay(iso) {
     : day;
 }
 
-function renderNewsItem(it) {
+function renderNewsItem(it, c) {
   const action = it.analyst ? ANALYST_ACTIONS[it.analyst.action] : null;
-  const href = it.origin === 'tv' ? it.search_url : it.url;
+  const href = it.origin === 'tv' ? headlineUrl({ title: it.title, source: it.source, date: it.date, c }) : it.url;
   const tag = action
     ? ` · <span class="news-item__tag${action.tone ? ` news-item__tag--${action.tone}` : ''}">${escProfile(action.label)}</span>`
     : '';
@@ -790,7 +791,7 @@ function renderNewsItem(it) {
       <span>${newsDay(it.date)}${it.source ? ` · ${escProfile(it.source)}` : ''}${tag}</span>${sourceLink}
     </div>
     <div class="news-item__title">${href
-      ? `<a href="${escProfile(href)}" target="_blank" rel="noopener"${it.origin === 'tv' ? ' title="Bei Google suchen"' : ''}>${escProfile(it.title)}</a>`
+      ? `<a href="${escProfile(href)}" target="_blank" rel="noopener"${it.origin === 'tv' ? ` title="${HEADLINE_TIP}"` : ''}>${escProfile(it.title)}</a>`
       : escProfile(it.title)}</div>
     ${it.text ? `<p class="news-item__text">${escProfile(it.text)}</p>` : ''}
   </article>`;
@@ -847,7 +848,7 @@ function renderNewsList(c) {
     ...failed.map(([name]) => `${name} nicht verfügbar`),
     ...(loading ? ['lädt …'] : []),
   ];
-  return `${items.map(renderNewsItem).join('')}
+  return `${items.map((it) => renderNewsItem(it, c)).join('')}
     <div class="news-foot">
       <span class="pv-muted">Quelle: ${names}${when ? ` · Stand ${when}` : ''}${notes.length ? ` · ${notes.join(' · ')}` : ''}</span>
       <button class="btn btn-sm btn-secondary" id="news-load" data-force="1">Aktualisieren</button>
@@ -874,7 +875,7 @@ function renderAnalystPanel(c) {
     return `<div class="an-row">
       <span class="an-row__day">${fmtShortDay(it.date)}</span>
       <span class="news-item__tag${a.tone ? ` news-item__tag--${a.tone}` : ''}">${escProfile(a.label)}</span>
-      <a class="an-row__firm" href="${escProfile(it.search_url)}" target="_blank" rel="noopener" title="Bei Google suchen">${escProfile(it.analyst.firm)}</a>
+      <a class="an-row__firm" href="${escProfile(headlineUrl({ title: it.title, source: it.source, date: it.date, c }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${escProfile(it.analyst.firm)}</a>
       ${detail ? `<span class="an-row__detail">${escProfile(detail)}</span>` : ''}
     </div>`;
   }).join('');

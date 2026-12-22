@@ -4250,6 +4250,12 @@ html.fs-open, html.fs-open body { overflow:hidden; }
 @media (max-width:380px) { .mt-seg { padding-inline:4px; } .mt-seg__name, .mt-seg__state, .mt-data .mb-idx .bf-tile__label { font-size:11px; } }
 .mt-card__kicker { font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--accent); }
 .mb-idx__day.warn { color:var(--warn); }
+/* Marktdaten-Kacheln als Knöpfe (22.12.2026) */
+.mt-go { position:relative; font:inherit; color:inherit; text-align:left; cursor:pointer; line-height:1.2; }
+.mt-go:hover, .mt-go:focus-visible { border-color:var(--accent); }
+.mt-go__i { position:absolute; right:1px; bottom:4px; color:var(--muted); line-height:0; }
+.mt-go__i svg { width:12px; height:12px; }
+.mt-news__link { color:var(--text); }
 .mt-data { gap:var(--s-1); }
 .mt-data .mb-idx .bf-tile__label, .mt-data .mb-idx__abs { font-size:12px; }
 .mt-data .mb-tag, .bf-h .mb-tag { text-transform:none; letter-spacing:0; }

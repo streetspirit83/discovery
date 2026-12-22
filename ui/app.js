@@ -7,7 +7,7 @@ import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261222b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261222d';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261222g';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -18,17 +18,17 @@ import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261222b';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261218a';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
-import { renderMarketsModal } from './components/markets-modal.js?v=20261221h';
+import { renderMarketsModal } from './components/markets-modal.js?v=20261222g';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261222e';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261222g';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261221a';
-import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261222f';
+import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261222g';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261222f';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261222g';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
@@ -53,6 +53,7 @@ import { checkTradeRepublic } from './lib/tr-check.js?v=20260807a';
 import { autoFetchPlan } from './lib/detail-autofetch.js?v=20260918a';
 import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?v=20261026b';
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
+import { setMarketContext } from './lib/headline-prompt.js?v=20261222g';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261218a';
 import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261220g';
@@ -66,7 +67,7 @@ import { initFullscreen } from './lib/fullscreen.js?v=20261220a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261221a';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261222g';
 import { viewStart, viewEnd, STALE_DAYS, initViewSync } from './lib/view-tracker.js?v=20261208c';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
@@ -1738,7 +1739,7 @@ async function briefingCandidates() {
       const s200 = sma200DistPct(t);
       const ptUp = t?.pt_average > 0 && t?.close > 0 ? (t.pt_average / t.close - 1) * 100 : null;
       out.push({ id: c.id, symbol: c.symbol, exchange: normalizeExchange(c.exchange) || c.exchange, bucket,
-        name: c.name ?? t?.description ?? null, s200, pt_up: ptUp });
+        name: c.name ?? t?.description ?? null, s200, pt_up: ptUp, cand: c });
     }
   }
   return out;
@@ -1787,6 +1788,7 @@ async function openBriefingHit(hit, ctrl = null) {
 /* Trefferliste in der Tabelle: nur diese Titel, nichts ausgewählt — Häkchen setzt man danach selbst. */
 function showPinnedInList(ids, note = '') {
   if (!ids?.length) return;
+  parkedModal?.close(); parkedModal = null;      // Tabelle statt Rückkehr ins Briefing
   candidateList.setPinned(ids);
   renderSelectedPill();
   window.scrollTo(0, 0);
@@ -1795,7 +1797,7 @@ function showPinnedInList(ids, note = '') {
 
 /* Scout › „In Tabelle öffnen“: Treffer liegen in verschiedenen Buckets. Watch/Archiv → „Watch + Archiv“
    (oder der aktive der beiden, wenn alle dort liegen), sonst der Bucket mit den meisten Treffern. */
-async function showBriefingHitsInList(hits, ctrl = null) {
+async function showBriefingHitsInList(hits, ctrl = null, label = '') {
   const list = (hits ?? []).filter(Boolean);
   if (!list.length) { toast('Keiner dieser Titel liegt im Workspace', 'info', 3000); return; }
   const by = (b) => list.filter((h) => h.bucket === b);
@@ -1810,7 +1812,62 @@ async function showBriefingHitsInList(hits, ctrl = null) {
   const ids = [...new Set(list.map((h) => h.id))].filter((id) => have.has(id));
   const rest = list.length - ids.length;
   ctrl?.close();
-  showPinnedInList(ids, rest > 0 ? ` · ${rest} weitere in anderen Buckets` : '');
+  showPinnedInList(ids, `${label ? ` · ${label}` : ''}${rest > 0 ? ` · ${rest} weitere in anderen Buckets` : ''}`);
+}
+
+/* Briefing parken, solange ein aus ihm geöffnetes Fenster (Markets, Monitor) offen ist; danach kommt es zurück.
+   Öffnet das Fenster die Tabelle, schliesst `showPinnedInList` das geparkte Briefing. */
+let parkedModal = null;
+function parkModal(ctrl, overlayId) {
+  if (!ctrl || !document.getElementById(overlayId)) return;
+  ctrl.hide();
+  parkedModal = ctrl;
+  const mo = new MutationObserver(() => {
+    if (document.getElementById(overlayId)) return;
+    mo.disconnect();
+    // Kurz warten: Geschlossen wird auf pointerup, der folgende Klick soll nicht im Briefing landen.
+    setTimeout(() => { if (parkedModal === ctrl) { parkedModal = null; ctrl.show(); } }, 80);
+  });
+  mo.observe(document.body, { childList: true });
+}
+
+/* Marktdaten-Kacheln im Briefing › Heute (seit 22.12.2026) → passender Bereich der App. */
+const OWN_LISTS = { above50: 'über der SMA50', volUp: 'im Plus mit dem höchsten relativen Volumen', setups: 'Momentum-Einstieg stark/gut' };
+async function goFromBriefing(target, res, ctrl) {
+  const [kind, arg] = String(target).split(':');
+  if (kind === 'list') {
+    const keys = new Set(res?.own?.[arg] ?? []);
+    if (!keys.size) { toast(`Zurzeit keine Titel ${OWN_LISTS[arg] ?? ''}`, 'info', 3000); return; }
+    const hits = [];
+    for (const bucket of arg === 'setups' ? ['watch'] : ['watch', 'archive']) {
+      for (const c of (await ensureBlob(bucket).catch(() => null))?.candidates ?? []) {
+        if (keys.delete(`${c.symbol}:${c.exchange}`)) hits.push({ id: c.id, bucket });
+      }
+    }
+    await showBriefingHitsInList(hits, ctrl, OWN_LISTS[arg]);
+    return;
+  }
+  if (kind === 'map') {
+    // Die Ampel rechnet mit Watchlist + Archiv; aus Inbox/Export dorthin wechseln, sonst wäre die Karte leer.
+    if (!['watch', 'archive', 'all'].includes(currentBlobType)) await switchBlob('all');
+    openMonitor({ map: arg, unfiltered: true }); parkModal(ctrl, 'dashboard-modal-overlay');
+    return;
+  }
+  openMarkets(kind === 'news' ? { tab: 'news', index: arg } : kind === 'indices' ? { tab: 'indices', group: 'laender' } : { tab: 'market', src: 'market' });
+  parkModal(ctrl, 'markets-modal-overlay');
+}
+
+/* Marktlage in einem Satz für die ChatGPT-Prompts der Schlagzeilen (lib/headline-prompt.js). */
+function rememberMarket(res) {
+  const p = (v) => (v == null ? null : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`);
+  const ix = res?.indices ?? {}, pre = res?.phase === 'pre';
+  const bits = [
+    ...(pre ? [['ES', 'S&P-500-Future'], ['NQ', 'Nasdaq-100-Future']] : [['SPX', 'S&P 500'], ['NDX', 'Nasdaq 100']]).map(([k, l]) => (ix[k]?.change != null ? `${l} ${p(ix[k].change)}` : null)),
+    res?.world?.DAX?.fresh ? `DAX ${p(res.world.DAX.change)}` : null,
+    ix.VIX?.close != null ? `VIX ${ix.VIX.close.toLocaleString('de-DE', { maximumFractionDigits: 1 })}` : null,
+    res?.market?.above_sma50_pct != null ? `${Math.round(res.market.above_sma50_pct)} % der US-Aktien über der 50-Tage-Linie` : null,
+  ].filter(Boolean);
+  if (bits.length) setMarketContext('ampel', bits.join(' · '));
 }
 
 function openMarketBriefing(kind = null) {
@@ -1834,6 +1891,7 @@ function openMarketBriefing(kind = null) {
     onOpenCandidate: (hit, ctrl) => openBriefingHit(hit, ctrl),
     onShowInList: (hits, ctrl) => showBriefingHitsInList(hits, ctrl),
     onScoutAdd: openScoutImport,
+    onGo: goFromBriefing,
     loadScout: () => storageClient.readBlob('scout'),
     kind,
   });
@@ -1853,7 +1911,9 @@ async function loadLiveDay(prevLight) {
   }).filter(Boolean);
   // DAX-Nachrichtenlage für die Ampel Asien · Europa (derselbe Feed und Cache wie Markets › News).
   const daxNews = (await fetchIndexHeadlines('XETR:DAX', 'de').catch(() => null))?.items ?? [];
-  return computeLiveDay({ daxNews, auth: { backendUrl, secret }, watch: wl, archive: archive?.candidates ?? [], setups, prevLight });
+  const res = await computeLiveDay({ daxNews, auth: { backendUrl, secret }, watch: wl, archive: archive?.candidates ?? [], setups, prevLight });
+  rememberMarket(res);
+  return res;
 }
 
 /* Live-Schlagzeilen zu S&P 500, Nasdaq 100 (englisch) und DAX (deutsch): derselbe Feed wie Markets › News, ohne KI. */
@@ -3466,21 +3526,30 @@ async function init() {
 
   document.getElementById('nav-bucket').addEventListener('pointerup', openBucketSheet);
 
-  // Titel aus Monitor/Markets/Scout in der Liste zeigen: nur diese Zeilen, ohne Häkchen (setPinned).
-  const showInList = (ids) => showPinnedInList(ids);
-
   // Markets slot → open the Markets modal (Markt-Dashboard, TV sub-page, indices).
   /* Portfolio (seit 01.12.2026): Portfolio-Ansicht der Merkliste, nur lesen (components/portfolio-modal.js).
      Kurs je Position = frischester LS-Kurs eines passenden Discovery-Titels aus allen Buckets. */
   document.getElementById('nav-portfolio').addEventListener('pointerup', () => openPortfolio());
 
-  document.getElementById('nav-markets').addEventListener('pointerup', () => {
+  document.getElementById('nav-markets').addEventListener('pointerup', () => openMarkets());
+
+  // Monitor slot → dashboard for the active bucket (score movers, perf, signals).
+  document.getElementById('nav-monitor').addEventListener('pointerup', () => openMonitor());
+  initTail();
+}
+
+/** Markets öffnen; `start` {tab, index, group, src} springt direkt in einen Bereich (Marktdaten-Kacheln im Briefing). */
+function openMarkets(start = null) {
     renderMarketsModal({
+      start,
       onFetchIndicators: async () => {
         const backendUrl = localStorage.getItem('discovery_backend_url');
         const secret     = localStorage.getItem('discovery_secret');
         if (useMock || !backendUrl || !secret) return null;
-        return fetchMarketIndicators({ backendUrl, secret });
+        const rows = await fetchMarketIndicators({ backendUrl, secret });
+        const known = rows.filter((r) => r.change != null);
+        if (known.length) setMarketContext('markets', known.map((r) => `${r.label} ${r.change > 0 ? '+' : r.change < 0 ? '−' : ''}${Math.abs(r.change).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`).join(' · '));
+        return rows;
       },
       // Indices-Tab: Branchen-/Länder-Indizes (Liste in lib/tv-indices.js).
       onFetchIndexRows: async (entries) => {
@@ -3496,7 +3565,7 @@ async function init() {
       // Titel in der Liste aus, Titel öffnen das Detail-Sheet und kehren ins Modal zurück.
       candidates: allBlobs[currentBlobType]?.candidates ?? [],
       bucketLabel: ({ inbox: 'Inbox', archive: 'Archiv', export: 'Export', watch: 'Watchlist', all: 'Watch + Archiv' })[currentBlobType] ?? currentBlobType,
-      onSelectInList: (ids) => showInList(ids),
+      onSelectInList: (ids) => showPinnedInList(ids),
       // Quelle „Markt“ im Reiter Markt: dieselben Scanner-Daten wie Markets (TV), einmal je Sitzung.
       onLoadTvMarket: (useMock || !localStorage.getItem('discovery_backend_url') || !localStorage.getItem('discovery_secret')) ? null
         : () => loadTvMarket({ backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') }),
@@ -3527,25 +3596,21 @@ async function init() {
         return out;
       },
     });
-  });
-
-  // Monitor slot → dashboard for the active bucket (score movers, perf, signals).
-  document.getElementById('nav-monitor').addEventListener('pointerup', () => openMonitor());
-  initTail();
 }
 
 /** Monitor öffnen (Slot unten oder nach Übernahme von KI-Scores mit `tab: 'smap'`). */
-function openMonitor({ tab = 'dynamics', focusOf = null } = {}) {
+function openMonitor({ tab = 'dynamics', focusOf = null, map = null, unfiltered = false } = {}) {
     // Ausschnitt: gefilterte Hauptliste, sonst der ganze Bucket (leerer Filter → Bucket).
     // focusOf (Pfeil im Detail-Sheet): ungefiltert und samt diesem Titel, damit seine Branche sicher im Baum steht.
     let universe = allBlobs[currentBlobType]?.candidates ?? [];
     if (focusOf && !universe.some((c) => c.id === focusOf.id)) universe = [focusOf, ...universe];
-    const shown = candidateList && !focusOf ? candidateList.getFiltered() : universe;
+    const shown = candidateList && !focusOf && !unfiltered ? candidateList.getFiltered() : universe;
     const candidates = shown.length && shown.length < universe.length ? shown : universe;
     renderDashboardModal({
       candidates,
       universe,
       tab,
+      map,
       smapFocus: focusOf ? (focusOf.sub_sector ? `${focusOf.sector}\u0001${focusOf.sub_sector}` : focusOf.sector) : null,
       outlookClient: !useMock ? storageClient : null,
       onImportScores: (text) => { const p = parseScoreHash(text); if (!p) return false; importScores(p); return true; },

@@ -14,11 +14,11 @@
 
 import { icons } from '../lib/icons.js?v=20261103f';
 import { renderSectorHeatmap } from './sector-heatmap.js?v=20260807a';
-import { renderIndicesPanel } from './indices-panel.js?v=20261213a';
+import { renderIndicesPanel } from './indices-panel.js?v=20261222g';
 import { createMarketDashboard } from './market-dashboard.js?v=20261220a';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
 import { createTvMarketMap } from './market-tv-map.js?v=20261221h';
-import { mountIndexNews } from './index-news.js?v=20261119f';
+import { mountIndexNews } from './index-news.js?v=20261222g';
 
 const DEFAULT_INDICATORS = [
   { label: 'DAX',    value: null, change: null, perf1m: null },
@@ -56,7 +56,7 @@ function indicatorChip(i) {
 }
 
 export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndexRows, onFetchHeadlines = null, getHeatCandidates,
-  candidates = [], bucketLabel = '', onOpenDetail, onSelectInList, onLoadTvMarket = null, getTvMarketCached = null, onImportTitles = null } = {}) {
+  candidates = [], bucketLabel = '', onOpenDetail, onSelectInList, onLoadTvMarket = null, getTvMarketCached = null, onImportTitles = null, start = null } = {}) {
   if (document.getElementById('markets-modal-overlay')) return null;
   let inds = indicators?.length ? indicators : DEFAULT_INDICATORS;
 
@@ -103,6 +103,7 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
   });
   let src = 'market';
   try { src = localStorage.getItem('discovery_md_src') === 'own' ? 'own' : 'market'; } catch {}
+  if (start?.src === 'market') src = 'market';      // Sprung aus dem Briefing, ohne die gemerkte Quelle zu ändern
   if (!onLoadTvMarket) src = 'own';
   const marketEl = overlay.querySelector('#mk-market');
   const srcBar = () => (onLoadTvMarket ? `<div class="md-ctl md-ctl--src"><span class="md-ctl__label">Quelle</span><div class="dash-seg">${[['market', 'Markt'], ['own', 'Bestand']]
@@ -176,11 +177,11 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
       overlay.querySelectorAll('[data-mkpane]').forEach((p) => p.classList.toggle('active', p.dataset.mkpane === btn.dataset.mktab));
       if (btn.dataset.mktab === 'indices' && !indicesMounted) {
         indicesMounted = true;
-        renderIndicesPanel(overlay.querySelector('[data-mkpane="indices"]'), { onFetchIndexRows });
+        renderIndicesPanel(overlay.querySelector('[data-mkpane="indices"]'), { onFetchIndexRows, group: start?.group });
       }
       if (btn.dataset.mktab === 'news' && !newsMounted) {
         newsMounted = true;
-        mountIndexNews(overlay.querySelector('[data-mkpane="news"]'), { onFetch: onFetchHeadlines });
+        mountIndexNews(overlay.querySelector('[data-mkpane="news"]'), { onFetch: onFetchHeadlines, initial: start?.index });
       }
       if (btn.dataset.mktab === 'sectors' && !sectorsMounted) {
         sectorsMounted = true;
@@ -221,6 +222,7 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
 
   renderMarket();
   md.loadIndices(() => renderMarket());
+  if (start?.tab) overlay.querySelector(`[data-mktab="${start.tab}"]`)?.dispatchEvent(new Event('pointerup'));
 
   return ctrl;
 }

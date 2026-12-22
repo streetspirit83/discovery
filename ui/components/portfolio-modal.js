@@ -18,6 +18,7 @@ import { icons } from '../lib/icons.js?v=20261220a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
 import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261221a';
 import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261218a';
+import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 
 const CSS_URL = new URL('./portfolio-modal.css?v=20261220a', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
@@ -510,7 +511,7 @@ function newsHtml(I) {
   const status = I.busy ? `<span class="pi-load"></span> News ${I.done}/${I.total}` : I.total ? `${all.length} Meldungen · ${I.total} Titel` : '';
   const rows = shown.map(({ sym, it }) => {
     const act = it.analyst ? ANALYST_ACTIONS[it.analyst.action] : null;
-    const href = it.origin === 'tv' ? it.search_url : it.url;
+    const href = it.origin === 'tv' ? headlineUrl({ title: it.title, source: it.source, date: it.date, c: I.cands.get(sym) ?? null, symbol: sym }) : it.url;
     const quiet = it.analyst?.action === 'reiterate';
     return `<article class="pi-news${quiet ? ' is-quiet' : ''}">
       <div class="pi-news__meta"><button class="pi-sym pi-sym--sm" data-sym="${esc(sym)}">${esc(sym)}</button>
@@ -518,7 +519,7 @@ function newsHtml(I) {
         ${act ? `<span class="pi-tag${act.tone ? ` pi-tag--${act.tone}` : ''}">${esc(act.label)}</span>` : ''}
         ${it.source_url ? `<a class="pi-src" href="${esc(it.source_url)}" target="_blank" rel="noopener" title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
       </div>
-      <div class="pi-news__title">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(it.title)}</a>` : esc(it.title)}</div>
+      <div class="pi-news__title">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener"${it.origin === 'tv' ? ` title="${HEADLINE_TIP}"` : ''}>${esc(it.title)}</a>` : esc(it.title)}</div>
     </article>`;
   }).join('');
   return `<div class="pi-filter">${pills}</div>
@@ -602,13 +603,14 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, cs: { key: 'wert', dir: -1 }, nk: {}, busy: false, err: '' };
   let rows = [];
   /* Reiter Info: News je Symbol, geladen beim ersten Öffnen (Wellen von 4), danach aus dem Cache der Quellen. */
-  const I = { news: new Map(), filter: '', limit: NEWS_STEP, busy: false, done: 0, total: 0, errors: 0, loaded: false };
+  const I = { news: new Map(), cands: new Map(), filter: '', limit: NEWS_STEP, busy: false, done: 0, total: 0, errors: 0, loaded: false };
   const items = () => (infoItems ? infoItems(rows) : []);
   function renderInfo() { if (S.tab === 'info') $('info').innerHTML = infoHtml(items(), I); }
   function renderNews() { const el = $('pi-news'); if (el) el.innerHTML = newsHtml(I); }
   async function loadAllNews(force = false) {
     if (!loadNews || I.busy) return;
     const list = items().filter((x) => x.c);
+    I.cands = new Map(list.map((x) => [x.sym, x.c]));
     Object.assign(I, { busy: true, done: 0, total: list.length, errors: 0, loaded: true });
     if (force) I.news.clear();
     renderNews();

@@ -125,7 +125,7 @@ function tableHtml(rows) {
  * @param {HTMLElement} container leerer Host (Indices-Pane im Markets-Modal)
  * @param {{ onFetchIndexRows?: (entries:Array) => Promise<Array|null> }} opts
  */
-export function renderIndicesPanel(container, { onFetchIndexRows } = {}) {
+export function renderIndicesPanel(container, { onFetchIndexRows, group = null } = {}) {
   container.innerHTML = `
     <div class="idx-panel">
       <div class="idx-head">
@@ -157,6 +157,8 @@ export function renderIndicesPanel(container, { onFetchIndexRows } = {}) {
       container.querySelectorAll('[data-idxpane]').forEach((p) => p.classList.toggle('active', p.dataset.idxpane === btn.dataset.idxtab));
     });
   });
+
+  if (group) container.querySelector(`[data-idxtab="${group}"]`)?.dispatchEvent(new Event('pointerup'));
 
   let sort = null;          // { key, dir } – gilt für beide Sub-Tabs
   let lastRows = null;      // zuletzt geladene Zeilen, für das Neusortieren

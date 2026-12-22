@@ -12,6 +12,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
+import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 
 export const INDEX_FEEDS = [
   { key: 'ndx', label: 'Nasdaq 100', short: 'Nasdaq', ticker: 'NASDAQ:NDX' },
@@ -58,15 +59,15 @@ function itemHtml(it, showIdx) {
     <div class="news-item__meta news-item__meta--row">
       <span>${esc(when(it.date))}${it.source ? ` · ${esc(it.source)}` : ''}${labels.map((l) => ` · <span class="news-item__tag">${esc(l)}</span>`).join('')}</span>${src}
     </div>
-    <div class="news-item__title"><a href="${esc(it.search_url)}" target="_blank" rel="noopener" title="Bei Google suchen">${esc(it.title)}</a></div>
+    <div class="news-item__title"><a href="${esc(headlineUrl({ title: it.title, source: it.source, date: it.date, index: it.idx.map((k) => INDEX_FEEDS.find((f) => f.key === k)?.label).filter(Boolean).join(', ') }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(it.title)}</a></div>
   </article>`;
 }
 
 /** Montiert den Reiter in `root`. `onFetch` = null → Hinweis „kein Backend". */
-export function mountIndexNews(root, { onFetch } = {}) {
+export function mountIndexNews(root, { onFetch, initial = 'all' } = {}) {
   let lang = 'de';
   try { lang = localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'de'; } catch { /* ignore */ }
-  let sel = 'all';
+  let sel = INDEX_FEEDS.some((f) => f.key === initial) ? initial : 'all';
   const data = { de: {}, en: {} };       // lang → key → { items } | { error }
   let loading = false;
 
@@ -92,7 +93,7 @@ export function mountIndexNews(root, { onFetch } = {}) {
       </div>
       ${errs.length ? `<p class="md-note">${errs.map(esc).join(' · ')}</p>` : ''}
       <div class="idx-news__list">${body}</div>
-      <p class="md-note">TradingView-Headlines · Titel → Google-News-Suche, Icon → Quelle</p>
+      <p class="md-note">TradingView-Headlines · Titel → Einordnung in ChatGPT, Icon → Quelle</p>
     </div>`;
   };
 

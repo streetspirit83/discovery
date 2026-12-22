@@ -753,7 +753,10 @@ in `netlify-backend/netlify/functions/scrape-proxy.js` and POST
   sonst `en`. `parseAnalystHeadline` erkennt Hoch-/Abstufung, Kursziel, Erstbewertung und
   Bestätigung (rein, für den Monitor-Lauf wiederverwendbar). Beide Quellen laden getrennt
   (`company_news`, `tv_news`, nicht-aufzählbar, je 30 min Cache); `mergeNews` mischt nur
-  zur Anzeige. TV-Titel verlinken auf die Google-News-Suche, das Icon auf die Quelle.
+  zur Anzeige. TV-Titel öffnen seit 22.12.2026 einen ChatGPT-Chat statt der Google-News-Suche, das Icon führt zur Quelle:
+  `lib/headline-prompt.js` (`headlineUrl`) stellt die Schlagzeile in den Mittelpunkt und hängt kompakt App-Daten an (Kennzahlen des Titels aus `tv_data`,
+  Analystenangaben der Scout-Zeile, Marktlage über `setMarketContext`, höchstens 2 h alt) – nie Stückzahlen, Einstand oder Notizen. Gilt überall: News-Tab und
+  Analysten im Detail-Sheet, Portfolio › Info, Markets › News, Briefing (Live-Schlagzeilen, News mit Bezug, Scout › Heute). ROIC-Meldungen behalten ihren Originallink.
   Prog.-Tab: Verteilung aus `tv_data` plus Aktionen aus demselben Feed (`tvOnly`, ohne ROIC).
 - **Lang & Schwarz** (`www.ls-tc.de`, the Trade-Republic venue): live **EUR**
   intraday quotes. Bulk-Abrufe (LS-Kurse, TR-Check) laufen in Wellen von
@@ -1023,6 +1026,11 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Bausteine in die vorläufige ein). Ein Index zählt nur mit Kurs von heute (`time_business_day`), sonst blass mit Datum (`worldBlock`). Gewichte ungemessen.
   **US-Marktdaten** (`dataBlock`, `.mt-data`): acht Kacheln mit den Eingaben der Rechnung (S&P 500/Nasdaq 100 bzw. Futures · VIX · Trend = mittlerer Abstand zur
   SMA200 · Gewinner · Breite über SMA50 · Volumen aufwärts · Einstiege); Farbe = Beitrag zur Ampel, bei den Indizes das Vorzeichen.
+  **Kacheln sind Knöpfe** (seit 22.12.2026, `data-mt-go` → `goFromBriefing` in `app.js`): S&P 500/Nasdaq/Futures/DAX → Markets › News (Index vorgewählt) ·
+  VIX → Monitor-Karte RSI · Sentiment · Trend → Monitor-Karte Trend (beide ungefiltert; aus Inbox/Export wechselt die App nach „Watch + Archiv“) · Gewinner → Markets › Markt,
+  Quelle Markt · Breite/Volumen/Einstiege → eigene Titel in der Tabelle (`res.own` aus `computeLiveDay`: über SMA50 · 20 im Plus mit höchstem rel. Volumen ·
+  ME stark/gut) · Nikkei/KOSPI/Stoxx → Markets › Indices › Länder. Das Briefing wartet solange im Hintergrund (`parkModal`) und kommt nach dem Schliessen zurück.
+  Sprungziele: `openMarkets({tab,index,group,src})`, `openMonitor({map,unfiltered})`.
   **AP6 · Erfolgsmessung** (seit 21.12.2026, Jonas): **Teil-Backtest** `tools/backtest/ampel.mjs` (Trend + VIX mit `marketDay`,
   Yahoo, 5/9 Jahre, Ergebnis `docs/AMPEL_BACKTEST.md`: kein Renditesignal, aber Risikofilter). **Signal-Journal** `ui/lib/signal-journal.js`
   im Monitor-Lauf (`signalJournal` in `tools/monitor-report/run.mjs`, nur bei `price_timing.ok`): je Handelstag Morgen-Ampel aus
@@ -1140,7 +1148,7 @@ sondern ein Fundort für die Inbox; ob ein Titel bleibt, entscheidet die Auto-Ro
   `analyst_upside` bzw. TV-PTØ des Workspace-Titels); Farben Neue Titel · Bestand ↑ · Bestand ↓; Ausreisser am Rand
   gekappt (`MAP_CLAMP`). `briefingCandidates` in `app.js` liefert dafür `s200` und `pt_up` mit. Heute: Hinweis „alle neuen Titel gehen automatisch in die Inbox“ (kein Schalter mehr), „Neue Titel“ (stark/knapp offen,
   schwach und klein eingeklappt, Inbox-Knopf → Prüffenster mit Quelle `analyst-scout`) und „Bestand neu bewertet“. Jede Zeile wie
-  die News im Detail-Sheet: Headline → Google-News-Suche, Icon → TradingView-Meldung; darunter der TV-Schlusskurs in der
+  die News im Detail-Sheet: Headline → ChatGPT (`headline-prompt.js`), Icon → TradingView-Meldung; darunter der TV-Schlusskurs in der
   Währung des Titels und der Abstand des genannten Kursziels (`target_gap`, nur bei passender Währung, `targetGap`).
 - **Inbox (Standard, seit 18.11.2026):** **alle** neu gefundenen Titel (jedes Urteil, ETFs ausgenommen) gehen ohne Prüfung über
   `append_candidates` in die Inbox (Quelle `analyst-scout`, Signal `analyst_upgrade`), je Titel höchstens einmal in 14 Tagen

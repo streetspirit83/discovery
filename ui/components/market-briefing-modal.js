@@ -25,6 +25,7 @@
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { icons } from '../lib/icons.js?v=20261123a';
+import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
@@ -276,6 +277,10 @@ function phaseStrip(md) {
 
 const refreshBtn = () => `<button type="button" class="icon-btn mt-live__btn${LIVE.loading ? ' is-busy' : ''}" data-live-refresh aria-label="Marktdaten neu laden" title="Neu laden">${icons.refreshCw}</button>`;
 
+/* Kachel als Knopf: `go` = Ziel in der App (`onGo` in app.js: list:… Tabelle · news:… Markets › News · map:… Monitor-Karte ·
+   market Markt-Treemap · indices Markets › Indices). */
+const tileBtn = (go, tip, inner, cls = '') => `<button type="button" class="bf-tile mb-idx mt-go${cls}" data-mt-go="${esc(go)}" title="${esc(tip)}">${inner}<span class="mt-go__i" aria-hidden="true">${icons.chevronRight}</span></button>`;
+
 /* Marktdaten hinter der Ampel (seit 22.12.2026): dieselben Werte, aus denen `marketDay` rechnet. Farbe = Beitrag des Bausteins, nicht das Vorzeichen. */
 function dataBlock(live) {
   const res = live?.res;
@@ -283,9 +288,9 @@ function dataBlock(live) {
   const pre = live.phase === 'pre';
   const ix = res.indices ?? {}, m = res.market ?? {}, part = new Map((res.parts ?? []).map((p) => [p.key, p]));
   const cls = (k) => { const p = part.get(k); const q = p?.max ? p.points / p.max : null; return q == null ? '' : q >= 0.6 ? 'pos' : q <= 0.4 ? 'neg' : 'warn'; };
-  const tile = (label, val, subv, c, tip) => `<div class="bf-tile mb-idx" title="${esc(tip)}"><div class="bf-tile__label">${esc(label)}</div>
-      <div class="mb-idx__day ${c}">${esc(val)}</div><div class="mb-idx__abs">${esc(subv)}</div></div>`;
-  const idx = (k, label) => tile(label, ix[k]?.change != null ? pctT(ix[k].change) : '–', absVal(ix[k]?.close), tone(ix[k]?.change), label);
+  const tile = (label, val, subv, c, tip, go) => tileBtn(go, tip, `<span class="bf-tile__label">${esc(label)}</span>
+      <span class="mb-idx__day ${c}">${esc(val)}</span><span class="mb-idx__abs">${esc(subv)}</span>`);
+  const idx = (k, label) => tile(label, ix[k]?.change != null ? pctT(ix[k].change) : '–', absVal(ix[k]?.close), tone(ix[k]?.change), `${label}: Schlagzeilen`, k === 'SPX' || k === 'ES' ? 'news:spx' : 'news:ndx');
   const n = (m.advancers ?? 0) + (m.decliners ?? 0);
   const p0 = (v) => (v == null ? '–' : `${nf(0).format(v)}%`);
   const d200 = ['SPX', 'NDX'].map((k) => ix[k]?.d200).filter((v) => v != null);
@@ -293,14 +298,14 @@ function dataBlock(live) {
   const row1 = [
     pre ? idx('ES', 'S&P Fut') : idx('SPX', 'S&P 500'),
     pre ? idx('NQ', 'NQ Fut') : idx('NDX', 'Nasdaq'),
-    tile('VIX', ix.VIX?.close != null ? nf(1).format(ix.VIX.close) : '–', ix.VIX?.change != null ? pctT(ix.VIX.change) : '–', cls('vix'), 'Volatilität: bis 15 volle Punkte, ab 25 keine'),
-    tile('Trend', d200.length ? pctT(d200.reduce((s, v) => s + v, 0) / d200.length) : '–', 'zu S200', cls('trend'), `S&P 500 und Nasdaq 100: mittlerer Abstand zur SMA200. ${part.get('trend')?.text ?? ''}`),
+    tile('VIX', ix.VIX?.close != null ? nf(1).format(ix.VIX.close) : '–', ix.VIX?.change != null ? pctT(ix.VIX.change) : '–', cls('vix'), 'Volatilität: bis 15 volle Punkte, ab 25 keine. Öffnet Monitor › RSI · Sentiment deiner Titel', 'map:rsm'),
+    tile('Trend', d200.length ? pctT(d200.reduce((s, v) => s + v, 0) / d200.length) : '–', 'zu S200', cls('trend'), `S&P 500 und Nasdaq 100: mittlerer Abstand zur SMA200. ${part.get('trend')?.text ?? ''}. Öffnet die Trend-Karte deiner Titel`, 'map:trend'),
   ];
   const row2 = [
-    tile('Gewinner', n ? p0((m.advancers / n) * 100) : '–', n ? `${nf(0).format(m.advancers)}:${nf(0).format(m.decliners)}` : '–', n ? (m.adv_decl >= 1.2 ? 'pos' : m.adv_decl <= 1 ? 'neg' : 'warn') : '', `US-Aktien ab 2 Mrd. USD: steigend zu fallend${last}`),
-    tile('Breite', p0(m.above_sma50_pct), 'üb. S50', m.above_sma50_pct == null ? '' : m.above_sma50_pct >= 53 ? 'pos' : m.above_sma50_pct <= 47 ? 'neg' : 'warn', `Anteil der US-Aktien ab 2 Mrd. USD über ihrer SMA50${last}`),
-    tile('Volumen', p0(m.vol_up_pct), 'aufwärts', cls('volume'), `Anteil der volumengewichteten Bewegung nach oben${last}`),
-    tile('Einstiege', res.setups_total ?? '–', res.watch_n ? `von ${res.watch_n}` : 'Watchlist', cls('setups'), 'Watchlist-Titel mit Momentum-Einstieg stark/gut'),
+    tile('Gewinner', n ? p0((m.advancers / n) * 100) : '–', n ? `${nf(0).format(m.advancers)}:${nf(0).format(m.decliners)}` : '–', n ? (m.adv_decl >= 1.2 ? 'pos' : m.adv_decl <= 1 ? 'neg' : 'warn') : '', `US-Aktien ab 2 Mrd. USD: steigend zu fallend${last}. Öffnet die Markt-Treemap`, 'market'),
+    tile('Breite', p0(m.above_sma50_pct), 'üb. S50', m.above_sma50_pct == null ? '' : m.above_sma50_pct >= 53 ? 'pos' : m.above_sma50_pct <= 47 ? 'neg' : 'warn', `Anteil der US-Aktien ab 2 Mrd. USD über ihrer SMA50${last}. Öffnet deine Titel über der SMA50 in der Tabelle`, 'list:above50'),
+    tile('Volumen', p0(m.vol_up_pct), 'aufwärts', cls('volume'), `Anteil der volumengewichteten Bewegung nach oben${last}. Öffnet deine 20 Titel im Plus mit dem höchsten relativen Volumen`, 'list:volUp'),
+    tile('Einstiege', res.setups_total ?? '–', res.watch_n ? `von ${res.watch_n}` : 'Watchlist', cls('setups'), 'Watchlist-Titel mit Momentum-Einstieg stark/gut, öffnet sie in der Tabelle', 'list:setups'),
   ];
   const when = pre ? `Futures/VIX ${timeOf(res.at)}, sonst US-Schluss` : live.phase === 'live' ? `live ${timeOf(res.at)}` : 'Schlussstand';
   return `<section class="bf-section"><h3 class="bf-h">US-Marktdaten <span class="mb-tag">· ${esc(when)}</span></h3>
@@ -312,8 +317,8 @@ function liveNewsBlock() {
   if (!ns.length) return '';
   const item = (n) => `<li class="mt-news">
       <span class="mt-news__tag"><span class="mt-chip">${esc(n.index)}</span></span>
-      <span class="mt-news__text">${esc(n.title)} <span class="mb-tag">· ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
-      ${n.source_url || n.search_url ? `<a class="link-chip" href="${esc(n.source_url || n.search_url)}" target="_blank" rel="noopener" aria-label="Meldung öffnen">${icons.externalLink}</a>` : ''}
+      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.title, source: n.source, date: n.date, index: n.index }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.title)}</a> <span class="mb-tag">· ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
+      ${n.source_url ? `<a class="link-chip" href="${esc(n.source_url)}" target="_blank" rel="noopener" title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
   return `<section class="bf-section"><h3 class="bf-h">Live-Schlagzeilen <span class="mb-tag">· S&P 500, Nasdaq 100, DAX</span></h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
 }
@@ -429,9 +434,10 @@ function worldBlock(res) {
     const x = w[k];
     if (!x) return '';
     const state = !x.fresh ? (x.day ? shortDay(x.day) : 'alt') : x.open ? 'läuft' : 'Schluss';
-    return `<div class="bf-tile mb-idx${x.fresh ? '' : ' mt-old'}" title="${esc(x.fresh ? d.label : `${d.label}: heute kein Kurs, zählt nicht`)}"><div class="bf-tile__label">${esc(d.label)}</div>
-      <div class="mb-idx__day ${tone(x.change)}">${esc(x.change != null ? pctT(x.change) : '–')}</div>
-      <div class="mb-idx__abs">${esc(absVal(x.close))}</div><div class="mb-idx__abs mt-state">${esc(state)}</div></div>`;
+    return tileBtn(k === 'DAX' ? 'news:dax' : 'indices', `${d.label}${x.fresh ? '' : ': heute kein Kurs, zählt nicht'}. Öffnet ${k === 'DAX' ? 'DAX-Schlagzeilen' : 'Markets › Indices, Länder'}`,
+      `<span class="bf-tile__label">${esc(d.label)}</span>
+      <span class="mb-idx__day ${tone(x.change)}">${esc(x.change != null ? pctT(x.change) : '–')}</span>
+      <span class="mb-idx__abs">${esc(absVal(x.close))}</span><span class="mb-idx__abs mt-state">${esc(state)}</span>`, x.fresh ? '' : ' mt-old');
   };
   const ab = res.abroad;
   return `<section class="bf-section"><h3 class="bf-h">Asien und Europa <span class="mb-tag">· zählt nicht zur US-Ampel</span></h3>
@@ -452,7 +458,7 @@ function newsRefBlock(note, find) {
   if (!ns.length) return '';
   const item = (n) => `<li class="mt-news">
       <span class="mt-news__tag">${n.symbol ? symHtml(n, find) : `<span class="mt-chip">${esc(n.tag ?? '')}</span>`}</span>
-      <span class="mt-news__text">${esc(n.headline)}${n.source ? ` <span class="mb-tag">· ${esc(n.source)}</span>` : ''}</span>
+      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.headline, source: n.source, date: note.day, c: n.symbol ? find(n.symbol, n.exchange)?.cand ?? null : null, symbol: n.symbol, exchange: n.exchange, facts: n.tag ? [n.tag] : [] }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.headline)}</a>${n.source ? ` <span class="mb-tag">· ${esc(n.source)}</span>` : ''}</span>
       ${n.url ? `<a class="link-chip" href="${esc(n.url)}" target="_blank" rel="noopener" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
   return `<section class="bf-section"><h3 class="bf-h">News mit Bezug</h3><ul class="mb-list">${ns.map(item).join('')}</ul></section>`;
@@ -543,7 +549,14 @@ const SCOUT_VERDICT = {
   'ohne Daten': { label: 'ohne Daten', cls: '', hint: 'keine TradingView-Daten' },
 };
 const KIND_TONE = { upgrade: 'pos', list_add: 'pos', init_bull: 'pos', target_up: 'pos', target_cluster: 'pos', downgrade: 'neg', list_remove: 'neg', init_bear: 'neg', target_down: 'neg' };
-const googleNews = (t) => `https://www.google.com/search?tbm=nws&q=${encodeURIComponent(String(t ?? '').trim())}`;
+/* Kennzahlen einer Scout-Zeile für den ChatGPT-Prompt; liegt der Titel in der App, kommen dessen Daten dazu. */
+const rowFacts = (x, inApp) => [
+  x.firm ? `Analyst: ${x.firm}${x.rating ? `, ${x.from ? `${x.from} → ` : ''}${x.rating}` : ''}` : null,
+  x.target_gap != null ? `genanntes Kursziel ${pct(x.target_gap)} zum Kurs` : null,
+  !inApp && x.close != null ? `Kurs ${nf(2).format(x.close)} ${x.currency ?? ''}`.trim() : null,
+  !inApp && x.perf_1m != null ? `1 Monat ${pct(x.perf_1m)}` : null,
+].filter(Boolean);
+const rowPrompt = (x, find) => { const c = find(x.symbol, x.exchange)?.cand ?? null; return headlineUrl({ title: x.title, source: x.firm, date: x.at, c, name: x.name, symbol: x.symbol, exchange: x.exchange, sector: x.sector, facts: rowFacts(x, !!c) }); };
 const dayTime = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
 const capFmt = (m) => (m == null ? null : m >= 1000 ? `${nf(1).format(m / 1000)} Mrd. $` : `${nf(0).format(m)} Mio. $`);
 const CUR_SIGN = { USD: '$', EUR: '€', GBP: '£', GBX: 'p', CHF: 'CHF ', SEK: 'SEK ', DKK: 'DKK ', NOK: 'NOK ' };
@@ -552,14 +565,14 @@ const priceFmt = (v, cur) => { if (v == null || !(+v > 0)) return null; const sg
 const priceLine = (x) => { const p = priceFmt(x.close, x.currency); if (!p) return null; return `Kurs ${p}${x.target_gap != null ? ` · Ziel <span class="${tone(x.target_gap)}">${esc(pct(x.target_gap))}</span>` : ''}`; };
 const scoreFmt = (v) => (v == null ? '–' : nf(0).format(v));
 
-/* Eine Analystenzeile im Stil der News im Detail-Sheet: Meta (Zeit · Haus · Art), Headline → Google-Suche, Quelle als Icon. */
-function headlineRow({ at, firm, kind, label, title, url, extra = '' }) {
+/* Eine Analystenzeile im Stil der News im Detail-Sheet: Meta (Zeit · Haus · Art), Headline → ChatGPT (`href`), Quelle als Icon. */
+function headlineRow({ at, firm, kind, label, title, url, href, extra = '' }) {
   const t = KIND_TONE[kind];
   const src = url ? `<a class="link-chip news-item__src" href="${esc(url)}" target="_blank" rel="noopener" title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>` : '';
   return `<div class="news-item__meta news-item__meta--row">
       <span>${esc(dayTime(at))}${firm ? ` · ${esc(firm)}` : ''} · <span class="news-item__tag${t ? ` news-item__tag--${t}` : ''}">${esc(label)}</span>${extra}</span>${src}
     </div>
-    <div class="news-item__title"><a href="${esc(googleNews(title))}" target="_blank" rel="noopener" title="Bei Google suchen">${esc(title)}</a></div>`;
+    <div class="news-item__title"><a href="${esc(href)}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(title)}</a></div>`;
 }
 
 function scoutDayItem(x, i, find, cutoff) {
@@ -583,7 +596,7 @@ function scoutDayItem(x, i, find, cutoff) {
       <span class="mb-scout__id">${symHtml(x, find)} <span class="pv-muted">${esc(x.name ?? '')}</span></span>
       <span class="news-item__tag${v.cls ? ` news-item__tag--${v.cls}` : ''}" title="${esc(v.hint)}">${esc(v.label)}</span>
     </div>
-    ${headlineRow({ at: x.at, firm: x.firm, kind: x.trigger, label: x.trigger_label, title: x.title, url: x.url, extra: `${rating}${more}` })}
+    ${headlineRow({ at: x.at, firm: x.firm, kind: x.trigger, label: x.trigger_label, title: x.title, url: x.url, href: rowPrompt(x, find), extra: `${rating}${more}` })}
     <p class="mb-scout__line">${facts}</p>
     ${(x.reasons ?? []).length ? `<p class="mb-scout__line pv-muted">${esc(x.reasons.join(' · '))}</p>` : ''}
     <div class="mb-scout__foot">${action}</div>
@@ -598,7 +611,7 @@ function knownItem(u, find) {
       <span class="mb-scout__id">${symHtml(u, find)} <span class="pv-muted">${esc(u.name ?? '')}</span></span>
       <span class="mb-tag">${esc(BUCKET_NAMES[u.bucket] ?? u.bucket)}${flags ? ` · ${esc(flags)}` : ''}</span>
     </div>
-    ${headlineRow({ at: u.at, firm: u.firm, kind: u.kind, label: u.label, title: u.title, url: u.url, extra: tally })}
+    ${headlineRow({ at: u.at, firm: u.firm, kind: u.kind, label: u.label, title: u.title, url: u.url, href: rowPrompt(u, find), extra: tally })}
     ${priceLine(u) ? `<p class="mb-scout__line"><span class="mb-nw">${priceLine(u)}</span></p>` : ''}
   </li>`;
 }
@@ -1135,6 +1148,7 @@ const kindOf = (b) => (b?.kind === 'scout_day' ? 'scout' : b?.kind ?? 'daily');
  * @param {function} opts.loadCandidates   – async () => [{id, symbol, exchange, bucket}]
  * @param {function} opts.onOpenCandidate  – (hit, ctrl) => void
  * @param {function} [opts.onShowInList]  – (hits, ctrl) => void; Scout › „In Tabelle öffnen“
+ * @param {function} [opts.onGo]           – (ziel, res, ctrl) => void; Marktdaten-Kacheln
  * @param {function} [opts.loadScout]      – async () => scout-Blob { mode, reports[] }
  * @returns {object} ctrl {hide, show, close}
  */
@@ -1206,6 +1220,8 @@ export function renderMarketBriefingModal(opts = {}) {
   });
   body.addEventListener('click', async (e) => {
     if (e.target.closest('[data-live-refresh]')) { runLive(true); return; }
+    const mg = e.target.closest('[data-mt-go]');
+    if (mg) { opts.onGo?.(mg.dataset.mtGo, LIVE?.res ?? null, ctrl); return; }
     if (zsClick(e, scoutZs)) { remountScout(); return; }
     if (e.target.closest('[data-zs-show]')) {
       const r = current[Number(pick.value) || 0];
