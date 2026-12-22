@@ -1007,7 +1007,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   aus dem TV-Scanner (ein Abruf für Indizes plus einer je Markt, je 400 Titel), ME-Titel wie in der Tabelle (`momentumEntry`). Statt
   „Vorbörse“ zählt „Indextag“ (Mittel S&P 500/Nasdaq 100: −1 % → 0, +0,5 % → voll, `MD.session`); die Farbe wechselt erst `MD.hyst` = 3 Punkte
   hinter der Schwelle (`lightOf(score, prev)`). Takt: Modal prüft jede Minute, rechnet höchstens alle 15 min (`LIVE_EVERY_MS`), nur bei
-  sichtbarem Fenster; ⟳ rechnet sofort. Anzeige (`liveRow`, `.mt-live`): Zeile „LIVE · Farbe · Punkte · Uhrzeit · Δ zu 14:45“ in der Ampel-Karte,
+  sichtbarem Fenster; ⟳ rechnet sofort. Anzeige siehe „Drei Ampeln“;
   Bausteinbalken zeigen den Live-Stand mit Marke für den Morgenwert (`.mt-part__mark`), Rückenwind/Gegenwind dann „heute (live)“, dazu
   „Live-Schlagzeilen“ zu S&P 500, Nasdaq 100 und DAX (`loadLiveIndexNews` in `app.js`, Feed wie Markets › News, 30 min Cache, ohne KI). Die
   gemessene Ampel (Trefferquote) bleibt die von 14:45 Uhr.
