@@ -277,6 +277,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   und Trade) oder **„Land“** öffnet eine Mehrfachauswahl mit Trefferzahlen (zählen mit allen übrigen Filtern). ODER in der Spalte, UND zwischen Spalten
   (`filters.setup`/`filters.land`, `passesColumnFilters`), wirkt auch in einer geöffneten Trefferliste, ohne Vorauswahl der Zeilen, nur für die Sitzung. Aktiv:
   Spaltenkopf in Akzentfarbe, Pille in der Filterleiste (Tippen ändert, × hebt auf). Weitere Spalte: Eintrag in `COLUMN_FILTERS` und `BY_COLUMN`, Zelle mit Klasse `colf-cell`.
+- **Glossar** (seit 23.12.2026, `components/glossary-modal.js`, Inhalte und Suche `lib/glossary.js`): ein zentrales Fenster, Zugänge i-Knopf `#btn-glossary` (Topbar, links
+  neben den Einstellungen) und langes Drücken bzw. Rechtsklick auf einen Spaltenkopf (`keyAt` in `candidate-list.js` → Aktion `glossary`, Eintrag steht aufgeklappt oben).
+  Spalten mit Filter (Setup, Land) öffnen weiter den Filter. Eintrag: `keys` = Sortierschlüssel, dazu short/read/warn/calc/rel. Schwellen kommen aus ME, SMA_TS, REV, DYN, MD;
+  **von Hand mitziehen** bei Änderungen an Bias, Score, Health, Entry, PCHS, Stärke, Mom, Trend-Radar und fairem Kurs. Spalten ohne Eintrag zeigen ihren Kopf-Tooltip unter „Weitere“.
 - **Spalten-Editor** (seit 07.12.2026, `components/column-editor.js`, Logik `lib/column-config.js`): Knopf `#cols-btn` (Lucide sliders)
   seit 08.12.2026 ganz links in der Subleiste, nur in der Standard-Ansicht. Zwei Reiter Standard/Live, je Spalte Schalter, Griff zum Ziehen
   (nur der Griff, `touch-action:none`, Listener am Dokument, weil das Umhängen im DOM eine Pointer-Capture löst) und ↑/↓; gilt sofort,

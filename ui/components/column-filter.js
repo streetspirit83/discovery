@@ -102,7 +102,7 @@ export function openColumnFilter({ key, x, y, selected, options, onChange }) {
 }
 
 /**
- * Langes Drücken (Finger, Stift, Maus) oder Rechtsklick auf eine filterbare Spalte. Einmal an der Tabelle binden.
+ * Langes Drücken (Finger, Stift, Maus) oder Rechtsklick auf eine filterbare Spalte oder einen Spaltenkopf (Glossar). Einmal an der Tabelle binden.
  * `keyAt(target)` → Filterschlüssel oder null; `onPress(key, x, y)`; `mute(on)` unterdrückt das Öffnen der Zeile
  * bis zum nächsten Antippen. Wer neben das offene Fenster tippt, schliesst es nur.
  */

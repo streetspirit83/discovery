@@ -20,7 +20,7 @@
 
 import { icons } from '../lib/icons.js?v=20261103f';
 import { filterMultiSelect } from './filter-multiselect.js?v=20261206h';
-import { liveOverallScore, liveHealthScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261223c';
+import { liveOverallScore, liveHealthScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261223e';
 import { monthlyGrowthRate } from '../lib/tv-upside.js';
 import { computeBias, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
 import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';

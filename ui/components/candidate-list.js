@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261223b';
-import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261223c';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261223e';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261223a';
 import { icons } from '../lib/icons.js?v=20261107a';
@@ -1062,6 +1062,11 @@ function viewColumn(key) {
   return _viewCols.get(key);
 }
 
+/** Spalten der wählbaren Ansichten für das Glossar: { key, label, title, view }. */
+const VIEW_LABEL = { trade: 'Trade', score: 'Score', price: 'Preis', fundamentals: 'Fundamental', meta: 'Meta' };
+export const glossaryColumns = () => Object.entries(VIEW_LABEL)
+  .flatMap(([view, name]) => (VIEWS[view] ?? []).map((d) => ({ key: d.key, label: d.label, title: d.title, view: name })));
+
 // Meta view: identity + context columns moved out of the Standard view.
 VIEWS.meta = [
   { key:'name',        label:'Name',           title:'Firmenname', num:false, fmt:nameCell },
@@ -1113,10 +1118,18 @@ export class CandidateList {
       keyAt: (t) => {
         const cell = t.closest('td, th');
         const th = cell && this.thead.rows[0]?.cells[cell.cellIndex];
-        return columnFilterOf(th?.querySelector('[data-sort]')?.dataset.sort);
+        const key = th?.querySelector('[data-sort]')?.dataset.sort;
+        // Kopf ohne Filter → Glossar (seit 23.12.2026); Zellen ohne Filter bleiben unberührt.
+        return columnFilterOf(key) ?? (key && cell === th ? `glossary:${key}` : null);
       },
       mute: (on) => { this._longPressed = on; },
-      onPress: (key, x, y) => this.openColumnFilter(key, x, y),
+      onPress: (key, x, y) => {
+        if (!key.startsWith('glossary:')) { this.openColumnFilter(key, x, y); return; }
+        const col = key.slice(9), btn = this.thead.querySelector(`[data-sort="${col}"]`);
+        const label = btn?.cloneNode(true);
+        label?.querySelectorAll('.sort-glyph, .sort-icon').forEach((g) => g.remove());
+        this.onAction?.('glossary', { key: col, label: label?.textContent.trim() || col, title: btn?.closest('th')?.title ?? '' });
+      },
     });
 
     // Delegated tap-popover for .cell-tip cells (mobile-friendly tooltips).

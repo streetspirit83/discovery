@@ -4375,6 +4375,43 @@ th.colf-cell.is-filtered .sort-btn { color:var(--accent); }
 .flag--text .flag__cc { padding:0 4px; border:1px solid var(--border); border-radius:var(--r-1); }
 td.col-flag, th.col-flag { text-align:center; }
 
+/* Glossar (seit 23.12.2026, components/glossary-modal.js): i-Knopf oben, langes Drücken auf den Spaltenkopf. */
+.candidate-table thead th { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.glossary-modal { height:min(820px, 90vh); height:min(820px, 90dvh); outline:none; }
+.glossary-modal .modal-header { padding:var(--s-2) var(--s-2) var(--s-2) var(--s-4); }
+.glossary-modal .modal-header h2 { display:flex; align-items:center; gap:var(--s-2); }
+.glossary-modal .modal-header h2 svg { width:20px; height:20px; }
+.gl-tools { padding:var(--s-3) var(--s-4) var(--s-2); border-bottom:1px solid var(--border); }
+.gl-search { display:flex; align-items:center; gap:var(--s-2); height:44px; padding:0 var(--s-3); background:var(--surface-3); border:1px solid var(--border); border-radius:var(--r-2); color:var(--muted); }
+.gl-search:focus-within { border-color:var(--accent); }
+.gl-search svg { flex:none; width:18px; height:18px; }
+.gl-search input { flex:1; min-width:0; border:0; background:none; outline:none; color:var(--text); font:inherit; font-size:var(--fs-3); }
+.gl-groups { display:flex; gap:var(--s-1); margin-top:var(--s-2); overflow-x:auto; scrollbar-width:none; }
+.gl-groups::-webkit-scrollbar { display:none; }
+.gl-chip { flex:none; min-height:36px; padding:0 var(--s-3); border:1px solid var(--border); border-radius:var(--r-pill); background:none; color:var(--text); font:inherit; font-size:var(--fs-1); cursor:pointer; white-space:nowrap; }
+.gl-chip.is-active { background:var(--accent); border-color:var(--accent); color:#fff; }
+.gl-body { padding:0 var(--s-4) var(--s-4); overscroll-behavior:contain; }
+.gl-group { margin:var(--s-4) 0 var(--s-1); font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--muted); }
+.gl-item { border-bottom:1px solid var(--border); }
+.gl-item summary { display:flex; align-items:center; gap:var(--s-2); min-height:52px; padding:var(--s-2) 0; cursor:pointer; list-style:none; }
+.gl-item summary::-webkit-details-marker { display:none; }
+.gl-head { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3; }
+.gl-head b { font-size:var(--fs-3); }
+.gl-head small { font-size:var(--fs-1); color:var(--muted); }
+.gl-chev { flex:none; display:flex; color:var(--muted); transition:transform var(--t-fast) var(--ease); }
+.gl-chev svg { width:18px; height:18px; }
+.gl-item[open] .gl-chev { transform:rotate(180deg); }
+.gl-text { padding-bottom:var(--s-3); font-size:var(--fs-2); line-height:1.5; overflow-wrap:anywhere; }
+.gl-text p { margin:0 0 var(--s-2); }
+.gl-text p b, .gl-calc > b { margin-right:var(--s-1); }
+.gl-warn b { color:var(--warn); }
+.gl-calc { color:var(--muted); font-size:var(--fs-1); margin-bottom:var(--s-2); }
+.gl-calc ul { margin:var(--s-1) 0 0; padding-left:18px; }
+.gl-rel { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-1); font-size:var(--fs-1); color:var(--muted); }
+.gl-item.is-target summary b { color:var(--accent); }
+.gl-empty { padding:var(--s-5) 0; text-align:center; color:var(--muted); }
+#btn-glossary svg { width:20px; height:20px; }
+
 /* ── Themen-Radar in der Sektor-Map (theme-radar.js, 23.12.2026) ── */
 .thr-icon svg { color:var(--accent); }
 .thr-tabs { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--s-1); padding:var(--s-2) var(--s-3) 0; }
