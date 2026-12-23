@@ -269,6 +269,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 - **Live-Schalter** (seit 06.12.2026): Das frühere Modus-Label „Live“/„Mock“ rechts in der Subleiste (`#mode-badge`) ist ein
   Knopf (`updateMockBadge` in `app.js`, `uiState.liveCols`, gemerkt): aktiv blendet er in der Standard-Ansicht **LS · LSΔ · ATRP**
   ein (`candidateList.setLiveCols`): seit 07.12.2026 schaltet er zwischen den Spalten-Layouts „standard“ und „live“ um.
+- **Spaltenfilter** (seit 23.12.2026, `components/column-filter.js`): lange drücken (500 ms, Kopf oder Zelle; Desktop auch Rechtsklick) auf **„Setup“** (Standard
+  und Trade) oder **„Land“** öffnet eine Mehrfachauswahl mit Trefferzahlen (zählen mit allen übrigen Filtern). ODER in der Spalte, UND zwischen Spalten
+  (`filters.setup`/`filters.land`, `passesColumnFilters`), wirkt auch in einer geöffneten Trefferliste, ohne Vorauswahl der Zeilen, nur für die Sitzung. Aktiv:
+  Spaltenkopf in Akzentfarbe, Pille in der Filterleiste (Tippen ändert, × hebt auf). Weitere Spalte: Eintrag in `COLUMN_FILTERS` und `BY_COLUMN`, Zelle mit Klasse `colf-cell`.
 - **Spalten-Editor** (seit 07.12.2026, `components/column-editor.js`, Logik `lib/column-config.js`): Knopf `#cols-btn` (Lucide sliders)
   seit 08.12.2026 ganz links in der Subleiste, nur in der Standard-Ansicht. Zwei Reiter Standard/Live, je Spalte Schalter, Griff zum Ziehen
   (nur der Griff, `touch-action:none`, Listener am Dokument, weil das Umhängen im DOM eine Pointer-Capture löst) und ↑/↓; gilt sofort,
@@ -1059,7 +1063,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   **Dynamik-Matrix** (`components/dynamics-map.js`, Briefing › Heute unter der Ampel, beim Öffnen immer **zugeklappt**, lädt erst beim Aufklappen): alle
   Aktien aus Watchlist, Archiv, Export und Inbox als Punkte (Canvas), x = `dist`, y = `rel` (log), Farbe = Bias-Score in sieben Stufen, ab 1,5× und bei ≤ 60
   gewählten Titeln als Bias-Ring. Rahmen ziehen = Auswahl → „In Tabelle öffnen“ (`showBriefingHitsInList`, Titel anderer Buckets nennt der Toast), tippen
-  = Titel, Sektorfilter, Vollbild. Zustand liegt in `createDynamicsMap`, weil das Briefing per innerHTML neu zeichnet (`mount`).
+  = Titel, Sektorfilter, Vollbild. **Zoom** (seit 23.12.2026, `st.view`, bis 24×): zwei Finger, Strg/Trackpad + Mausrad (im Vollbild Mausrad), Lupe +/−; mit gezogenem
+  Rahmen zoomt Lupe + dorthin, „Gesamt“ zeigt alles; ohne Auswahl öffnet „In Tabelle öffnen“ den Ausschnitt. Zustand liegt in `createDynamicsMap`, weil das Briefing per innerHTML neu zeichnet (`mount`).
 - **Briefing › Team** (seit 18.12.2026, fünfter Reiter, `#briefing=team`; Logik `ui/lib/team.js`, Anzeige `renderTeam` in
   `market-briefing-modal.js`): ein Verlauf über alle Ergebnisse der Rollen aus `docs/TEAM.md` (Greta, Viktor, Jonas, Mira), neueste
   zuerst, Filter je Rolle, oben „Offene Vorschläge“ der letzten 14 Tage, unten die Teamaufstellung mit Zeitplan (`TEAM`, bei neuen

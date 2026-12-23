@@ -2,7 +2,8 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261223b';
+import { COLUMN_FILTERS } from './components/column-filter.js?v=20261223c';
+import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261223c';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261223b';
@@ -28,7 +29,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261222g';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261223b';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261223c';
 import { loadDynamics, dynOf, tradingNow } from './lib/live-dynamics.js?v=20261223a';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
@@ -36,7 +37,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261223b';
+import { renderControlModal } from './components/control-modal.js?v=20261223c';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -1129,15 +1130,26 @@ function renderSelectedPill() {
   const count = candidateList.selected.size;
   const pinned = candidateList.pinIds?.size ?? 0;
   // Geöffnete Trefferliste (Monitor/Markets/Scout): eigene Pille, × zeigt wieder alle.
-  const pinPill = pinned
+  // Spaltenfilter (lange auf Setup/Land drücken): je Filter eine Pille, Tippen öffnet die Auswahl, × hebt ihn auf.
+  const colPills = Object.entries(COLUMN_FILTERS).filter(([k]) => candidateList.filters[k]?.length).map(([k, f]) => `<button class="pill pill--active" data-colf="${k}" title="Spaltenfilter ${f.label} – tippen ändert die Auswahl">
+        <span>${L.filter} ${f.label} (${candidateList.filters[k].length})</span>
+        <span class="pill__x" role="button" aria-label="Filter ${f.label} aufheben">×</span>
+      </button>`).join('');
+  const bindCol = () => wrap.querySelectorAll('[data-colf]').forEach((b) => b.addEventListener('click', (e) => {
+    if (e.target.closest('.pill__x')) { candidateList.setColumnFilter(b.dataset.colf, []); return; }
+    const box = b.getBoundingClientRect();
+    candidateList.openColumnFilter(b.dataset.colf, box.left + box.width / 2, box.bottom - 8);
+  }));
+  const pinPill = colPills + (pinned
     ? `<button class="pill pill--active" id="pill-pinned" title="Geöffnete Trefferliste – × zeigt wieder alle Titel">
         <span>${L.filter} ${pinned} Titel</span>
         <span class="pill__x" role="button" aria-label="Trefferliste schliessen">×</span>
       </button>`
-    : '';
+    : '');
   if (count === 0) {
     wrap.innerHTML = pinPill;
     document.getElementById('pill-pinned')?.addEventListener('click', () => { candidateList.clearPinned(); renderSelectedPill(); });
+    bindCol();
     return;
   }
 
@@ -1148,6 +1160,7 @@ function renderSelectedPill() {
       <span class="pill__x" id="pill-selected-clear" role="button" aria-label="Auswahl leeren">×</span>
     </button>`;
   document.getElementById('pill-pinned')?.addEventListener('click', () => { candidateList.clearPinned(); renderSelectedPill(); });
+  bindCol();
 
   document.getElementById('pill-selected').addEventListener('click', (e) => {
     if (e.target.closest('#pill-selected-clear')) {
@@ -3335,6 +3348,8 @@ async function init() {
     lsTrend: uiState.fLsTrend ?? [],
     dup:     '',
     search:  '',
+    setup:   [],
+    land:    [],
   };
 
   // Currency display: saved preference + best available EUR/USD rate,

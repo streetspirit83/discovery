@@ -1,5 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261223b';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261223c';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261223a';
 import { icons } from '../lib/icons.js?v=20261107a';
@@ -1086,7 +1087,7 @@ export class CandidateList {
     this.candidates        = [];
     // Mehrfachauswahl-Filter (sector/capSize/score/tr/lsTrend) sind Arrays;
     // Toggles (broker/alerts/dup) und state bleiben String.
-    this.filters           = { state: '', sector: [], mega: [], capSize: [], broker: '', score: [], tr: [], alerts: '', lsTrend: [], dup: '', search: '', watch: '', seg: '', unseen: '' };
+    this.filters           = { state: '', sector: [], mega: [], capSize: [], broker: '', score: [], tr: [], alerts: '', lsTrend: [], dup: '', search: '', watch: '', seg: '', unseen: '', setup: [], land: [] };
     this.sort              = { column: 'discovered', direction: 'desc' };
     this.selected          = new Set();
     this.showSelectedOnly  = false;
@@ -1106,6 +1107,17 @@ export class CandidateList {
     this.renderBulkActions();
     this.renderThead();
     this.bindSelectAll();
+
+    // Spaltenfilter (seit 23.12.2026): lange auf Setup bzw. Land drücken, Kopf oder Zelle.
+    bindColumnPress(this.thead.closest('table'), {
+      keyAt: (t) => {
+        const cell = t.closest('td, th');
+        const th = cell && this.thead.rows[0]?.cells[cell.cellIndex];
+        return columnFilterOf(th?.querySelector('[data-sort]')?.dataset.sort);
+      },
+      mute: (on) => { this._longPressed = on; },
+      onPress: (key, x, y) => this.openColumnFilter(key, x, y),
+    });
 
     // Delegated tap-popover for .cell-tip cells (mobile-friendly tooltips).
     // 'click' fires for touch, mouse AND keyboard; the row's own pointerup
@@ -1178,11 +1190,32 @@ export class CandidateList {
     this.renderBulkBar();
   }
 
+  /** Mehrfachauswahl einer Spalte (Setup, Land) an der Stelle x/y öffnen. */
+  openColumnFilter(key, x, y) {
+    openColumnFilter({
+      key, x, y, selected: this.filters[key] ?? [],
+      options: () => columnFilterOptions(key, this.candidates, this.getFiltered(key), this.filters[key] ?? []),
+      onChange: (values) => this.setColumnFilter(key, values),
+    });
+  }
+
+  /** Spaltenfilter setzen: reine Sicht ohne Vorauswahl, wirkt auch innerhalb einer geöffneten Trefferliste. */
+  setColumnFilter(key, values) {
+    this.filters[key] = values;
+    this.selected.clear();
+    this.showSelectedOnly = false;
+    this.renderThead();
+    this.renderRows();
+    this.renderBulkBar();
+    this.onSelectionChange?.();
+  }
+
   /** Titel aus Monitor/Markets/Scout zeigen: nur diese Zeilen, ohne sie auszuwählen. Die übrigen Filter
    *  ruhen solange (sonst blendete z. B. der ★-Start-Filter Treffer aus), die Suche gilt weiter. Häkchen
    *  setzt man danach selbst. Gilt bis `clearPinned` oder zum Bucket-Wechsel. */
   setPinned(ids) {
     this.pinIds = ids?.length ? new Set(ids) : null;
+    if (this.filters.setup?.length || this.filters.land?.length) { this.filters.setup = []; this.filters.land = []; this.renderThead(); }
     this.selected.clear();
     this.showSelectedOnly = false;
     this.renderRows();
@@ -1392,7 +1425,8 @@ export class CandidateList {
       <button class="sort-btn" data-sort="${col}">${label} ${this.sortGlyph(col)}</button></th>`;
   }
 
-  getFiltered() {
+  /** `skip` = Spaltenfilter, der nicht mitzählt (Trefferzahlen in der Mehrfachauswahl). */
+  getFiltered(skip = null) {
     const { state, sector, capSize, broker, score, tr, alerts, lsTrend: fTrend, dup, search, mega, watch, seg, unseen, color, type } = this.filters;
     // Stern oder Auge aktiv → alle markierten Titel, ohne Sektor-Trennung.
     const fSeg = seg && broker !== 'star' && watch !== 'yes' ? seg : '';
@@ -1404,11 +1438,13 @@ export class CandidateList {
     if (this.pinIds) {
       return this.candidates.filter((c) => this.pinIds.has(c.id)
         && (!this.showSelectedOnly || this.selected.has(c.id))
+        && passesColumnFilters(c, this.filters, skip)
         && (!search || matchesSearch(c, search)));
     }
     return this.candidates.filter((c) => {
       if (this.showSelectedOnly && !this.selected.has(c.id))    return false;
       if (search && !matchesSearch(c, search))                  return false; // Topbar-Suche
+      if (!passesColumnFilters(c, this.filters, skip))          return false; // Spaltenfilter Setup/Land
       if (dup === 'yes' && !this.dupMap?.has(dupKey(c)))        return false; // nur Dubletten
       if (unseen === 'yes' && seenState(c) === 'seen')          return false; // nur nie/lange nicht angesehen
       if (watch === 'yes' && !c.watch_flag)                     return false; // nur Watch-Label
@@ -1555,6 +1591,15 @@ export class CandidateList {
     this.thead.querySelector('[data-action="runDossiers"]')?.addEventListener('pointerup', (e) => { e.stopPropagation(); this.onAction?.('runDossiers', null); });
     this.thead.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
       btn.addEventListener('click', (e) => { e.stopPropagation(); this.setSort(btn.dataset.sort); });
+    });
+    // Filterbare Spalten: Hinweis im Tooltip, Marke bei aktivem Filter.
+    this.thead.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
+      const key = columnFilterOf(btn.dataset.sort);
+      if (!key) return;
+      const th = btn.closest('th');
+      th.classList.add('colf-cell');
+      th.classList.toggle('is-filtered', !!this.filters[key]?.length);
+      th.title = `${th.title} · lange drücken: filtern`;
     });
     this.initColumnResizers();
     this.bindSelectAll();
@@ -1762,7 +1807,7 @@ export class CandidateList {
         // Reihenfolge kommt wie im Kopf aus stdCols() (Spalten-Editor); Trenner an jedem Gruppenwechsel.
         const C = {
           name: () => `<td class="col-name-fit">${nameCell(c)}</td>`,
-          isin_cc: () => `<td class="col-flag">${flagHtml(c.isin, { code: true }) || '<span class="muted-dash">—</span>'}</td>`,
+          isin_cc: () => `<td class="col-flag colf-cell">${flagHtml(c.isin, { code: true }) || '<span class="muted-dash">—</span>'}</td>`,
           ls_price: () => `<td class="num">${lsPriceCell(c)}</td>`,
           ls_chg: () => `<td class="num">${lsChgCell(c)}</td>`,
           dyn: () => `<td>${dynCell(c)}</td>`,
@@ -1781,7 +1826,7 @@ export class CandidateList {
           sma200_trend: () => `<td class="num">${renderSma200Trend(c)}</td>`,
           s200_dist: () => `<td class="num">${S200D_COL.fmt(c)}</td>`,
           sma_t: () => `<td class="num">${SMTS_COL.fmt(c)}</td>`,
-          setup_mix: () => `<td class="num">${setupMixCell(c)}</td>`,
+          setup_mix: () => `<td class="num colf-cell">${setupMixCell(c)}</td>`,
           q_entry: () => qEntryTd(c),
           crv: () => `<td class="num">${crvCell(c)}</td>`,
           trend_age: () => `<td class="num">${renderTrendAge(c)}</td>`,
@@ -1810,7 +1855,7 @@ export class CandidateList {
           : this.bucket === 'all' ? '<td class="num"></td><td class="num"></td>' : '';
         dataCols = VIEWS[this.viewMode].map((d) => {
           const heat = HEAT_KEYS.has(d.key) ? heatStyle(sortValue(c, d.key)) : '';
-          return `<td class="${d.num ? 'num' : ''}${d.groupStart ? ' col-group-start' : ''}"${heat}>${d.fmt(c)}</td>`;
+          return `<td class="${d.num ? 'num' : ''}${d.groupStart ? ' col-group-start' : ''}${columnFilterOf(d.key) ? ' colf-cell' : ''}"${heat}>${d.fmt(c)}</td>`;
         }).join('') + actionTd + watchCol + starTd + brokerTd + trCheckTd;
       }
 

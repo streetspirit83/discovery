@@ -876,6 +876,7 @@ td.rg-r { padding-left:var(--s-1); }
   transform:translateY(100%); transition:transform var(--t-sheet) var(--ease);
 }
 .bulkbar.is-open { transform:translateY(0); }
+.bulkbar:not(.is-open) { visibility:hidden; }   /* bei kurzer Liste stand die leere Leiste sonst sichtbar unter der Tabelle */
 .bulk-count { color:var(--muted); font-family:var(--font-mono); font-weight:var(--fw-bold); font-size:var(--fs-2); white-space:nowrap; }
 .bulk-actions { display:flex; align-items:center; gap:var(--s-1); flex:1; overflow-x:auto; }
 .bulk-spacer { flex:1; min-width:var(--s-2); }
@@ -4326,6 +4327,25 @@ a.mt-ext { text-decoration:none; }
 .dynm-act .btn { flex:none; }
 .dynm.is-fs .dynm-plot { height:calc(100dvh - 210px); }
 .dynm-title, .dynm-toggle .mb-tag { white-space:nowrap; }
+.dynm-ctl .icon-btn:disabled { opacity:.35; }
+.dynm-act { flex-wrap:wrap; justify-content:flex-end; }
+.dynm-act [data-dynm-reset]:disabled { display:none; }
+@media (max-width:600px) { .dynm-act .dynm-sel { flex:1 0 100%; } }
+.pill[data-colf] { display:inline-flex; align-items:center; gap:var(--s-1); white-space:nowrap; flex:none; }
+.pill[data-colf] span:first-child { display:inline-flex; align-items:center; gap:4px; }
+.pill[data-colf] svg { width:14px; height:14px; }
+#pill-selected-wrap { display:inline-flex; gap:var(--s-1); flex:none; }
+
+/* Spaltenfilter (seit 23.12.2026, components/column-filter.js): lange auf Setup oder Land drücken. */
+.colf-cell { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+th.colf-cell.is-filtered { box-shadow:inset 0 -3px 0 var(--accent); }
+th.colf-cell.is-filtered .sort-btn { color:var(--accent); }
+.colf-pop { min-width:220px; }
+.colf-head { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); padding:var(--s-1) var(--s-2); position:sticky; top:calc(-1 * var(--s-1)); background:var(--surface); font-size:var(--fs-2); }
+.colf-pop .fms-opt { min-height:44px; padding-block:0; }
+.colf-ic { flex:none; min-width:20px; text-align:center; }
+.colf-lbl { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.colf-n { color:var(--muted); font-size:12px; }
 
 /* Land laut ISIN (seit 23.12.2026, lib/isin-country.js): Flagge vor der ISIN und in der wählbaren Spalte „Land“.
    Ohne Flaggen-Glyphen (Windows) nur der Ländercode als Pille. */
