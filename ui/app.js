@@ -29,7 +29,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261222g';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261223c';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261223d';
 import { loadDynamics, dynOf, tradingNow } from './lib/live-dynamics.js?v=20261223a';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
@@ -1944,7 +1944,7 @@ async function loadDynamicsMap(force = false) {
     const d = dynOf(h.cand);
     if (d?.rel == null) continue;
     at = Math.max(at, d.at);
-    points.push({ id: h.id, sym: h.symbol, name: h.name, sector: h.cand.sector ?? h.cand.tv_data?.sector ?? null, change: d.change, dist: d.dist, rel: d.rel, bias: computeBias(h.cand.tv_data), hit: h });
+    points.push({ id: h.id, sym: h.symbol, name: h.name, sector: h.cand.sector ?? h.cand.tv_data?.sector ?? null, change: d.change, dist: d.dist, rel: d.rel, me: momentumEntry(h.cand), hit: h });
   }
   if (!points.length) throw r.error ?? new Error('keine Werte vom Scanner');
   const o = tradingNow();

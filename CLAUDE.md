@@ -1061,8 +1061,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Volumen. Lädt über `scheduleDyn` nur, solange sie sichtbar ist. Spalten mit `after` in `STD_COLUMNS` setzt `resolveLayout` auch in gespeicherten
   Layouts hinter die genannte Spalte statt ans Ende.
   **Dynamik-Matrix** (`components/dynamics-map.js`, Briefing › Heute unter der Ampel, beim Öffnen immer **zugeklappt**, lädt erst beim Aufklappen): alle
-  Aktien aus Watchlist, Archiv, Export und Inbox als Punkte (Canvas), x = `dist`, y = `rel` (log), Farbe = Bias-Score in sieben Stufen, ab 1,5× und bei ≤ 60
-  gewählten Titeln als Bias-Ring. Rahmen ziehen = Auswahl → „In Tabelle öffnen“ (`showBriefingHitsInList`, Titel anderer Buckets nennt der Toast), tippen
+  Aktien aus Watchlist, Archiv, Export und Inbox als Punkte (Canvas), x = `dist`, y = `rel` (log), Farbe = Stufe des Momentum-Einstiegs wie Spalte „ME“ (seit 23.12.2026
+  abends, vorher Bias: der färbte fast 90 % der Punkte): stark/gut grün · nahe orange · lauert violett · sonst klein und grau; Legende zählt je Stufe im Ausschnitt. Rahmen ziehen = Auswahl → „In Tabelle öffnen“ (`showBriefingHitsInList`, Titel anderer Buckets nennt der Toast), tippen
   = Titel, Sektorfilter, Vollbild. **Zoom** (seit 23.12.2026, `st.view`, bis 24×): zwei Finger, Strg/Trackpad + Mausrad (im Vollbild Mausrad), Lupe +/−; mit gezogenem
   Rahmen zoomt Lupe + dorthin, „Gesamt“ zeigt alles; ohne Auswahl öffnet „In Tabelle öffnen“ den Ausschnitt. Zustand liegt in `createDynamicsMap`, weil das Briefing per innerHTML neu zeichnet (`mount`).
 - **Briefing › Team** (seit 18.12.2026, fünfter Reiter, `#briefing=team`; Logik `ui/lib/team.js`, Anzeige `renderTeam` in
