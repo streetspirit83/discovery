@@ -37,7 +37,7 @@ Zwei Stichtage sind zu wenig für ein Urteil. Sie stützen keinen Bonus für Rü
 
 Jeder Lauf misst die Körbe des Vorlaufs nach. Aus den Wochenwerten entsteht die Überrendite nach 21 und 63 Handelstagen,
 erst je Lauf gemittelt, dann über die Läufe. Einschränkungen: Der Korb wird wöchentlich erneuert, Mediane sind nur näherungsweise
-verkettbar, und die Läufe überlappen sich. Bis Ende März gibt es höchstens zwei bis drei Messungen über 63 Tage, das reicht nur für einen ersten Eindruck.
+verkettbar, und die Läufe überlappen sich. Die erste Messung über 63 Tage liegt Anfang April 2027 vor, ein einzelner Wert ist aber noch kein Beleg.
 
 ## Quellen
 
