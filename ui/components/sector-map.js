@@ -21,6 +21,7 @@ import { BEST_HZ, bestRanking } from '../lib/sector-best.js?v=20261222e';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
 import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261221c';
+import { themeRadarHtml, themeRadarClick, defaultThemeState } from './theme-radar.js?v=20261223t';
 import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261220g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -40,7 +41,7 @@ export function defaultSmapState() {
   } catch { /* privat */ }
   return { sort: 'perf', open: new Set(), panel: null, listOpen: null, oh, outOpen, runs: [], _prompts: {},
     best: { h: 'p3', all: false, more: false, sel: new Set(), key: null, data: null, err: null, find: null },
-    market: null, mktProg: null, mktErr: null, desk: null, deskErr: null };
+    market: null, mktProg: null, mktErr: null, desk: null, deskErr: null, themes: defaultThemeState() };
 }
 
 /** Benchmarks eines Knotens für Prompts und Prüfung: { etf, ep, wp }. */
@@ -191,6 +192,7 @@ export function sectorMapHtml(cands, st, { wide = false, known = [], extra = '' 
     </div>
     <div class="smap-status">${marketStatusHtml(st)}<details class="smap-help"><summary title="So liest du den Baum" aria-label="So liest du den Baum">${icons.info}</summary>
       <p class="md-note">Balken und Wert = Markt-Performance ${esc(hzOf(st.oh).label)} (alle Titel der Branche, TradingView), darunter der Branchen-ETF; Pille = KI-Score ${st.oh}. Tippen auf einen Sektor klappt die Sub-Sektoren auf, Tippen auf einen Sub-Sektor (oder der KI-Knopf) zeigt Details${wide ? ' rechts' : ' darunter'}.</p></details></div>
+    ${themeRadarHtml(st.themes, { desk: st.desk, has: (key) => !!findNode(tree, key) })}
     ${outlookBarHtml(tree, st)}
     ${extra}
     <div class="smap-cols"><div class="smap-main">${treeHtml}</div>${side}</div>
@@ -201,6 +203,7 @@ export function sectorMapHtml(cands, st, { wide = false, known = [], extra = '' 
  * Klicks im Reiter. Rückgabe: 'render' (neu zeichnen), { open: id } (Detail-Sheet), { copy: key } (Prompt kopieren:
  * best | score | all, Text in `st._prompts[key]`),
  * { bestOpen: id } / { bestImport: items } (Block Best Performer),
+ * { jump: key } (Themen-Radar: Knoten ist gewählt, neu zeichnen und hinscrollen),
  * { list: ids } (Titel des gewählten Knotens als Trefferliste in der Haupttabelle),
  * null (nicht zuständig). Sektor-Zeile = auf-/zuklappen, Sub-Sektor-Zeile oder KI-Knopf = Auswahl (nochmal = aufheben).
  */
@@ -217,6 +220,9 @@ export function sectorMapClick(e, st) {
     return 'render';
   }
   if (e.target.closest('.smap-help')) return null;
+  const th = themeRadarClick(e, st.themes);
+  if (th?.jump) { st.panel = th.jump; st.open.add(th.jump.split('\u0001')[0]); return th; }
+  if (th) return th;
   const best = bestClick(e, st);
   if (best) return best;
   const so = e.target.closest('[data-sm-sort]');

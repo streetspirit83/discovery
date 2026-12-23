@@ -61,7 +61,7 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261127b';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261127b';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261201a';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261222e';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261223t';
 import { deskOf } from '../lib/sector-desk.js?v=20261221c';
 import { loadBest, knownFinder } from '../lib/sector-best.js?v=20261222e';
 import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261220g';
@@ -584,6 +584,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     // Investmenthypothesen (market-Blob, derselbe Abruf wie Rankings); ohne Backend leer statt „Lade …“.
     state.smap.deskErr = outlookClient ? rk.err : null;
     if (!state.smap.desk && (rk.data || !loadRankings || !outlookClient)) state.smap.desk = deskOf(rk.data?.briefings, rk.data?.deskReview);
+    state.smap.themes.data = rk.data?.themes ?? null;
     const top = bodyEl.scrollTop, sideKey = state.smap._sideKey, sideTop = bodyEl.querySelector('.smap-side')?.scrollTop ?? 0;
     state.smap._sideKey = state.smap.panel;
     bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all, extra: clusterRadialHtml(base, state.crad) });
@@ -746,6 +747,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       }
       const r = sectorMapClick(e, state.smap);
       if (r === 'render') renderSmap();
+      else if (r?.jump) { renderSmap(); (bodyEl.querySelector('.smap-detail .shy') ?? bodyEl.querySelector('.smap-row.is-sel'))?.scrollIntoView({ block: 'center' }); }
       else if (r?.bestOpen) onOpenHit?.(state.smap.best.find.byId(r.bestOpen), ctrl);
       else if (r?.bestImport) { if (r.bestImport.length) { ctrl.close(); onImportTitles?.(r.bestImport, state.smap.panel.split('\u0001').pop()); } }
       else if (r?.reload) { loadSmapMarket(true); renderSmap(); }

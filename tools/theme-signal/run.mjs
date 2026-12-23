@@ -4,7 +4,7 @@
  * Liest die Firmenprofile aus Watchlist, Archiv und Inbox (sie schlagen focus-base.json), holt Titel und ETF-Bestände direkt,
  * misst alle Themen, trägt die Überrendite seit dem Vorlauf nach und schreibt alles in den monitor-Blob, Feld `themes`:
  *   {current: {day, market, items, check, small}, journal, summary, last, etf}
- * Die App liest dieses Feld nicht. Gretas Prüfliste legt der Monitor-Lauf als `sector_desk.theme_check` in „Discovery Rankings.json“.
+ * Die App liest dieses Feld nicht, sie bekommt den kleinen Block `theme_signal` im market-Blob (`publishApp`). Gretas Prüfliste legt der Monitor-Lauf als `sector_desk.theme_check` in „Discovery Rankings.json“.
  *
  * Env: DISCOVERY_BACKEND_URL, DISCOVERY_SECRET; FORCE=1 (Abstand und Börsenzeit ignorieren), DRY_RUN=1 (nichts speichern),
  *      NO_STORAGE=1 (ganz ohne Backend), STATE_FILE (Stand lesen/schreiben als Datei, nur mit NO_STORAGE), OUT_FILE.
@@ -15,7 +15,7 @@ import { businessFocus, FOCUS_THEMES } from '../../ui/lib/business-focus.js';
 import { normalizeExchange } from '../../ui/lib/exchange-map.js';
 import { usTradingDay, priceTiming, nyseTradingDaysBetween } from '../../ui/lib/market-calendar.js';
 import { fetchUniverse, fetchEtfs } from './sources.mjs';
-import { TS, TS_LABEL, toTitle, buildBaskets, measureThemes, sinceLast, lastOf, addEntry, summarize, checkList } from './lib.mjs';
+import { TS, TS_LABEL, toTitle, buildBaskets, measureThemes, sinceLast, lastOf, addEntry, summarize, checkList, appBlock } from './lib.mjs';
 
 const on = (k) => process.env[k] === '1';
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
@@ -32,6 +32,17 @@ async function storage(body) {
   return j.data;
 }
 
+/** Block für die App in den market-Blob: frisch lesen, nur dieses Feld ersetzen. Unveränderter Stand schreibt nichts. */
+async function publishApp(current) {
+  const block = appBlock(current);
+  if (!block) return;
+  const market = await storage({ op: 'read', blob_type: 'market' });
+  if (!Array.isArray(market?.briefings)) { console.warn('market-Blob nicht lesbar – App-Block nicht geschrieben'); return; }
+  if (market.theme_signal?.at === block.at) return;
+  await storage({ op: 'write', blob_type: 'market', blob: { ...market, theme_signal: block } });
+  console.log(`gespeichert (market.theme_signal, ${Math.round(JSON.stringify(block).length / 1024)} KB): ${Object.entries(block.lists).map(([k, v]) => `${k} ${v.length}`).join(' · ')}`);
+}
+
 async function main() {
   const now = new Date(), day = usTradingDay(now);
   const local = on('NO_STORAGE'), sf = process.env.STATE_FILE;
@@ -44,7 +55,11 @@ async function main() {
   }
   if (!on('FORCE')) {
     const gap = state.current?.day ? (Date.parse(day) - Date.parse(state.current.day)) / 864e5 : null;
-    if (gap != null && gap < GAP_DAYS) { console.log(`Letzter Lauf ${state.current.day}, Abstand ${gap} Tage – Ende.`); return; }
+    if (gap != null && gap < GAP_DAYS) {
+      console.log(`Letzter Lauf ${state.current.day}, Abstand ${gap} Tage – Ende.`);
+      if (!local && !on('DRY_RUN')) await publishApp(state.current);   // holt einen fehlenden App-Block nach
+      return;
+    }
     const pt = priceTiming(now, day);
     if (pt.us !== 'close') { console.log(`US-Handel läuft (${day}) – keine Schlusskurse, Ende.`); return; }
   }
@@ -96,5 +111,6 @@ async function main() {
   if (!cur?.snapshots) throw new Error('monitor-Blob ohne Vortagszustand – nichts geschrieben');
   await storage({ op: 'write', blob_type: 'monitor', blob: { ...cur, themes: next } });
   console.log('gespeichert (monitor.themes)');
+  await publishApp(next.current);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

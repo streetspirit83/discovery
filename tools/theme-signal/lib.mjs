@@ -188,3 +188,14 @@ export function themeCheck(state, hypos = [], today = null) {
     note: 'Themen mit schwachem Kurs und starkem Geschäft. Prüfliste für Thesen, kein Kaufsignal; der Deckel für neue Thesen gilt weiter.',
     items: (c.check ?? []).map((x) => ({ ...x, thesis: has(x.sector, x.sub_sector)?.stance ?? null })), measure: state.summary ?? null };
 }
+
+/** Kompakter Block für die App (market-Blob, Feld `theme_signal`, wenige KB): nur stabile Themen ohne ausgeschlossene Sub-Sektoren.
+ *  `lists`: check = Prüfliste (wie Greta), up/down nach 6M-Abstand. Anzeige: ui/components/theme-radar.js. */
+export function appBlock(current) {
+  if (!current?.day || !current.items) return null;
+  const slim = (x) => ({ key: x.key, label: x.label, p1: x.rel.p1, p3: x.rel.p3, p6: x.rel.p6, growth: x.biz.growth, surprise: x.biz.surprise,
+    stab: x.stab, n: x.n, sector: x.sector, sub_sector: x.sub_sector, titles: x.titles.slice(0, 4).map((t) => t.symbol.split(':').pop()) });
+  const of = (sign, dir) => current.items.filter((x) => x.sign === sign && x.stab >= TS.stable && !x.excluded)
+    .sort((a, b) => dir * (a.rel.p6 - b.rel.p6)).map(slim);
+  return { day: current.day, at: current.at, lists: { check: (current.check ?? []).map(slim), up: of('up', -1), down: of('down', 1) } };
+}
