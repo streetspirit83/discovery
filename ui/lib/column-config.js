@@ -12,6 +12,7 @@ const KEY = 'discovery_std_cols';
 /** Alle konfigurierbaren Spalten der Standardtabelle, in der ausgelieferten Reihenfolge. */
 export const STD_COLUMNS = [
   { id: 'name',             label: 'Name',    group: 'move',      desc: 'Firmenname' },
+  { id: 'isin_cc',          label: 'Land',    group: 'move',      desc: 'Flagge des Landes laut ISIN, sortiert alphabetisch', after: 'name' },
   { id: 'ls_price',         label: 'LS',      group: 'move',      desc: 'Lang & Schwarz Echtzeitkurs (EUR)' },
   { id: 'ls_chg',           label: 'LSΔ',     group: 'move',      desc: 'LS-Veränderung zum Vortag' },
   { id: 'dyn',              label: 'Dyn',     group: 'move',      desc: 'Live-Dynamik: Lage zum VWAP und Volumen gegen den Markt', after: 'ls_chg' },
@@ -64,7 +65,7 @@ export const COLUMN_BY_ID = new Map(STD_COLUMNS.map((c) => [c.id, c]));
 
 const LIVE_ONLY = ['ls_price', 'ls_chg', 'dyn', 'atrp'];
 /** Seit 22.12.2026 wählbar, ausgeliefert ausgeblendet. */
-const OPTIONAL = ['crv'];
+const OPTIONAL = ['crv', 'isin_cc'];   // isin_cc seit 23.12.2026
 const RANGE = ['range_sup', 'range_pos', 'range_res'];
 
 /** Ausgelieferte Layouts: Standard ohne LS- und S/R-Spalten, Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. */

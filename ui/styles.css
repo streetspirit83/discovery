@@ -4124,7 +4124,7 @@ button.shy-sym { color:var(--accent); cursor:pointer; }
 .mb-flag--star { color:var(--warn); }
 /* Fünf Reiter (Tag · Woche · Watchlist · Scout · Team) passen auch auf 360 px in eine Zeile. */
 .briefing-modal .mb-tabs { padding:0 var(--s-2); gap:0; }
-.briefing-modal .mb-tabs .tab-btn { flex:1 1 0; min-width:0; padding-inline:var(--s-1); text-align:center; white-space:nowrap; }
+.briefing-modal .mb-tabs .tab-btn { flex:1 1 auto; min-width:0; padding-inline:var(--s-1); text-align:center; white-space:nowrap; }   /* nach Inhalt, sonst lief „Watchlist“ am Handy in „Scout“ (Mira, 23.12.2026) */
 
 /* ── Sektor-Map, Mira-Check 20.12.2026: Hilfe hinter ⓘ, Outlook einklappbar, Detail auf dem Handy breiter ── */
 .smap-status { align-items:center; }
@@ -4197,6 +4197,10 @@ html.fs-open, html.fs-open body { overflow:hidden; }
 .mt-dot--green { background:var(--pos); } .mt-dot--yellow { background:var(--warn); } .mt-dot--red { background:var(--neg); }
 .mt-reasons { list-style:none; margin:0; padding:0; font-size:var(--fs-1); line-height:1.5; }
 .mt-lead { margin:0; font-size:var(--fs-2); line-height:1.5; }
+/* „Wie gerechnet?“ in der Ampel-Karte (seit 23.12.2026, vorher eigener Abschnitt „Punkte der US-Ampel“) */
+.mt-calc { border-top:1px solid var(--border); padding-top:var(--s-2); }
+.mt-calc > summary { cursor:pointer; font-size:var(--fs-1); color:var(--muted); list-style:revert; min-height:32px; display:list-item; line-height:32px; }
+.mt-calc[open] > summary { margin-bottom:var(--s-2); }
 .mt-parts { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--s-2) var(--s-3); }
 .mt-part__lab { display:flex; justify-content:space-between; font-size:var(--fs-1); color:var(--muted); font-variant-numeric:tabular-nums; }
 .mt-part__rail { height:4px; border-radius:var(--r-pill); background:var(--surface-3); overflow:hidden; }
@@ -4322,3 +4326,11 @@ a.mt-ext { text-decoration:none; }
 .dynm-act .btn { flex:none; }
 .dynm.is-fs .dynm-plot { height:calc(100dvh - 210px); }
 .dynm-title, .dynm-toggle .mb-tag { white-space:nowrap; }
+
+/* Land laut ISIN (seit 23.12.2026, lib/isin-country.js): Flagge vor der ISIN und in der wählbaren Spalte „Land“.
+   Ohne Flaggen-Glyphen (Windows) nur der Ländercode als Pille. */
+.flag { display:inline-flex; align-items:center; gap:3px; vertical-align:-1px; white-space:nowrap; }
+.flag__img { font-size:var(--fs-2); line-height:1; }
+.flag__cc { font-size:11px; font-weight:var(--fw-bold); color:var(--muted); letter-spacing:.02em; }
+.flag--text .flag__cc { padding:0 4px; border:1px solid var(--border); border-radius:var(--r-1); }
+td.col-flag, th.col-flag { text-align:center; }

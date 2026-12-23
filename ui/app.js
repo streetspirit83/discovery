@@ -2,12 +2,12 @@
  * Discovery Workspace – Main App
  */
 
-import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261223a';
+import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261223b';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
-import { openColumnEditor } from './components/column-editor.js?v=20261223a';
+import { openColumnEditor } from './components/column-editor.js?v=20261223b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261222g';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261223b';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -28,7 +28,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261222g';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261223a';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261223b';
 import { loadDynamics, dynOf, tradingNow } from './lib/live-dynamics.js?v=20261223a';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
@@ -36,7 +36,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261223a';
+import { renderControlModal } from './components/control-modal.js?v=20261223b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';

@@ -275,7 +275,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   **nur Gerät** (localStorage `discovery_std_cols` {standard|live: {order, off}}). Ausgeliefert: Standard ohne LS · LSΔ · ATRP und ohne
   Sup · Range · Res; Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. Symbol, ★ und Aktion sind fest. Kopf und Zellen der
   Standard-Ansicht entstehen aus denselben Maps (`H` in `renderThead`, `C` in `renderRows`) über `stdCols()`; Trenner `col-group-start`
-  an jedem Gruppenwechsel (`withGroupStart`). Seit 08.12.2026 zusätzlich Gruppe **„extra“** (Andere Ansicht, ausgeliefert aus): RSI · Trend · Mom · Health · Perf1M · Perf3M · V/Ø30d · Brk↑% · MCap · KGV (seit 13.12.2026, `tv_pe`, Tippen → Reiter Fund.) · Earnings; Seit 22.12.2026 wählbar (ausgeliefert aus): **„CRV“** (`crv`, `crvCell`): Chance-Risiko aus `momentumEntry(c).crv`, Einzelheiten im Tooltip, grün ab 2,5, rot unter 1. Kopf und Zelle kommen über `viewColumn(key)` aus `VIEWS` (id = Schlüssel der anderen Ansicht), keine Einträge in den Maps nötig. **Neue Standard-Spalte:** in `STD_COLUMNS` und in beiden Maps eintragen, sie erscheint
+  an jedem Gruppenwechsel (`withGroupStart`). Seit 08.12.2026 zusätzlich Gruppe **„extra“** (Andere Ansicht, ausgeliefert aus): RSI · Trend · Mom · Health · Perf1M · Perf3M · V/Ø30d · Brk↑% · MCap · KGV (seit 13.12.2026, `tv_pe`, Tippen → Reiter Fund.) · Earnings; Seit 23.12.2026 wählbar (ausgeliefert aus, hinter „Name“): **„Land“** (`isin_cc`, `lib/isin-country.js`): Flagge des Landes aus den ersten zwei Zeichen der ISIN (Sitz des Emittenten, z. B. KY bei vielen chinesischen Titeln), Ländername im Tooltip, sortiert alphabetisch nach deutschem Namen, ohne ISIN ans Ende; ohne Flaggen-Glyphen (Windows) nur der Code als Pille. Dieselbe Flagge steht im Detail-Sheet vor der ISIN. Seit 22.12.2026 wählbar (ausgeliefert aus): **„CRV“** (`crv`, `crvCell`): Chance-Risiko aus `momentumEntry(c).crv`, Einzelheiten im Tooltip, grün ab 2,5, rot unter 1. Kopf und Zelle kommen über `viewColumn(key)` aus `VIEWS` (id = Schlüssel der anderen Ansicht), keine Einträge in den Maps nötig. **Neue Standard-Spalte:** in `STD_COLUMNS` und in beiden Maps eintragen, sie erscheint
   bei allen gespeicherten Layouts hinten. Er steuert zugleich jeden automatischen LS-Abruf (siehe Startzeit › LS).
 - **Marker-Band links** (seit 05.12.2026, CSS `row-eye`/`row-star` an der Checkbox-Zelle, wo vorher nur der Ungesehen-Balken stand):
   Auge (`watch_flag`) blau, Stern (`in_portfolio`) gold, beides gold aussen + blau innen; die Ungesehen-Tönung der Zeile bleibt. Seit 06.12.2026
@@ -996,7 +996,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   grün ≥ 0 %, rot ≤ 0 %, gelb ±1 %) samt `hit_rate`. Speicher: market-Blob `market_day.days` (30, neueste zuerst; der Lauf liest
   frisch und ersetzt nur dieses Feld). Von Hand: `force` (Fenster ignorieren), `dry` (nur Log). Schwellen in `MD`. Dazu `movers`
   (Top/Flop des Vortags ab 1 Mrd.), `setups_total` und je ME-Titel `crv`. Keine Kauf- oder Verkaufsempfehlung.
-  **App: Briefing › „Heute“** (seit 21.12.2026, ersetzt den Reiter „Tag“; `renderToday` in `market-briefing-modal.js`, CSS `.mt-*`):
+  **Reiter** (seit 23.12.2026, Mira): „Heute“ · „Woche“ · „Watch“ (vorher „Watchlist“, lief am Handy in „Scout“) · „Scout“ · „Team“, Breite nach Inhalt. **App: Briefing › „Heute“** (seit 21.12.2026, ersetzt den Reiter „Tag“; `renderToday` in `market-briefing-modal.js`, CSS `.mt-*`):
   je Tag (`todayDays`: Vereinigung aus `market_day.days` und Gretas `kind: daily`) Ampel-Karte (Punkt, Urteil, Punkte, Uhrzeit,
   Vortag ✓/✗ und Trefferquote, Gründe, Gretas lead), sechs Bausteine als Balken, „Heute im Blick“ (Gretas `agenda` + Earnings
   ★/Auge ≤ 5 T, höchstens 6), Einstiegskandidaten (ME stark/gut mit Sub-Sektor und Thesen-Pfeil aus `deskBadge`, CRV, Earnings-Punkt),
@@ -1011,7 +1011,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   „Vorbörse“ zählt „Indextag“ (Mittel S&P 500/Nasdaq 100: −1 % → 0, +0,5 % → voll, `MD.session`); die Farbe wechselt erst `MD.hyst` = 3 Punkte
   hinter der Schwelle (`lightOf(score, prev)`). Takt: Modal prüft jede Minute, rechnet höchstens alle 15 min (`LIVE_EVERY_MS`), nur bei
   sichtbarem Fenster; ⟳ rechnet sofort. Anzeige siehe „Drei Ampeln“;
-  Bausteinbalken zeigen den Live-Stand mit Marke für den Morgenwert (`.mt-part__mark`), Rückenwind/Gegenwind dann „heute (live)“, dazu
+  Bausteinbalken (seit 23.12.2026 kein eigener Abschnitt mehr, sondern zugeklappt als „Wie gerechnet?“ unten in der Ampel-Karte, `.mt-calc`, Zustand `CALC_OPEN`; die Marktdaten-Kacheln zeigen dieselben Bausteine farbig) zeigen den Live-Stand mit Marke für den Morgenwert (`.mt-part__mark`), Rückenwind/Gegenwind dann „heute (live)“, dazu
   „Live-Schlagzeilen“ zu S&P 500, Nasdaq 100 und DAX (`loadLiveIndexNews` in `app.js`, Feed wie Markets › News, 30 min Cache, ohne KI). Die
   gemessene Ampel (Trefferquote) bleibt die von 14:45 Uhr.
   **Vorläufige Ampel** (seit 22.12.2026, `usSession().phase`: `pre` ab 6:00 Berlin bis zur Eröffnung · `live` · `post` Schlussstand, automatisch nur

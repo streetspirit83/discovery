@@ -1,5 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261223a';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261223b';
+import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261223a';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
@@ -337,6 +338,7 @@ function sortValue(c, col) {
   switch (col) {
     case 'symbol':    return c.symbol.toLowerCase();
     case 'name':      return c.name ? c.name.toLowerCase() : null;
+    case 'isin_cc':   return countrySortKey(isinCountry(c.isin));   // Land laut ISIN, alphabetisch nach deutschem Namen
     case 'sector':    return c.sector ? c.sector.toLowerCase() : null;
     case 'sub_sector':return c.sub_sector ? c.sub_sector.toLowerCase() : null;
     case 'seen':      return viewInfo(c)?.last ?? 0;
@@ -1285,7 +1287,7 @@ export class CandidateList {
   }
 
   setSort(column) {
-    const textCols = new Set(['symbol', 'name']);
+    const textCols = new Set(['symbol', 'name', 'isin_cc']);
     /* Sek-r (seit 08.12.2026): ein Kopf, vier Sortierungen im Kreis — r ↓ (engste zuerst) · r ↑ (schwächste) ·
        Leader (rel. Stärke 3M ↓) · Nachzügler (↑). */
     if ((column === 'sec_corr' || column === 'sec_rs') && (this.sort.column === 'sec_corr' || this.sort.column === 'sec_rs')) {
@@ -1487,6 +1489,7 @@ export class CandidateList {
       // „Standard“ und „Live“ (Live-Schalter). Trenner (col-group-start) an jedem Gruppenwechsel.
       const H = {
       name: () => this.th('name', 'Name', 'title="Firmenname"'),
+      isin_cc: () => this.th('isin_cc', 'Land', 'class="col-flag" title="Land laut ISIN (Sitz des Emittenten) · sortiert alphabetisch"'),
       ls_price: () => this.thNum('ls_price', 'LS', 'Lang & Schwarz Echtzeitkurs (Handelsplatz Trade Republic, EUR) \u00b7 \u201eLS-Kurs\u201c-Button in der Subbar'),
       ls_chg: () => this.thNum('ls_chg', 'LS\u0394', 'Lang & Schwarz Ver\u00e4nderung vs. Vortag'),
       dyn: () => this.thNum('dyn', 'Dyn', 'Live-Dynamik (TradingView, meist 15 min verz\u00f6gert) \u00b7 Pfeil = Lage zum Tages-VWAP in ATR \u00b7 Balken = Volumen gegen den Markt am selben Tag, Strich = 1\u00d7, kr\u00e4ftig ab 1,5\u00d7 \u00b7 Sortierung: Richtung \u00d7 Volumen'),
@@ -1759,6 +1762,7 @@ export class CandidateList {
         // Reihenfolge kommt wie im Kopf aus stdCols() (Spalten-Editor); Trenner an jedem Gruppenwechsel.
         const C = {
           name: () => `<td class="col-name-fit">${nameCell(c)}</td>`,
+          isin_cc: () => `<td class="col-flag">${flagHtml(c.isin, { code: true }) || '<span class="muted-dash">—</span>'}</td>`,
           ls_price: () => `<td class="num">${lsPriceCell(c)}</td>`,
           ls_chg: () => `<td class="num">${lsChgCell(c)}</td>`,
           dyn: () => `<td>${dynCell(c)}</td>`,

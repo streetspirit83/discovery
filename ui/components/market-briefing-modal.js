@@ -340,7 +340,7 @@ function trendMeta(md) {
 
 /* Hauptkarte: zeigt die gerade massgebliche US-Ampel (seit 22.12.2026) – vor der Eröffnung die gemessene bzw. vorläufige
    Vorbörsen-Ampel, ab der Eröffnung die der US-Börse. Vergangene Tage zeigen die gemessene. */
-function ampelCard(md, note) {
+function ampelCard(md, note, calc = '') {
   const res = LIVE?.res ?? null, ph = LIVE?.phase ?? null;
   const measured = !!md?.light && (!res || ph === 'pre');
   const x = measured ? md : res ?? md;
@@ -372,10 +372,12 @@ function ampelCard(md, note) {
     ${summary ? `<p class="mt-lead">${esc(summary)}</p>` : x?.reasons?.length ? `<ul class="mt-reasons">${x.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
     ${chk || hr ? `<div class="mt-card__check" title="${md.check ? esc(`S&P 500 ${pct(md.check.spx_chg)} am ${shortDay(md.check.prev_day)}`) : ''}">Vorbörsen-Ampel: ${[chk, hr].filter(Boolean).join(' · ')}</div>` : ''}
     ${note?.lead && !opened ? `<p class="mt-lead">${esc(note.lead)}</p>` : ''}
+    ${calc}
   </div>`;
 }
 
 /* Bausteine; mit Live-Ampel zeigen die Balken den Live-Stand, die Marke den Wert von 14:45 Uhr („Indextag“ ersetzt „Vorbörse“). */
+let CALC_OPEN = false;   // „Wie gerechnet?“ bleibt nach einer Live-Neuzeichnung offen, wenn man es geöffnet hat
 function partsBlock(md, live = null) {
   const list = live?.parts?.length ? live.parts : md?.parts;
   if (!list?.length) return '';
@@ -388,7 +390,8 @@ function partsBlock(md, live = null) {
     return `<div class="mt-part" title="${esc(p.text)}"><div class="mt-part__lab"><span>${esc(p.label)}</span><span class="mb-num--sm">${esc(nf(0).format(p.points))}/${esc(p.max)}</span></div>
       <div class="mt-part__rail"><i class="mt-part__fill mt-part__fill--${cls}" style="width:${Math.round(q * 100)}%"></i>${mark}</div></div>`;
   };
-  return `<section class="bf-section"><h3 class="bf-h">Punkte der US-Ampel${live && morning.size ? ' <span class="mb-tag">· Strich = 14:45 Uhr</span>' : ''}</h3><div class="mt-parts">${list.map(bar).join('')}</div></section>`;
+  /* Seit 23.12.2026 (Mira) kein eigener Abschnitt mehr: zugeklappt in der Ampel-Karte, die Kacheln der US-Marktdaten zeigen dieselben Bausteine farbig. */
+  return `<details class="mt-calc"${CALC_OPEN ? ' open' : ''}><summary>Wie gerechnet?${live && morning.size ? ' <span class="mb-tag">· Strich = 14:45 Uhr</span>' : ''}</summary><div class="mt-parts">${list.map(bar).join('')}</div></details>`;
 }
 
 function agendaBlock(md, note, find) {
@@ -505,7 +508,6 @@ function renderToday(x, find, desk) {
   const base = md ?? live?.res ?? null;   // vor 14:45 Uhr trägt die vorläufige Rechnung Termine und Kandidaten
   if (!live) LIVE = null;            // Live-Zeile nur am heutigen Tag
   const opened = !!live && live.phase !== 'pre';
-  const euOpen = Object.entries(WORLD).some(([k, d]) => d.region === 'europe' && live?.res?.world?.[k]?.fresh && live.res.world[k].open);
   const liveWind = opened && !!live.res?.breadth?.sector_best?.length;
   const parts = partsBlock(md, live?.res);
   const world = live ? worldBlock(live.res) : '';
@@ -519,11 +521,11 @@ function renderToday(x, find, desk) {
      (Abruf lädt oder fehlgeschlagen) gehört der Vortags-Block nach unten. Davor stehen Termine direkt unter den Marktdaten. */
   const fixed = [agenda, setups, picksHtml, ref, liveWind ? '' : wind, yday].join('');
   const order = opened
-    ? [wind && liveWind ? wind : '', news, ...(euOpen ? [world, parts] : [parts, world]), fixed ? `<div class="mt-split">Fester Tagesstand</div>${fixed}` : '']
-    : [agenda, parts, world, setups, picksHtml, wind, ref, news, yday];
+    ? [wind && liveWind ? wind : '', news, world, fixed ? `<div class="mt-split">Fester Tagesstand</div>${fixed}` : '']
+    : [agenda, world, setups, picksHtml, wind, ref, news, yday];
   const html = `
     <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
-    ${ampelCard(md, note)}
+    ${ampelCard(md, note, parts)}
     ${x.day === DYN_DAY ? dynamicsSlot() : ''}
     ${dataBlock(live)}
     ${order.join('')}
@@ -1154,7 +1156,7 @@ function renderTeam(feed, filter) {
 const KINDS = [
   { key: 'daily',   label: 'Heute',     render: (b, f, d) => renderToday(b, f, d), empty: 'Noch keine Markttag-Ampel gespeichert. Sie entsteht an US-Handelstagen um 14:45 Uhr.' },
   { key: 'preview', label: 'Woche',     render: (b, f) => renderPreview(b, f), empty: 'Noch keine Wochenvorschau gespeichert. Sie entsteht montags morgens.' },
-  { key: 'watch',   label: 'Watchlist', render: (b, f) => renderWatch(b, f),   empty: 'Noch kein Watchlist-Rückblick gespeichert. Er entsteht sonntags, mit Ausblick auf die neue Woche.' },
+  { key: 'watch',   label: 'Watch',     render: (b, f) => renderWatch(b, f),   empty: 'Noch kein Watchlist-Rückblick gespeichert. Er entsteht sonntags, mit Ausblick auf die neue Woche.' },
   { key: 'scout',   label: 'Scout',     render: (b, f) => (b.kind === 'scout_day' ? renderScoutDay(b, f) : renderScout(b, f)), empty: 'Noch kein Scout gespeichert. Er entsteht einmal pro Woche.' },
   { key: 'team',    label: 'Team',      render: null, empty: '' },   // eigener Verlauf über alle Einträge (renderTeam)
 ];
@@ -1245,6 +1247,7 @@ export function renderMarketBriefingModal(opts = {}) {
     onTap: (key, id) => { const hit = index.byId.get(id); if (hit) opts.onOpenCandidate?.(hit, ctrl); },
   });
   body.addEventListener('change', (e) => dyn.change(e));
+  body.addEventListener('toggle', (e) => { if (e.target.matches?.('.mt-calc')) CALC_OPEN = e.target.open; }, true);
   body.addEventListener('click', async (e) => {
     if (dyn.click(e)) return;
     if (e.target.closest('[data-live-refresh]')) { runLive(true); return; }

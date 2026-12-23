@@ -1,5 +1,6 @@
 import { enrichCandidate } from '../lib/claude-api.js';
 import { loadCharts } from '../lib/lwc-loader.js?v=20261107b';
+import { flagHtml } from '../lib/isin-country.js?v=20261223b';
 import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
@@ -3159,7 +3160,7 @@ export class CandidateDetail {
                       : `Instrumententyp laut TradingView: ${TYPE_LABEL[t]}`}">${TYPE_LABEL[t]}</span>`;
             })()}</h2>
           <p class="detail-name">${c.tv_data?.description ?? c.name}</p>
-          ${c.isin ? `<small class="isin isin--copy" id="detail-isin" role="button" tabindex="0" title="ISIN kopieren">ISIN: ${c.isin} ${icons.clipboard}</small>` : ''}
+          ${c.isin ? `<small class="isin isin--copy" id="detail-isin" role="button" tabindex="0" title="ISIN kopieren">${flagHtml(c.isin)} ISIN: ${c.isin} ${icons.clipboard}</small>` : ''}
         </div>
         <div class="detail-header-right">
           <div class="detail-score-stack">
