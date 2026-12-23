@@ -1,0 +1,43 @@
+name: Themen-Signal (Wochenlauf)
+
+# Rückenwind/Gegenwind je Thema, regelbasiert, ohne KI (tools/theme-signal/run.mjs). Nur Journal und Prüfliste für Greta, keine Anzeige.
+# Freitags früh mit den Schlusskursen vom Donnerstag, damit der Monitor-Lauf am Abend die Prüfliste mitnimmt (Greta liest sonntags).
+# GitHub startet oft Stunden zu spät: Das Skript rechnet nicht während des US-Handels und nur mit mindestens 4 Tagen Abstand.
+on:
+  schedule:
+    - cron: '23 4 * * 5'
+    - cron: '23 8 * * 5'
+    - cron: '23 6 * * 6'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Abstand zum Vorlauf und Börsenzeit ignorieren'
+        type: boolean
+        default: false
+      dry:
+        description: 'Nur rechnen und ins Log schreiben, nichts speichern'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Schreibt den monitor-Blob wie der Monitor-Bericht.
+concurrency:
+  group: monitor-report
+  cancel-in-progress: false
+
+jobs:
+  themes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/theme-signal/run.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && '1' || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}

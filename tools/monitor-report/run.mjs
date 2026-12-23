@@ -52,6 +52,7 @@ import { momentumEntry, setMomentumContext } from '../../ui/lib/momentum-entry.j
 import { nyseTradingDaysBetween } from '../../ui/lib/market-calendar.js';
 import { journalEntry, journalAdd, journalMeasure, journalSummary, sjKey } from '../../ui/lib/signal-journal.js';
 import { sectorStats, hypoReview } from './sector-stats.mjs';
+import { themeCheck } from '../theme-signal/lib.mjs';
 import { loadSectorMarket } from './sector-market.mjs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
 import { collectSec } from './sec.mjs';
@@ -236,8 +237,9 @@ async function main() {
   const indices = await fetchIndices(auth);
   await publish(fresh, stale.filter((c) => fresh.includes(c)), indices, async (snapshots, urls, extra = {}) => {
     await storage(auth, { op: 'write', blob_type: 'monitor', blob: { schema_version: 'discovery-monitor-1.0', snapshot_label: SNAP_LABEL, report_day: urls.day, doc_url: urls.doc, json_url: urls.json, snapshots,
-      journal: extra.journal ?? state.journal ?? [] } });
-  }, auth, state.journal ?? []);
+      journal: extra.journal ?? state.journal ?? [],
+      ...(state.themes ? { themes: state.themes } : {}) } });   // Themen-Signal (Wochenlauf) unverändert durchreichen
+  }, auth, state.journal ?? [], state.themes ?? null);
 }
 
 const NET_BATCH = 6;
@@ -304,7 +306,7 @@ async function collectAnalyst(report, fresh, auth, now = new Date()) {
 }
 
 /* Bericht bauen und ausliefern. `saveState` schreibt den Vortagszustand erst nach erfolgreichem Upload. */
-async function publish(fresh, stale, indices, saveState, auth, prevJournal = []) {
+async function publish(fresh, stale, indices, saveState, auth, prevJournal = [], themes = null) {
   const report = buildReport(fresh, stale, new Date(), indices);
   const timing = report.price_timing;
   const day = report.trading_day;
@@ -383,7 +385,10 @@ async function publish(fresh, stale, indices, saveState, auth, prevJournal = [])
     // Thesen v2 (21.12.2026): auffällige Sub-Sektoren ohne These und Stand der Deckel für Gretas Routine.
     const triggers = market ? thesisTriggers(stats, desk.hypo) : [];
     const caps = capState(picks.briefings, null, report.trading_day);
-    sectorDesk = { ...desk, stats, review, triggers, caps, market_at: market?.at ?? null };
+    // Prüfliste aus dem Themen-Signal (23.12.2026): schwacher Kurs, starkes Geschäft – Kandidaten für Gretas Thesen.
+    const theme_check = themeCheck(themes, desk.hypo, report.trading_day);
+    sectorDesk = { ...desk, stats, review, triggers, caps, theme_check, market_at: market?.at ?? null };
+    if (theme_check) console.log(`Themen-Prüfliste vom ${theme_check.day}: ${theme_check.items.length} Themen${theme_check.stale ? ' (veraltet)' : ''}`);
     console.log(`Thesen: ${review.filter((x) => x.health === 'widerlegt').length} widerlegt, ${review.filter((x) => x.health === 'schwächer').length} schwächer · ${triggers.length} Auslöser · Sub-Thesen ${caps.active_sub}/${caps.caps.activeSub}, neu diese Woche ${caps.new_week}/${caps.caps.newPerWeek}`);
   }
   catch (e) { console.warn(`Sektor-Kennzahlen nicht gebaut (${e.message})`); sectorDesk = { available: false, reason: e.message }; }

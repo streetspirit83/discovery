@@ -1051,6 +1051,14 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   7:07) einen Eintrag `kind: daily` mit `title, lead, agenda[{time|date, text, symbol?, exchange?}], news[{tag|symbol+exchange,
   headline, source, url}], sources` – kein Rückblick mehr, das Artefakt „Marktbriefing“ bekommt keine Tagesbriefings mehr. Sie stösst
   den Monitor-Bericht an, wenn seit gestern 20 Uhr kein erfolgreicher Lauf da ist.
+- **Themen-Signal** (seit 23.12.2026, Viktor/Jonas/Greta; `tools/theme-signal/`, Workflow `theme-signal.yml` freitags früh, Reserve samstags; Methode und
+  Rückblick in `docs/THEMEN_SIGNAL.md`): misst wöchentlich je Thema aus Business Focus (187 Schlüssel) Kurs und Geschäft eines Titelkorbs gegen den Markt
+  (USA + Europa ab 1 Mrd. USD, TV-Scanner direkt). Zeichen `up` · `down` · `biz` (Kurs schwach, Geschäft stark) · `px` (umgekehrt) · `flat`, dazu Stabilität
+  aus 400 Stichproben. Körbe: ETF-Bestände (`ETFS` in `sources.mjs`, iShares-CSV und State-Street-XLSX, bei Ausfall gilt der letzte Bestand 60 Tage) voll,
+  Textsuche halb; Themen je Titel aus `company_profile` der eigenen Titel, sonst `focus-base.json` (neu erzeugen mit `build-focus-base.mjs`, etwa alle drei
+  Monate oder nach Änderungen am Themenkatalog). Stand im monitor-Blob, Feld `themes` {current, journal, summary, last, etf}; der Monitor-Lauf reicht es in
+  `saveState` durch (**nicht entfernen, sonst ist das Journal weg**) und schreibt Gretas Prüfliste als `sector_desk.theme_check` in „Discovery Rankings.json“.
+  **Keine Anzeige in der App und nicht im Score**, bis das Journal nach 63 Handelstagen einen Nutzen zeigt. Lokal: `NO_STORAGE=1 STATE_FILE=/tmp/s.json FORCE=1 node tools/theme-signal/run.mjs`.
 - **Live-Dynamik** (seit 23.12.2026, Viktor/Mira; `ui/lib/live-dynamics.js`, nur im Browser, nichts gespeichert): zwei Werte je Aktie aus dem
   TV-Scanner — `dist` = (Kurs − `VWAP|5`) ÷ `ATR` und `rel` = `relative_volume_intraday|5` ÷ Median des Marktes am selben Tag (US: 1.500 größte
   Hauptlistings, sonst je Börse die 200 größten; 1 = Markt normal). **`VWAP` ohne Zeitraum ist nur (H+T+S)/3**, nie verwenden; LS-Kurse nicht mit dem
