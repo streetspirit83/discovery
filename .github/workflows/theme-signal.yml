@@ -1,6 +1,6 @@
 name: Themen-Signal (Wochenlauf)
 
-# Rückenwind/Gegenwind je Thema, regelbasiert, ohne KI (tools/theme-signal/run.mjs). Nur Journal und Prüfliste für Greta, keine Anzeige.
+# Rückenwind/Gegenwind je Thema, regelbasiert, ohne KI (tools/theme-signal/run.mjs). Journal, Prüfliste für Greta und Themen-Radar in der App.
 # Freitags früh mit den Schlusskursen vom Donnerstag, damit der Monitor-Lauf am Abend die Prüfliste mitnimmt (Greta liest sonntags).
 # GitHub startet oft Stunden zu spät: Das Skript rechnet nicht während des US-Handels und nur mit mindestens 4 Tagen Abstand.
 on:

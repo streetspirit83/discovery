@@ -1058,7 +1058,10 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Textsuche halb; Themen je Titel aus `company_profile` der eigenen Titel, sonst `focus-base.json` (neu erzeugen mit `build-focus-base.mjs`, etwa alle drei
   Monate oder nach Änderungen am Themenkatalog). Stand im monitor-Blob, Feld `themes` {current, journal, summary, last, etf}; der Monitor-Lauf reicht es in
   `saveState` durch (**nicht entfernen, sonst ist das Journal weg**) und schreibt Gretas Prüfliste als `sector_desk.theme_check` in „Discovery Rankings.json“.
-  **Keine Anzeige in der App und nicht im Score**, bis das Journal nach 63 Handelstagen einen Nutzen zeigt. Lokal: `NO_STORAGE=1 STATE_FILE=/tmp/s.json FORCE=1 node tools/theme-signal/run.mjs`.
+  **Nicht im Score**, bis das Journal nach 63 Handelstagen einen Nutzen zeigt.
+  **App: Themen-Radar** (seit 23.12.2026 abends, `ui/components/theme-radar.js`): zugeklappte Karte in Monitor › Sektor-Map über dem Sektor-Outlook, Listen
+  Prüfliste · Rückenwind · Gegenwind, nur stabile Themen; ab 3 Themen desselben Sub-Sektors eine Sammelzeile (Median); „These“ springt zum Sub-Sektor. Quelle ist
+  der market-Blob, Feld `theme_signal` (`appBlock` in `lib.mjs`, ~6 KB), den der Wochenlauf schreibt; ein Lauf mit zu kleinem Abstand holt einen fehlenden Block nach. Lokal: `NO_STORAGE=1 STATE_FILE=/tmp/s.json FORCE=1 node tools/theme-signal/run.mjs`.
 - **Live-Dynamik** (seit 23.12.2026, Viktor/Mira; `ui/lib/live-dynamics.js`, nur im Browser, nichts gespeichert): zwei Werte je Aktie aus dem
   TV-Scanner — `dist` = (Kurs − `VWAP|5`) ÷ `ATR` und `rel` = `relative_volume_intraday|5` ÷ Median des Marktes am selben Tag (US: 1.500 größte
   Hauptlistings, sonst je Börse die 200 größten; 1 = Markt normal). **`VWAP` ohne Zeitraum ist nur (H+T+S)/3**, nie verwenden; LS-Kurse nicht mit dem

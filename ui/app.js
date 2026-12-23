@@ -22,7 +22,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261222g';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261222g';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261223t';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261221a';
@@ -1994,7 +1994,7 @@ async function loadRankings() {
     return list.find((c) => String(c.exchange ?? '').toUpperCase() === String(exchange ?? '').toUpperCase()) ?? list[0] ?? null;
   };
   return { ranking: latest('ranking'), auto: market?.auto_rotation ?? null, find, byId,
-    briefings: market?.briefings ?? [], method: market?.picks_method ?? null, deskReview: market?.desk_review ?? null };
+    briefings: market?.briefings ?? [], method: market?.picks_method ?? null, deskReview: market?.desk_review ?? null, themes: market?.theme_signal ?? null };
 }
 
 /** Scout-Titel: dasselbe Prüffenster wie die Alternativen aus dem Chat. */
