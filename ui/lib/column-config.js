@@ -14,6 +14,7 @@ export const STD_COLUMNS = [
   { id: 'name',             label: 'Name',    group: 'move',      desc: 'Firmenname' },
   { id: 'ls_price',         label: 'LS',      group: 'move',      desc: 'Lang & Schwarz Echtzeitkurs (EUR)' },
   { id: 'ls_chg',           label: 'LSΔ',     group: 'move',      desc: 'LS-Veränderung zum Vortag' },
+  { id: 'dyn',              label: 'Dyn',     group: 'move',      desc: 'Live-Dynamik: Lage zum VWAP und Volumen gegen den Markt', after: 'ls_chg' },
   { id: 'atrp',             label: 'ATRP',    group: 'move',      desc: 'Tagesbewegung gegen typische ATR-Spanne' },
   { id: 'tv_chg1d',         label: 'Δ1T',     group: 'move',      desc: 'Veränderung heute (TradingView)' },
   { id: 'tv_perfw',         label: 'PerfW',   group: 'move',      desc: 'Performance ~5 Handelstage' },
@@ -61,7 +62,7 @@ const ALL_IDS = STD_COLUMNS.map((c) => c.id);
 export const EXTRA_IDS = STD_COLUMNS.filter((c) => c.group === 'extra').map((c) => c.id);
 export const COLUMN_BY_ID = new Map(STD_COLUMNS.map((c) => [c.id, c]));
 
-const LIVE_ONLY = ['ls_price', 'ls_chg', 'atrp'];
+const LIVE_ONLY = ['ls_price', 'ls_chg', 'dyn', 'atrp'];
 /** Seit 22.12.2026 wählbar, ausgeliefert ausgeblendet. */
 const OPTIONAL = ['crv'];
 const RANGE = ['range_sup', 'range_pos', 'range_res'];
@@ -88,7 +89,8 @@ export function resolveLayout(name, stored = loadAll()[name]) {
   const knownOff = new Set((stored.off ?? []).filter((id) => COLUMN_BY_ID.has(id)));
   for (const id of def.order) {
     if (seen.has(id)) continue;
-    order.push(id);                         // neue Spalte → hinten, Sichtbarkeit nach Vorgabe
+    const at = order.indexOf(COLUMN_BY_ID.get(id).after);   // neue Spalte → hinter `after`, sonst ans Ende; Sichtbarkeit nach Vorgabe
+    if (at >= 0) order.splice(at + 1, 0, id); else order.push(id);
     if (def.off.includes(id)) knownOff.add(id);
   }
   return { order, off: order.filter((id) => knownOff.has(id)) };

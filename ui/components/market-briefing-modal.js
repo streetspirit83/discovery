@@ -29,6 +29,7 @@ import { liveSummary } from '../lib/market-summary.js?v=20261222h';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
+import { createDynamicsMap, dynamicsSlot } from './dynamics-map.js?v=20261223a';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 
@@ -248,6 +249,7 @@ function stanceHtml(desk, sector, sub = null) {
 /* Live-Ampel (seit 21.12.2026): Zustand für den heutigen Tag, gesetzt vom Modal (`LIVE.day`, `res`, `err`, `loading`, `news`).
    Sie steht neben der Morgen-Ampel, ersetzt sie nie und wird nicht gespeichert. */
 let LIVE = null;
+let DYN_DAY = null;   // jüngster Tag in „Heute“: nur dort steht die Dynamik-Matrix
 const LIVE_COLOR = { green: 'grün', yellow: 'gelb', red: 'rot' };
 
 const PHASE = {
@@ -522,6 +524,7 @@ function renderToday(x, find, desk) {
   const html = `
     <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
     ${ampelCard(md, note)}
+    ${x.day === DYN_DAY ? dynamicsSlot() : ''}
     ${dataBlock(live)}
     ${order.join('')}
     ${base ? '<p class="bf-foot pv-muted">Regelbasierte Einordnung des Marktumfelds, keine Kauf- oder Verkaufsempfehlung.</p>' : ''}`;
@@ -1165,6 +1168,7 @@ const kindOf = (b) => (b?.kind === 'scout_day' ? 'scout' : b?.kind ?? 'daily');
  * @param {function} opts.onOpenCandidate  – (hit, ctrl) => void
  * @param {function} [opts.onShowInList]  – (hits, ctrl) => void; Scout › „In Tabelle öffnen“
  * @param {function} [opts.onGo]           – (ziel, res, ctrl) => void; Marktdaten-Kacheln
+ * @param {function} [opts.loadDynamics]   – async (force) => { points, note }; Dynamik-Matrix im Reiter „Heute“
  * @param {function} [opts.loadScout]      – async () => scout-Blob { mode, reports[] }
  * @returns {object} ctrl {hide, show, close}
  */
@@ -1197,7 +1201,7 @@ export function renderMarketBriefingModal(opts = {}) {
   const ctrl = {
     hide: () => { overlay.style.display = 'none'; },
     show: () => { overlay.style.display = ''; },
-    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = null; overlay.remove(); },
+    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = null; dyn.destroy(); overlay.remove(); },
   };
   const onKey = (e) => { if (e.key === 'Escape' && !hidden()) ctrl.close(); };
   overlay.querySelector('#mb-close').addEventListener('pointerup', ctrl.close);
@@ -1210,6 +1214,12 @@ export function renderMarketBriefingModal(opts = {}) {
   let current = [];
   let liveTick = null;
   let runLive = () => {};
+  // Dynamik-Matrix: zugeklappt, lädt erst beim Aufklappen, danach im Takt der Live-Ampel.
+  const dyn = createDynamicsMap({
+    load: (force) => opts.loadDynamics(force),
+    onShow: (hits) => opts.onShowInList?.(hits, ctrl),
+    onOpen: (hit) => opts.onOpenCandidate?.(hit, ctrl),
+  });
 
   /* Symbol (+ Börse) → Kandidat. Ohne passende Börse gewinnt der erste Treffer
      in der Reihenfolge, in der loadCandidates liefert (Watch zuerst). */
@@ -1234,7 +1244,9 @@ export function renderMarketBriefingModal(opts = {}) {
     onZoom: (key, box) => { if (scoutZs[key]) { scoutZs[key].zoom.push(box); remountScout(); } },
     onTap: (key, id) => { const hit = index.byId.get(id); if (hit) opts.onOpenCandidate?.(hit, ctrl); },
   });
+  body.addEventListener('change', (e) => dyn.change(e));
   body.addEventListener('click', async (e) => {
+    if (dyn.click(e)) return;
     if (e.target.closest('[data-live-refresh]')) { runLive(true); return; }
     const mg = e.target.closest('[data-mt-go]');
     if (mg) { opts.onGo?.(mg.dataset.mtGo, LIVE?.res ?? null, ctrl); return; }
@@ -1306,7 +1318,9 @@ export function renderMarketBriefingModal(opts = {}) {
     const scoutBar = () => (activeKey === 'scout' ? scoutModeBar(scoutView) : '');
     const mount = (i, keep = false) => {
       const top = body.scrollTop;
+      DYN_DAY = activeKey === 'daily' && opts.loadDynamics ? current[0]?.day ?? null : null;
       body.innerHTML = scoutBar() + KINDS.find((k) => k.key === kindOf(current[i])).render(current[i], find, opts.getDesk?.() ?? null);
+      dyn.mount(body);
       if (activeKey !== 'daily') addToc(body);   // „Heute“ ist kurz und beginnt mit der Ampel, ohne Inhaltsverzeichnis
       body.scrollTop = keep ? top : 0;
     };
@@ -1374,7 +1388,7 @@ export function renderMarketBriefingModal(opts = {}) {
       LIVE.loading = false;
       remountLive();
     };
-    liveTick = setInterval(() => runLive(), 60e3);
+    liveTick = setInterval(() => { runLive(); if (dyn.isOpen && !hidden() && document.visibilityState === 'visible') dyn.refresh(); }, 60e3);
     showKind(opts.kind && KINDS.some((k) => k.key === opts.kind) ? opts.kind : 'daily');
     runLive();
   })();

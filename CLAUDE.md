@@ -1047,6 +1047,19 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   7:07) einen Eintrag `kind: daily` mit `title, lead, agenda[{time|date, text, symbol?, exchange?}], news[{tag|symbol+exchange,
   headline, source, url}], sources` – kein Rückblick mehr, das Artefakt „Marktbriefing“ bekommt keine Tagesbriefings mehr. Sie stösst
   den Monitor-Bericht an, wenn seit gestern 20 Uhr kein erfolgreicher Lauf da ist.
+- **Live-Dynamik** (seit 23.12.2026, Viktor/Mira; `ui/lib/live-dynamics.js`, nur im Browser, nichts gespeichert): zwei Werte je Aktie aus dem
+  TV-Scanner — `dist` = (Kurs − `VWAP|5`) ÷ `ATR` und `rel` = `relative_volume_intraday|5` ÷ Median des Marktes am selben Tag (US: 1.500 größte
+  Hauptlistings, sonst je Börse die 200 größten; 1 = Markt normal). **`VWAP` ohne Zeitraum ist nur (H+T+S)/3**, nie verwenden; LS-Kurse nicht mit dem
+  15 min verzögerten VWAP verrechnen. Schwellen `DYN` (auffällig 1,5× · neutral ±0,05 · klar ±0,2 ATR) stammen von einem ruhigen Tag (22.12.2026),
+  Nachprüfung durch Jonas offen. Gültigkeit `ttlMs`: im Handel 15 min, sonst 2 h, am Wochenende die Sitzung; je Markt ein Abruf je 400 Titel plus einer
+  für den Median. Bewusst **nicht** im ME verrechnet.
+  **Spalte „Dyn“** (`dyn`, `dynCell`; Live-Layout nach LSΔ, Standard aus): Pfeil = Lage zum VWAP, Balken = Volumen; Sortierung `dynSort` = Richtung ×
+  Volumen. Lädt über `scheduleDyn` nur, solange sie sichtbar ist. Spalten mit `after` in `STD_COLUMNS` setzt `resolveLayout` auch in gespeicherten
+  Layouts hinter die genannte Spalte statt ans Ende.
+  **Dynamik-Matrix** (`components/dynamics-map.js`, Briefing › Heute unter der Ampel, beim Öffnen immer **zugeklappt**, lädt erst beim Aufklappen): alle
+  Aktien aus Watchlist, Archiv, Export und Inbox als Punkte (Canvas), x = `dist`, y = `rel` (log), Farbe = Bias-Score in sieben Stufen, ab 1,5× und bei ≤ 60
+  gewählten Titeln als Bias-Ring. Rahmen ziehen = Auswahl → „In Tabelle öffnen“ (`showBriefingHitsInList`, Titel anderer Buckets nennt der Toast), tippen
+  = Titel, Sektorfilter, Vollbild. Zustand liegt in `createDynamicsMap`, weil das Briefing per innerHTML neu zeichnet (`mount`).
 - **Briefing › Team** (seit 18.12.2026, fünfter Reiter, `#briefing=team`; Logik `ui/lib/team.js`, Anzeige `renderTeam` in
   `market-briefing-modal.js`): ein Verlauf über alle Ergebnisse der Rollen aus `docs/TEAM.md` (Greta, Viktor, Jonas, Mira), neueste
   zuerst, Filter je Rolle, oben „Offene Vorschläge“ der letzten 14 Tage, unten die Teamaufstellung mit Zeitplan (`TEAM`, bei neuen

@@ -1,5 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261222b';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261223a';
+import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261223a';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
@@ -415,6 +416,7 @@ function sortValue(c, col) {
     case 'tr_check':    return c.tr_check == null ? null : (c.tr_check.tradable ? 2 : c.tr_check.tradable === false ? 1 : 0);
     case 'ls_price':    return c.ls_quote?.price ?? null;
     case 'ls_chg':      return c.ls_quote?.change_pct ?? null;
+    case 'dyn':         return dynSort(c);
     case 'mk_entry':    return c.mk_entry ?? null;
     case 'mk_pl':       return plData(c)?.pct ?? null;
     case 'mk_pl_abs':   return plData(c)?.absEur ?? null;
@@ -732,7 +734,7 @@ const SECCORR_COL = {
 /* Spalte → Reiter im Detail-Sheet (Zuordnung wie im Chat vom 06.12.2026 abgestimmt). */
 const DETAIL_CHART_KEYS = new Set(['range_sup', 'range_pos', 'range_res']);
 const DETAIL_TAB_BY_KEY = {
-  ls_price: 'performance', ls_chg: 'performance', atrp: 'performance', tv_chg1d: 'performance',
+  ls_price: 'performance', ls_chg: 'performance', dyn: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
   bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend',
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend',
@@ -741,6 +743,18 @@ const DETAIL_TAB_BY_KEY = {
   tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental', tv_pe: 'fundamental',
   analyst_net: 'news',
 };
+
+/* Live-Dynamik (lib/live-dynamics.js): Pfeil = Lage zum VWAP, Balken = relatives Volumen (voll bei 4×, Strich = Markt normal). */
+function dynCell(c) {
+  const d = dynOf(c);
+  if (!d) return '<span class="muted-dash" title="Noch keine Live-Dynamik geladen oder nicht verfügbar">—</span>';
+  const a = Math.abs(d.dist), t = a <= DYN.near ? '' : d.dist > 0 ? 'pos' : 'neg';
+  const ic = !t ? '→' : t === 'pos' ? (a > DYN.far ? '↑' : '↗') : (a > DYN.far ? '↓' : '↘');
+  const loud = d.rel >= DYN.loud;
+  const tip = `${d.dist >= 0 ? '+' : '−'}${fmtNum(a, 2)} ATR zum VWAP${d.rel != null ? ` · Volumen ${fmtNum(d.rel, 1)}× Markt` : ' · kein Volumenvergleich'} · geladen ${new Date(d.at).toTimeString().slice(0, 5)} Uhr`;
+  return `<span class="dync ${t}${loud ? ' is-loud' : ''}" title="${tip}" aria-label="${tip}"><span class="dync__a">${ic}</span>${d.rel != null
+    ? `<span class="dync__b"><i style="width:${Math.min(100, d.rel * 25).toFixed(0)}%"></i></span><span class="dync__v">${fmtNum(d.rel, 1)}×</span>` : ''}</span>`;
+}
 
 const SMTS_COL = {
   key: 'sma_ts', label: 'SMA-T', num: true,
@@ -1475,6 +1489,7 @@ export class CandidateList {
       name: () => this.th('name', 'Name', 'title="Firmenname"'),
       ls_price: () => this.thNum('ls_price', 'LS', 'Lang & Schwarz Echtzeitkurs (Handelsplatz Trade Republic, EUR) \u00b7 \u201eLS-Kurs\u201c-Button in der Subbar'),
       ls_chg: () => this.thNum('ls_chg', 'LS\u0394', 'Lang & Schwarz Ver\u00e4nderung vs. Vortag'),
+      dyn: () => this.thNum('dyn', 'Dyn', 'Live-Dynamik (TradingView, meist 15 min verz\u00f6gert) \u00b7 Pfeil = Lage zum Tages-VWAP in ATR \u00b7 Balken = Volumen gegen den Markt am selben Tag, Strich = 1\u00d7, kr\u00e4ftig ab 1,5\u00d7 \u00b7 Sortierung: Richtung \u00d7 Volumen'),
       atrp: () => this.thNum('atrp', 'ATRP', 'Average True Range % (Tagesvolatilit\u00e4t) \u00b7 Balken = heutige Bewegung vs. typische ATR-Spanne \u00b7 Sortierung nach aktueller Spread (heutige Bewegung \u00f7 ATR)'),
       tv_chg1d: () => this.thNum('tv_chg1d', '\u03941T', 'Ver\u00e4nderung heute (1 Tag) laut TradingView-Schlusskursen \u2013 LS\u0394 daneben ist der Live-Stand von Lang & Schwarz'),
       tv_perfw: () => this.thNum('tv_perfw', 'PerfW', 'Perf.W \u2013 rollierend ~5 Handelstage'),
@@ -1746,6 +1761,7 @@ export class CandidateList {
           name: () => `<td class="col-name-fit">${nameCell(c)}</td>`,
           ls_price: () => `<td class="num">${lsPriceCell(c)}</td>`,
           ls_chg: () => `<td class="num">${lsChgCell(c)}</td>`,
+          dyn: () => `<td>${dynCell(c)}</td>`,
           atrp: () => `<td class="num">${atrpCellHTML(c, fmtNum)}</td>`,
           tv_chg1d: () => heatPctTd(tv?.change_1d),
           tv_perfw: () => heatPctTd(tv?.perf_w),

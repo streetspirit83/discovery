@@ -21,6 +21,7 @@ const TARGETS = [
   { sel: '.crad:not(.is-closed):not(.smap-outcard)', head: '.crad-ctl' }, // Cluster-Rad
   { sel: '.smap-cols', head: '.smap-root > span' },           // Sektor-Map: Baum (+ Detail rechts)
   { sel: '.md-tmbox', head: '.md-bcrow' },                    // Markets › Markt: Treemap
+  { sel: '.dynm:not(.is-closed)', head: '.dynm-ctl' },        // Briefing › Heute: Dynamik-Matrix
   { sel: '.cb-sec--tree', head: '.cb-sec-head' },             // Vergleich: Treemap
 ];
 const ALL = TARGETS.map((t) => t.sel).join(',');
