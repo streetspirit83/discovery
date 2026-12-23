@@ -2,8 +2,9 @@
  * Discovery Workspace – Main App
  */
 
-import { COLUMN_FILTERS } from './components/column-filter.js?v=20261223c';
-import { CandidateList, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261223c';
+import { COLUMN_FILTERS } from './components/column-filter.js?v=20261223e';
+import { openGlossary } from './components/glossary-modal.js?v=20261223e';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261223e';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { openColumnEditor } from './components/column-editor.js?v=20261223b';
@@ -37,7 +38,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal } from './components/control-modal.js?v=20261223c';
+import { renderControlModal } from './components/control-modal.js?v=20261223e';
 import { renderCompareModal } from './components/compare-modal.js?v=20261103h';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -927,6 +928,7 @@ function renderTopbar() {
   document.getElementById('btn-upload').innerHTML   = L.upload;
   document.getElementById('btn-theme').innerHTML    = uiState.theme === 'dark' ? L.sun : L.moon;
   document.getElementById('btn-export').innerHTML   = L.download;
+  document.getElementById('btn-glossary').innerHTML = icons.info;
   document.getElementById('btn-settings').innerHTML = L.settings;
 }
 
@@ -2170,6 +2172,8 @@ function openColorTagPicker(candidate, anchor, onPicked) {
 }
 
 async function handleAction(action, candidate, extras = {}) {
+  // Langes Drücken auf einen Spaltenkopf (`candidate` ist hier die Spalte { key, label, title }).
+  if (action === 'glossary') { openGlossary({ columns: glossaryColumns(), column: candidate }); return; }
   const blob = allBlobs[currentBlobType];
   if (!blob) return;
 
@@ -3564,6 +3568,7 @@ async function init() {
     });
   }, { passive: true });
 
+  document.getElementById('btn-glossary').addEventListener('click', () => openGlossary({ columns: glossaryColumns() }));
   document.getElementById('btn-settings').addEventListener('pointerup', () => {
     renderSettingsModal(async () => {
       useMock = !isConfigured();
