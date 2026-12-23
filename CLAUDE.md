@@ -250,6 +250,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 - **Kontrolle › „Neu“** (seit 09.12.2026, `control-modal.js`, Knopf `#subnav-control`): Schieberegler Alle · 24 h · 2 · 3 · 7 · 14 · 30 · 60 · 90 Tage
   (`NEW_STEPS`, Kriterium `newDays`) auf `first_discovered_at`, Zähler neben dem Wert; „Auswählen“ zeigt die Treffer dann als
   Trefferliste (`showPinnedInList`) und markiert sie, ohne Regler wie bisher nur Markieren.
+  **Bias-Ebenen, ME, PerfW** (seit 23.12.2026): Regime · Trend · Momentum je einzeln als Knöpfe positiv/neutral/negativ (`computeBias().dirs`, wie
+  die Ring-Segmente, neutral bis ±0,15), ME nach Stufe (stark · gut · nahe · lauert · kein, Titel ohne ME = kein), beides mit Trefferzahl
+  (`SEGS`: ODER in der Zeile, UND zwischen den Zeilen, gezählt mit allen übrigen Kriterien); PerfW als Regler von–bis −15…+15 %, an den Enden
+  offen. Titel ohne Wert fallen nur bei gesetztem Kriterium heraus. Ist eines davon gesetzt, öffnet „Auswählen“ ebenfalls die Trefferliste (`criteriaNote`).
 - **Aktien/ETF-Schalter** (seit 08.12.2026): ganz links in der Filterleiste zwei Segmente „Aktien“ · „ETF“ (`.type-switch`,
   `uiState.fType`, gemerkt, Filter `type` = `stock`|`etf`, Prüfung über `instrumentType` aus `lib/instrument-type.js`);
   Einfachauswahl, nochmal tippen = alle.

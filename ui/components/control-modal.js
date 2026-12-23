@@ -10,6 +10,10 @@
  * - „Neu seit“ (seit 09.12.2026): Schieberegler Alle · 1 · 2 · 3 · 7 · 14 · 30 · 60 · 90 Tage auf
  *   `first_discovered_at` (erstmals in der App gefunden)
  *
+ * - Bias-Ebenen Regime · Trend · Momentum einzeln, Momentum-Einstieg (Stufen) und PerfW (seit 23.12.2026): Knöpfe mit
+ *   Trefferzahl (ODER in der Zeile, UND zwischen den Zeilen; gezählt mit allen übrigen Kriterien) bzw. Regler von–bis.
+ *   Titel ohne Wert fallen nur heraus, solange das jeweilige Kriterium gesetzt ist.
+ *
  * Live-Trefferzähler; „Auswählen" setzt die Tabellen-Selektion auf die
  * Treffer → die Bulk-Bar mit allen Aktionen (Löschen/Export/…) erscheint.
  */
@@ -18,6 +22,8 @@ import { icons } from '../lib/icons.js?v=20261103f';
 import { filterMultiSelect } from './filter-multiselect.js?v=20261206h';
 import { liveOverallScore, liveHealthScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261223c';
 import { monthlyGrowthRate } from '../lib/tv-upside.js';
+import { computeBias, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
+import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
 import { MEGA_CLUSTERS, megaClusterOf } from '../lib/sector-clusters.js?v=20260807a';
 
 const DIV_BUCKETS = [
@@ -71,6 +77,41 @@ const NEW_STEPS = [0, 1, 2, 3, 7, 14, 30, 60, 90];
 const newLabel = (d) => (!d ? 'alle' : d === 1 ? 'seit 24 h' : `seit ${d} Tagen`);
 const discoveredMs = (c) => { const t = c.first_discovered_at ? Date.parse(c.first_discovered_at) : NaN; return Number.isFinite(t) ? t : null; };
 
+/* Knopfzeilen: je Bias-Ebene die Richtung des Ring-Segments (`dirs`), dazu die Stufe des Momentum-Einstiegs. */
+const DIR_OPTIONS = [
+  { value: 'up',   label: 'positiv', tone: 'pos' },
+  { value: 'flat', label: 'neutral', tone: 'muted' },
+  { value: 'dn',   label: 'negativ', tone: 'neg' },
+];
+const LEVEL_HINT = {
+  regime: 'Großes Bild: Kurs und SMA50 zur SMA200, Wochentrend',
+  trend: 'Tagestrend, ADX-Richtung, Aroon, 1 Monat',
+  momentum: 'Kurzfristig: Woche, Tag, MACD, RSI',
+};
+const SEGS = [
+  ...BIAS_LEVELS.map(([key, label]) => ({ key, label, title: LEVEL_HINT[key], options: DIR_OPTIONS,
+    valueOf: (c) => computeBias(c.tv_data)?.dirs[key] ?? null })),
+  { key: 'me', label: 'ME', title: 'Momentum-Einstieg: Stufe wie in der Spalte „ME“',
+    options: Object.entries(ME_LEVEL).map(([value, l]) => ({ value, label: value === 'none' ? 'kein' : l.label, tone: l.tone })),
+    valueOf: (c) => momentumEntry(c)?.level ?? 'none' },
+];
+const passesSeg = (c, seg, sel) => !sel.length || sel.includes(seg.valueOf(c));
+
+/** PerfW-Regler in %; an den Enden offen (−15 = „und weniger“, +15 = „und mehr“). */
+const PW = 15;
+const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0');
+const pwLabel = ({ pwMin: a, pwMax: b }) => (a <= -PW && b >= PW ? 'alle' : b >= PW ? `ab ${signed(a)} %`
+  : a <= -PW ? `bis ${signed(b)} %` : `${signed(a)} bis ${signed(b)} %`);
+
+/** Kurztext der gesetzten Tabellenfilter (Neu · Bias-Ebenen · ME · PerfW); leer = keiner davon gesetzt. */
+export function criteriaNote(crit) {
+  const out = [];
+  if (crit.newDays) out.push(`neu ${newLabel(crit.newDays)}`);
+  for (const s of SEGS) if (crit[s.key].length) out.push(`${s.label} ${s.options.filter((o) => crit[s.key].includes(o.value)).map((o) => o.label).join('/')}`);
+  if (pwLabel(crit) !== 'alle') out.push(`PerfW ${pwLabel(crit)}`);
+  return out.join(' · ');
+}
+
 const divBucket = (d) => (d == null || d <= 0 ? 'none' : d < 2 ? 'lt2' : d <= 4 ? '2to4' : 'gt4');
 const growthBucket = (g) => (g < 0 ? 'neg' : g < 10 ? '0to10' : g < 30 ? '10to30' : 'gt30');
 const chgBucket = (v) => (v < 0 ? 'neg' : v < 5 ? '0to5' : v < 15 ? '5to15' : 'gt15');
@@ -90,6 +131,11 @@ export function matchesCriteria(c, crit) {
   } else if (score < crit.scoreMin || score > crit.scoreMax) {
     return false;
   }
+  if (crit.pwMin > -PW || crit.pwMax < PW) {
+    const v = tv?.perf_w;
+    if (v == null || (crit.pwMin > -PW && v < crit.pwMin) || (crit.pwMax < PW && v > crit.pwMax)) return false;
+  }
+  if (!SEGS.every((s) => passesSeg(c, s, crit[s.key]))) return false;
   if (crit.mega.length && !crit.mega.includes(megaClusterOf(c.sector))) return false;
   if (crit.sectors.length && !crit.sectors.includes(c.sector)) return false;
   if (crit.health.length) {
@@ -127,6 +173,7 @@ export function matchesCriteria(c, crit) {
 
 const defaultCriteria = () => ({
   scoreMin: 0, scoreMax: 100, includeNoScore: true, newDays: 0,
+  regime: [], trend: [], momentum: [], me: [], pwMin: -PW, pwMax: PW,
   sectors: [], mega: [], health: [], caps: [], div: [], growth: [],
   chg1w: [], chg1m: [], ogrm: [], vol10d: [], vol30d: [],
 });
@@ -168,6 +215,24 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
         <label class="ctl-noscore">
           <input type="checkbox" id="ctl-noscore" checked> Kandidaten ohne Score einbeziehen
         </label>
+        <div class="ctl-segs" id="ctl-segs">${SEGS.map((s, i) => `
+          ${i === 0 ? '<div class="ctl-head">Bias je Ebene</div>' : s.key === 'me' ? '<div class="ctl-head">Einstieg und Woche</div>' : ''}
+          <div class="ctl-row ctl-seg" role="group" aria-label="${s.key === 'me' ? 'Momentum-Einstieg' : `Bias ${s.label}`}" title="${s.title}">
+            <span class="ctl-label">${s.label}</span>
+            <div class="ctl-seg__opts">${s.options.map((o) => `<button type="button" class="ctl-opt ctl-opt--${o.tone}" data-seg="${s.key}" data-v="${o.value}" aria-pressed="false">
+              <i aria-hidden="true"></i>${o.label}<span class="ctl-opt__n"></span></button>`).join('')}</div>
+          </div>`).join('')}
+          <div class="ctl-row" title="Performance der letzten rund 5 Handelstage; an den Enden offen">
+            <span class="ctl-label">PerfW</span>
+            <div class="ctl-range">
+              <div class="ctl-range__track"></div>
+              <div class="ctl-range__fill" id="ctl-pw-fill"></div>
+              <input type="range" id="ctl-pw-min" min="${-PW}" max="${PW}" step="1" value="${-PW}" aria-label="PerfW Minimum in Prozent">
+              <input type="range" id="ctl-pw-max" min="${-PW}" max="${PW}" step="1" value="${PW}" aria-label="PerfW Maximum in Prozent">
+            </div>
+            <span class="ctl-range__val ctl-pw-val" id="ctl-pw-val">alle</span>
+          </div>
+        </div>
         <div class="ctl-drops" id="ctl-drops"></div>
         <div class="ctl-hits" id="ctl-hits"></div>
       </div>
@@ -190,6 +255,27 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
     const apply = $('ctl-apply');
     apply.textContent = n ? `${n} auswählen` : 'Auswählen';
     apply.disabled = !n;
+    renderSegs();
+  };
+
+  // Knopfzeilen: Zahl = Treffer mit allen übrigen Kriterien (die eigene Zeile zählt nicht mit).
+  const renderSegs = () => {
+    const open = { ...crit, ...Object.fromEntries(SEGS.map((s) => [s.key, []])) };
+    const count = {};
+    for (const c of candidates) {
+      if (!matchesCriteria(c, open)) continue;
+      for (const s of SEGS) {
+        if (!SEGS.every((o) => o === s || passesSeg(c, o, crit[o.key]))) continue;
+        const k = `${s.key}:${s.valueOf(c)}`;
+        count[k] = (count[k] ?? 0) + 1;
+      }
+    }
+    overlay.querySelectorAll('.ctl-opt').forEach((b) => {
+      const on = crit[b.dataset.seg].includes(b.dataset.v), n = count[`${b.dataset.seg}:${b.dataset.v}`] ?? 0;
+      b.setAttribute('aria-pressed', on);
+      b.classList.toggle('is-empty', !n && !on);
+      b.querySelector('.ctl-opt__n').textContent = n;
+    });
   };
 
   const renderRange = () => {
@@ -218,6 +304,25 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
     newEl.style.setProperty('--p', `${(+newEl.value / (NEW_STEPS.length - 1)) * 100}%`);
   };
   newEl.addEventListener('input', () => { crit.newDays = NEW_STEPS[+newEl.value] ?? 0; renderNew(); renderHits(); });
+  $('ctl-segs').addEventListener('click', (e) => {
+    const b = e.target.closest('.ctl-opt');
+    if (!b) return;
+    const { seg, v } = b.dataset;
+    crit[seg] = crit[seg].includes(v) ? crit[seg].filter((x) => x !== v) : [...crit[seg], v];
+    renderHits();
+  });
+  const pwMinEl = $('ctl-pw-min'), pwMaxEl = $('ctl-pw-max');
+  const renderPw = () => {
+    pwMinEl.value = crit.pwMin; pwMaxEl.value = crit.pwMax;
+    pwMinEl.style.zIndex = crit.pwMin > 0 ? 1 : '';   // rechts aussen bleibt der Min-Daumen greifbar
+    $('ctl-pw-val').textContent = pwLabel(crit);
+    const fill = $('ctl-pw-fill'), pct = (x) => ((x + PW) / (2 * PW)) * 100;
+    fill.style.left = `${pct(crit.pwMin)}%`;
+    fill.style.width = `${pct(crit.pwMax) - pct(crit.pwMin)}%`;
+  };
+  pwMinEl.addEventListener('input', () => { crit.pwMin = Math.min(+pwMinEl.value, crit.pwMax); renderPw(); renderHits(); });
+  pwMaxEl.addEventListener('input', () => { crit.pwMax = Math.max(+pwMaxEl.value, crit.pwMin); renderPw(); renderHits(); });
+
   $('ctl-noscore').addEventListener('change', (e) => { crit.includeNoScore = e.target.checked; renderHits(); });
 
   // Multi-Select-Dropdowns (Filterbar-Komponente wiederverwendet).
@@ -263,7 +368,7 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
 
   $('ctl-reset').addEventListener('pointerup', () => {
     Object.assign(crit, defaultCriteria());
-    minEl.value = 0; maxEl.value = 100; newEl.value = 0; renderNew();
+    minEl.value = 0; maxEl.value = 100; newEl.value = 0; renderNew(); renderPw();
     $('ctl-noscore').checked = true;
     buildDrops(); renderRange(); renderHits();
   });
@@ -287,5 +392,6 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
   });
 
   renderRange();
+  renderPw();
   renderHits();
 }

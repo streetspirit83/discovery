@@ -3702,6 +3702,26 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .ctl-new { flex:1; min-width:0; accent-color:var(--accent); height:24px;
   background:linear-gradient(to right, var(--accent) 0 var(--p,0%), var(--surface-3) var(--p,0%) 100%) center/100% 4px no-repeat; }
 
+/* Kontrolle › Bias-Ebenen, ME, PerfW (seit 23.12.2026) */
+.ctl-segs { margin-bottom:var(--s-4); }
+.ctl-segs .ctl-label { flex:0 0 76px; }
+.ctl-head { margin:var(--s-3) 0 var(--s-2); font-size:var(--fs-2); font-weight:var(--fw-bold); color:var(--text); }
+.ctl-seg__opts { flex:1; min-width:0; display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s-1); }
+.ctl-opt { --c:var(--muted); display:flex; align-items:center; justify-content:center; gap:var(--s-1); min-width:0; min-height:36px;
+  padding:0 var(--s-1); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface); color:var(--text);
+  font:var(--fw-med) var(--fs-1)/1 var(--font-ui); white-space:nowrap; cursor:pointer; }
+.ctl-opt--pos { --c:var(--pos); } .ctl-opt--neg { --c:var(--neg); } .ctl-opt--warn { --c:var(--warn); } .ctl-opt--info { --c:var(--ai); }
+.ctl-opt i { width:8px; height:8px; border-radius:50%; background:var(--c); flex:none; }
+.ctl-opt__n { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.ctl-opt[aria-pressed="true"] { border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); background:color-mix(in srgb, var(--c) 14%, var(--surface)); }
+.ctl-opt.is-empty { opacity:.45; }
+.ctl-pw-val { min-width:96px; }
+@media (max-width:639px) {   /* Zahl unter den Text: drei- und vierstellige Zahlen passen sonst nicht */
+  .ctl-opt { display:grid; grid-template-columns:auto auto; justify-content:center; align-content:center; row-gap:3px; min-height:44px; }
+  .ctl-opt__n { grid-column:1 / -1; text-align:center; }
+}
+@media (min-width:640px) { .ctl-seg[aria-label="Momentum-Einstieg"] .ctl-seg__opts { grid-template-columns:repeat(5,1fr); } }
+
 /* ── Vergleich (Bulk-Leiste, seit 13.12.2026, components/compare-board.js) ───────────────── */
 .cb-modal { max-width:980px; width:100%; }
 .cb-body { display:flex; flex-direction:column; gap:var(--s-4); }
