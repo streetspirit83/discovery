@@ -1,26 +1,27 @@
 /**
  * Dynamik-Matrix (seit 23.12.2026, Briefing › Heute, unter der Ampel, zugeklappt): das ganze Universum als Punkte.
- * x = Abstand zum VWAP in ATR, y = relatives Volumen (log, 1 = Markt normal), Farbe = Bias-Score in sieben Stufen.
- * Ab `DYN.loud` und bei bis zu `RING_MAX` gewählten Titeln wird der Punkt zum Bias-Ring (Regime · Trend · Momentum wie `biasRingSVG`).
+ * x = Abstand zum VWAP in ATR, y = relatives Volumen (log, 1 = Markt normal), Farbe = Stufe des Momentum-Einstiegs
+ * (seit 23.12.2026 abends, vorher Bias; dieselbe Rechnung wie die Spalte „ME“). Titel ohne Einstieg bleiben klein und grau.
  * Rahmen ziehen = Auswahl, tippen = nächster Titel, „In Tabelle öffnen“ gibt die Auswahl weiter.
  * Zoom (seit 23.12.2026): zwei Finger (spreizen und schieben), Strg + Mausrad bzw. Trackpad, im Vollbild Mausrad, oder Lupe +/−;
  * mit gezogenem Rahmen zoomt Lupe + genau dorthin. Achsen, Punktgrösse und Namen passen sich dem Ausschnitt an; ohne Auswahl
  * öffnet „In Tabelle öffnen“ dann den Ausschnitt.
  *
  * Das Briefing zeichnet seinen Inhalt per innerHTML neu; der Zustand liegt deshalb hier in `createDynamicsMap`, `mount(root)`
- * hängt die Grafik nach jeder Neuzeichnung wieder ein. Punkt: { id, sym, name, sector, change, dist, rel, bias, hit }.
+ * hängt die Grafik nach jeder Neuzeichnung wieder ein. Punkt: { id, sym, name, sector, change, dist, rel, me: { level, score }, hit }.
  */
 import { icons } from '../lib/icons.js?v=20261123a';
 import { DYN } from '../lib/live-dynamics.js?v=20261223a';
-import { biasLabel } from '../lib/tv-sentiment.js?v=20260807a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (v, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
 const sg = (v, d) => `${v > 0 ? '+' : ''}${nf(v, d)}`;
 const ZOOM_MAX = 24;
 const L = 34, R = 8, T = 8, B = 36, XM = 0.62, Y0 = 0.22, Y1 = 7.6, RING_MAX = 60, X_FULL = 2 * XM;
-const LEVELS = ['regime', 'trend', 'momentum'];
-const alphaOf = (s) => { const a = Math.abs(s ?? 0); return a < 10 ? 0.4 : a >= 60 ? 1 : a >= 30 ? 0.6 : 0.32; };
+/** Farbstufen in Zeichenreihenfolge der Legende: [Beschriftung, Farbtoken, Deckkraft]. */
+const TONES = { strong: ['stark', '--pos', 1], good: ['gut', '--pos', 0.55], near: ['nahe', '--warn', 1], lurk: ['lauert', '--ai', 1], none: ['kein Einstieg', '--muted', 0.4] };
+const RANK = ['none', 'lurk', 'near', 'good', 'strong'];
+const lvl = (p) => (TONES[p.me?.level] ? p.me.level : 'none');
 
 /** Rahmenplatz im Briefing; Inhalt nur, wenn aufgeklappt. */
 export const dynamicsSlot = () => '<section class="bf-section dynm" data-dynm aria-label="Dynamik-Matrix"></section>';
@@ -78,15 +79,14 @@ export function createDynamicsMap(o) {
     root.innerHTML = `<div class="dynm-head">
         <button type="button" class="dynm-toggle" data-dynm-toggle aria-expanded="${st.open}">
           <span class="dynm-chev">${icons.chevronRight}</span><span class="dynm-title">Dynamik-Matrix</span>
-          <span class="mb-tag">${st.open ? '' : 'VWAP · Volumen · Bias'}</span></button>
+          <span class="mb-tag">${st.open ? '' : 'VWAP · Volumen · Einstieg'}</span></button>
         ${st.open ? `<span class="dynm-ctl"><button type="button" class="icon-btn" data-dynm-in title="Hineinzoomen (mit Rahmen: genau dorthin)" aria-label="Hineinzoomen">${icons.zoomIn}</button><button type="button" class="icon-btn" data-dynm-out title="Herauszoomen" aria-label="Herauszoomen"${st.view ? '' : ' disabled'}>${icons.zoomOut}</button><button type="button" class="icon-btn${st.loading ? ' is-busy' : ''}" data-dynm-reload title="Neu laden" aria-label="Dynamik neu laden">${icons.refreshCw}</button></span>` : ''}
       </div>
       ${st.open ? `<div class="dynm-body">
         <div class="dynm-row"><span class="dynm-note">${esc(st.err ? `Abruf fehlgeschlagen: ${st.err}` : st.data ? st.data.note : 'Lade Kurse …')}</span>
           <select class="bf-pick" data-dynm-sector aria-label="Sektor"><option value="">Alle Sektoren</option>${sectors.map((s) => `<option${s === st.sector ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
         <canvas class="dynm-plot" role="img"></canvas>
-        <div class="dynm-leg"><span>Bias −100</span><span class="dynm-scale">${[-80, -45, -20, 0, 20, 45, 80].map((s) => `<i style="background:var(${Math.abs(s) < 10 ? '--muted' : s > 0 ? '--pos' : '--neg'});opacity:${alphaOf(s)}"></i>`).join('')}</span><span>+100</span>
-          <span>Ring ab ${nf(DYN.loud, 1)}× Volumen: Regime · Trend · Momentum, ab oben im Uhrzeigersinn</span></div>
+        <div class="dynm-leg" data-dynm-leg></div>
         <div class="dynm-row dynm-act"><span class="dynm-sel" aria-live="polite"></span>
           <button type="button" class="btn btn-sm btn-secondary" data-dynm-reset${st.view ? '' : ' disabled'} title="Ganze Karte zeigen">Gesamt</button>
           <button type="button" class="btn btn-sm btn-secondary" data-dynm-clear>Leeren</button>
@@ -97,12 +97,22 @@ export function createDynamicsMap(o) {
     if (cv) { ro = new ResizeObserver(() => draw()); ro.observe(cv); wire(cv); status(); }
   }
 
+  /** Legende mit Anzahl je Stufe im sichtbaren Ausschnitt. */
+  function legend() {
+    const el = $('[data-dynm-leg]');
+    if (!el) return;
+    const n = {};
+    for (const p of visible()) n[lvl(p)] = (n[lvl(p)] ?? 0) + 1;
+    el.innerHTML = `<span>Momentum-Einstieg:</span>${Object.entries(TONES).map(([key, [label, tone, a]]) => `<span class="dynm-key"><i style="background:var(${tone});opacity:${a}"></i>${label} ${nf(n[key] ?? 0)}</span>`).join('')}`;
+  }
+
   function status(msg) {
+    legend();
     const el = $('.dynm-sel');
     if (!el) return;
     const n = chosen().length, p = st.tap;
     if (msg) el.textContent = msg;
-    else if (p) el.innerHTML = `<button type="button" class="dynm-open" data-dynm-open><b>${esc(p.sym)}</b> ${p.change == null ? '' : `${sg(p.change, 1)} % · `}${nf(p.rel, 1)}× · Bias ${p.bias ? `${sg(p.bias.score, 0)}, ${esc(biasLabel(p.bias.score))}` : '–'}</button>`;
+    else if (p) el.innerHTML = `<button type="button" class="dynm-open" data-dynm-open><b>${esc(p.sym)}</b> ${p.change == null ? '' : `${sg(p.change, 1)} % · `}${nf(p.rel, 1)}× · ${lvl(p) === 'none' ? 'kein Einstieg' : `Einstieg ${TONES[lvl(p)][0]} (${nf(p.me.score)})`}</button>`;
     else el.textContent = st.sel ? `${nf(n)} Titel gewählt` : st.view ? `${nf(visible().length)} Titel im Ausschnitt` : `${nf(all().length)} Titel · Rahmen ziehen`;
   }
 
@@ -111,7 +121,7 @@ export function createDynamicsMap(o) {
     if (!cv || !cv.clientWidth) return;
     const q = window.devicePixelRatio || 1, g = cv.getContext('2d'), css = getComputedStyle(cv);
     const c = (k) => css.getPropertyValue(k).trim();
-    const C = { pos: c('--pos'), neg: c('--neg'), muted: c('--muted'), text: c('--text'), bg: c('--sheet-bg'), band: c('--surface-3'), line: c('--border'), accent: c('--accent') };
+    const C = { pos: c('--pos'), warn: c('--warn'), ai: c('--ai'), muted: c('--muted'), text: c('--text'), bg: c('--sheet-bg'), band: c('--surface-3'), line: c('--border'), accent: c('--accent') };
     W = cv.clientWidth; H = cv.clientHeight;
     cv.width = Math.round(W * q); cv.height = Math.round(H * q);
     g.setTransform(q, 0, 0, q, 0, 0);
@@ -142,30 +152,22 @@ export function createDynamicsMap(o) {
 
     const pts = visible(), pick = st.sel ? new Set(chosen()) : null, few = zoomed && pts.length <= RING_MAX;
     const k = Math.min(1.6, 1 + Math.log2(level()) * 0.2);        // Punkte wachsen im Zoom sanft mit
-    const ring = (p) => (pick && pick.size <= RING_MAX ? pick.has(p) : few || p.rel >= DYN.loud);
-    const col = (s) => (Math.abs(s ?? 0) < 10 ? C.muted : s > 0 ? C.pos : C.neg);
-    const mag = (p) => Math.abs(p.bias?.score ?? 0);
+    const fill = { strong: C.pos, good: C.pos, near: C.warn, lurk: C.ai, none: C.muted };
+    const rank = (p) => RANK.indexOf(lvl(p));
     clip();
-    for (const p of pts.slice().sort((a, b) => ring(a) - ring(b) || mag(a) - mag(b))) {
-      const x = px(p.dist), y = py(p.rel), f = pick && !pick.has(p) ? 0.18 : 1, s = p.bias?.score;
-      const dot = (r) => { g.globalAlpha = f * alphaOf(s); g.fillStyle = col(s); g.beginPath(); g.arc(x, y, r * k, 0, 7); g.fill(); };
-      if (!ring(p)) { dot(2.1); continue; }
-      g.globalAlpha = f; g.fillStyle = C.bg; g.beginPath(); g.arc(x, y, 6 * k, 0, 7); g.fill();
-      g.lineWidth = 2.2 * k;
-      LEVELS.forEach((lvl, i) => {
-        const d = p.bias?.dirs?.[lvl];
-        g.globalAlpha = f * (d === 'up' || d === 'dn' ? 1 : 0.35);
-        g.strokeStyle = d === 'up' ? C.pos : d === 'dn' ? C.neg : C.muted;
-        const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
-        g.beginPath(); g.arc(x, y, 4.8 * k, a + 0.14, a + (2 * Math.PI) / 3 - 0.14); g.stroke();
-      });
-      dot(2.1);
+    for (const p of pts.slice().sort((a, b) => rank(a) - rank(b))) {
+      const key = lvl(p), chosenOne = pick?.has(p);
+      const rad = key === 'none' ? (chosenOne ? 2.8 : 2) : p.rel >= DYN.loud ? 4.6 : 3.2;
+      const x = px(p.dist), y = py(p.rel);
+      const f = pick && !chosenOne ? 0.18 : 1;
+      if (key !== 'none') { g.globalAlpha = f; g.fillStyle = C.bg; g.beginPath(); g.arc(x, y, (rad + 0.8) * k, 0, 7); g.fill(); }
+      g.globalAlpha = f * TONES[key][2]; g.fillStyle = fill[key]; g.beginPath(); g.arc(x, y, rad * k, 0, 7); g.fill();
     }
     g.restore();
-    // Symbole: nur die auffälligsten, ohne Überlappung.
+    // Symbole ohne Überlappung: erst Titel mit Einstieg, dann die auffälligsten.
     g.globalAlpha = 1; g.font = `500 12px ${font}`; g.textAlign = 'left'; g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = C.bg; g.fillStyle = C.text;
     const w8 = (p) => p.rel * (0.3 + Math.abs(p.dist)), used = [];
-    const names = (pick?.size ? [...pick] : pts.filter((p) => few || p.rel >= DYN.loud || Math.abs(p.dist) > 0.35 || level() >= 4)).sort((a, b) => w8(b) - w8(a));
+    const names = (pick?.size ? [...pick] : pts.filter((p) => few || (lvl(p) !== 'none' && p.rel >= 1) || p.rel >= DYN.loud || Math.abs(p.dist) > 0.35 || level() >= 4)).sort((a, b) => rank(b) - rank(a) || w8(b) - w8(a));
     for (const p of names) {
       if (used.length >= (W < 500 ? 12 : 30) * (zoomed ? 2 : 1)) break;
       const w = g.measureText(p.sym).width, y = py(p.rel) + 4;
@@ -179,7 +181,7 @@ export function createDynamicsMap(o) {
     if (st.sel) { const s = st.sel, x0 = lx(s.x0), x1 = lx(s.x1), y0 = ly(s.y1), y1 = ly(s.y0); g.strokeRect(x0, y0, x1 - x0, y1 - y0); }
     if (st.tap) { g.beginPath(); g.arc(px(st.tap.dist), py(st.tap.rel), 9 * k, 0, 7); g.stroke(); }
     g.restore();
-    cv.setAttribute('aria-label', `${pts.length} Titel nach Abstand zum VWAP und relativem Volumen, Farbe nach Bias`);
+    cv.setAttribute('aria-label', `${pts.length} Titel nach Abstand zum VWAP und relativem Volumen, Farbe nach Momentum-Einstieg`);
   }
 
   function wire(cv) {
