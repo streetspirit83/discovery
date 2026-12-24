@@ -14,11 +14,11 @@
  * oben; `post` (nach US-Schluss bis Mitternacht New York) = Schlussstand, automatisch nur einmal gerechnet.
  * In jeder Phase dazu `abroad` = eigene Ampel Asien · Europa mit DAX-Schlagzeilen von heute (ein Abruf mehr), ohne Einfluss auf die US-Ampel.
  */
-import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261222f';
+import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261224b';
 import { newsMood } from './market-world.js?v=20261222b';
-import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261222f';
+import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261224b';
 import { isNyseTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
-import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261224a';
+import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261224b';
 import { normalizeExchange } from './exchange-map.js';
 
 export const LIVE_EVERY_MS = 15 * 60e3;

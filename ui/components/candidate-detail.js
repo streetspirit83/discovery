@@ -5,14 +5,15 @@ import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
 } from '../lib/price-viz.js?v=20261208d';
-import { liveOverallScore, liveHealthScore } from '../lib/dashboard-metrics.js?v=20261103h';
+import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261224b';
+import { liveOverallScore } from '../lib/dashboard-metrics.js?v=20261103h';
 import { icons } from '../lib/icons.js?v=20261103f';
 import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { detectBottomSignal, detectBreakoutSetup, detectBreakdownRisk, MIN_SNAPSHOTS, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
 import { classifyCluster, tradeTarget, breakoutEntry, exitLevels } from '../lib/trade-setup.js?v=20260807a';
-import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261224a';
+import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261224b';
 import { normalizeExchange } from '../lib/exchange-map.js';
 import { swingLadderSVG, isUsTicker, detectPivots, yahooChartSymbol, SMA_PERIODS } from '../lib/tv-swings.js?v=20260818a';
 import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
@@ -20,7 +21,7 @@ import { regimeStats, detectDivergence, WARMUP as BIAS_WARMUP } from '../lib/tv-
 import { bollinger, supertrend, cci, smaSeries } from '../lib/chart-indicators.js?v=20260818a';
 import { transcriptLlmText } from '../lib/company-profile.js?v=20261101b';
 import { businessFocus } from '../lib/business-focus.js?v=20261222c';
-import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261224a';
+import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261224b';
 import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
 import { armedLevels, rangeAlarmOn } from '../lib/range-alarm.js?v=20261104b';
@@ -931,6 +932,15 @@ function swingCard(c) {
   return `<div class="ph-card">${head()}<p>${hint}</p></div>`;
 }
 
+/* Größe nach Schwankung (seit 24.12.2026): übliche ATRP der Region ÷ ATRP des Titels. Nur Einordnung, kein Betrag. */
+function sizeBlock(c) {
+  const s = sizeFactor(c);
+  if (!s) return '';
+  const where = s.region === 'US' ? 'USA' : 'Europa';
+  return `<h4 class="pv-subhead">Größe nach Schwankung</h4>
+    <p class="pv-muted"><b>${fmtNum(s.factor, 1)}-fach</b> einer üblichen Position · ATRP ${fmtNum(s.atrp, 1)} %, üblich in ${where} ${fmtNum(s.usual, 1)} %${s.capped ? ' · auf 1,5 gedeckelt' : ''}</p>`;
+}
+
 // One row of the vertical ticket scale: label · price · Δ% vs Kurs.
 function ticketRow(label, value, kurs, cls = '', title = '') {
   const has = value != null;
@@ -1034,6 +1044,7 @@ function renderTradeTab(c, disp, pc, tl, side) {
         return rows.join('');
       })()}
     </div>
+    ${sizeBlock(c)}
     ${positionBlock(c)}
     ${otherExits ? `<h4 class="pv-subhead">Weitere Exits</h4>${otherExits}` : ''}
     <h4 class="pv-subhead">Ausbruchs-Signale (nächste ~10 T)</h4>
@@ -2099,7 +2110,7 @@ function renderFundamentalTab(c, disp) {
       + renderFmpRow(c, null, disp, { standalone: true });
   }
 
-  const hs = liveHealthScore(tv);
+  const su = newScores(c).sub;
   const ratingClass = tvRatingClass(tv.rating);
   const fmtSigned = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`;
 
@@ -2149,9 +2160,10 @@ function renderFundamentalTab(c, disp) {
 
   return `
     <div class="fund-head">
-      ${scoreRingSVG(hs?.total ?? null, hs?.labelCode ?? null)}
+      ${scoreRingSVG(su.total, NEW_SCORE_CLASS[su.level] ?? null)}
       <div class="fund-head__info">
-        <div class="fund-head__title">Financial Health${hs?.label ? ` · <span class="fund-head__label">${hs.label}</span>` : ''}</div>
+        <div class="fund-head__title">Substanz${su.level ? ` · <span class="fund-head__label">${su.level}</span>` : ''}</div>
+        <div class="fund-head__sub">${su.total == null ? su.why : `2 bis 3 Jahre · Firma ${su.firma} · Preis ${su.preis}`}</div>
         <div class="fund-head__meta">
           <span class="tv-rating tv-rating--${ratingClass}">${tvRatingLabel(tv.rating)}${tv.rating != null ? ` (${tv.rating.toFixed(2)})` : ''}</span>
           ${tv.earnings_next_date ? `<span class="fund-earn" title="Nächste Earnings">📅 ${formatDate(new Date(tv.earnings_next_date * 1000).toISOString())}</span>` : ''}

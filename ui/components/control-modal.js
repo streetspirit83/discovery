@@ -3,7 +3,7 @@
  *
  * Öffnet sich über den Button in der Subbar. Kriterien auf den AKTIVEN Bucket:
  * - Overall-Score als Dual-Range-Slider (min–max) + „auch ohne Score"
- * - Sektoren, Financial Stability (Health-Label), Größenklassen (MCap),
+ * - Sektoren, Substanz (stark/mittel/schwach), Größenklassen (MCap),
  *   Dividendenhöhe, Wachstum 6M (perf_6m) je als Multi-Select-Dropdown
  *   (dieselbe filterMultiSelect-Komponente wie in der Filterbar)
  *
@@ -20,7 +20,8 @@
 
 import { icons } from '../lib/icons.js?v=20261103f';
 import { filterMultiSelect } from './filter-multiselect.js?v=20261206h';
-import { liveOverallScore, liveHealthScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261224a';
+import { newScores } from '../lib/new-scores.js?v=20261224b';
+import { liveOverallScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261224b';
 import { monthlyGrowthRate } from '../lib/tv-upside.js';
 import { computeBias, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
 import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
@@ -59,11 +60,10 @@ const VOLR_BUCKETS = [
   { value: '100to150', label: '100–150 %' },
   { value: 'gt150',    label: '≥ 150 % (Spike)' },
 ];
-const HEALTH_OPTIONS = [
-  { value: 'STRONG', label: 'Safe Allocation (≥75)' },
-  { value: 'SOUND',  label: 'Solide (55–74)' },
-  { value: 'MIXED',  label: 'Gemischt (35–54)' },
-  { value: 'WEAK',   label: 'Fragil (<35)' },
+const HEALTH_OPTIONS = [   // seit 24.12.2026 Substanz statt Health
+  { value: 'stark',   label: 'Stark (≥67)' },
+  { value: 'mittel',  label: 'Mittel (33–66)' },
+  { value: 'schwach', label: 'Schwach (<33)' },
 ];
 const CAP_OPTIONS = [
   { value: 'micro', label: 'Micro (<300M)' },
@@ -139,7 +139,7 @@ export function matchesCriteria(c, crit) {
   if (crit.mega.length && !crit.mega.includes(megaClusterOf(c.sector))) return false;
   if (crit.sectors.length && !crit.sectors.includes(c.sector)) return false;
   if (crit.health.length) {
-    const lc = liveHealthScore(tv)?.labelCode ?? null;
+    const lc = newScores(c).sub.level ?? null;
     if (!lc || !crit.health.includes(lc)) return false;
   }
   if (crit.caps.length && !crit.caps.includes(capSizeFromMC(tv?.market_cap))) return false;
@@ -336,7 +336,7 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
     mk({ id: 'ctl-sectors', label: 'Sektoren', title: 'Nach Sektor filtern (Mehrfachauswahl)',
       options: sectors.map((s) => ({ value: s, label: s })), selected: crit.sectors,
       onChange: (v) => { crit.sectors = v; renderHits(); } });
-    mk({ id: 'ctl-health', label: 'Health', title: 'Financial Stability (Health-Label, Mehrfachauswahl)',
+    mk({ id: 'ctl-health', label: 'Substanz', title: 'Substanz: Firma und Preis für 2 bis 3 Jahre (Mehrfachauswahl)',
       options: HEALTH_OPTIONS, selected: crit.health,
       onChange: (v) => { crit.health = v; renderHits(); } });
     mk({ id: 'ctl-caps', label: 'Größe', title: 'Größenklasse nach Marktkapitalisierung (Mehrfachauswahl)',

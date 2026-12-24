@@ -91,5 +91,13 @@ export function computeSubstanz(c, ref) {
   return { total, firma: Math.round(firma), preis: Math.round(preis), level: levelOf(total) };
 }
 
+/** Übliche Positionsgröße nach Schwankung: Median-ATRP der Region ÷ ATRP des Titels, höchstens `SIZE_MAX`. */
+export const SIZE_MAX = 1.5;
+export function sizeFactorOf(c, ref) {
+  const a = num(c?.tv_data?.atrp), region = regionOf(c?.exchange), usual = ref.atrp?.[region];
+  if (!(a > 0) || !(usual > 0) || isFund(c)) return null;
+  return { factor: Math.min(SIZE_MAX, usual / a), capped: usual / a > SIZE_MAX, usual, atrp: a, region };
+}
+
 /** Warnung: starker Score bei sehr schwacher Substanz (im Test fast doppelt so viele Verluste über 20 %). */
 export const scoreWarn = (s, u) => s?.total != null && u?.total != null && s.total >= SCORE_NEU.warnScore && u.total <= SCORE_NEU.warnSub;

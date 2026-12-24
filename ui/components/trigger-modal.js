@@ -28,10 +28,14 @@ const fmtEur = (v) => (v == null ? '—' : Number(v).toLocaleString('de-DE', { m
 
 const KIND_ORDER = ['watch', 'buy', 'stop'];
 
+/* Vorgabe für Stop-Loss (seit 24.12.2026): im Rückblick begrenzte ein weiter Stopp Verluste, ohne so viel Rendite zu kosten wie ein enger. */
+const STOP_DEFAULT = -15;
+
 const PCT_OPTS = [
   { v: '10',  label: 'Ziel +10%' },
   { v: '20',  label: 'Ziel +20%' },
   { v: '-10', label: 'Stop −10%' },
+  { v: String(STOP_DEFAULT), label: 'Stop −15%' },
   { v: '-20', label: 'Stop −20%' },
 ];
 
@@ -245,8 +249,25 @@ export function openTriggerEditor(c, { onSaveAlerts, onSaved, toast, prefillPric
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-selected', String(on));
       });
+      prefillStop();
     });
   });
+  // Stop-Loss gewählt → Preisfeld mit der Vorgabe füllen; gespeichert wird erst mit ＋.
+  let stopFill = null;
+  function prefillStop() {
+    const el = sub.querySelector('#idt-price'), dir = sub.querySelector('#idt-dir'), lbl = sub.querySelector('#idt-price-lbl');
+    if (side) return;
+    if (kind === 'stop' && el.value === '' && refPriceEur != null) {
+      stopFill = (refPriceEur * (1 + STOP_DEFAULT / 100)).toFixed(2);
+      el.value = stopFill;
+      dir.value = 'below';
+      lbl.textContent = `Stop-Loss (€) · Vorgabe −${Math.abs(STOP_DEFAULT)} % von ${basis.source ?? 'Kurs'}`;
+    } else if (kind !== 'stop' && stopFill != null) {
+      if (el.value === stopFill) { el.value = ''; dir.value = 'above'; }
+      stopFill = null;
+      lbl.textContent = 'Manueller Preis-Alert (€)';
+    }
+  }
 
   // Support / Resistance: Knopf wählt das Ziel des Preisfelds, nochmal tippen hebt es auf.
   const priceInput = sub.querySelector('#idt-price');

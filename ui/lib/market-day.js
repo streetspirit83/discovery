@@ -18,6 +18,7 @@
  * Ampel: grün ≥ 65 („Einstiegstag“) · gelb ≥ 45 („selektiv“) · rot darunter („abwarten“); unter 50 von 100 möglichen
  * Punkten an Bausteinen keine Ampel.
  * Harte Deckel: VIX ≥ 30 → rot; S&P 500 und Nasdaq 100 beide unter SMA200 → höchstens gelb; ≥ 15 Punkte fehlen → höchstens gelb.
+ * Seit 24.12.2026 zusätzlich: weniger als `MD.breadth200Cap` % der US-Aktien über SMA200 → höchstens gelb (in schwachen Märkten lohnte Momentum im Rückblick kaum).
  * `trend` = Score gegen die Ampel vor 5 und 20 Handelstagen (`scoreTrend`), `quality` = vorhandene Punkte von 100.
  * Rückblick: Die Ampel des Vortags gilt als getroffen, wenn der S&P 500 am Folgetag grün ≥ 0 %, rot ≤ 0 %,
  * gelb innerhalb ±1 % schloss (`checkPrev`).
@@ -47,6 +48,7 @@ export const MD = {
   volUp: [40, 65], rvCap: 5,
   setupShare: 12,
   missingCap: 15,
+  breadth200Cap: 40,
   hyst: 3,
   earnDays: 5,
 };
@@ -191,14 +193,15 @@ export function upcomingEarnings(universe, now = new Date()) {
  * Volumen-Kennzahl: Anteil der volumengewichteten Bewegung nach oben = Σ rv·max(Δ,0) / Σ rv·|Δ| mit rv = relatives
  * Volumen (gekappt bei `MD.rvCap`). Ein Titel mit −8 % bei hohem Umsatz zählt damit viel stärker als einer mit −0,1 %.
  */
-export const MARKET_COLS = ['close', 'SMA50', 'change', 'volume', 'average_volume_30d_calc', 'sector', 'market_cap_basic'];
+export const MARKET_COLS = ['close', 'SMA50', 'change', 'volume', 'average_volume_30d_calc', 'sector', 'market_cap_basic', 'SMA200'];
 export function marketBreadthOf(rows, { sessionFrac = 1 } = {}) {
-  let n50 = 0, a50 = 0, adv = 0, dec = 0, up = 0, all = 0;
+  let n50 = 0, a50 = 0, n200 = 0, a200 = 0, adv = 0, dec = 0, up = 0, all = 0;
   const frac = Math.max(0.1, Math.min(1, sessionFrac));
   const bySector = new Map();   // Sektor → [{ch, w}], seit 21.12.2026 für Rückenwind/Gegenwind aus dem ganzen Markt
   for (const d of rows ?? []) {
     const [cl, s50, ch, v, avg] = (d ?? []).slice(0, 5).map(num);
-    const sec = d?.[5], cap = num(d?.[6]);
+    const sec = d?.[5], cap = num(d?.[6]), s200 = num(d?.[7]);
+    if (cl > 0 && s200 > 0) { n200++; if (cl > s200) a200++; }
     if (sec && ch != null && cap > 0) (bySector.get(sec) ?? bySector.set(sec, []).get(sec)).push({ ch, w: cap });
     if (cl > 0 && s50 > 0) { n50++; if (cl > s50) a50++; }
     if (ch == null) continue;
@@ -212,6 +215,7 @@ export function marketBreadthOf(rows, { sessionFrac = 1 } = {}) {
   return {
     n: (rows ?? []).length,
     above_sma50_pct: n50 >= 100 ? r1((a50 / n50) * 100) : null,
+    above_sma200_pct: n200 >= 100 ? r1((a200 / n200) * 100) : null,
     advancers: adv, decliners: dec,
     adv_decl: dec > 0 ? Math.round((adv / dec) * 100) / 100 : (adv > 0 ? 9.99 : null),
     vol_up_pct: all > 0 ? r1((up / all) * 100) : null,
@@ -351,6 +355,7 @@ export function marketDay({ universe = [], indices = {}, market = null, watchN =
   const caps = [];
   if (vix && num(vix.close) >= MD.vixCap) { light = 'red'; caps.push(`VIX über ${MD.vixCap}`); }
   if (spx?.s200 === false && ndx?.s200 === false && light === 'green') { light = 'yellow'; caps.push('S&P 500 und Nasdaq 100 unter SMA200'); }
+  if (mb?.above_sma200_pct != null && mb.above_sma200_pct < MD.breadth200Cap && light === 'green') { light = 'yellow'; caps.push(`nur ${de(mb.above_sma200_pct)} % der US-Aktien über SMA200`); }
   if (100 - max >= MD.missingCap && light === 'green') { light = 'yellow'; caps.push(`Daten unvollständig (${max} von 100 Punkten)`); }
   if (max < 50) { light = null; notes.push('Weniger als die Hälfte der Bausteine verfügbar – keine Ampel.'); }
 

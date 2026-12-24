@@ -32,7 +32,6 @@ export const STD_COLUMNS = [
   { id: 'bias',             label: 'Bias',    group: 'quality',   desc: 'Markt-Bias −100…+100' },
   { id: 'sma200_trend',     label: 'S200Ø',   group: 'quality',   desc: 'Ø-Wachstum der SMA200 je Monat' },
   { id: 's200_dist',        label: '%S200',   group: 'quality',   desc: 'Abstand zur SMA200' },
-  { id: 'sma_t',            label: 'SMA-T',   group: 'quality',   desc: 'SMA Trend Strength 0–100' },
   { id: 'setup_mix',        label: 'Setup',   group: 'quality',   desc: 'Setup und SMA-Trendumkehr' },
   { id: 'q_entry',          label: 'ME',      group: 'quality',   desc: 'Momentum-Einstieg 0–100' },
   { id: 'crv',              label: 'CRV',     group: 'quality',   desc: 'Chance-Risiko: Luft bis Widerstand ÷ Abstand zum Stopp' },
@@ -50,8 +49,7 @@ export const STD_COLUMNS = [
   // kommen aus der jeweiligen Ansicht (VIEWS in candidate-list.js, Schlüssel = id).
   { id: 'tv_rsi',           label: 'RSI',     group: 'extra',     desc: 'Relative Strength Index (Metrics)' },
   { id: 'tv_rating1m',      label: 'Trend',   group: 'extra',     desc: 'TV-Empfehlung 1 Monat (Score)' },
-  { id: 'momentum',         label: 'Mom',     group: 'extra',     desc: 'Momentum-Punkte 0–100 (Score)' },
-  { id: 'tv_health_score',  label: 'Health',  group: 'extra',     desc: 'Financial Health Score 0–100 (Score)' },
+  { id: 'pt_drift',         label: 'ZielΔ',   group: 'extra',     desc: 'Zieländerung der Analysten gegen den Kurs (Score)' },
   { id: 'tv_perf1m',        label: 'Perf1M',  group: 'extra',     desc: 'Performance 1 Monat' },
   { id: 'tv_perf3m',        label: 'Perf3M',  group: 'extra',     desc: 'Performance 3 Monate' },
   { id: 'trade_volr30',     label: 'V/Ø30d',  group: 'extra',     desc: 'Volumen gegen Ø 30 Tage (Trade)' },

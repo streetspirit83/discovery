@@ -56,15 +56,18 @@ const raw = inputs.map((x) => {
   return a == null || b == null ? null : (a + b) / 2;
 }).filter((v) => v != null);
 ref.substanz = grid(raw);
+const med = (list) => { const s = list.map((t) => t.atrp).filter((v) => v > 0).sort((a, b) => a - b); return Number(s[s.length >> 1].toFixed(2)); };
+const atrp = { US: med(us), EU: med(eu) };
 const n = { US: us.filter((t) => momentumRaw(t) != null).length, EU: eu.filter((t) => momentumRaw(t) != null).length, substanz: raw.length };
 const day = new Date().toISOString().slice(0, 10);
-console.log(day, JSON.stringify(n), 'Momentum-Median', ref.mom.US[50], ref.mom.EU[50]);
+console.log(day, JSON.stringify(n), 'ATRP', JSON.stringify(atrp), 'Momentum-Median', ref.mom.US[50], ref.mom.EU[50]);
 if (!process.argv.includes('--dry')) {
   const row = (k, v) => `  ${k}: [${v.join(',')}],`;
   fs.writeFileSync(new URL('../../ui/lib/score-ref.js', import.meta.url), `/** Vergleichstabellen für lib/score-neu.js, gebaut mit tools/score-ref/build.mjs. Nicht von Hand ändern. */
 export const SCORE_REF = {
   date: '${day}',
   n: ${JSON.stringify(n)},
+  atrp: ${JSON.stringify(atrp)},
   mom: {
   ${row('US', ref.mom.US)}
   ${row('EU', ref.mom.EU)}

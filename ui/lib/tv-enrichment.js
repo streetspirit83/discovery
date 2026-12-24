@@ -8,6 +8,7 @@
  * This is the correct per-ticker API — no filter needed, no client-side matching.
  */
 
+import { upsertPtHist } from './pt-drift.js?v=20261224b';
 import { computeTrendScore }         from './tv-trend-score.js';
 import { computeHealthScore }        from './tv-health-score.js';
 import { computeCycleScore }         from './tv-cycle-score.js';
@@ -824,6 +825,9 @@ recommend_ma_1m: d[COL.recommendMA1M] ?? null,
   // Beim ersten Mal aus den 5 Snapshot-Tagen vorbefüllt (lib/sma-trend-score.js).
   const smaHist = upsertSmaHist(candidate.tv_data?.sma_hist, updates.tv_data, candidate.tv_data?.snapshot);
   if (smaHist?.length) updates.tv_data.sma_hist = smaHist;
+  // Ø-Kursziel höchstens einmal je Woche mitschreiben (Zieländerung, lib/pt-drift.js).
+  const ptHist = upsertPtHist(candidate.tv_data?.pt_hist, updates.tv_data.pt_average, updates.tv_data.close, updates.tv_data.fetched_at.slice(0, 10));
+  if (ptHist.length) updates.tv_data.pt_hist = ptHist;
 
   return updates;
 }

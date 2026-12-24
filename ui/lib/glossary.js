@@ -9,10 +9,10 @@
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261221a';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261127b';
-import { DYN } from './live-dynamics.js?v=20261224a';
-import { SCORE_NEU } from './score-neu.js?v=20261224a';
-import { SCORE_REF } from './score-ref.js?v=20261224a';
-import { MD, MD_PARTS } from './market-day.js?v=20261222f';
+import { DYN } from './live-dynamics.js?v=20261224b';
+import { SCORE_NEU } from './score-neu.js?v=20261224b';
+import { SCORE_REF } from './score-ref.js?v=20261224b';
+import { MD, MD_PARTS } from './market-day.js?v=20261224b';
 
 const de = (n) => String(n).replace('.', ',');
 const mePts = Object.fromEntries(ME_PARTS.map((p) => [p.key, p.max]));
@@ -175,6 +175,10 @@ export const GLOSSARY = [
   e('value', 'pt', ['tv_pt', 'tv_analysts'], 'PTØ%', 'Analystenziel',
     'Abstand des durchschnittlichen Kursziels der Analysten zum Kurs.', {
       read: 'Grün = Ziel über dem Kurs, rot = darunter.', warn: 'Kursziele laufen dem Kurs oft hinterher.', calc: ['Quelle TradingView, ersatzweise Yahoo'], rel: ['ana', 'fair'] }),
+  e('value', 'ptdrift', ['pt_drift'], 'ZielΔ', 'Zieländerung gegen Kurs',
+    'Zeigt, ob Analysten ihre Ziele schneller anheben, als der Kurs steigt.', {
+      read: 'Positiv = die Ziele laufen dem Kurs voraus. Negativ = der Kurs ist schneller.', warn: 'Nur Zusatzinfo, zählt in keinem Score. Die App zeichnet erst seit dem 24.12.2026 auf, vor Ende Januar bleibt das Feld leer.',
+      calc: ['Änderung des Ø-Kursziels minus Kursänderung in Prozentpunkten, über 4 bis 14 Wochen'], rel: ['pt', 'ana'] }),
   e('value', 'ana', ['analyst_net'], 'Ana', 'Analysten-Saldo',
     'Hochstufungen und angehobene Kursziele gegen Abstufungen und gesenkte Ziele der letzten 30 Tage.', {
       read: 'Erst die positiven, dann die negativen Meldungen.', warn: 'Wird nur für Augen-Titel und auffällige Tagesbewegungen erfasst. Leer heißt also nicht „keine Meldung“.', rel: ['pt'] }),
@@ -200,7 +204,7 @@ export const GLOSSARY = [
     'Bewertet das Marktumfeld des Tages, regelbasiert und ohne KI. Zu finden unter Briefing › Heute.', {
       read: `Grün ab ${MD.green} „Einstiegstag“, gelb ab ${MD.yellow} „selektiv“, darunter rot „abwarten“.`,
       warn: 'Eher ein Risikofilter als ein Renditesignal: Der bisherige Teil-Backtest zeigt keinen verlässlichen Renditevorteil.',
-      calc: [mdPts, `VIX ab ${MD.vixCap} = rot. Liegen S&P 500 und Nasdaq 100 beide unter der SMA200, höchstens gelb`], rel: ['breite', 'vix', 'me'] }),
+      calc: [mdPts, `VIX ab ${MD.vixCap} = rot. Liegen S&P 500 und Nasdaq 100 beide unter der SMA200 oder weniger als ${MD.breadth200Cap} % der US-Aktien über ihrer SMA200, höchstens gelb`], rel: ['breite', 'vix', 'me'] }),
   e('market', 'breite', [], 'Marktbreite', 'Wie viele Aktien tragen den Markt?',
     'Anteil der Aktien über der SMA50 und Verhältnis von Gewinnern zu Verlierern.', {
       read: 'Steigt der Index bei schwacher Breite, ziehen nur wenige große Titel.', rel: ['ampel'] }),
@@ -236,7 +240,8 @@ export const GLOSSARY = [
     'Durchschnittliches Kurswachstum pro Monat in den letzten sechs Monaten.', { warn: 'Ein einzelner Kurssprung kann den Wert prägen.', rel: ['perf'] }),
   e('price', 'atrp', ['atrp', 'tv_atrp'], 'ATR · ATRP', 'Typische Tagesschwankung',
     'ATR ist die durchschnittliche Tagesspanne, ATRP dieselbe Spanne in Prozent des Kurses.', {
-      read: 'Der Balken zeigt, wie viel davon die heutige Bewegung schon ausmacht.', rel: ['crv', 'cluster'] }),
+      read: 'Der Balken zeigt, wie viel davon die heutige Bewegung schon ausmacht. Je höher die ATRP, desto öfter kamen starke Einbrüche vor. Im Detail-Sheet unter Trade steht deshalb die passende Größe gegen eine übliche Position.',
+      calc: ['Größe = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach'], rel: ['crv', 'cluster'] }),
   e('price', 'range52', ['range52', 'tv_h52hi', 'tv_h52lo'], '52W', 'Lage in der 52-Wochen-Spanne',
     'Wo der Kurs zwischen dem Tief und dem Hoch der letzten 52 Wochen steht.', { rel: ['ath'] }),
   e('price', 'ath', ['ath_dist', 'tv_hall', 'tv_lall'], 'ΔATH', 'Abstand zum Allzeithoch',
@@ -257,6 +262,13 @@ export const GLOSSARY = [
   e('signs', 'handelbar', ['broker', 'tr_check'], 'TR · ✓', 'Handelbarkeit', 'TR zeigt, ob ein Titel bei Lang & Schwarz gelistet und damit sehr wahrscheinlich bei Trade Republic handelbar ist.', { read: '✓ gelistet · ✗ nicht gelistet · ? ungeprüft', rel: ['ls'] }),
   e('signs', 'land', ['isin_cc'], 'Land', 'Land laut ISIN', 'Flagge des Landes, in dem der Herausgeber der Aktie sitzt.', { warn: 'Kann vom Geschäftssitz abweichen, etwa Kaiman-Inseln bei chinesischen Firmen. Langes Drücken auf diese Spalte öffnet den Filter.' }),
 ];
+
+/* Seit 24.12.2026 ohne eigene Spalte (im Rückblick ohne Vorhersagekraft). Die Einträge bleiben, weil alter Score, Rotation oder Monitor die Werte noch nutzen. */
+const NO_COLUMN = { smat: 'Trend-Karte im Monitor und Detail-Sheet', mom: 'Monitor', staerke: 'alter Score', trdr: 'Rotation und Monitor', entry: 'alter Score', pchs: 'alter Score und Monitor', health: 'alter Score und Rotation', mtfa: null };
+for (const x of GLOSSARY) {
+  if (!(x.id in NO_COLUMN)) continue;
+  x.calc = [...(x.calc ?? []), `Seit 24.12.2026 ohne eigene Spalte${NO_COLUMN[x.id] ? `, wird noch genutzt von: ${NO_COLUMN[x.id]}` : ''}`];
+}
 
 const BY_ID = new Map(GLOSSARY.map((x) => [x.id, x]));
 const BY_KEY = new Map(GLOSSARY.flatMap((x) => x.keys.map((k) => [k, x])));

@@ -24,12 +24,12 @@
  */
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
-import { MD_TICKERS } from '../lib/market-day-data.js?v=20261222f';
+import { MD_TICKERS } from '../lib/market-day-data.js?v=20261224b';
 import { liveSummary } from '../lib/market-summary.js?v=20261222h';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
-import { createDynamicsMap, dynamicsSlot } from './dynamics-map.js?v=20261224a';
+import { createDynamicsMap, dynamicsSlot } from './dynamics-map.js?v=20261224b';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 
