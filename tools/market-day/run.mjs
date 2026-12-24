@@ -3,7 +3,8 @@
  *
  * Läuft werktags vor der US-Eröffnung (Workflow market-day.yml, zwei Cron-Zeiten 12:45/13:45 UTC; gerechnet wird nur,
  * wenn es in New York zwischen 8:15 und 9:25 Uhr ist, so passt es in Sommer- und Winterzeit). Liest Watchlist und
- * Archiv (TV-Daten vom Bucket-Refresh 11:53 UTC), holt Leitindizes, VIX und US-Futures aus dem TV-Scanner (scrape-proxy),
+ * Archiv und holt deren TV-Daten selbst frisch (seit 24.12.2026: der Bucket-Refresh startet bei GitHub oft erst nach der
+ * Ampel oder mitten im US-Handel; ohne Antwort gelten die gespeicherten Daten), holt Leitindizes, VIX und US-Futures aus dem TV-Scanner (scrape-proxy),
  * rechnet den Momentum-Einstieg der Watchlist und schreibt das Ergebnis in den market-Blob:
  *   market_day = { days: [ {day, light, label, score, parts, reasons, breadth, indices, earnings, setups, check, …} ] }
  * (30 Tage, neueste zuerst, je New-York-Tag einer). Keine KI, keine Kandidaten-Blobs werden beschrieben.
@@ -19,6 +20,26 @@ import { fetchIndices, fetchMarketRows, fetchSlopes } from '../../ui/lib/market-
 import { isNyseTradingDay } from '../../ui/lib/market-calendar.js';
 import { momentumEntry, setMomentumContext } from '../../ui/lib/momentum-entry.js';
 import { deskOf } from '../../ui/lib/sector-desk.js';
+import { fetchTVEnrichment, fetchFxRate } from '../../ui/lib/tv-enrichment.js';
+
+const mem = new Map();
+globalThis.localStorage ??= { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+
+/** TV-Daten frisch holen (wie refresh-buckets/Monitor) und über die gespeicherten legen; nichts wird geschrieben. */
+async function freshTv(auth, list) {
+  const keep = {};
+  for (const k of ['log', 'group', 'groupEnd', 'warn', 'info', 'debug']) { keep[k] = console[k]; console[k] = () => {}; }
+  try {
+    const fx = await fetchFxRate(auth).catch(() => null);
+    if (fx) localStorage.setItem('discovery_fx_eurusd_live', String(fx));
+    const tv = await fetchTVEnrichment(list, { ...auth, onProgress: () => {} });
+    return { list: list.map((c) => (tv.has(c.id) ? { ...c, ...tv.get(c.id) } : c)), n: tv.size };
+  } catch (e) {
+    return { list, n: 0, error: e.message };
+  } finally {
+    Object.assign(console, keep);
+  }
+}
 
 const KEEP = 30;
 const FORCE = process.env.FORCE === '1';
@@ -81,8 +102,11 @@ async function main() {
   const days = market?.market_day?.days ?? [];
   if (!FORCE && days[0]?.day === ny.day) { console.log(`${ny.day}: Ampel steht schon (${days[0].light}) – Ende.`); return; }
 
-  const watchList = watch?.candidates ?? [];
-  const universe = dedupeUniverse([watchList, archive?.candidates ?? []]);
+  const tvW = await freshTv(auth, watch?.candidates ?? []);
+  const tvA = await freshTv(auth, archive?.candidates ?? []);
+  console.log(`TV frisch: Watchlist ${tvW.n}/${tvW.list.length} · Archiv ${tvA.n}/${tvA.list.length}${tvW.error || tvA.error ? ` · Fehler: ${tvW.error ?? tvA.error} (gespeicherte Daten)` : ''}`);
+  const watchList = tvW.list;
+  const universe = dedupeUniverse([watchList, tvA.list]);
   setMomentumContext(() => ({ universe, desk: deskOf(market?.briefings ?? []) }));
   const watchKeys = new Set(watchList.map((c) => `${c.symbol}:${c.exchange}`));
   const setups = universe.filter((c) => watchKeys.has(`${c.symbol}:${c.exchange}`)).map((c) => {

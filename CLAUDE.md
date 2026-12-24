@@ -989,8 +989,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   „Discovery Monitor – Prompt.md“ im Drive-Ordner.
 - **Markttag-Ampel** (seit 21.12.2026, Ziel 4 „Ist heute ein guter Einstiegstag?“; Logik `ui/lib/market-day.js` rein, I/O
   `tools/market-day/run.mjs`, Workflow `market-day.yml` werktags 12:45 und 13:45 UTC, gerechnet wird nur bei New York 8:15–9:25,
-  einmal je NYSE-Handelstag): regelbasiert, **ohne KI**, nur aus eigenen Daten — Watchlist + Archiv (TV-Daten vom Bucket-Refresh
-  11:53 UTC, also US-Vortag), S&P 500 / Nasdaq 100 über SMA20/50/200, VIX, US-Futures ES/NQ (TV-Scanner Markt `futures`, über die
+  einmal je NYSE-Handelstag): regelbasiert, **ohne KI**, nur aus eigenen Daten — Watchlist + Archiv (TV-Daten holt der Lauf seit
+  24.12.2026 selbst frisch, also US-Vortagesschluss; der Bucket-Refresh startet bei GitHub oft erst danach oder mitten im US-Handel), S&P 500 / Nasdaq 100 über SMA20/50/200, VIX, US-Futures ES/NQ (TV-Scanner Markt `futures`, über die
   scrape-proxy) und Momentum-Einstieg der Watchlist. Bausteine (`MD_PARTS`): Indextrend 30 · Marktbreite 25 (Anteil über SMA50,
   Gewinner/Verlierer) · Volatilität 15 · Vorbörse 15 · Volumen 5 (Anteil Gewinner unter V/Ø30d > 100 %) · Einstiege 10 (ME
   stark/gut); fehlende Bausteine werden herausgerechnet, unter 50 von 100 Punkten keine Ampel. Grün ≥ 65 „Einstiegstag“ · gelb ≥ 45
