@@ -5,6 +5,7 @@ import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
 } from '../lib/price-viz.js?v=20261208d';
+import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261224c';
 import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261224b';
 import { liveOverallScore } from '../lib/dashboard-metrics.js?v=20261103h';
 import { icons } from '../lib/icons.js?v=20261103f';
@@ -932,6 +933,21 @@ function swingCard(c) {
   return `<div class="ph-card">${head()}<p>${hint}</p></div>`;
 }
 
+/* Chance +20 % / Risiko −20 % in 3 Wochen (seit 24.12.2026, lib/move-odds.js): gemessene Häufigkeit, beide Seiten auf derselben Skala. */
+function oddsBlock(c) {
+  const o = moveOdds(c);
+  if (!o) return '';
+  const top = Math.max(25, o.up, o.down);
+  const row = (label, v, cls) => `<div class="fm-row">
+      <span class="fm-label">${label}</span>
+      <span class="fm-bar"><i class="${cls}" style="left:0;width:${Math.max(1, v / top * 100).toFixed(1)}%"></i></span>
+      <b class="fm-val ${cls}">${oddsText(v)}</b>
+    </div>`;
+  return `<h4 class="pv-subhead">Nächste 3 Wochen</h4>
+    ${row('Chance +20 %', o.up, 'pos')}${row('Risiko −20 %', o.down, 'neg')}
+    <p class="pv-muted">Mindestens ein Schlusskurs dort. Nach 3 Wochen noch bei +20 %: ${oddsText(o.end)}. So oft kam es bei Aktien aus ${o.region === 'US' ? 'den USA' : 'Europa'} mit ähnlicher ATRP (${fmtNum(o.atrp, 1)} %) vor, keine Prognose.${o.earnings ? ' <b>Quartalszahlen in dieser Zeit sind nicht eingerechnet.</b>' : ''}</p>`;
+}
+
 /* Größe nach Schwankung (seit 24.12.2026): übliche ATRP der Region ÷ ATRP des Titels. Nur Einordnung, kein Betrag. */
 function sizeBlock(c) {
   const s = sizeFactor(c);
@@ -1044,6 +1060,7 @@ function renderTradeTab(c, disp, pc, tl, side) {
         return rows.join('');
       })()}
     </div>
+    ${oddsBlock(c)}
     ${sizeBlock(c)}
     ${positionBlock(c)}
     ${otherExits ? `<h4 class="pv-subhead">Weitere Exits</h4>${otherExits}` : ''}

@@ -29,6 +29,8 @@ export const STD_COLUMNS = [
   { id: 'tv_overall_score', label: 'Score',   group: 'quality',   desc: 'Overall Score 0–100' },
   { id: 'score_neu',        label: 'Score neu', group: 'quality', desc: 'Trade bis 3 Monate: Momentum und Zahlen, 0–100', after: 'tv_overall_score' },
   { id: 'substanz',         label: 'Substanz', group: 'quality',  desc: 'Anlage 2–3 Jahre: Firma und Preis, 0–100', after: 'score_neu' },
+  { id: 'odds_up',          label: '+20%',    group: 'quality',   desc: 'Chance: in 3 Wochen mindestens einmal 20 % höher', after: 'substanz' },
+  { id: 'odds_down',        label: '−20%',    group: 'quality',   desc: 'Risiko: in 3 Wochen mindestens einmal 20 % tiefer', after: 'odds_up' },
   { id: 'bias',             label: 'Bias',    group: 'quality',   desc: 'Markt-Bias −100…+100' },
   { id: 'sma200_trend',     label: 'S200Ø',   group: 'quality',   desc: 'Ø-Wachstum der SMA200 je Monat' },
   { id: 's200_dist',        label: '%S200',   group: 'quality',   desc: 'Abstand zur SMA200' },
@@ -67,7 +69,7 @@ const LIVE_ONLY = ['ls_price', 'ls_chg', 'dyn', 'atrp'];
 /** Seit 22.12.2026 wählbar, ausgeliefert ausgeblendet. */
 const OPTIONAL = ['crv', 'isin_cc'];   // isin_cc seit 23.12.2026
 /** Seit 24.12.2026 im Layout „Standard“ sichtbar, in „Live“ wählbar. */
-const STD_ONLY = ['score_neu', 'substanz'];
+const STD_ONLY = ['score_neu', 'substanz', 'odds_up', 'odds_down'];
 const RANGE = ['range_sup', 'range_pos', 'range_res'];
 
 /** Ausgelieferte Layouts: Standard ohne LS- und S/R-Spalten, Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. */

@@ -1,5 +1,5 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261224b';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261224c';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261223e';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261224b';
@@ -11,6 +11,7 @@ import { computeEntryPrices } from '../lib/tv-entry-prices.js';
 import { computeOverallScore } from '../lib/tv-overall-score.js';
 import { scoreWarn } from '../lib/score-neu.js?v=20261224b';
 import { newScores, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261224b';
+import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261224c';
 import { ptDrift } from '../lib/pt-drift.js?v=20261224b';
 import { computeUpsidePotential, monthlyGrowthRate } from '../lib/tv-upside.js';
 import { fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
@@ -373,6 +374,8 @@ function sortValue(c, col) {
     case 'tv_overall_score':        return liveOverallScore(tv)?.total     ?? null;
     case 'score_neu':               return newScores(c).score.total;
     case 'substanz':                return newScores(c).sub.total;
+    case 'odds_up':                 return moveOdds(c)?.up   ?? null;
+    case 'odds_down':               return moveOdds(c)?.down ?? null;
     case 'pt_drift':                return ptDrift(tv)?.diff ?? null;
     case 'tv_upside':   return computeUpsidePotential(tv)?.upside   ?? null;
     case 'tv_downside': return computeUpsidePotential(tv)?.downside ?? null;
@@ -744,7 +747,7 @@ const DETAIL_TAB_BY_KEY = {
   ls_price: 'performance', ls_chg: 'performance', dyn: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
   bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend',
-  trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental', pt_drift: 'forecast',
+  trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental', pt_drift: 'forecast', odds_up: 'trade', odds_down: 'trade',
   tv_pt: 'forecast', tv_fair: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
   tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental', tv_pe: 'fundamental',
@@ -1543,6 +1546,8 @@ export class CandidateList {
       tv_overall_score: () => this.thNum('tv_overall_score', 'Score', 'Overall Score 0\u2013100 \u00b7 alle weiteren Scores in der \u201eScore\u201c-Ansicht, Metadaten in \u201eMeta\u201c'),
       score_neu: () => this.thNum('score_neu', 'Score neu', 'Score neu 0\u2013100 f\u00fcr Trades bis etwa 3 Monate \u00b7 75 % Momentum (6 und 12 Monate ohne den letzten Monat, geteilt durch die Schwankung), 25 % Zahlen (Gewinn- und Umsatzwachstum) \u00b7 gelber Rahmen = starker Score bei sehr schwacher Substanz'),
       substanz: () => this.thNum('substanz', 'Substanz', 'Substanz 0\u2013100 f\u00fcr 2 bis 3 Jahre \u00b7 Firma (ROIC, Cashflow, R\u00fcckk\u00e4ufe bzw. Verw\u00e4sserung) und Preis (Cashflow-, Gewinn-, Umsatzrendite) \u00b7 Finanzwerte ohne Wert'),
+      odds_up: () => this.thNum('odds_up', '+20%', 'Chance: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % höher \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose \u00b7 immer mit −20% lesen'),
+      odds_down: () => this.thNum('odds_down', '\u221220%', 'Risiko: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % tiefer \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose'),
       bias: () => this.thNum('bias', 'Bias', 'Markt-Bias \u2212100\u2026+100 aus drei Ebenen: Regime (SMA200 \u00b7 Golden/Death-Cross \u00b7 Weekly-EMA-Stack, 40%) \u00b7 Trend (Daily-EMA-Stack \u00b7 ADX\u00d7DI \u00b7 Aroon \u00b7 Perf.1M, 35%) \u00b7 Momentum (PerfW \u00b7 \u03941T \u00b7 MACD \u00b7 RSI, 25%) \u00b7 Volumen verst\u00e4rkt oder d\u00e4mpft, dreht aber nie \u00b7 Ring = ein Segment je Ebene, zweite Zeile = Trendalter'),
       sma200_trend: () => this.thNum('sma200_trend', SMA200_COL.label, SMA200_COL.title),
       s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),
@@ -1822,6 +1827,8 @@ export class CandidateList {
           tv_overall_score: () => `<td class="num">${renderOverallScore(liveOverallScore(tv))}</td>`,
           score_neu: () => `<td class="num">${newScoreCell(c, 'score')}</td>`,
           substanz: () => `<td class="num">${newScoreCell(c, 'sub')}</td>`,
+          odds_up: () => oddsTd(c, 'up'),
+          odds_down: () => oddsTd(c, 'down'),
           bias: () => `<td class="num">${renderBias(c)}</td>`,
           sma200_trend: () => `<td class="num">${renderSma200Trend(c)}</td>`,
           s200_dist: () => `<td class="num">${S200D_COL.fmt(c)}</td>`,
@@ -2720,6 +2727,13 @@ function renderOverallScore(os) {
 }
 
 /* „Score neu“ und „Substanz“ (lib/score-neu.js). */
+/* Chance +20 % / Risiko −20 % in 3 Wochen (lib/move-odds.js); Tönung voll ab 25 %. */
+function oddsTd(c, side) {
+  const o = moveOdds(c);
+  if (!o) return '<td class="num"><span class="muted-dash" title="Nur für Aktien mit ATRP">—</span></td>';
+  const tip = `Chance +20 %: ${oddsText(o.up)} · Risiko −20 %: ${oddsText(o.down)} · ATRP ${fmtNum(o.atrp, 1)} %${o.earnings ? ' · Quartalszahlen in den nächsten 3 Wochen, nicht eingerechnet' : ''}`;
+  return `<td class="num"${tintBg(side === 'up', o[side] / 25)}><span title="${tip}">${oddsText(o[side])}</span></td>`;
+}
 function ptDriftCell(c) {
   const d = ptDrift(c.tv_data);
   if (!d) return '<span class="muted-dash" title="Braucht mindestens 4 Wochen aufgezeichnete Kursziele">—</span>';

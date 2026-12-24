@@ -160,6 +160,11 @@ export const GLOSSARY = [
       warn: 'Finanzwerte haben keinen Wert, weil die Kennzahlen dort nicht passen. Verglichen wird immer mit US-Firmen.',
       calc: ['Firma: ROIC · freier Cashflow zur Bilanzsumme · Aktienrückkäufe (neue Aktien zählen negativ)', 'Preis: Cashflow-, Gewinn- und Umsatzrendite', 'Beide Teile zählen gleich viel'],
       rel: ['score_neu', 'roic', 'health', 'fair'] }),
+  e('value', 'odds', ['odds_up', 'odds_down'], '+20% · −20%', 'Chance und Risiko in 3 Wochen',
+    'Wie oft Aktien mit ähnlicher Schwankung in 15 Handelstagen mindestens einmal 20 % höher bzw. tiefer schlossen.', {
+      read: 'Beide Werte zusammen lesen: Wer schnell steigen kann, kann auch schnell fallen.',
+      warn: 'Gemessene Häufigkeit, keine Prognose. Quartalszahlen und Nachrichten sind nicht eingerechnet. Das Risiko ist eher zu niedrig, weil verschwundene Firmen in den Daten fehlen.',
+      calc: ['Häufigkeit nach ATRP und Region, EU und USA 2000 bis 2026', 'Momentum und Score verbesserten die Schätzung nicht'], rel: ['atrp', 'score_neu', 'crv'] }),
   e('value', 'health', ['tv_health_score'], 'Health', 'Financial Health Score',
     'Bewertet Größe, Wachstum, Cashflow und Verschuldung.', {
       read: 'Von 0 bis 100. Ab 75 solide.', calc: ['Größe 15 · Umsatz- und EBITDA-Wachstum 35 · Cashflow und Marge 25 · Verschuldung 25'], rel: ['roic', 'ebitda'] }),
