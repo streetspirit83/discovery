@@ -1,17 +1,19 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261223b';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261224a';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261223e';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
-import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261223a';
+import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261224a';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
 import { computeEntryScore }  from '../lib/tv-entry-score.js';
 import { computeEntryPrices } from '../lib/tv-entry-prices.js';
 import { computeOverallScore } from '../lib/tv-overall-score.js';
+import { computeScoreNeu, computeSubstanz, scoreWarn } from '../lib/score-neu.js?v=20261224a';
+import { SCORE_REF } from '../lib/score-ref.js?v=20261224a';
 import { computeUpsidePotential, monthlyGrowthRate } from '../lib/tv-upside.js';
 import { fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
-import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261218a';
+import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261224a';
 import { computeMomentumCheck } from '../lib/tv-momentum-check.js';
 import { checkTradeRepublic } from '../lib/tr-check.js?v=20260807a';
 import { fetchLsQuote } from '../lib/ls-intraday.js?v=20261026a';
@@ -368,6 +370,8 @@ function sortValue(c, col) {
     case 'tv_trend_score':          return tv?.trend_score?.total          ?? null;
     case 'tv_entry_score':          return liveEntryScore(tv)?.total       ?? null;
     case 'tv_overall_score':        return liveOverallScore(tv)?.total     ?? null;
+    case 'score_neu':               return newScores(c).score.total;
+    case 'substanz':                return newScores(c).sub.total;
     case 'tv_upside':   return computeUpsidePotential(tv)?.upside   ?? null;
     case 'tv_downside': return computeUpsidePotential(tv)?.downside ?? null;
     case 'tv_perf3m':   return tv?.perf_3m ?? null;
@@ -740,7 +744,7 @@ const DETAIL_TAB_BY_KEY = {
   ls_price: 'performance', ls_chg: 'performance', dyn: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
   bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend',
-  trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend',
+  trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental',
   tv_pt: 'forecast', tv_fair: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
   tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental', tv_pe: 'fundamental',
@@ -1557,6 +1561,8 @@ export class CandidateList {
       range_pos: () => this.thNum('range_pos', 'Range', 'Position des Kurses zwischen Support und Resistance \u00b7 Pfeil: 5-Tage-Trend ab \u00b11 % \u00b7 rot/gr\u00fcn: Bruch oder Ausbruch'),
       range_res: () => this.thNum('range_res', 'Res', 'N\u00e4chste Resistance wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he', 'rg-r'),
       tv_overall_score: () => this.thNum('tv_overall_score', 'Score', 'Overall Score 0\u2013100 \u00b7 alle weiteren Scores in der \u201eScore\u201c-Ansicht, Metadaten in \u201eMeta\u201c'),
+      score_neu: () => this.thNum('score_neu', 'Score neu', 'Score neu 0\u2013100 f\u00fcr Trades bis etwa 3 Monate \u00b7 75 % Momentum (6 und 12 Monate ohne den letzten Monat, geteilt durch die Schwankung), 25 % Zahlen (Gewinn- und Umsatzwachstum) \u00b7 gelber Rahmen = starker Score bei sehr schwacher Substanz'),
+      substanz: () => this.thNum('substanz', 'Substanz', 'Substanz 0\u2013100 f\u00fcr 2 bis 3 Jahre \u00b7 Firma (ROIC, Cashflow, R\u00fcckk\u00e4ufe bzw. Verw\u00e4sserung) und Preis (Cashflow-, Gewinn-, Umsatzrendite) \u00b7 Finanzwerte ohne Wert'),
       bias: () => this.thNum('bias', 'Bias', 'Markt-Bias \u2212100\u2026+100 aus drei Ebenen: Regime (SMA200 \u00b7 Golden/Death-Cross \u00b7 Weekly-EMA-Stack, 40%) \u00b7 Trend (Daily-EMA-Stack \u00b7 ADX\u00d7DI \u00b7 Aroon \u00b7 Perf.1M, 35%) \u00b7 Momentum (PerfW \u00b7 \u03941T \u00b7 MACD \u00b7 RSI, 25%) \u00b7 Volumen verst\u00e4rkt oder d\u00e4mpft, dreht aber nie \u00b7 Ring = ein Segment je Ebene, zweite Zeile = Trendalter'),
       sma200_trend: () => this.thNum('sma200_trend', SMA200_COL.label, SMA200_COL.title),
       s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),
@@ -1835,6 +1841,8 @@ export class CandidateList {
           range_pos: () => `<td class="rg-b">${rangeBarCell(c)}</td>`,
           range_res: () => `<td class="rg-r">${rangeLevelCell(c, 'res', archived)}</td>`,
           tv_overall_score: () => `<td class="num">${renderOverallScore(liveOverallScore(tv))}</td>`,
+          score_neu: () => `<td class="num">${newScoreCell(c, 'score')}</td>`,
+          substanz: () => `<td class="num">${newScoreCell(c, 'sub')}</td>`,
           bias: () => `<td class="num">${renderBias(c)}</td>`,
           sma200_trend: () => `<td class="num">${renderSma200Trend(c)}</td>`,
           s200_dist: () => `<td class="num">${S200D_COL.fmt(c)}</td>`,
@@ -2789,6 +2797,28 @@ function renderOverallScore(os) {
   const w = Math.max(0, Math.min(100, os.total));
   return `<span class="overall-score overall-score--${os.labelCode}" title="${tip}">${os.total}` +
     `<span class="score-gauge"><span class="score-gauge__fill" style="width:${w}%"></span></span></span>`;
+}
+
+/* „Score neu“ und „Substanz“ (lib/score-neu.js), je tv_data-Stand einmal gerechnet. */
+const newScoreCache = new WeakMap();
+function newScores(c) {
+  const hit = c.tv_data && newScoreCache.get(c.tv_data);
+  if (hit) return hit;
+  const r = { score: computeScoreNeu(c, SCORE_REF), sub: computeSubstanz(c, SCORE_REF) };
+  if (c.tv_data) newScoreCache.set(c.tv_data, r);
+  return r;
+}
+const NEW_SCORE_CLASS = { stark: 'STRONG', mittel: 'MIXED', schwach: 'WEAK' };
+function newScoreCell(c, kind) {
+  const { score, sub } = newScores(c);
+  const r = kind === 'score' ? score : sub;
+  if (r.total == null) return `<span class="muted-dash" title="${r.why}">—</span>`;
+  const warn = kind === 'score' && scoreWarn(score, sub);
+  const tip = kind === 'score'
+    ? `${r.level} · Momentum ${r.momentum} (Rang ${r.region === 'US' ? 'USA' : 'Europa'}) · Zahlen ${r.zahlen ?? 'fehlen'}${warn ? ` · Vorsicht: Substanz nur ${sub.total}` : ''}`
+    : `${r.level} · Firma ${r.firma} · Preis ${r.preis}`;
+  return `<span class="overall-score overall-score--${NEW_SCORE_CLASS[r.level]}${warn ? ' overall-score--warn' : ''}" title="${tip}">${r.total}` +
+    `<span class="score-gauge"><span class="score-gauge__fill" style="width:${r.total}%"></span></span></span>`;
 }
 
 function renderUpside(up, side) {

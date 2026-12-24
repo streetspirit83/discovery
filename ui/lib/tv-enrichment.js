@@ -283,6 +283,15 @@ const TV_COLUMNS = [
      die Kursziele aber in Pfund (gemessen 17.12.2026: 18 von 22 LSE-Titeln mit
      Kursziel ≈ 1 % des Kurses). Siehe `ptUnitFactor`. */
   'currency',                                  // 137
+  // Score neu und Substanz (lib/score-neu.js)
+  'Perf.Y',                                    // 138
+  'free_cash_flow_ttm',                        // 139
+  'total_assets_fq',                           // 140
+  'share_buyback_ratio_fy',                    // 141
+  'price_revenue_ttm',                         // 142
+  'net_margin_ttm',                            // 143
+  'net_income_yoy_growth_fq',                  // 144
+  'total_revenue_yoy_growth_fq',               // 145
 ];
 
 const COL = {
@@ -433,6 +442,15 @@ recommendMA1M: 53,
   recMark:               135,
   earningsLastDate:      136,
   tvCurrency:            137,
+  // Score neu und Substanz
+  perfY:                 138,
+  fcfTtm:                139,
+  totalAssetsFq:         140,
+  buybackFy:             141,
+  priceRevenueTtm:       142,
+  netMarginTtm:          143,
+  netIncomeGrowthFq:     144,
+  revGrowthFq:           145,
 };
 
 /* Faktor für die Kursziele, damit sie in der Einheit des Kurses stehen.
@@ -674,6 +692,15 @@ recommend_ma_1m: d[COL.recommendMA1M] ?? null,
       rec_under:            d[COL.recUnder]            ?? null,
       rec_mark:             d[COL.recMark]             ?? null,
       earnings_last_date:   d[COL.earningsLastDate]    ?? null,
+      // Score neu und Substanz (lib/score-neu.js)
+      perf_y:                      d[COL.perfY]             ?? null,
+      free_cash_flow_ttm:          d[COL.fcfTtm]            ?? null,
+      total_assets_fq:             d[COL.totalAssetsFq]     ?? null,
+      share_buyback_ratio_fy:      d[COL.buybackFy]         ?? null,
+      price_revenue_ttm:           d[COL.priceRevenueTtm]   ?? null,
+      net_margin_ttm:              d[COL.netMarginTtm]      ?? null,
+      net_income_yoy_growth_fq:    d[COL.netIncomeGrowthFq] ?? null,
+      total_revenue_yoy_growth_fq: d[COL.revGrowthFq]       ?? null,
       // Trade view fields (weekly/monthly pivots, Demark 1W, 20-day Donchian)
       pivot_r1_1w:          d[COL.pivotR1_1w]          ?? null,
       pivot_r2_1w:          d[COL.pivotR2_1w]          ?? null,

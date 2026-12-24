@@ -9,7 +9,9 @@
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261221a';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261127b';
-import { DYN } from './live-dynamics.js?v=20261223a';
+import { DYN } from './live-dynamics.js?v=20261224a';
+import { SCORE_NEU } from './score-neu.js?v=20261224a';
+import { SCORE_REF } from './score-ref.js?v=20261224a';
 import { MD, MD_PARTS } from './market-day.js?v=20261222f';
 
 const de = (n) => String(n).replace('.', ',');
@@ -144,6 +146,20 @@ export const GLOSSARY = [
       warn: 'Junge Performance wiegt schwer. Ein hoher Score sagt deshalb nicht, dass der Einstieg gerade günstig ist.',
       calc: ['Woche 15 · Monat 15 · EBITDA-Wachstum 15 · Stärke 12 · Trend 10 · Entry 10 · Health 10 · PCHS 8 · Tag 5', 'Fehlende Werte werden herausgerechnet, unter 40 % Datenbasis kein Score'],
       rel: ['health', 'staerke', 'entry', 'pchs'] }),
+  e('value', 'score_neu', ['score_neu'], 'Score neu', 'Neuer Score für Trades',
+    'Zeigt, wie stark ein Titel für die nächsten Wochen bis etwa 3 Monate dasteht.', {
+      read: `Ab ${SCORE_NEU.strong} stark, ab ${SCORE_NEU.weak} mittel, darunter schwach. Gelber Rahmen: Score ab ${SCORE_NEU.warnScore}, aber Substanz höchstens ${SCORE_NEU.warnSub}.`,
+      warn: 'Im Rückblick in Europa klar besser als der Zufall, in den USA nicht gesichert. Er sagt nicht, ob der Einstieg gerade günstig ist. Titel ohne volles Börsenjahr haben keinen Wert.',
+      calc: [`Momentum ${SCORE_NEU.momentum} %: Kursplus über 12 und 6 Monate ohne den letzten Monat, geteilt durch die ATRP. Rang gegen Aktien aus derselben Region`,
+        `Zahlen ${SCORE_NEU.zahlen} %: Gewinn- und Umsatzwachstum im Quartal und ob sich der Umsatz beschleunigt. Fehlen sie, zählt nur Momentum`,
+        `Vergleichswerte vom ${SCORE_REF.date.split('-').reverse().join('.')}`],
+      rel: ['substanz', 'score', 'atrp'] }),
+  e('value', 'substanz', ['substanz'], 'Substanz', 'Firma und Preis für 2 bis 3 Jahre',
+    'Zeigt, wie gut die Firma verdient und wie teuer die Aktie dafür ist.', {
+      read: `Ab ${SCORE_NEU.strong} stark, ab ${SCORE_NEU.weak} mittel, darunter schwach. Schwache Titel brachen im Rückblick deutlich öfter ein.`,
+      warn: 'Finanzwerte haben keinen Wert, weil die Kennzahlen dort nicht passen. Verglichen wird immer mit US-Firmen.',
+      calc: ['Firma: ROIC · freier Cashflow zur Bilanzsumme · Aktienrückkäufe (neue Aktien zählen negativ)', 'Preis: Cashflow-, Gewinn- und Umsatzrendite', 'Beide Teile zählen gleich viel'],
+      rel: ['score_neu', 'roic', 'health', 'fair'] }),
   e('value', 'health', ['tv_health_score'], 'Health', 'Financial Health Score',
     'Bewertet Größe, Wachstum, Cashflow und Verschuldung.', {
       read: 'Von 0 bis 100. Ab 75 solide.', calc: ['Größe 15 · Umsatz- und EBITDA-Wachstum 35 · Cashflow und Marge 25 · Verschuldung 25'], rel: ['roic', 'ebitda'] }),

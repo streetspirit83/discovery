@@ -27,6 +27,8 @@ export const STD_COLUMNS = [
   { id: 'range_pos',        label: 'Range',   group: 'range',     desc: 'Kurs zwischen Support und Resistance' },
   { id: 'range_res',        label: 'Res',     group: 'range',     desc: 'Nächste Resistance (Watch Ranges)' },
   { id: 'tv_overall_score', label: 'Score',   group: 'quality',   desc: 'Overall Score 0–100' },
+  { id: 'score_neu',        label: 'Score neu', group: 'quality', desc: 'Trade bis 3 Monate: Momentum und Zahlen, 0–100', after: 'tv_overall_score' },
+  { id: 'substanz',         label: 'Substanz', group: 'quality',  desc: 'Anlage 2–3 Jahre: Firma und Preis, 0–100', after: 'score_neu' },
   { id: 'bias',             label: 'Bias',    group: 'quality',   desc: 'Markt-Bias −100…+100' },
   { id: 'sma200_trend',     label: 'S200Ø',   group: 'quality',   desc: 'Ø-Wachstum der SMA200 je Monat' },
   { id: 's200_dist',        label: '%S200',   group: 'quality',   desc: 'Abstand zur SMA200' },
@@ -66,6 +68,8 @@ export const COLUMN_BY_ID = new Map(STD_COLUMNS.map((c) => [c.id, c]));
 const LIVE_ONLY = ['ls_price', 'ls_chg', 'dyn', 'atrp'];
 /** Seit 22.12.2026 wählbar, ausgeliefert ausgeblendet. */
 const OPTIONAL = ['crv', 'isin_cc'];   // isin_cc seit 23.12.2026
+/** Seit 24.12.2026 im Layout „Standard“ sichtbar, in „Live“ wählbar. */
+const STD_ONLY = ['score_neu', 'substanz'];
 const RANGE = ['range_sup', 'range_pos', 'range_res'];
 
 /** Ausgelieferte Layouts: Standard ohne LS- und S/R-Spalten, Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. */
@@ -73,7 +77,7 @@ export const DEFAULT_LAYOUTS = {
   standard: { order: [...ALL_IDS], off: [...LIVE_ONLY, ...RANGE, ...OPTIONAL, ...EXTRA_IDS] },
   live: {
     order: [...LIVE_ONLY, ...RANGE, ...ALL_IDS.filter((id) => !LIVE_ONLY.includes(id) && !RANGE.includes(id))],
-    off: ['name', ...OPTIONAL, ...EXTRA_IDS],
+    off: ['name', ...STD_ONLY, ...OPTIONAL, ...EXTRA_IDS],
   },
 };
 

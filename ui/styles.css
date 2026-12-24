@@ -668,6 +668,7 @@ a.act-btn--dossier { display:inline-flex; align-items:center; justify-content:ce
 .overall-score--GOOD   { background:rgba(52,152,219,.15);  color:#2980b9; }
 .overall-score--MIXED  { background:rgba(243,156,18,.15);  color:#d68910; }
 .overall-score--WEAK   { background:rgba(231,76,60,.15);   color:var(--neg); }
+.overall-score--warn   { box-shadow:0 0 0 2px var(--warn); }   /* Score neu stark, Substanz sehr schwach */
 
 /* User price inputs (Mein Entry / Mein Ziel) + currency tag */
 .price-input {
