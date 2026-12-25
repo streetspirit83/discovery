@@ -1,13 +1,13 @@
 /**
  * Dynamik im Briefing › Heute (Fassung 2 seit 25.12.2026, Vorgabe David; Fassung 1 „Dynamik-Matrix“ vom 23.12.2026): das ganze Universum als Karte,
- * dazu aufklappbar „Fahrplan“ (Wechsel zwischen fünf Stufen) und „Trends jetzt“ (Regeln, ohne KI). Stufen, Zeitstände und Trends: lib/dyn-stands.js.
+ * dazu aufklappbar „Fahrplan“ (Wechsel zwischen fünf Stufen); davor als eigener Abschnitt „Trends jetzt“ (Regeln, ohne KI). Stufen, Zeitstände und Trends: lib/dyn-stands.js.
  *
  * x = stärker/schwächer als der Markt (Tagesveränderung minus Median, in ATR), y = relatives Volumen (log, 1 = üblich), Farbe = Stufe des
  * Momentum-Einstiegs wie Spalte „ME“. Pfeile zeigen die Wanderung seit dem gewählten Stand (grün = stärker), auf der ganzen Karte nur die weitesten, im
  * Zoom und in einer Auswahl alle. Filter: Bucket, Sektor. Auswahl: Rahmen ziehen, Feldnamen antippen, Stufe oder Wechsel im Fahrplan, Fadenkreuz am Trend;
  * die Liste darunter zeigt sie, „In Tabelle öffnen“ gibt sie weiter. Titel antippen öffnet ihn.
  * Zoom: zwei Finger (spreizen und schieben), Strg + Mausrad bzw. Trackpad, im Vollbild Mausrad, oder Lupe +/−; mit gezogenem Rahmen zoomt Lupe + dorthin.
- * „Trends jetzt“ steht vor der Karte; ein Trend öffnet seine Titel direkt in der Haupttabelle.
+ * „Trends jetzt“ steht außerhalb der Karte davor und gilt für alle Titel, unabhängig von Bucket und Sektor der Karte; ein Trend öffnet seine Titel direkt in der Haupttabelle.
  * „Aktualisieren“ lädt Kurse neu und speichert einen Zeitstand (`load(true)`).
  *
  * Das Briefing zeichnet seinen Inhalt per innerHTML neu; der Zustand liegt deshalb hier in `createDynamicsMap`, `mount(root)` hängt alles wieder ein.
@@ -34,14 +34,14 @@ const MARK = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" vie
 const lvl = (p) => (TONES[p.me?.level] ? p.me.level : 'none');
 
 /** Rahmenplatz im Briefing; Inhalt nur, wenn aufgeklappt. */
-export const dynamicsSlot = () => '<section class="bf-section dynm" data-dynm aria-label="Dynamik"></section>';
+export const dynamicsSlot = () => '<details class="mt-sec dynm-tr" data-dynm-tr aria-label="Trends jetzt"></details><section class="bf-section dynm" data-dynm aria-label="Dynamik"></section>';
 
 /**
  * @param {{ load:(force:boolean)=>Promise<{points:object[], note:string, stands:object[], saved?:string}>, cause?:(t)=>string, thesis?:(t)=>string, onShow:(hits:object[])=>void, onOpen:(hit:object)=>void }} o
  */
 export function createDynamicsMap(o) {
   const st = { open: true, sector: '', bucket: '', win: null, ids: null, idsLabel: '', flow: false, trends: true, all: false, view: null, sel: null, tap: null, data: null, loading: false, err: null };
-  let root = null, ro = null, drag = null, pinch = null, W = 0, H = 0;
+  let root = null, tr = null, ro = null, drag = null, pinch = null, W = 0, H = 0;
   const fingers = new Map();
   const $ = (s) => root?.querySelector(s);
   const all = () => (st.data?.points ?? []).filter((p) => (!st.sector || p.sector === st.sector) && (!st.bucket || p.bucket === st.bucket));
@@ -105,7 +105,6 @@ export function createDynamicsMap(o) {
         ${st.data ? (ws.length ? chips('data-dynm-win', ws.map((x) => [x.key, x.label]), w.key, 'Vergleich') : '<p class="dynm-note">Noch kein früherer Zeitstand. Pfeile, Fahrplan und Status der Trends erscheinen ab dem nächsten.</p>') : ''}
         <div class="dynm-row">${chips('data-dynm-bucket', BUCKETS.filter(([k]) => !k || pts.some((p) => p.bucket === k)), st.bucket, 'Bucket')}
           <select class="bf-pick" data-dynm-sector aria-label="Sektor"><option value="">Alle Sektoren</option>${sectors.map((x) => `<option${x === st.sector ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-        <details class="dynm-fold" data-dynm-fold="trends"${st.trends ? ' open' : ''}><summary>Trends jetzt <span class="mb-tag" data-dynm-tn></span></summary><div data-dynm-trends></div></details>
         <canvas class="dynm-plot" role="img"></canvas>
         <div class="dynm-leg" data-dynm-leg></div>
         <div class="dynm-row dynm-act"><span class="dynm-sel" aria-live="polite"></span>
@@ -118,7 +117,7 @@ export function createDynamicsMap(o) {
     ro?.disconnect();
     for (const d of root.querySelectorAll('[data-dynm-fold]')) d.addEventListener('toggle', () => { st[d.dataset.dynmFold] = d.open; });
     const cv = $('canvas');
-    if (cv) { ro = new ResizeObserver(() => draw()); ro.observe(cv); wire(cv); status(); panels(); }
+    if (cv) { ro = new ResizeObserver(() => draw()); ro.observe(cv); wire(cv); status(); panels(); } else trends();
   }
 
   /** Liste unter der Karte: Auswahl bzw. ohne Auswahl die weitesten Wanderungen. */
@@ -171,10 +170,16 @@ export function createDynamicsMap(o) {
   }
 
   function trends() {
-    const el = $('[data-dynm-trends]');
-    if (!el || !st.data) return;
-    trendNow = trendsOf(all(), win()?.stand ?? null);
-    $('[data-dynm-tn]').textContent = `· ${trendNow.length || 'keine'} · ${st.data.day ?? ''}${win() ? `, ${win().label.toLowerCase()}` : ''}`;
+    if (!tr) return;
+    if (!tr.firstChild) {
+      tr.innerHTML = '<summary><span class="mt-sec__t">Trends jetzt <span class="mb-tag" data-dynm-tn></span></span></summary><div class="mt-sec__body" data-dynm-trends></div>';
+      tr.open = st.trends;
+      tr.addEventListener('toggle', () => { if (st.trends === tr.open) return; st.trends = tr.open; if (st.trends && !st.data) refresh(); });
+    }
+    const el = tr.querySelector('[data-dynm-trends]'), tag = tr.querySelector('[data-dynm-tn]');
+    if (!st.data) { tag.textContent = ''; el.innerHTML = `<p class="dynm-note">${esc(st.err ? `Abruf fehlgeschlagen: ${st.err}` : 'Lade Kurse …')}</p>`; return; }
+    trendNow = trendsOf(st.data.points ?? [], win()?.stand ?? null);
+    tag.textContent = `· ${trendNow.length || 'keine'} · ${st.data.day ?? ''}${win() ? `, ${win().label.toLowerCase()}` : ''}`;
     const CLS = { neu: 'pos', 'hält an': '', dreht: 'warn' };
     el.innerHTML = trendNow.length ? trendNow.map((t, i) => {
       const on = st.ids && t.ids.length === st.ids.size && t.ids.every((id) => st.ids.has(id));
@@ -194,6 +199,14 @@ export function createDynamicsMap(o) {
     clearSel(); st.all = false;
     if (!same) { st.ids = new Set(ids); st.idsLabel = label; }
     draw(); status(); panels();
+  }
+
+  /** Trend auf der Karte zeigen: Karte öffnen und Filter lösen, die seine Titel verdecken. */
+  function markTrend(t) {
+    const have = new Set(all().map((p) => p.id));
+    if (!st.open || t.ids.some((id) => !have.has(id))) { st.open = true; st.sector = st.bucket = ''; shell(); }
+    pickIds(t.ids, t.label);
+    if (st.ids) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   /** Legende mit Anzahl je Stufe im sichtbaren Ausschnitt. */
@@ -365,7 +378,7 @@ export function createDynamicsMap(o) {
   }
 
   async function refresh(force = false) {
-    if (!st.open || st.loading) return;
+    if (!(st.open || st.trends) || st.loading) return;
     st.loading = true;
     $('[data-dynm-reload]')?.classList.add('is-busy');
     try { st.data = await o.load(force); st.err = null; }
@@ -379,12 +392,12 @@ export function createDynamicsMap(o) {
 
   return {
     /** Nach jeder Neuzeichnung des Briefings aufrufen. */
-    mount(body) { root = body.querySelector('[data-dynm]'); drag = null; if (root) shell(); else ro?.disconnect(); },
+    mount(body) { root = body.querySelector('[data-dynm]'); tr = body.querySelector('[data-dynm-tr]'); drag = null; if (root) shell(); else ro?.disconnect(); },
     refresh,
-    get isOpen() { return st.open && !!root?.isConnected; },
+    get isOpen() { return (st.open || st.trends) && !!root?.isConnected; },
     /** Klick-Delegation des Modals; true = erledigt. */
     click(e) {
-      if (!e.target.closest('[data-dynm]')) return false;
+      if (!e.target.closest('[data-dynm], [data-dynm-tr]')) return false;
       if (e.target.closest('[data-dynm-toggle]')) { st.open = !st.open; shell(); if (st.open) refresh(); }
       else if (e.target.closest('[data-dynm-reload]')) refresh(true);
       else if (e.target.closest('[data-dynm-win]')) { st.win = e.target.closest('[data-dynm-win]').dataset.dynmWin; clearSel(); shell(); }
@@ -392,7 +405,7 @@ export function createDynamicsMap(o) {
       else if (e.target.closest('[data-dynm-more]')) { if (st.all) this.show(); else { st.all = true; list(); } }
       else if (e.target.closest('[data-dynm-id]')) { const p = st.data?.points.find((x) => x.id === e.target.closest('[data-dynm-id]').dataset.dynmId); if (p) o.onOpen(p.hit); }
       else if (e.target.closest('[data-dynm-trend]') && !e.target.closest('a')) { const t = trendNow[Number(e.target.closest('[data-dynm-trend]').dataset.dynmTrend)]; if (t) o.onShow(t.list.map((p) => p.hit)); }
-      else if (e.target.closest('[data-dynm-mark]')) { const t = trendNow[Number(e.target.closest('[data-dynm-mark]').dataset.dynmMark)]; if (t) pickIds(t.ids, t.label); }
+      else if (e.target.closest('[data-dynm-mark]')) { const t = trendNow[Number(e.target.closest('[data-dynm-mark]').dataset.dynmMark)]; if (t) markTrend(t); }
       else if (e.target.closest('[data-dynm-pick]')) {
         const [a, b, c] = e.target.closest('[data-dynm-pick]').dataset.dynmPick.split(':'), i = Number(a.slice(1));
         if (a[0] === 'c') pickIds(flowNow.cols[i][Number(b)], STAGES[Number(b)].label);
@@ -419,6 +432,6 @@ export function createDynamicsMap(o) {
       const s = e.target.closest?.('[data-dynm-sector]');
       if (s) { st.sector = s.value; clearSel(); draw(); status(); panels(); }
     },
-    destroy() { ro?.disconnect(); root = null; },
+    destroy() { ro?.disconnect(); root = tr = null; },
   };
 }

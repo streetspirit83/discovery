@@ -4445,6 +4445,7 @@ a.mt-ext { text-decoration:none; }
 .dynm-trend.is-on { border-color:var(--accent); background:var(--accent-weak); }
 .dynm-trend__head { display:flex; align-items:center; gap:var(--s-2); font-size:var(--fs-2); } .dynm-trend__head svg { width:18px; height:18px; }
 .dynm-trend__sub { display:block; margin-top:2px; font-size:12px; line-height:1.4; color:var(--muted); }
+.dynm-tr .mt-sec__body { gap:0; } .dynm-tr .dynm-note { margin:0; }
 .dynm-st { margin-left:auto; background:var(--surface-3); color:var(--text); font-size:12px; } .dynm-st.pos { color:var(--pos); } .dynm-st.warn { color:var(--warn); }
 /* Markttag kompakt (25.12.2026) */
 .mt-more { display:flex; flex-direction:column; gap:var(--s-3); }

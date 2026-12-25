@@ -33,7 +33,7 @@ import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/marke
 import { usTradingDay } from './lib/market-calendar.js?v=20261218a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225l';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225m';
 import { fetchIndices, fetchWorld } from './lib/market-day-data.js?v=20261225l';
 import { packStand, addStand, timeLabel } from './lib/dyn-stands.js?v=20261225k';
 import { businessFocus } from './lib/business-focus.js?v=20261222c';

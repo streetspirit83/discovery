@@ -1112,7 +1112,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   keinen neuen Stand. Test `node tools/dynamics/test.mjs`. Reine Anzeige, zählt nicht in Score oder Rotation.
 - **Briefing › Heute, Aufbau** (seit 25.12.2026, geht älteren Beschreibungen vor): Ampel kompakt mit „Mehr zur Ampel“ · **Marktlage** zugeklappt (`marketBlock`:
   eine Zeile mit farbigem Feld je Kurs), offen zwei Reihen zu vier Kursen (S&P 500, Nasdaq, S&P-/NQ-Future | DAX, Stoxx 50, Nikkei, KOSPI; blass = nicht vom
-  aktuellen Tag), VIX als Balken, darunter die News · **Rückenwind/Gegenwind** zugeklappt (`windBlock`) · Dynamik mit „Trends jetzt“ vor der Karte (Trend antippen =
+  aktuellen Tag), VIX als Balken, darunter die News · **Rückenwind/Gegenwind** zugeklappt (`windBlock`) · **Trends jetzt** als eigener Abschnitt vor der Dynamik, über alle Titel unabhängig von den Filtern der Karte (Trend antippen =
   Haupttabelle, Fadenkreuz = auf der Karte markieren) · „Termine, Kandidaten und mehr“. **Datum überall Pflicht:** Abschnitt, Kurs (`day` aus
   `time_business_day`), Meldung (`n.date`, sonst Tag des Eintrags) und These. Offene Abschnitte merkt `FOLDS` für die Sitzung.
 - **Detail-Sheet › Entry** (seit 25.12.2026, vorher „Trade“, Schlüssel bleibt `trade`): oben Handelsregel, schematischer Chart (`components/entry-chart.js`) und Kacheln

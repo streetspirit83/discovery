@@ -1,2 +1,2 @@
 Eine Änderung an dieser Datei auf main baut die APK neu (android-app.yml), z. B. wenn nur ui/ geändert wurde.
-Letzter Anstoss: 25.12.2026, UI-Fassung 20261225l (Entry-Reiter, Markttag mit Datum, Handelsregel-Filter)
+Letzter Anstoss: 25.12.2026, UI-Fassung 20261225m (Entry-Reiter, Markttag mit Datum, Handelsregel-Filter)
