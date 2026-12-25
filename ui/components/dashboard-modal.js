@@ -50,7 +50,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { isMarketWeekend } from '../lib/market-hours.js?v=20261201a';
 import { pulse } from '../lib/dashboard-metrics.js?v=20261103h';
-import { liveListHtml, weeklyRankingsHtml, rotationTabHtml, RANK_SEGS } from './rankings-panel.js?v=20261203b';
+import { liveListHtml, weeklyRankingsHtml, rotationTabHtml, RANK_SEGS } from './rankings-panel.js?v=20261225e';
 import { liveRankings, rankingPoints } from '../lib/rankings-filter.js?v=20261126a';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
@@ -115,7 +115,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics', smapFocus = null, loadKnown = null, onImportTitles = null, map = null } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics', smapFocus = null, loadKnown = null, onImportTitles = null, map = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -699,9 +699,37 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const renderRotation = () => {
     if (rk.tab !== 'rotation') return;
     bodyEl.innerHTML = rk.err ? `<p class="dash-muted">Rotation konnte nicht geladen werden: ${esc(rk.err)}</p>`
-      : rk.data ? rotationTabHtml({ auto: rk.data.auto, find: rk.data.find, day: rk.rotDay })
+      : rk.data ? rotationTabHtml({ auto: rk.data.auto, find: rk.data.find, day: rk.rotDay, running: rk.rotating, trash: rk.trash, trashOpen: rk.trashOpen })
       : '<p class="dash-muted"><span class="ls-loading"></span> Lade Rotation …</p>';
   };
+  /* Papierkorb: erst beim Aufklappen laden (eigener Blob). */
+  async function openTrash() {
+    if (rk.trash?.loading || !loadTrash) return;
+    rk.trash = { loading: true };
+    try { rk.trash = { items: await loadTrash() }; } catch (err) { rk.trash = { err: err.message }; }
+    renderRotation();
+  }
+  bodyEl.addEventListener('toggle', (e) => {
+    if (!e.target.matches?.('[data-rot-trash]') || e.target.open === !!rk.trashOpen) return;
+    rk.trashOpen = e.target.open;
+    if (rk.trashOpen && !rk.trash?.items) openTrash();
+  }, true);
+  /* „Jetzt rotieren“: Die Action braucht ein bis drei Minuten. Alle 20 s nach einem neuen Bericht sehen, höchstens 8 min. */
+  async function watchRotation(since) {
+    for (let i = 0; i < 24 && overlay.isConnected; i++) {
+      await new Promise((r) => setTimeout(r, 20e3));
+      const data = await loadRankings().catch(() => null);
+      const at = data?.auto?.reports?.[0]?.at;
+      if (!at || at === since) continue;
+      rk.data = data; rk.rotDay = null; rk.trash = null; rk.rotating = false;
+      if (rk.trashOpen) openTrash();
+      renderRotation();
+      onRotated?.(data.auto.reports[0]);
+      return;
+    }
+    rk.rotating = false;
+    renderRotation();
+  }
   function showRotation() {
     renderRotation();
     loadData();
@@ -918,6 +946,24 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     /* Rotation: Lauf wählen und Modus umschalten. */
     const rotDay = e.target.closest('[data-rot-day]');
     if (rotDay) { rk.rotDay = rotDay.dataset.rotDay; renderRotation(); return; }
+    if (e.target.closest('[data-rot-now]')) {
+      if (rk.rotating || !onRotateNow) return;
+      const isLive = rk.data?.auto?.mode === 'live';
+      if (!confirm(isLive ? 'Jetzt rotieren? Der Lauf ist scharf und verschiebt Titel. Aussortierte landen im Papierkorb.' : 'Probelauf jetzt starten? Es wird nichts verschoben.')) return;
+      rk.rotating = true;
+      renderRotation();
+      if (await onRotateNow().catch(() => false)) watchRotation(rk.data?.auto?.reports?.[0]?.at);
+      else { rk.rotating = false; renderRotation(); }
+      return;
+    }
+    if (e.target.closest('[data-trash-all]')) { rk.trash.all = true; renderRotation(); return; }
+    const back = e.target.closest('[data-trash-back]');
+    if (back) {
+      back.disabled = true;
+      if (await onRestoreTrash?.(back.dataset.trashBack).catch(() => false)) rk.trash.items = rk.trash.items.filter((c) => c.id !== back.dataset.trashBack);
+      renderRotation();
+      return;
+    }
     const rotMode = e.target.closest('[data-rot-mode]');
     if (rotMode) {
       const mode = rotMode.dataset.rotMode;
@@ -926,7 +972,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       if (mode === 'live') {
         const last = auto?.reports?.[0];
         const n = last ? `Der letzte Lauf hätte ${last.enter?.length ?? 0} Titel in die Watchlist und ${last.leave?.length ?? 0} ins Archiv verschoben. ` : '';
-        if (!confirm(`${n}Scharf schalten? Ab dem nächsten Lauf wird automatisch verschoben, freitags wird der Inbox-Rest gelöscht.`)) return;
+        if (!confirm(`${n}Scharf schalten? Ab dem nächsten Lauf wird automatisch verschoben, Aussortierte landen im Papierkorb.`)) return;
       }
       rotMode.disabled = true;
       const ok = await onSetRotationMode(mode).catch(() => false);

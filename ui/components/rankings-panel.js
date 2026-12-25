@@ -60,15 +60,17 @@ function listHtml(list, key, find, hasPrev) {
     <div class="rk-list">${items.map((it) => rowHtml(it, find, hasPrev)).join('')}</div>`;
 }
 
-/* ── Reiter „Rotation“: Tagesbericht der Auto-Rotation ─────────────────────
-   Kein KI-Text. Der Bericht entsteht im täglichen Lauf (tools/auto-rotation/run.mjs)
-   und liegt im market-Blob unter `auto_rotation.reports` (neueste zuerst). Im
-   Probelauf zeigt er, was verschoben würde; scharf, was verschoben wurde. */
+/* ── Reiter „Rotation“: Bericht der Auto-Rotation (Version 6, seit 25.12.2026) ─
+   Kein KI-Text. Der Bericht entsteht im Lauf (tools/auto-rotation/run.mjs) und liegt im
+   market-Blob unter `auto_rotation.reports` (neueste zuerst). Im Probelauf zeigt er, was
+   verschoben würde; scharf, was verschoben wurde. Berichte älterer Regeln zeigt der Reiter
+   nicht mehr. Darunter der Papierkorb (Blob `trash`, erst beim Aufklappen geladen). */
 const BUCKET_NAME = { watch: 'Watchlist', archive: 'Archiv', inbox: 'Inbox', export: 'Export' };
-const fmt1 = (v) => (v == null ? '–' : String(Math.round(v * 10) / 10).replace('.', ','));
+const SLOT_NAME = { both: 'Beides', momentum: 'Momentum', substance: 'Substanz' };
+const n0 = (v) => (v == null ? '–' : String(Math.round(v)));
 const runLabel = (r) => {
-  const d = r?.at ? new Date(r.at) : null;
-  return d ? `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}, ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr` : dayLabel(r?.day);
+  const d = new Date(r.at);
+  return `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}, ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr${r.trigger === 'manual' ? ' · von Hand gestartet' : ''}`;
 };
 
 function autoRowHtml(it, find, badge) {
@@ -79,88 +81,109 @@ function autoRowHtml(it, find, badge) {
       <span class="rk-sym">${esc(it.symbol)}</span>
       <span class="rk-name">${esc(it.name ?? '')}</span>
     </span>
-    <span class="rk-val"><span class="rk-score" title="Auswahl-Score 0–100">${esc(fmtScore(it.score))}</span></span>`;
-  const origin = it.from && it.from !== 'watch' ? ` · aus ${BUCKET_NAME[it.from] ?? it.from}` : '';
-  const note = it.why ? `<p class="rk-note">${esc(it.why)}${esc(origin)}</p>` : '';
+    <span class="rk-val"><span class="rk-score" title="Score und Substanz, je 0–100">${esc(n0(it.score))} · ${esc(n0(it.sub))}</span></span>`;
+  const origin = it.from && it.from !== 'watch' ? `aus ${BUCKET_NAME[it.from] ?? it.from}` : '';
+  const text = [it.why, origin].filter(Boolean).join(' · ');
+  const note = text ? `<p class="rk-note">${esc(text)}</p>` : '';
   return hit
     ? `<button type="button" class="rk-row" data-rk-id="${esc(hit.id)}"><span class="rk-head">${head}</span>${note}</button>`
     : `<div class="rk-row rk-row--off"><span class="rk-head">${head}</span>${note}</div>`;
 }
 
-const autoCard = (title, body, extra = '') => `<section class="dash-card">
-    <header class="dash-card__head"><h3>${esc(title)}</h3>${extra}</header>
+const autoCard = (title, body) => `<section class="dash-card">
+    <header class="dash-card__head"><h3>${esc(title)}</h3></header>
     <div class="dash-card__body">${body}</div>
   </section>`;
-const autoList = (items, find, badge) => `<div class="rk-list">${items.map((it) => autoRowHtml(it, find, badge(it))).join('')}</div>`;
-const symLine = (items) => `<p class="rk-tags">${items.map((it) => esc(it.symbol)).join(' · ')}</p>`;
+const autoFold = (title, body, attrs = '') => `<details class="dash-card rk-weekly"${attrs}>
+    <summary class="dash-card__head"><h3>${esc(title)}</h3></summary>
+    <div class="dash-card__body">${body}</div>
+  </details>`;
+const autoList = (items, find, badge = () => '') => `<div class="rk-list">${items.map((it) => autoRowHtml(it, find, badge(it))).join('')}</div>`;
 
-export function rotationTabHtml({ auto, find, day = null } = {}) {
+/* Papierkorb: trash = { items } | { loading } | { err } | null */
+function trashHtml(trash, open, days) {
+  let body = '<p class="dash-muted"><span class="ls-loading"></span> Lade Papierkorb …</p>';
+  const items = trash?.items;
+  if (trash?.err) body = `<p class="dash-muted">Papierkorb konnte nicht geladen werden: ${esc(trash.err)}</p>`;
+  else if (items && !items.length) body = '<p class="dash-muted">Der Papierkorb ist leer.</p>';
+  else if (items) {
+    const left = (c) => Math.max(0, Math.ceil(days - (Date.now() - Date.parse(c._trash?.at ?? 0)) / 864e5));
+    const max = trash.all ? items.length : 40;
+    body = `<p class="rk-tags">Nach ${days} Tagen kommt ein Titel auf den Friedhof und ist in der App nicht mehr zu sehen. Zurückgeholte Titel löscht die Rotation 30 Tage lang nicht wegen der Obergrenze.</p>
+      <div class="rk-list">${items.slice(0, max).map((c) => `<div class="rk-row rk-row--off"><span class="rk-head">
+        <span class="rk-id"><span class="rk-sym">${esc(c.symbol)}</span><span class="rk-name">${esc(c.name ?? c.tv_data?.description ?? '')}</span></span>
+        <button type="button" class="btn btn-sm btn-secondary" data-trash-back="${esc(c.id)}">Zurückholen</button></span>
+        <p class="rk-note">${esc(c._trash?.reason ?? '')} · noch ${left(c)} ${left(c) === 1 ? 'Tag' : 'Tage'}</p></div>`).join('')}</div>
+      ${items.length > max ? `<button type="button" class="btn btn-sm btn-secondary" data-trash-all>Alle ${items.length} zeigen</button>` : ''}`;
+  }
+  return autoFold(`Papierkorb${items ? ` (${items.length})` : ''}`, body, ` data-rot-trash${open ? ' open' : ''}`);
+}
+
+export function rotationTabHtml({ auto, find, day = null, running = false, trash = null, trashOpen = false } = {}) {
   find ??= () => null;
-  const reports = auto?.reports ?? [];
+  const reports = (auto?.reports ?? []).filter((r) => (r.rules?.version ?? 0) >= 6);
   const mode = auto?.mode === 'live' ? 'live' : 'dry';
   const seg = (m, label) => `<button type="button" class="seg-btn${mode === m ? ' seg-btn--active' : ''}" data-rot-mode="${m}" aria-pressed="${mode === m}">${label}</button>`;
   const modeBar = `<div class="rk-mode" role="group" aria-label="Modus der Auto-Rotation">
       ${seg('dry', 'Probelauf')}${seg('live', 'Scharf')}
-      <span class="rk-stand">${mode === 'live' ? 'Der nächste Lauf verschiebt.' : 'Der nächste Lauf verschiebt nichts.'} Läuft werktags gegen 22:40 Uhr.</span>
+      <button type="button" class="btn btn-sm btn-primary" data-rot-now${running ? ' disabled' : ''}>${running ? '<span class="ls-loading"></span> Läuft …' : 'Jetzt rotieren'}</button>
+      <span class="rk-stand">${mode === 'live' ? 'Der nächste Lauf verschiebt.' : 'Der nächste Lauf verschiebt nichts.'} Läuft werktags nach US-Schluss.</span>
     </div>`;
-  if (!reports.length) return `${modeBar}<p class="dash-muted">Noch kein Lauf gespeichert.</p>`;
+  const bin = trashHtml(trash, trashOpen, reports[0]?.rules?.trashDays ?? 14);
+  if (!reports.length) return `${modeBar}<p class="dash-muted">Noch kein Lauf mit den neuen Regeln (Score und Substanz).</p>${bin}`;
 
-  const r = reports.find((x) => x.day === day) ?? reports[0];
+  const r = reports.find((x) => x.at === day) ?? reports[0];
   const dry = r.mode !== 'live';
+  const chip = (x) => {
+    const d = new Date(x.at), twin = reports.some((y) => y !== x && y.day === x.day);
+    return `${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })}${twin ? ` ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : ''}`;
+  };
   const days = reports.length > 1 ? `<div class="rk-days" role="group" aria-label="Lauf wählen">${reports.slice(0, 10).map((x) =>
-    `<button type="button" class="chip-btn${x.day === r.day ? ' is-active' : ''}" data-rot-day="${esc(x.day)}">${esc(new Date(`${x.day}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }))}</button>`).join('')}</div>` : '';
+    `<button type="button" class="chip-btn${x === r ? ' is-active' : ''}" data-rot-day="${esc(x.at)}">${esc(chip(x))}</button>`).join('')}</div>` : '';
 
-  const u = r.universe ?? {}, pr = r.protected ?? {}, d = r.data ?? {};
-  const mCap = r.rules?.momentum?.cap ?? 40, qCap = r.rules?.quality?.cap ?? 10;
-  const sel = r.selection ?? [];
-  const nQ = sel.length ? sel.filter((x) => x.slot === 'quality').length : qCap;
-  const nM = sel.length ? sel.length - nQ : mCap;
+  const u = r.universe ?? {}, pr = r.protected ?? {}, d = r.data ?? {}, a = r.after ?? {}, cap = r.rules.caps, m = r.moved ?? {}, s = r.slots ?? {};
+  const eyes = r.eyes ?? { on: [], off: [] }, tr = r.trash ?? { hard: [], cap: [] }, ib = r.inbox ?? {};
+  const over = (v, max) => (v > max ? ` <b class="neg">${v - max} über der Grenze</b>` : '');
   const status = dry ? 'Probelauf: Es wurde nichts verschoben.'
-    : r.errors?.length ? 'Scharf, mit Fehlern (siehe unten).'
-    : `Scharf: ${r.moved?.in ?? 0} in die Watchlist, ${r.moved?.out ?? 0} ins Archiv${r.moved?.pulled ? `, ${r.moved.pulled} geschützte nachgezogen` : ''}${r.moved?.archived ? `, ${r.moved.archived} aus der Inbox ins Archiv` : ''}${r.moved?.dropped ? `, ${r.moved.dropped} hart gelöscht` : ''}${r.moved?.deleted ? `, ${r.moved.deleted} aus der Inbox gelöscht` : ''}.`;
+    : `${r.errors?.length ? 'Scharf, mit Fehlern (siehe unten)' : 'Scharf'}: ${m.in ?? 0} neu in der Watchlist, ${m.out ?? 0} ins Archiv, ${m.trashed ?? 0} in den Papierkorb${m.buried ? `, ${m.buried} auf den Friedhof` : ''}.`;
   const facts = `
-    <p class="rk-tags"><b>Watchlist danach:</b> ${esc(r.watch_after)} Titel (${nM} Momentum · ${nQ} Qualität · ${esc(pr.count ?? 0)} geschützt${r.kept_no_data?.length ? ` · ${r.kept_no_data.length} ohne Daten` : ''})</p>
-    <p class="rk-tags"><b>Geschützt:</b> ${esc(pr.star ?? 0)} Stern · ${esc(pr.eye ?? 0)} Auge · ${esc(pr.alarm ?? 0)} mit Alarm</p>
-    <p class="rk-tags"><b>Geprüft:</b> ${esc(u.stocks ?? '–')} Aktien aus Watchlist ${esc(u.watch ?? '–')}, Inbox ${esc(u.inbox ?? '–')}, Archiv ${esc(u.archive ?? '–')}</p>
-    <p class="rk-tags"><b>Daten:</b> TradingView ${esc(d.tv ?? '–')}/${esc(d.tv_total ?? '–')} · LS ${esc(d.ls_checked ?? '–')} geprüft, ${esc(d.ls_missing?.length ?? 0)} ohne Kurs</p>
-    <p class="rk-tags"><b>Schwelle:</b> Momentum ab ${esc(fmt1(r.threshold?.momentum))} · Qualität ab ${esc(fmt1(r.threshold?.quality))}</p>`;
+    <p class="rk-tags"><b>App:</b> ${esc(a.total)} von höchstens ${cap.total} Titeln (vorher ${esc(u.before)})${over(a.total, cap.total)}</p>
+    <p class="rk-tags"><b>Watchlist:</b> ${esc(a.watch)} von höchstens ${cap.watch} (${SLOTS.map((g) => `${s[g] ?? 0} ${SLOT_NAME[g]}`).join(' · ')} · ${esc(pr.count ?? 0)} geschützt${a.etf_watch ? ` · ${a.etf_watch} ETF` : ''}${r.kept_no_data?.length ? ` · ${r.kept_no_data.length} ohne Daten` : ''})${over(a.watch, cap.watch)}</p>
+    <p class="rk-tags"><b>Auge:</b> ${esc(a.eye)} von höchstens ${cap.eye} (${esc(eyes.manual ?? 0)} von Hand · ${esc(eyes.auto ?? 0)} automatisch)${over(a.eye, cap.eye)}</p>
+    <p class="rk-tags"><b>Geschützt:</b> ${esc(pr.star ?? 0)} Stern · ${esc(pr.eye ?? 0)} Auge von Hand · ${esc(pr.alarm ?? 0)} mit Alarm</p>
+    <p class="rk-tags"><b>Inbox:</b> ${esc(ib.checked ?? 0)} geprüft · ${esc(ib.archived ?? 0)} ins Archiv · ${esc(ib.waiting?.length ?? 0)} warten auf Daten</p>
+    <p class="rk-tags"><b>Daten:</b> TradingView ${esc(d.tv ?? '–')}/${esc(d.tv_total ?? '–')} · LS ${esc(d.ls_checked ?? '–')} geprüft, ${esc(d.ls_missing?.length ?? 0)} ohne Kurs</p>`;
 
   const none = '<p class="dash-muted">Keine Änderung.</p>';
-  const enter = r.enter ?? [], leave = r.leave ?? [], pulled = r.pulled ?? [];
-  const rankOf = (it) => (it.slot === 'quality' ? `Q${it.qrank ?? ''}` : it.rank ?? '');
+  const enter = r.enter ?? [], leave = r.leave ?? [], pulled = r.pulled ?? [], sel = r.selection ?? [];
+  const cat = (label, items, opts = {}) => (items.length ? autoFold(`${label} (${items.length})`, (opts.note ?? '') + autoList(items, find)) : '');
   const parts = [
-    autoCard(`${dry ? 'Käme neu in die Watchlist' : 'Neu in der Watchlist'} (${enter.length})`, enter.length ? autoList(enter, find, rankOf) : none),
-    autoCard(`${dry ? 'Ginge ins Archiv' : 'Ins Archiv verschoben'} (${leave.length})`, leave.length ? autoList(leave, find, (it) => it.rank ?? '–') : none),
+    autoCard(`${dry ? 'Käme neu in die Watchlist' : 'Neu in der Watchlist'} (${enter.length})`, enter.length ? autoList(enter, find, (it) => it.rank ?? '') : none),
+    autoCard(`${dry ? 'Ginge ins Archiv' : 'Ins Archiv verschoben'} (${leave.length})`, leave.length ? autoList(leave, find) : none),
+    cat(dry ? 'Bekäme ein automatisches Auge' : 'Automatisches Auge gesetzt', eyes.on ?? []),
+    cat(dry ? 'Verlöre das automatische Auge' : 'Automatisches Auge entfernt', eyes.off ?? []),
+    cat(`Geschützte Titel ${dry ? 'kämen' : 'kamen'} in die Watchlist`, pulled),
+    cat(`Papierkorb: ${dry ? 'wären ' : ''}über der Obergrenze`, tr.cap ?? []),
+    cat('Papierkorb: Prüfung nicht bestanden', tr.hard ?? [], { note: `<p class="rk-tags">${(tr.hard ?? []).filter((x) => x.blocked).length} davon dauerhaft gesperrt, die Quellen bringen sie nicht zurück.</p>` }),
+    cat('Ausgeschlossener Sub-Sektor, aber geschützt', tr.excluded_protected ?? []),
+    cat('Wartet in der Inbox', ib.waiting ?? []),
   ];
-  if (pulled.length) parts.push(autoCard(`Geschützte Titel ${dry ? 'kämen' : 'kamen'} in die Watchlist (${pulled.length})`, autoList(pulled, find, () => '')));
-  const hard = r.hard;
-  if (hard) {
-    const dropped = hard.dropped ?? [];
-    const byBucket = (b) => dropped.filter((x) => x.from === b).length;
-    const head = `<p class="rk-tags">Inbox ${byBucket('inbox')} · Watchlist ${byBucket('watch')} · Archiv ${byBucket('archive')}. Gesperrt (Sub-Sektor, nicht bei LS): ${dropped.filter((x) => x.blocked).length}, die Quellen bringen sie nicht zurück.</p>`;
-    parts.push(`<details class="dash-card rk-weekly">
-      <summary class="dash-card__head"><h3>${dry ? 'Würde hart gelöscht' : 'Hart gelöscht'} (${dropped.length})</h3></summary>
-      <div class="dash-card__body">${dropped.length ? head + autoList(dropped, find, () => '') : none}</div>
-    </details>`);
-    if (hard.excluded_protected?.length) parts.push(autoCard(`Ausgeschlossener Sub-Sektor, aber geschützt (${hard.excluded_protected.length})`, autoList(hard.excluded_protected, find, () => '')));
-  }
-  if (r.archived?.count) parts.push(autoCard(`Inbox ${dry ? 'ginge' : 'ging'} ins Archiv (${r.archived.count})`, symLine(r.archived.symbols.map((symbol) => ({ symbol })))));
-  if (r.purge_day || r.deleted?.length) parts.push(autoCard(`Inbox ${dry ? 'würde gelöscht' : 'gelöscht'}: ohne Daten oder Dublette (${r.deleted?.length ?? 0})`, r.deleted?.length ? symLine(r.deleted) : none));
-  if (r.kept_no_data?.length) parts.push(autoCard(`Ohne Daten liegen geblieben (${r.kept_no_data.length})`, symLine(r.kept_no_data)));
+  if (ib.archived) parts.push(autoFold(`Inbox ${dry ? 'ginge' : 'ging'} ins Archiv (${ib.archived})`, `<p class="rk-tags">${ib.archived_symbols.map(esc).join(' · ')}</p>`));
   if (r.errors?.length) parts.push(autoCard('Fehler im Lauf', r.errors.map((e) => `<p class="rk-tags"><b class="neg">${esc(e)}</b></p>`).join('')));
   if (sel.length) {
-    const rows = (slot) => autoList(sel.filter((x) => x.slot === slot).map((x) => ({ ...x, why: x.new ? 'neu' : '' })), find, (it) => (slot === 'quality' ? `Q${it.rank}` : it.rank));
-    parts.push(`<details class="dash-card rk-weekly">
-      <summary class="dash-card__head"><h3>Auswahl nach diesem Lauf (${sel.length})</h3></summary>
-      <div class="dash-card__body"><p class="rk-question">Momentum (${nM})</p>${rows('momentum')}<p class="rk-question">Qualität im Rücksetzer (${nQ})</p>${rows('quality')}</div>
-    </details>`);
+    parts.push(autoFold(`Auswahl nach diesem Lauf (${sel.length})`, SLOTS.map((g) => {
+      const list = sel.filter((x) => x.slot === g).map((x) => ({ ...x, why: x.new ? 'neu' : '' }));
+      return list.length ? `<p class="rk-question">${SLOT_NAME[g]} (${list.length})</p>${autoList(list, find, (it) => it.rank ?? '')}` : '';
+    }).join('')));
   }
   return `${modeBar}${days}
-    <p class="rk-stand">Lauf vom ${esc(runLabel(r))}</p>
+    <p class="rk-stand">Lauf vom ${esc(runLabel(r))} · Werte rechts: Score · Substanz</p>
     <p class="rk-lead">${esc(status)}</p>
     ${autoCard('Überblick', facts)}
-    ${parts.join('\n')}`;
+    ${parts.filter(Boolean).join('\n')}
+    ${bin}`;
 }
+const SLOTS = ['both', 'momentum', 'substance'];
 
 /* ── Technisches Ranking (live, ohne KI) ─────────────────────────────────── */
 

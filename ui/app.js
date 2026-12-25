@@ -24,14 +24,14 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261225d';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225d';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225e';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261225c';
 import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261225c';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225c';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225e';
 import { loadDynamics, dynOf, tradingNow } from './lib/live-dynamics.js?v=20261225c';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
@@ -41,7 +41,7 @@ import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/rang
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
 import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261225d';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
-import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
+import { loadStorageClient } from './lib/storage-client.js?v=20261225e';
 import { enrichBulk } from './lib/claude-api.js';
 import { fetchTVEnrichment, fetchFxRate, fetchMarketIndicators, EXCHANGE_CURRENCY } from './lib/tv-enrichment.js?v=20261225c';
 import { fetchIndexRows } from './lib/tv-indices.js?v=20261023a';
@@ -70,6 +70,7 @@ import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.
 import { icons } from './lib/icons.js?v=20261204b';
 import { initFullscreen } from './lib/fullscreen.js?v=20261223a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
+import { newScores } from './lib/new-scores.js?v=20261225d';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
 import { openPortfolioModal } from './components/portfolio-modal.js?v=20261225d';
@@ -1499,6 +1500,11 @@ function routeAll(sc) {
       after();
     },
   };
+  route.trashCandidates = async (b, items) => {
+    if (b !== 'all') return sc.trashCandidates(b, items);
+    for (const [bk, part] of group(items.map((i) => i.id))) await sc.trashCandidates(bk, items.filter((i) => part.includes(i.id)));
+    after();
+  };
   return new Proxy(sc, {
     get(t, k) {
       if (k in route) return route[k];
@@ -1654,7 +1660,7 @@ async function autoTrCheckNewInbox() {
     let removed = 0;
     for (const c of out) {
       try {
-        await storageClient.deleteCandidate('inbox', c.id);
+        await storageClient.trashCandidates('inbox', [trashItem(c, 'Nicht bei Lang & Schwarz handelbar')]);
         blob.candidates = blob.candidates.filter((x) => x.id !== c.id);
         removed++;
       } catch (err) {
@@ -1663,7 +1669,7 @@ async function autoTrCheckNewInbox() {
     }
     if (removed) {
       candidateList.setData(blob.candidates);
-      toast(`🧹 Auto-TR-Check: ${removed} neue ohne LS-Handel gelöscht`, 'success', 5000);
+      toast(`🧹 Auto-TR-Check: ${removed} neue ohne LS-Handel in den Papierkorb`, 'success', 5000);
     }
   } finally {
     autoTrRunning = false;
@@ -1762,6 +1768,51 @@ async function briefingCandidates() {
     }
   }
   return out;
+}
+
+/** Eintrag für den Papierkorb. Von Hand Gelöschtes bringt keine Quelle zurück (`blocked`), nur du selbst. */
+function trashItem(c, reason = 'Von Hand gelöscht') {
+  const s = newScores(c);
+  return { id: c.id, reason, blocked: true, score: s.score?.total ?? null, sub: s.sub?.total ?? null };
+}
+
+/** Knopf „Jetzt rotieren“: stösst auto-rotation.yml über dossier-trigger an (Token liegt im Backend). */
+async function rotateNow() {
+  if (useMock) { toast('Im Demo-Modus nicht möglich', 'info'); return false; }
+  try {
+    const res = await fetch(`${localStorage.getItem('discovery_backend_url').replace(/\/$/, '')}/api/dossier-trigger`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-discovery-secret': localStorage.getItem('discovery_secret') },
+      body: JSON.stringify({ mode: 'rotate' }),
+    });
+    const j = await res.json().catch(() => null);
+    if (!res.ok || !j?.ok) throw new Error(j?.error ?? `HTTP ${res.status}`);
+  } catch (err) {
+    toast(`Rotation nicht gestartet: ${err.message}`, 'error');
+    return false;
+  }
+  toast('Rotation gestartet, der Bericht erscheint in ein bis drei Minuten', 'success');
+  return true;
+}
+
+/** Nach Rotation oder Zurückholen: alle Buckets neu lesen. */
+async function reloadBuckets() {
+  for (const b of ['inbox', 'archive', 'export', 'watch', 'all']) allBlobs[b] = null;
+  await switchBlob(currentBlobType);
+}
+
+async function restoreTrash(id) {
+  try {
+    const r = await storageClient.restoreCandidates([id]);
+    const to = r?.restored?.[0]?.to;
+    if (!to) throw new Error('Titel nicht mehr im Papierkorb');
+    toast(`Zurück ${to === 'watch' ? 'in der Watchlist' : 'im Archiv'}`, 'success');
+  } catch (err) {
+    toast(`Zurückholen fehlgeschlagen: ${err.message}`, 'error');
+    return false;
+  }
+  await reloadBuckets();
+  return true;
 }
 
 /**
@@ -2496,18 +2547,10 @@ async function handleAction(action, candidate, extras = {}) {
   }
 
   if (action === 'delete') {
-    if (!confirm(`${candidate.symbol} endgültig aus „${candidate._bucket ?? currentBlobType}" löschen?`)) return;
+    if (!confirm(`${candidate.symbol} in den Papierkorb legen?`)) return;
     if (!useMock) {
       try {
-        // Löschen = echtes Hard-Delete. Inbox: zusätzlich Tombstone (Re-Add-
-        // Schutz), aber NICHT ins Archiv (Archiv = nur manuell verworfene).
-        // Archive/export: reines Hard-Delete (Adapter schreiben dort nie).
-        if (currentBlobType === 'inbox') {
-          try { await storageClient.deleteAndTombstone('inbox', [candidate.id]); }
-          catch { await storageClient.deleteCandidate('inbox', candidate.id); }
-        } else {
-          await storageClient.deleteCandidate(currentBlobType, candidate.id);
-        }
+        await storageClient.trashCandidates(currentBlobType, [trashItem(candidate)]);
       } catch (err) {
         toast(`Löschen fehlgeschlagen: ${err.message}`, 'error');
         return;
@@ -2516,7 +2559,7 @@ async function handleAction(action, candidate, extras = {}) {
     blob.candidates = blob.candidates.filter((c) => c.id !== candidate.id);
     candidateList.setData(blob.candidates);
     candidateDetail.hide();
-    toast(`🗑 ${candidate.symbol} gelöscht`, 'info');
+    toast(`${candidate.symbol} liegt im Papierkorb (Monitor › Rotation)`, 'info');
   }
 
   if (action === 'dismiss') {
@@ -2613,18 +2656,26 @@ async function handleAction(action, candidate, extras = {}) {
   }
 
   if (action === 'toggleWatch') {
-    candidate.watch_flag = !candidate.watch_flag;
+    /* `watch_src` trennt von Hand gesetzte Augen (schützen den Titel) von automatischen der Rotation; `watch_off_at`
+       hält die Rotation nach dem Entfernen 30 Tage davon ab, das Auge neu zu setzen. */
+    const keys = ['watch_flag', 'watch_src', 'watch_off_at'];
+    const prev = Object.fromEntries(keys.map((k) => [k, candidate[k] ?? null]));
+    const on = !candidate.watch_flag;
+    const next = { watch_flag: on, watch_src: on ? 'manual' : null, watch_off_at: on ? null : new Date().toISOString() };
+    Object.assign(candidate, next);
     if (!useMock) {
       try {
-        await storageClient.updateCandidate(currentBlobType, candidate.id, { watch_flag: candidate.watch_flag });
+        await storageClient.updateCandidate(currentBlobType, candidate.id, next);
       } catch (err) {
         toast(`Speichern fehlgeschlagen: ${err.message}`, 'error');
-        candidate.watch_flag = !candidate.watch_flag; // revert
+        Object.assign(candidate, prev);
         return;
       }
     }
     candidateList.renderRows();
     if (candidateDetail?.candidate?.id === candidate.id) candidateDetail.render();
+    const eyes = blob.candidates.filter((c) => c.watch_flag).length;
+    if (on && eyes > 40) toast(`${eyes} Titel mit Auge, vorgesehen sind höchstens 40`, 'info', 5000);
     return;
   }
 
@@ -3011,32 +3062,21 @@ async function handleBulkAction(action, ids) {
   }
 
   if (action === 'delete') {
-    if (!confirm(`${targets.length} Kandidat(en) endgültig aus „${currentBlobType}" löschen?`)) return;
+    if (!confirm(`${targets.length} Titel in den Papierkorb legen?`)) return;
     const ids = targets.map((c) => c.id);
     if (!useMock) {
-      // Löschen ist ein echtes Hard-Delete. In der Inbox zusätzlich Tombstone,
-      // damit die Adapter den Wert nicht neu anlegen — OHNE ihn ins Archiv zu
-      // schieben (Archiv = nur manuell verworfene Werte). Fallback auf Hard-
-      // Delete ohne Tombstone, falls das Backend die neue Op noch nicht kennt.
       try {
-        if (currentBlobType === 'inbox') {
-          await storageClient.deleteAndTombstone('inbox', ids);
-        } else {
-          await storageClient.deleteCandidates(currentBlobType, ids);
-        }
-      } catch {
-        try {
-          await storageClient.deleteCandidates(currentBlobType, ids);
-        } catch (err) {
-          toast(`Löschen fehlgeschlagen: ${err.message}`, 'error');
-        }
+        await storageClient.trashCandidates(currentBlobType, targets.map((c) => trashItem(c)));
+      } catch (err) {
+        toast(`Löschen fehlgeschlagen: ${err.message}`, 'error');
+        return;
       }
     }
     const idSet = new Set(ids);
     blob.candidates = blob.candidates.filter((x) => !idSet.has(x.id));
     candidateList.setData(blob.candidates);
     candidateDetail.hide();
-    toast(`🗑 ${targets.length} Kandidat(en) gelöscht`, 'info');
+    toast(`${targets.length} Titel liegen im Papierkorb (Monitor › Rotation)`, 'info');
     return;
   }
 
@@ -3692,6 +3732,10 @@ function openMonitor({ tab = 'dynamics', focusOf = null, map = null, unfiltered 
       liveOn: () => !!uiState.liveCols,      // Ticker/erste Runde nur mit Live-Schalter
       onOpenHit: (hit, ctrl) => openBriefingHit(hit, ctrl),
       onSetRotationMode: (mode) => setRotationMode(mode),
+      onRotateNow: () => rotateNow(),
+      onRotated: (r) => { toast(r.mode === 'live' ? 'Rotation fertig, Listen werden neu geladen' : 'Probelauf fertig', 'success'); if (r.mode === 'live') reloadBuckets(); },
+      loadTrash: async () => (useMock ? [] : ((await storageClient.readBlob('trash'))?.candidates ?? []).sort((a, b) => String(b._trash?.at).localeCompare(String(a._trash?.at)))),
+      onRestoreTrash: (id) => restoreTrash(id),
       // Gruppen-Auswahl im Monitor: Titel auswählen, „nur Auswahl“ an → Bulk-Leiste.
       onSelectInList: (ids) => showPinnedInList(ids),
       onOpenDetail: (candidate, ctrl) => {

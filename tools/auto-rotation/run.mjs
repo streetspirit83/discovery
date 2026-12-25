@@ -1,7 +1,7 @@
 /**
  * Auto-Rotation Version 6 – Lauf (GitHub Action auto-rotation.yml: werktags nach US-Schluss und per Knopf „Jetzt rotieren“).
  *
- *   1. Watchlist, Inbox, Archiv lesen (Dubletten nach Symbol+Börse einmal, Watch gewinnt), dazu Export und Papierkorb,
+ *   1. Watchlist, Inbox, Archiv lesen (Dubletten nach Symbol+Börse einmal, Watch vor Archiv vor Inbox), dazu Export und Papierkorb,
  *      Merkliste für den Stern-Schutz. Ohne Merkliste kein Lauf.
  *   2. TV-Daten für alle Titel frisch holen.
  *   3. Harte Kriterien (hard-filter.mjs): ausgeschlossene Sub-Sektoren überall; Inbox: TradingView, Fokus, LS bestätigt.
@@ -84,7 +84,7 @@ async function main() {
   if (!trash && live) fail('Papierkorb nicht lesbar (Backend ohne Rotation 6?)');
 
   const seen = new Set(), all = [], inboxDupes = [];
-  for (const [bucket, blob] of [['watch', watch], ['inbox', inbox], ['archive', archive]]) {
+  for (const [bucket, blob] of [['watch', watch], ['archive', archive], ['inbox', inbox]]) {   // Inbox zuletzt: dort ist der Doppelte ohne Notizen
     for (const c of blob?.candidates ?? []) {
       const k = keyOf(c);
       if (seen.has(k)) { if (bucket === 'inbox') inboxDupes.push(c); continue; }

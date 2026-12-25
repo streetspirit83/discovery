@@ -123,6 +123,16 @@ export class StorageClient {
     return this.#post({ op: 'delete_and_tombstone', blob_type: blobType, candidate_ids: candidateIds });
   }
 
+  /** Papierkorb statt Löschen (seit 25.12.2026). items: [{ id, reason, blocked, score, sub }] */
+  async trashCandidates(blobType, items) {
+    return this.#post({ op: 'trash_candidates', blob_type: blobType, items });
+  }
+
+  /** Aus dem Papierkorb zurück in Watchlist oder Archiv → { restored: [{ id, to }] } */
+  async restoreCandidates(candidateIds) {
+    return this.#post({ op: 'restore_candidates', candidate_ids: candidateIds });
+  }
+
   /** Bulk-Verschieben inkl. Dup-Merge im Ziel: ein Roundtrip für alle IDs. */
   async moveCandidates(candidateIds, fromBlob, toBlob) {
     return this.#post({ op: 'move_candidates', candidate_ids: candidateIds, from_blob: fromBlob, to_blob: toBlob });

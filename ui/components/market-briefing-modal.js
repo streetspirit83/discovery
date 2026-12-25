@@ -719,7 +719,7 @@ function renderScoutDay(r, find) {
   const errs = Object.entries(r.feeds ?? {}).filter(([, f]) => f?.error).map(([k]) => (k === 'dpa' ? 'dpa-AFX' : 'TradingView'));
   const c = r.counts ?? {};
   const lead = items.length
-    ? `${items.length} Titel mit frischem Analystensignal: ${c.stark ?? 0} stark, ${c.knapp ?? 0} knapp, ${c.schwach ?? 0} schwach. Maßstab ist der Score der Auto-Rotation${r.cutoff != null ? `, Schwelle ${scoreFmt(r.cutoff)} (Rang ${r.cutoff_rank})` : ''}.`
+    ? `${items.length} Titel mit frischem Analystensignal: ${c.stark ?? 0} stark, ${c.knapp ?? 0} knapp, ${c.schwach ?? 0} schwach. Maßstab ist der Score der Auto-Rotation${r.cutoff != null ? `, Schwelle ${scoreFmt(r.cutoff)}` : ''}.`
     : 'Heute noch kein Titel mit frischem Analystensignal.';
   const known = r.known ?? [];
   const wk = r.week_ranking ?? [];
