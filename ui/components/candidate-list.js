@@ -3,7 +3,7 @@ import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225d';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225c';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
-import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261225c';
+import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261225j';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';

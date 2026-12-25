@@ -10,7 +10,7 @@
  * höchstens 7 Tage zurückliegt (`earnings_last_date`).
  */
 
-import { signalColumns } from './market-signals.js?v=20261225d';
+import { signalColumns } from './market-signals.js?v=20261225j';
 import { situationKey, SETUP_TYPES } from './setup-metrics.js?v=20261225c';
 import { smaReversal } from './sma-trend-score.js?v=20261225c';
 import { resBreak1d } from './res-break.js?v=20261202a';
@@ -60,6 +60,7 @@ export function portfolioSignals(items) {
   const add = (c, chip) => bySym.get(c)?.chips.push(chip);
 
   for (const col of signalColumns(cands)) {
+    if (col.key === 'me') continue;               // steht unten mit eigener Beschriftung
     const label = col.label.replace('\n', ' ');
     for (const r of col.rows) add(r.c, { label: `${label}${r.val && r.val !== 'gedreht' ? ` ${r.val}` : col.key.startsWith('macd') ? (col.group === 'bull' ? ' ↑' : ' ↓') : ''}`, tone: TONE[col.group], tip: col.title });
   }

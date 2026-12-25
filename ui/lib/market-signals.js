@@ -5,14 +5,19 @@
  * (Bullisch · Bärisch · Extreme); jede Spalte kennt ihre Titel samt Anzeigewert. Die
  * Zeilen (Sektoren, Sub-Sektoren, Länder, Titel) liefert lib/market-scope.js.
  *
+ * Seit 25.12.2026 mit den neuen Indikatoren (Score, Substanz, ME, TW, 200er) statt Score alt, Momentum, PCHS und Trend-Radar.
+ *
  * `COLOR_MODES` / `metricFn` färben die Treemap wahlweise nach Performance,
  * Score-Veränderung gegen Vortag, RSI, Abstand zur SMA200 oder Bias.
  */
 
 import {
-  scoreMovers, momMovers, pchsMovers, macdFlips, rsiExtremes, smaCrosses, trends,
+  scoreMovers, macdFlips, rsiExtremes, smaCrosses,
 } from './dashboard-metrics.js?v=20261103h';
-import { trendRadar } from './trend-radar.js?v=20261103h';
+import { newScores } from './new-scores.js?v=20261225d';
+import { momentumEntry, meHit } from './momentum-entry.js?v=20261225c';
+import { trendRisk, TW } from './trend-risk.js?v=20261225d';
+import { trend200 } from './trend200.js?v=20261225c';
 import { sma200DistPct } from './sma200-extremes.js?v=20261106b';
 import { computeBias } from './tv-sentiment.js?v=20260807a';
 
@@ -34,28 +39,30 @@ export const SIGNAL_GROUPS = [
  *   `label` = kurzer Spaltenkopf (Zeilenumbruch mit \n), `title` = ausgeschriebene Bedeutung.
  */
 export function signalColumns(cands) {
-  const score = scoreMovers(cands), mom = momMovers(cands), pchs = pchsMovers(cands);
-  const macd = macdFlips(cands), rsi = rsiExtremes(cands), sma = smaCrosses(cands), tr = trends(cands);
-  const radar = trendRadar(cands);
-  const s200 = (cands ?? []).map((c) => ({ c, dist: sma200DistPct(c?.tv_data) })).filter((r) => r.dist != null);
-  const delta = (rows, key) => rows.map((r) => ({ c: r.c, val: sgn(r[key]) }));
+  const macd = macdFlips(cands), rsi = rsiExtremes(cands), sma = smaCrosses(cands);
+  const list = (cands ?? []).filter((c) => c?.tv_data);
+  const s200 = list.map((c) => ({ c, dist: sma200DistPct(c.tv_data) })).filter((r) => r.dist != null);
+  const by = (get, test, val, dir = -1) => list.map((c) => ({ c, v: get(c) })).filter((r) => r.v != null && test(r.v)).sort((p, q) => dir * (p.v - q.v)).map((r) => ({ c: r.c, val: val(r.v) }));
+  const score = (c) => newScores(c).score?.total ?? null, sub = (c) => newScores(c).sub?.total ?? null;
+  const me = (c) => { const m = momentumEntry(c); return meHit(m) ? m.score : null; };
+  const tw = (c) => { const t = trendRisk(c); return t && t.level !== 'off' ? t.score : null; };
+  const t200 = (c) => trend200(c)?.state ?? null;
   const cross = (rows) => rows.map((r) => ({ c: r.c, val: r.label + (r.more ? ` +${r.more}` : '') }));
-  const trend = (rows) => rows.map((r) => ({ c: r.c, val: r.ogrm != null ? `Ø ${pct(r.ogrm, 1)}/M` : '–' }));
+  const r0 = (v) => String(Math.round(v));
   const col = (key, group, label, title, rows) => ({ key, group, label, title, rows });
   return [
-    col('score_up', 'bull', 'Score\nalt', 'Score alt gestiegen · Δ vs. Vortag', delta(score.risers, 'dOverall')),
-    col('mom_up', 'bull', 'Mom.', 'Momentum gestiegen · Δ vs. Vortag', delta(mom.risers, 'dMom')),
-    col('pchs_up', 'bull', 'PCHS', 'PCHS / Zyklus gestiegen · Δ vs. Vortag', delta(pchs.risers, 'dPchs')),
+    col('score_hi', 'bull', 'Score\n≥67', 'Score ab 67 (Trade bis 3 Monate)', by(score, (v) => v >= 67, r0)),
+    col('sub_hi', 'bull', 'Subst\n≥67', 'Substanz ab 67 (Anlage 2–3 Jahre)', by(sub, (v) => v >= 67, r0)),
+    col('me', 'bull', 'ME', 'Momentum-Einstieg ab Stufe „nahe“', by(me, () => true, r0)),
+    col('t200_up', 'bull', '200er\nauf', '200er-Trend: Kurs über der steigenden SMA200', list.filter((c) => t200(c) === 'up').map((c) => ({ c, val: 'über' }))),
     col('macd_up', 'bull', 'MACD', 'MACD bullish gedreht', macd.bullish.map((r) => ({ c: r.c, val: 'gedreht' }))),
     col('sma_up', 'bull', 'SMA×', 'SMA-Kreuzung nach oben · vs. Vortag', cross(sma.bullish)),
-    col('trend_up', 'bull', 'Trend', 'Trend stark · 1W, 1M und 3M positiv', trend(tr.clean)),
-    col('radar', 'bull', 'Radar', 'Trend-Radar · Kurzfrist-Score ≥ 40', radar.rising.map((r) => ({ c: r.c, val: String(r.score) }))),
-    col('score_dn', 'bear', 'Score\nalt', 'Score alt gefallen · Δ vs. Vortag', delta(score.fallers, 'dOverall')),
-    col('mom_dn', 'bear', 'Mom.', 'Momentum gefallen · Δ vs. Vortag', delta(mom.fallers, 'dMom')),
-    col('pchs_dn', 'bear', 'PCHS', 'PCHS / Zyklus gefallen · Δ vs. Vortag', delta(pchs.fallers, 'dPchs')),
+    col('score_lo', 'bear', 'Score\n≤33', 'Score bis 33', by(score, (v) => v <= 33, r0, 1)),
+    col('sub_lo', 'bear', 'Subst\n≤33', 'Substanz bis 33', by(sub, (v) => v <= 33, r0, 1)),
+    col('tw', 'bear', 'TW\n≥45', 'Trendwendegefahr ab 45 (erhöht oder stark)', by(tw, (v) => v >= TW.raised, r0)),
+    col('t200_dn', 'bear', '200er\nab', '200er-Trend: Kurs unter der SMA200, die Linie steigt nicht', list.filter((c) => t200(c) === 'down').map((c) => ({ c, val: 'unter' }))),
     col('macd_dn', 'bear', 'MACD', 'MACD bearish gedreht', macd.bearish.map((r) => ({ c: r.c, val: 'gedreht' }))),
     col('sma_dn', 'bear', 'SMA×', 'SMA-Kreuzung nach unten · vs. Vortag', cross(sma.bearish)),
-    col('trend_dn', 'bear', 'Trend', 'Trend schwach · 1W, 1M und 3M negativ', trend(tr.broken)),
     col('rsi_lo', 'extreme', 'RSI\n≤30', 'Überverkauft · RSI ≤ 30', rsi.oversold.map((r) => ({ c: r.c, val: `RSI ${Math.round(r.rsi)}` }))),
     col('rsi_hi', 'extreme', 'RSI\n≥70', 'Überkauft · RSI ≥ 70', rsi.overbought.map((r) => ({ c: r.c, val: `RSI ${Math.round(r.rsi)}` }))),
     col('s200_hi', 'extreme', 'S200\nhoch', `Weit über der SMA200 · ab ${pct(S200_HIGH)} (überdehnt)`,
