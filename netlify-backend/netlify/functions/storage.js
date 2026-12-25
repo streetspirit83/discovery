@@ -6,6 +6,7 @@
  */
 
 import { getStore } from '@netlify/blobs';
+import { trashInto, takeFromTrash, bury, lockedKeys } from './lib/trash.js';
 
 const BLOB_NAMES = {
   inbox: 'discovery-inbox',
@@ -19,6 +20,8 @@ const BLOB_NAMES = {
   scout: 'discovery-scout',
   scout_events: 'discovery-scout-events',
   views: 'discovery-views',
+  trash: 'discovery-trash',
+  graveyard: 'discovery-graveyard',
 };
 
 /* Der review-Blob führt keine Kandidaten, sondern Tages-Briefings der
@@ -37,7 +40,7 @@ const BRIEFING_BLOBS = new Set(['review', 'market']);
    die App), `scout_events` = gesammelte Ereignisse (gross, liest nur die Action). */
 /* `views`: Ansichts-Zähler der App (lib/view-tracker.js) {views: {"SYM:BÖRSE": [Anzahl, zuletzt]}}, damit
    gesehen/ungesehen auf allen Geräten gleich ist (seit 08.12.2026). Die App führt beim Schreiben zusammen. */
-const STATE_BLOBS = new Set(['monitor', 'analyst', 'scout', 'scout_events', 'views']);
+const STATE_BLOBS = new Set(['monitor', 'analyst', 'scout', 'scout_events', 'views', 'graveyard']);
 
 // Tombstone list: symbol:exchange keys of candidates the user hard-deleted
 // from the inbox. Keeps the scheduled adapters from re-adding them WITHOUT
@@ -273,17 +276,20 @@ export default async function handler(req) {
     // dedup + tombstone-skip so repeated daily runs don't pile up duplicates
     // or resurrect dismissed values. The manual UI import uses the singular
     // append_candidate op, which always adds.
-    const [archiveDoc, exportDoc, watchDoc, inbox] = await Promise.all([
+    const [archiveDoc, exportDoc, watchDoc, inbox, trashDoc, graveDoc] = await Promise.all([
       readBlobDoc(store, 'archive'),
       readBlobDoc(store, 'export'),
       readBlobDoc(store, 'watch'),
       readBlobDoc(store, 'inbox'),
+      readBlobDoc(store, 'trash'),
+      readBlobDoc(store, 'graveyard'),
     ]);
 
     const tombstoneKeys = new Set(await readTombstone(store));
     const archiveKeys = new Set([
       ...archiveDoc.candidates.map((c) => `${c.symbol.toUpperCase()}:${c.exchange.toUpperCase()}`),
       ...tombstoneKeys,
+      ...lockedKeys(trashDoc, graveDoc, Date.now()),   // Papierkorb und Friedhof
     ]);
     const exportKeys  = new Set([
       ...exportDoc.candidates.map((c) => `${c.symbol.toUpperCase()}:${c.exchange.toUpperCase()}`),
@@ -455,6 +461,55 @@ export default async function handler(req) {
     await writeBlobDoc(store, blobType, doc);
     log('info', 'storage: delete_candidates', { blobType, requested: ids.length, removed });
     return respond(200, { ok: true, removed });
+  }
+
+  // --- op: trash_candidates (Papierkorb statt Löschen, lib/trash.js) ---
+  // Erst den Papierkorb schreiben, dann den Bucket: Bricht es dazwischen ab, ist der Titel doppelt statt verloren.
+  if (op === 'trash_candidates') {
+    if (!['inbox', 'archive', 'export', 'watch'].includes(blobType)) return respond(400, { ok: false, error: `Unknown blob_type: ${blobType}` });
+    const { items } = body;   // [{ id, reason, blocked, score, sub }]
+    if (!Array.isArray(items) || !items.length) return respond(400, { ok: false, error: 'Missing items' });
+    const [fromDoc, trashDoc] = await Promise.all([readBlobDoc(store, blobType), readBlobDoc(store, 'trash')]);
+    const trashed = trashInto(fromDoc, trashDoc, blobType, items, new Date().toISOString());
+    if (trashed) {
+      await writeBlobDoc(store, 'trash', trashDoc);
+      await writeBlobDoc(store, blobType, fromDoc);
+    }
+    log('info', 'storage: trash_candidates', { blobType, requested: items.length, trashed });
+    return respond(200, { ok: true, trashed });
+  }
+
+  // --- op: restore_candidates (aus dem Papierkorb zurück) ---
+  if (op === 'restore_candidates') {
+    const ids = body.candidate_ids;
+    if (!Array.isArray(ids) || !ids.length) return respond(400, { ok: false, error: 'Missing candidate_ids' });
+    const trashDoc = await readBlobDoc(store, 'trash');
+    const back = takeFromTrash(trashDoc, ids, new Date().toISOString());
+    for (const to of ['watch', 'archive']) {
+      const part = back.filter((b) => b.to === to);
+      if (!part.length) continue;
+      const doc = await readBlobDoc(store, to);
+      const have = new Set(doc.candidates.map((c) => c.id));
+      doc.candidates.push(...part.map((b) => b.candidate).filter((c) => !have.has(c.id)));
+      await writeBlobDoc(store, to, doc);
+    }
+    await writeBlobDoc(store, 'trash', trashDoc);
+    log('info', 'storage: restore_candidates', { requested: ids.length, restored: back.length });
+    return respond(200, { ok: true, restored: back.map((b) => ({ id: b.candidate.id, to: b.to })) });
+  }
+
+  // --- op: bury_trash (Papierkorb → Friedhof, minimale Daten) ---
+  if (op === 'bury_trash') {
+    const days = Number(body.older_than_days);
+    if (!Number.isFinite(days) || days < 0) return respond(400, { ok: false, error: 'Missing older_than_days' });
+    const [trashDoc, graveDoc] = await Promise.all([readBlobDoc(store, 'trash'), readBlobDoc(store, 'graveyard')]);
+    const buried = bury(trashDoc, graveDoc, days, Date.now());
+    if (buried) {
+      await writeBlobDoc(store, 'graveyard', graveDoc);
+      await writeBlobDoc(store, 'trash', trashDoc);
+    }
+    log('info', 'storage: bury_trash', { days, buried });
+    return respond(200, { ok: true, buried });
   }
 
   // --- op: move_candidates (bulk: je ein Read/Write pro Blob für alle IDs) ---

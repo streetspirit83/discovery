@@ -5,12 +5,19 @@ on:
   # die neue Watchlist sieht.
   schedule:
     - cron: '37 21 * * 1-5'
+  # Knopf „Jetzt rotieren“ im Monitor-Reiter Rotation → Netlify-Function dossier-trigger. Es gilt der gespeicherte Modus.
+  repository_dispatch:
+    types: [rotate]
   workflow_dispatch:
     inputs:
       dry:
         description: 'Probelauf erzwingen (nichts verschieben, nur Bericht)'
         type: boolean
         default: true
+      no_report:
+        description: 'Bericht nicht speichern (nur Log)'
+        type: boolean
+        default: false
       set_mode:
         description: 'Nur Modus umschalten (kein Lauf): live = scharf, dry = Probelauf'
         type: choice
@@ -44,7 +51,8 @@ jobs:
           DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
           DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
           FORCE_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && 'dry' || '' }}
-          DIAG: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}
+          NO_REPORT: ${{ github.event_name == 'workflow_dispatch' && inputs.no_report && '1' || '' }}
+          TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
           DIAG_SYMBOLS: ${{ github.event_name == 'workflow_dispatch' && inputs.symbols || '' }}
           SET_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.set_mode || '' }}
           PATCH_REPORT: ${{ github.event_name == 'workflow_dispatch' && inputs.patch_report || '' }}

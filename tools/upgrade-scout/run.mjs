@@ -22,7 +22,7 @@ import { fetchTVEnrichment, fetchFxRate, EXCHANGE_CURRENCY } from '../../ui/lib/
 import { normalizeExchange } from '../../ui/lib/exchange-map.js';
 import { isEtf } from '../../ui/lib/instrument-type.js';
 import { metricsOf } from '../../ui/lib/rankings-filter.js';
-import { RULES as ROT_RULES, rowOf } from '../auto-rotation/select.mjs';
+import { rowOf } from '../auto-rotation/select.mjs';
 import { SCOUT_RULES, SCOUT_FEEDS, feedUrl, eventsFromFeed, mergeEvents, signalsOf, yahooStats, verdictOf, KIND_LABEL, knownUpdates, targetGap } from '../../ui/lib/upgrade-scout.js';
 import { fetchMerklisteEntries } from '../../ui/lib/merkliste-import.js';
 import { buildLinks } from '../../adapters/_shared/link-builder.js';
@@ -93,13 +93,11 @@ async function yahooHistory(sess, sym) {
   return j?.quoteSummary?.result?.[0]?.upgradeDowngradeHistory?.history ?? [];
 }
 
-/* Schwelle der Auto-Rotation: Score des Momentum-Rangs `enter` im neuesten Bericht. */
+/* Schwelle der Auto-Rotation: schwächster Score der Gruppe „Momentum“ in der neuesten Auswahl. Berichte vor
+   Version 6 messen den alten Score und zählen nicht. */
 function rotationCutoff(market) {
-  const sel = market?.auto_rotation?.reports?.[0]?.selection ?? [];
-  const mom = sel.filter((x) => x.slot === 'momentum' && x.score != null).sort((a, b) => a.rank - b.rank);
-  if (!mom.length) return null;
-  const at = mom.find((x) => x.rank >= ROT_RULES.momentum.enter) ?? mom[mom.length - 1];
-  return at.score;
+  const r = market?.auto_rotation?.reports?.[0];
+  return (r?.rules?.version ?? 0) >= 6 ? r.threshold?.momentum ?? null : null;
 }
 
 function candidateOf(s, now) {
@@ -266,7 +264,7 @@ async function main() {
   const slim = (i) => { const { row, key, ...rest } = i; return rest; };
   const report = {
     day, generated_at: now.toISOString(), mode, rules_version: SCOUT_RULES.version,
-    cutoff, cutoff_rank: ROT_RULES.momentum.enter, feeds, counts, n_signals: signals.length,
+    cutoff, feeds, counts, n_signals: signals.length,
     items: items.slice(0, MAX_ITEMS).map(slim), warnings: warnings.slice(0, 20), known: updatesKnown, pushed,
   };
   const reports = [report, ...(scout.reports ?? []).filter((r) => r.day !== day)].slice(0, KEEP_REPORTS);
@@ -280,7 +278,7 @@ async function main() {
   await storage({ op: 'write', blob_type: 'scout', blob: { ...scoutRest, schema: 'discovery-scout-1.1', updated_at: now.toISOString(), mode: modeNow, feeds: feedState, pushed_keys: pushedKeys, reports } });
   if (process.env.OUT_FILE) fs.writeFileSync(process.env.OUT_FILE, JSON.stringify(report, null, 2));
 
-  log(`\nBericht ${day}: ${signals.length} Signale · ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(' · ')} · Schwelle Rotation ${cutoff ?? '–'} (Rang ${ROT_RULES.momentum.enter})`);
+  log(`\nBericht ${day}: ${signals.length} Signale · ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(' · ')} · Schwelle Rotation ${cutoff ?? '–'}`);
   for (const i of items.slice(0, 25)) {
     log(`  ${i.verdict.padEnd(10)} ${`${i.exchange}:${i.symbol}`.padEnd(16)} Score ${String(i.score ?? '–').padStart(5)} · Bias ${String(i.bias ?? '–').padStart(4)} · ${i.trigger_label} ${i.firm}${i.rating ? ` → ${i.rating}` : ''}${i.from ? ` (von ${i.from})` : ''} · Punkte ${i.points}${i.bucket ? ` · [${i.bucket}]` : ''}`);
   }

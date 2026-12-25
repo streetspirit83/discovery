@@ -1,0 +1,4 @@
+{
+  "_hinweis": "Fokus der Inbox-Prüfung. clusters = zugelassene Mega-Cluster (ui/lib/sector-clusters.js: tech, health, consumer, industry, finance). Ein Titel ohne Sektor oder aus einem anderen Cluster kommt nicht aus der Inbox in die App. Ausgeschlossene Sub-Sektoren stehen in exclusions.json.",
+  "clusters": ["tech", "health", "consumer", "industry", "finance"]
+}

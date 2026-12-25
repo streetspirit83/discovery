@@ -1,38 +1,33 @@
 /**
- * Auto-Rotation – täglicher Lauf (GitHub Action auto-rotation.yml, werktags vor dem Monitor-Bericht).
+ * Auto-Rotation Version 6 – Lauf (GitHub Action auto-rotation.yml: werktags nach US-Schluss und per Knopf „Jetzt rotieren“).
  *
- *   1. Watchlist, Inbox, Archiv lesen (Dubletten nach Symbol+Börse einmal, Watch gewinnt),
+ *   1. Watchlist, Inbox, Archiv lesen (Dubletten nach Symbol+Börse einmal, Watch gewinnt), dazu Export und Papierkorb,
  *      Merkliste für den Stern-Schutz. Ohne Merkliste kein Lauf.
- *   2. TV-Daten für alle Titel frisch holen; LS-Kurs für alle Titel in Reichweite der Auswahl prüfen.
- *   3. Auswahl rechnen (select.mjs): 40 Momentum + 10 Qualität, dazu die geschützten Titel.
- *   2b. Harte Kriterien (hard-filter.mjs): ausgeschlossene Sub-Sektoren in allen Buckets, dazu für die
- *      Inbox ATH-Nähe, Finanzlage, Bias und LS-Handelbarkeit → löschen mit Tombstone.
- *   4. Modus `live`: TV-Daten in die Buckets schreiben, verschieben (Inbox/Archiv → Watchlist,
- *      Watchlist → Archiv), den übrigen Inbox-Rest ins Archiv, hart Gelöschte entfernen und sperren.
- *      Die Inbox ist danach leer bis auf geschützte Titel und Titel ohne TV-Daten (< INBOX_MIN_DAYS).
+ *   2. TV-Daten für alle Titel frisch holen.
+ *   3. Harte Kriterien (hard-filter.mjs): ausgeschlossene Sub-Sektoren überall; Inbox: TradingView, Fokus, LS bestätigt.
+ *   4. Auswahl (select.mjs) aus Score und Substanz: Watchlist ≤ 130, Augen ≤ 40, App ≤ 600.
+ *   5. Modus `live`: TV-Daten schreiben, verschieben, Aussortierte in den Papierkorb (Blob `trash`), Augen setzen und
+ *      entfernen, Papierkorb nach 14 Tagen auf den Friedhof (Blob `graveyard`, minimale Daten, die App zeigt ihn nicht).
  *      Modus `dry` (Probelauf): nichts schreiben ausser dem Bericht.
- *   5. Bericht in den market-Blob (`auto_rotation.reports`, neueste zuerst) – der Monitor-Reiter
- *      „Rotation“ zeigt ihn. Kein KI-Text: alles entsteht aus den Zahlen des Laufs.
+ *   6. Bericht in den market-Blob (`auto_rotation.reports`, neueste zuerst, je scharfem Lauf einer), ohne KI.
  *
  * Der Modus steht im market-Blob (`auto_rotation.mode`, Schalter im Reiter), Standard `dry`.
  * FORCE_MODE=dry erzwingt einen Probelauf (Workflow-Eingabe), FORCE_MODE=live gibt es bewusst nicht.
+ * NO_REPORT=1 speichert auch den Bericht nicht (nur Log).
  *
- * Env: DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, optional FORCE_MODE=dry
+ * Env: DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, optional FORCE_MODE=dry, NO_REPORT, TRIGGER
  */
 import { fetchTVEnrichment, fetchFxRate } from '../../ui/lib/tv-enrichment.js';
 import { fetchMerklisteEntries, applyMerklisteEntries } from '../../ui/lib/merkliste-import.js';
 import { normalizeExchange } from '../../ui/lib/exchange-map.js';
 import { isEtf } from '../../ui/lib/instrument-type.js';
 import { fetchLsPrice } from '../../netlify-backend/netlify/functions/lib/ls-quote.js';
-import { RULES, rowOf, select, whyEnter, whyLeave, protectionOf } from './select.mjs';
-import { HARD, loadExclusions, excludedBy, inboxReasons, lsTradable } from './hard-filter.mjs';
-import { metricsOf } from '../../ui/lib/rankings-filter.js';
+import { RULES, SLOTS, SLOT_NAME, eyeManual, rowOf, select, whyEnter, whyLeave, whyOverflow, protectionOf } from './select.mjs';
+import { HARD, loadExclusions, loadFocus, excludedBy, inFocus, lsTradable } from './hard-filter.mjs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
 
 const KEEP_REPORTS = 30;
-const INBOX_MIN_DAYS = 5;        // Inbox-Titel ohne TV-Daten bleiben so lange liegen, dann gelöscht
-const LS_REACH = 110;            // LS-Prüfung für die besten N nach Momentum-Score …
-const LS_REACH_Q = 40;           // … und nach Qualitäts-Score, plus alle freien Watch-Titel
+const LS_REACH = 160;            // LS-Prüfung für die besten N nach Score und nach Substanz, plus alle freien Watch-Titel
 const CHUNK = 40;                // Titel je bulk_update (Antwortgrösse der Netlify-Funktion)
 
 const mem = new Map();
@@ -77,14 +72,16 @@ async function main() {
     return;
   }
   const startedAt = new Date();
-  const [watch, archive, inbox, lsHist, market0] = await Promise.all([
+  const [watch, archive, inbox, exp, trash, lsHist, market0] = await Promise.all([
     storage({ op: 'read', blob_type: 'watch' }), storage({ op: 'read', blob_type: 'archive' }),
-    storage({ op: 'read', blob_type: 'inbox' }), storage({ op: 'read_ls_history' }).catch(() => null),
+    storage({ op: 'read', blob_type: 'inbox' }), storage({ op: 'read', blob_type: 'export' }),
+    storage({ op: 'read', blob_type: 'trash' }).catch(() => null), storage({ op: 'read_ls_history' }).catch(() => null),
     storage({ op: 'read', blob_type: 'market' }),
   ]);
   const mode = process.env.FORCE_MODE === 'dry' ? 'dry' : (market0?.auto_rotation?.mode === 'live' ? 'live' : 'dry');
   const live = mode === 'live';
-  log(`Modus: ${live ? 'SCHARF' : 'Probelauf'}${process.env.FORCE_MODE === 'dry' ? ' (erzwungen)' : ''}`);
+  log(`Modus: ${live ? 'SCHARF' : 'Probelauf'}${process.env.FORCE_MODE === 'dry' ? ' (erzwungen)' : ''} · Regeln Version ${RULES.version}`);
+  if (!trash && live) fail('Papierkorb nicht lesbar (Backend ohne Rotation 6?)');
 
   const seen = new Set(), all = [], inboxDupes = [];
   for (const [bucket, blob] of [['watch', watch], ['inbox', inbox], ['archive', archive]]) {
@@ -95,8 +92,11 @@ async function main() {
       all.push({ ...c, _bucket: bucket, ls_history: lsHist?.history?.[c.id]?.snapshots ?? c.ls_history ?? null });
     }
   }
-  const sizes = { watch: watch?.candidates?.length ?? 0, inbox: inbox?.candidates?.length ?? 0, archive: archive?.candidates?.length ?? 0 };
-  log(`Bestand: Watchlist ${sizes.watch} · Inbox ${sizes.inbox} · Archiv ${sizes.archive}`);
+  const sizes = { watch: watch?.candidates?.length ?? 0, inbox: inbox?.candidates?.length ?? 0, archive: archive?.candidates?.length ?? 0, export: exp?.candidates?.length ?? 0, trash: trash?.candidates?.length ?? 0 };
+  const sizeBefore = sizes.watch + sizes.inbox + sizes.archive + sizes.export;
+  // Bestands-Dubletten (ein Titel in Watchlist und Archiv) belegen ebenfalls einen Platz.
+  const storedDupes = sizeBefore - sizes.export - all.length - inboxDupes.length;
+  log(`Bestand: Watchlist ${sizes.watch} · Inbox ${sizes.inbox} · Archiv ${sizes.archive} · Export ${sizes.export} · Papierkorb ${trash ? sizes.trash : '–'}`);
 
   const mk = await fetchMerklisteEntries(auth).catch(() => null);
   if (!mk) fail('Merkliste nicht lesbar (Stern-Schutz fehlt)');
@@ -112,44 +112,53 @@ async function main() {
     const u = updates.get(c.id);
     return u ? { ...c, ...u, _bucket: c._bucket, ls_history: c.ls_history, tv_data: u.tv_data, mk_entry: c.mk_entry, mk_shares: c.mk_shares } : { ...c, _stale: true };
   });
-  const etfs = cands.filter(isEtf).length;
-  cands = cands.filter((c) => !isEtf(c));   // ETFs bleiben, wo sie sind
+  const etfs = cands.filter(isEtf);
+  cands = cands.filter((c) => !isEtf(c));   // ETFs bleiben, wo sie sind, zählen aber zu den Obergrenzen
 
-  /* Harte Kriterien (hard-filter.mjs). Gelöscht wird mit Tombstone, damit die Adapter die Titel nicht
-     zurückbringen. Geschützte Titel (Stern/Auge/Alarm) werden nie gelöscht, nur gemeldet. */
-  const excl = loadExclusions();
-  const drop = [];                 // { c, why }
+  /* Harte Kriterien (hard-filter.mjs). Geschützte Titel (Stern/Auge/Alarm) werden nie gelöscht, nur gemeldet. */
+  const excl = loadExclusions(), focus = loadFocus();
+  const ageDays = (c) => { const t = Date.parse(c.first_discovered_at ?? c.created_at ?? ''); return Number.isFinite(t) ? (startedAt - t) / 864e5 : Infinity; };
+  const drop = [], waiting = [];   // drop: { c, why, blocked } · waiting: { c, why } bleibt in der Inbox
   const exclProtected = [];
   for (const c of cands) {
     const ex = excludedBy(c, excl);
     if (!ex) continue;
     const prot = protectionOf(c);
     if (prot.length) exclProtected.push({ c, why: `${ex.group} (${ex.sub_sector}) · geschützt: ${prot.join(', ')}` });
-    else drop.push({ c, why: `Ausgeschlossen: ${ex.group} (${ex.sub_sector})`, tomb: true });
+    else drop.push({ c, why: `Ausgeschlossen: ${ex.group} (${ex.sub_sector})`, blocked: true });
   }
-  const dropIds = new Set(drop.map((d) => d.c.id));
-  const inboxCheck = cands.filter((c) => c._bucket === 'inbox' && !c._stale && !dropIds.has(c.id) && !protectionOf(c).length);
+  const out = new Set(drop.map((d) => d.c.id));
+  const inboxCheck = cands.filter((c) => c._bucket === 'inbox' && !out.has(c.id) && !protectionOf(c).length);
+  const wait = (c, why) => {
+    if (ageDays(c) >= HARD.waitDays) drop.push({ c, why: `${why}, seit ${HARD.waitDays} Tagen`, blocked: false });
+    else waiting.push({ c, why });
+    out.add(c.id);
+  };
   const lsQueue = [];
   for (const c of inboxCheck) {
-    const why = inboxReasons(c);
-    if (why.length) { drop.push({ c, why: why.join(' · '), tomb: false }); dropIds.add(c.id); } else lsQueue.push(c);
+    if (c._stale || rowOf(c).score == null) wait(c, 'Keine TradingView-Daten');
+    else if (!(c.sector ?? c.tv_data?.sector)) wait(c, 'Sektor unbekannt');
+    else if (!inFocus(c, focus)) { drop.push({ c, why: `Nicht im Fokus (${c.sector ?? c.tv_data?.sector})`, blocked: true }); out.add(c.id); }
+    else lsQueue.push(c);
   }
   let lsUnknown = 0;
+  const lsNo = [];
   for (let i = 0; i < lsQueue.length; i += 6) {
     await Promise.allSettled(lsQueue.slice(i, i + 6).map(async (c) => {
       const t = await lsTradable(c);
-      if (t === false) { drop.push({ c, why: 'Nicht bei Lang & Schwarz handelbar', tomb: true }); dropIds.add(c.id); }
-      else if (t == null) lsUnknown++;
+      if (t === false) lsNo.push(c);
+      else if (t == null) { lsUnknown++; wait(c, 'Handelbarkeit bei Lang & Schwarz unklar'); }
       else c._ls_ok = true;
     }));
   }
-  log(`Harte Kriterien: ${drop.length} raus (${drop.filter((d) => d.c._bucket !== 'inbox').length} aus Watchlist/Archiv) · Inbox geprüft ${inboxCheck.length} · LS unklar ${lsUnknown} · ausgeschlossen, aber geschützt ${exclProtected.length}`);
-  cands = cands.filter((c) => !dropIds.has(c.id));
+  for (const c of lsNo) { drop.push({ c, why: 'Nicht bei Lang & Schwarz handelbar', blocked: true }); out.add(c.id); }
+  log(`Harte Kriterien: ${drop.length} raus (${drop.filter((d) => d.c._bucket !== 'inbox').length} aus Watchlist/Archiv) · Inbox geprüft ${inboxCheck.length} · wartet ${waiting.length} (LS unklar ${lsUnknown}) · ausgeschlossen, aber geschützt ${exclProtected.length}`);
+  cands = cands.filter((c) => !out.has(c.id));
 
   // LS nur für Titel in Reichweite der Auswahl.
   const pre = cands.map((c) => rowOf(c)).filter((r) => !r.protect.length);
   const top = (key, n) => pre.filter((r) => r[key] != null).sort((a, b) => b[key] - a[key]).slice(0, n);
-  const reach = new Set([...top('score', LS_REACH), ...top('qscore', LS_REACH_Q), ...pre.filter((r) => r.bucket === 'watch')].map((r) => r.id));
+  const reach = new Set([...top('score', LS_REACH), ...top('sub', LS_REACH), ...pre.filter((r) => r.bucket === 'watch')].map((r) => r.id));
   const todo = cands.filter((c) => reach.has(c.id) && c._ls_ok !== true);   // per ISIN-Suche schon bestätigt
   const lsMissing = [];
   for (let i = 0; i < todo.length; i += 6) {
@@ -166,30 +175,32 @@ async function main() {
 
   const rows = cands.map((c) => rowOf(c));
   const scored = rows.filter((r) => r.score != null).length;
-  if (scored < rows.length * 0.7) fail('Weniger als 70 % der Titel mit Auswahl-Score');
-  const res = select(rows);
-  log(`Auswahl: ${res.momentum.length} Momentum + ${res.quality.length} Qualität · geschützt ${res.protectedRows.length} · neu ${res.enter.length} · raus ${res.leave.length} · nachgezogen ${res.pulled.length}`);
+  if (scored < rows.length * 0.7) fail('Weniger als 70 % der Titel mit Score');
+  const etfWatch = etfs.filter((c) => c._bucket === 'watch').length;
+  const res = select(rows, { now: +startedAt, fixed: {
+    watch: etfWatch, total: etfs.length + sizes.export + waiting.length + storedDupes, eyes: etfs.filter(eyeManual).length,
+  } });
+  const slotN = Object.fromEntries(SLOTS.map((g) => [g, res.watch.filter((r) => r.slot === g).length]));
+  const watchAfter = res.watch.length + res.protectedRows.length + res.kept_no_data.length + etfWatch;
+  log(`Auswahl: ${SLOTS.map((g) => `${slotN[g]} ${SLOT_NAME[g]}`).join(' + ')} von ${res.places} freien Plätzen · geschützt ${res.protectedRows.length} · ETFs ${etfWatch} · ohne Daten ${res.kept_no_data.length} · neu ${res.enter.length} · raus ${res.leave.length} · nachgezogen ${res.pulled.length}`);
+  log(`Obergrenzen: App ${sizeBefore} → ${res.total_after}/${RULES.caps.total} · Watchlist ${sizes.watch} → ${watchAfter}/${RULES.caps.watch} · Auge ${res.eyes_manual} von Hand + ${res.eyes.length} automatisch/${RULES.caps.eye} · über der Grenze ${res.overflow.length}`);
 
-  /* Inbox leeren, bei jedem Lauf (früher nur freitags – der Freitagslauf startete bei GitHub oft erst
-     samstags und löschte deshalb nie):
-     - besteht die harten Kriterien, nicht in der Watchlist → ins Archiv (dort für Rankings und Rotation sichtbar)
-     - ohne TV-Daten → bleibt, bis INBOX_MIN_DAYS alt, dann gelöscht (ohne Tombstone)
-     - Dublette eines Titels, der schon in einem Bucket liegt → gelöscht (ohne Tombstone) */
-  const chosenIds = new Set(res.watch.map((r) => r.id));
-  const ageDays = (c) => { const t = Date.parse(c.first_discovered_at ?? c.created_at ?? ''); return Number.isFinite(t) ? (startedAt - t) / 864e5 : Infinity; };
-  const byId = new Map(cands.map((c) => [c.id, c]));
-  const toArchive = rows.filter((r) => r.bucket === 'inbox' && !r.protect.length && !chosenIds.has(r.id) && !r.stale);
-  const purge = rows.filter((r) => r.bucket === 'inbox' && !r.protect.length && !chosenIds.has(r.id) && r.stale && ageDays(byId.get(r.id)) >= INBOX_MIN_DAYS);
-  const purgeIds = [...purge.map((r) => r.id), ...inboxDupes.map((c) => c.id)];
+  // Alles, was die App verlässt, mit Grund und den beiden Werten für den Friedhof.
+  const byId = new Map(all.map((c) => [c.id, c]));
+  const trashItems = [
+    ...drop.map(({ c, why, blocked }) => { const r = rowOf(c); return { id: c.id, bucket: c._bucket, symbol: c.symbol, exchange: c.exchange ?? '', name: r.name, reason: why, blocked, score: r.score, sub: r.sub, kind: 'hard' }; }),
+    ...res.overflow.map((r) => ({ id: r.id, bucket: r.bucket, symbol: r.symbol, exchange: r.exchange, name: r.name, reason: whyOverflow(r), blocked: false, score: r.score, sub: r.sub, kind: 'cap' })),
+  ];
+  const toBury = (trash?.candidates ?? []).filter((c) => (startedAt - Date.parse(c._trash?.at ?? '')) / 864e5 >= RULES.trashDays).length;
 
   const errors = [];
   let tvWritten = 0;
-  const moved = { in: 0, out: 0, pulled: 0, deleted: 0, archived: 0, dropped: 0 };
+  const moved = { in: 0, out: 0, pulled: 0, deleted: 0, archived: 0, trashed: 0, buried: 0, eyes_on: 0, eyes_off: 0 };
   if (live) {
     const step = async (label, fn) => { try { return await fn(); } catch (e) { errors.push(`${label}: ${e.message}`); log(`✗ ${label}: ${e.message}`); return null; } };
     // 1. Frische TV-Daten in die Buckets (vor dem Verschieben – die Daten wandern mit).
     for (const bucket of ['watch', 'inbox', 'archive']) {
-      const ups = all.filter((c) => c._bucket === bucket && updates.has(c.id) && !dropIds.has(c.id)).map((c) => ({ candidate_id: c.id, updates: updates.get(c.id) }));
+      const ups = all.filter((c) => c._bucket === bucket && updates.has(c.id)).map((c) => ({ candidate_id: c.id, updates: updates.get(c.id) }));
       for (let i = 0; i < ups.length; i += CHUNK) {
         const r = await step(`TV-Daten ${bucket}`, () => storage({ op: 'bulk_update_candidates', blob_type: bucket, updates: ups.slice(i, i + CHUNK) }));
         tvWritten += r?.updated ?? 0;
@@ -204,105 +215,76 @@ async function main() {
     };
     moved.pulled = await move(res.pulled, 'inbox', 'watch') + await move(res.pulled, 'archive', 'watch');
     moved.in = await move(res.enter, 'inbox', 'watch') + await move(res.enter, 'archive', 'watch');
-    moved.out = await move(res.leave, 'watch', 'archive');
-    // 3. Inbox-Rest ins Archiv, ohne Daten und Dubletten löschen.
-    moved.archived = await move(toArchive, 'inbox', 'archive');
-    if (purgeIds.length) {
-      const r = await step('Inbox ohne Daten/Dubletten löschen', () => storage({ op: 'delete_candidates', blob_type: 'inbox', candidate_ids: purgeIds }));
-      moved.deleted = r?.removed ?? 0;
-    }
-    // 4. Harte Kriterien, je Bucket und Art ein Aufruf: Sub-Sektor und LS = löschen und sperren (Tombstone);
-    //    ATH, Finanzlage, Bias = nur löschen, ein neues Signal darf den Titel später zurückbringen.
-    for (const bucket of ['watch', 'inbox', 'archive']) {
-      for (const tomb of [true, false]) {
-        const ids = drop.filter((d) => d.c._bucket === bucket && d.tomb === tomb).map((d) => d.c.id);
-        if (!ids.length) continue;
-        const r = await step(`Hart löschen ${bucket}${tomb ? ' + sperren' : ''}`, () => storage({ op: tomb ? 'delete_and_tombstone' : 'delete_candidates', blob_type: bucket, candidate_ids: ids }));
-        moved.dropped += r?.removed ?? 0;
+    // Augen vor dem Abstieg entfernen, danach in der neuen Watchlist setzen.
+    const eyes = async (list, on) => {
+      let n = 0;
+      const where = (r) => (on ? 'watch' : (r.bucket === 'watch' || res.enter.includes(r) ? 'watch' : r.bucket));
+      for (const bucket of ['watch', 'archive', 'inbox']) {
+        const ups = list.filter((r) => where(r) === bucket).map((r) => ({ candidate_id: r.id, updates: on ? { watch_flag: true, watch_src: 'auto', watch_at: startedAt.toISOString() } : { watch_flag: false, watch_src: null } }));
+        if (ups.length) n += (await step(`Auge ${on ? 'setzen' : 'entfernen'}`, () => storage({ op: 'bulk_update_candidates', blob_type: bucket, updates: ups })))?.updated ?? 0;
       }
+      return n;
+    };
+    moved.eyes_off = await eyes(res.eyes_off, false);
+    moved.out = await move(res.leave, 'watch', 'archive');
+    moved.archived = await move(res.toArchive, 'inbox', 'archive');
+    moved.eyes_on = await eyes(res.eyes_on, true);
+    // 3. Papierkorb, je Bucket ein Aufruf; Inbox-Dubletten eines vorhandenen Titels verschwinden ganz.
+    for (const bucket of ['watch', 'inbox', 'archive']) {
+      const items = trashItems.filter((t) => t.bucket === bucket).map(({ id, reason, blocked, score, sub }) => ({ id, reason, blocked, score, sub }));
+      if (items.length) moved.trashed += (await step(`Papierkorb ${bucket}`, () => storage({ op: 'trash_candidates', blob_type: bucket, items })))?.trashed ?? 0;
     }
-    log(`Geschrieben: TV-Daten ${tvWritten} · rein ${moved.in} · raus ${moved.out} · nachgezogen ${moved.pulled} · Inbox → Archiv ${moved.archived} · gelöscht ${moved.deleted} · hart gelöscht ${moved.dropped}${errors.length ? ` · ${errors.length} Fehler` : ''}`);
+    if (inboxDupes.length) moved.deleted = (await step('Inbox-Dubletten löschen', () => storage({ op: 'delete_candidates', blob_type: 'inbox', candidate_ids: inboxDupes.map((c) => c.id) })))?.removed ?? 0;
+    // 4. Papierkorb → Friedhof.
+    if (toBury) moved.buried = (await step('Friedhof', () => storage({ op: 'bury_trash', older_than_days: RULES.trashDays })))?.buried ?? 0;
+    log(`Geschrieben: TV-Daten ${tvWritten} · rein ${moved.in} · raus ${moved.out} · nachgezogen ${moved.pulled} · Inbox → Archiv ${moved.archived} · Papierkorb ${moved.trashed} · Friedhof ${moved.buried} · Auge +${moved.eyes_on}/−${moved.eyes_off} · Dubletten ${moved.deleted}${errors.length ? ` · ${errors.length} Fehler` : ''}`);
   }
 
   /* Bericht – kompakt, weil der market-Blob beim App-Start geladen wird. */
-  const item = (r, why) => ({
-    symbol: r.symbol, exchange: r.exchange, name: r.name, from: r.bucket, slot: r.slot ?? null,
-    rank: r.rank ?? null, qrank: r.qrank ?? null, score: r.slot === 'quality' ? r.qscore : r.score,
-    bias: r.bias, overall: r.overall, health: r.health, roic: r.roic, fair_upside: r.fair_upside, analyst_upside: r.analyst_upside, why,
-  });
+  const item = (r, why) => ({ symbol: r.symbol, exchange: r.exchange, name: r.name, from: r.bucket, slot: r.slot ?? null, rank: r.rank ?? null, score: r.score, sub: r.sub, why });
+  const short = (r) => ({ symbol: r.symbol, exchange: r.exchange, name: r.name, score: r.score, sub: r.sub });
   const why = (w) => res.protectedRows.filter((r) => r.protect.includes(w)).length;
+  const trashRow = ({ symbol, exchange, name, bucket, reason, blocked, score, sub }) => ({ symbol, exchange, name, from: bucket, why: reason, blocked, score, sub });
   const report = {
-    day: startedAt.toISOString().slice(0, 10), at: startedAt.toISOString(), mode, applied: live && !errors.length,
-    rules: { version: RULES.version, momentum: RULES.momentum, quality: RULES.quality, weights: RULES.weights, bonus: RULES.bonus, setup: RULES.setup },
-    universe: { ...sizes, stocks: rows.length, scored, etfs },
+    day: startedAt.toISOString().slice(0, 10), at: startedAt.toISOString(), mode, applied: live && !errors.length, trigger: process.env.TRIGGER === 'manual' ? 'manual' : 'schedule',
+    rules: { version: RULES.version, caps: RULES.caps, trashDays: RULES.trashDays },
+    universe: { ...sizes, before: sizeBefore, stocks: rows.length, scored, etfs: etfs.length },
+    after: { total: res.total_after, watch: watchAfter, eye: res.eyes_manual + res.eyes.length, places: res.places, etf_watch: etfWatch },
     data: { tv: updates.size, tv_total: all.length, ls_checked: todo.length, ls_missing: lsMissing },
     protected: { count: res.protectedRows.length, star: why('Stern'), eye: why('Auge'), alarm: why('Alarm') },
-    watch_after: res.watch.length + res.protectedRows.length + res.kept_no_data.length,
-    threshold: { momentum: res.momentum.at(-1)?.score ?? null, quality: res.quality.at(-1)?.qscore ?? null },
-    setups: { selected: res.watch.filter((r) => r.setup).length, leaving: res.leave.filter((r) => r.setup).length },
+    slots: slotN, threshold: res.cutoff,
     enter: res.enter.map((r) => item(r, whyEnter(r))),
     leave: [...res.leave].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).map((r) => item(r, whyLeave(r))),
-    pulled: res.pulled.map((r) => ({ ...item(r, `Geschützt: ${r.protect.join(', ')}`) })),
-    kept_no_data: res.kept_no_data.map((r) => ({ symbol: r.symbol, exchange: r.exchange, name: r.name })),
-    deleted: [...purge.map((r) => ({ symbol: r.symbol, exchange: r.exchange, name: r.name, why: 'ohne Daten' })),
-      ...inboxDupes.map((c) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, why: 'Dublette' }))],
-    archived: { count: toArchive.length, symbols: toArchive.slice(0, 400).map((r) => r.symbol) },
-    hard: {
-      version: HARD.version, rules: HARD,
-      dropped: drop.map(({ c, why, tomb }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: c._bucket, why, blocked: tomb })),
-      excluded_protected: exclProtected.map(({ c, why }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: c._bucket, why })),
-      inbox_checked: inboxCheck.length, ls_unknown: lsUnknown,
-    },
-    selection: res.watch.map((r) => ({ symbol: r.symbol, exchange: r.exchange, name: r.name, slot: r.slot, rank: r.slot === 'quality' ? r.qrank : r.rank, score: r.slot === 'quality' ? r.qscore : r.score, new: r.bucket !== 'watch' })),
+    pulled: res.pulled.map((r) => item(r, `Geschützt: ${r.protect.join(', ')}`)),
+    eyes: { manual: res.eyes_manual, auto: res.eyes.length, on: res.eyes_on.map(short), off: res.eyes_off.map(short) },
+    kept_no_data: res.kept_no_data.map(short),
+    inbox: { checked: inboxCheck.length, archived: res.toArchive.length, archived_symbols: res.toArchive.map((r) => r.symbol), dupes: inboxDupes.length,
+      waiting: waiting.map(({ c, why: w }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: 'inbox', why: w })) },
+    trash: { count: trashItems.length, hard: trashItems.filter((t) => t.kind === 'hard').map(trashRow), cap: trashItems.filter((t) => t.kind === 'cap').map(trashRow),
+      excluded_protected: exclProtected.map(({ c, why: w }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: c._bucket, why: w })) },
+    buried: live ? moved.buried : toBury,
+    selection: res.watch.map((r) => ({ symbol: r.symbol, exchange: r.exchange, name: r.name, slot: r.slot, rank: r.rank, score: r.score, sub: r.sub, new: r.bucket !== 'watch' })),
     moved: live ? moved : null, errors,
   };
+  const printSummary = () => {
+    const v = (r) => `${String(r.score ?? '–').padStart(3)}/${String(r.sub ?? '–').padStart(3)}`;
+    const line = (r) => `  ${String(r.symbol).padEnd(7)} ${String(r.name).slice(0, 26).padEnd(26)} ${String(r.from ?? r.bucket ?? '').padEnd(7)} ${v(r)}  ${r.why ?? r.reason ?? ''}`;
+    log('\nWerte jeweils Score/Substanz');
+    for (const [label, list] of [['Neu in der Watchlist', report.enter], ['Ins Archiv', report.leave], ['Auge neu', report.eyes.on], ['Auge weg', report.eyes.off],
+      ['Papierkorb, harte Kriterien', report.trash.hard], ['Papierkorb, Obergrenze', report.trash.cap], ['Wartet in der Inbox', report.inbox.waiting], ['Ausgeschlossen, aber geschützt', report.trash.excluded_protected]]) {
+      log(`\n${label} (${list.length}):`); list.forEach((r) => log(line(r)));
+    }
+    log(`\nInbox → Archiv: ${report.inbox.archived} · Friedhof fällig: ${toBury}${live ? '' : ' (Probelauf, nichts verschoben)'}`);
+    const want = new Set((process.env.DIAG_SYMBOLS ?? '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean));
+    for (const r of rows.filter((x) => want.has(String(x.symbol).toUpperCase()))) log(`DIAG ${JSON.stringify({ ...r, name: byId.get(r.id)?.name })}`);
+  };
+  if (process.env.NO_REPORT) { log('Bericht nicht gespeichert (NO_REPORT).'); return printSummary(); }
+  /* Jeder scharfe Lauf behält seinen Bericht (auch mehrere am Tag); ein Probelauf ersetzt nur ältere Probeläufe desselben Tages. */
   const cur = (await storage({ op: 'read', blob_type: 'market' })) ?? {};
-  const sameDayLive = (cur.auto_rotation?.reports ?? []).find((r) => r.day === report.day && r.mode === 'live');
-  if (!live && sameDayLive) {
-    log(`Probelauf: Bericht nicht gespeichert, der scharfe Bericht vom ${report.day} bleibt stehen.`);
-    return printSummary();
-  }
-  const old = (cur.auto_rotation?.reports ?? []).filter((r) => r.day !== report.day).map(({ selection, ...r }) => r);   // Auswahl nur im neuesten Bericht
-  const reports = [report, ...old].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, KEEP_REPORTS);
+  const old = (cur.auto_rotation?.reports ?? []).filter((r) => r.mode === 'live' || r.day !== report.day).map(({ selection, ...r }) => r);   // Auswahl nur im neuesten Bericht
+  const reports = [report, ...old].sort((a, b) => (String(a.at ?? a.day) < String(b.at ?? b.day) ? 1 : -1)).slice(0, KEEP_REPORTS);
   await storage({ op: 'write', blob_type: 'market', blob: { ...cur, updated_at: new Date().toISOString(), auto_rotation: { ...(cur.auto_rotation ?? {}), mode: cur.auto_rotation?.mode === 'live' ? 'live' : 'dry', reports } } });
-  function printSummary() {
-  const line = (r) => `  ${String(r.rank ?? r.qrank ?? '').padStart(3)} ${String(r.symbol).padEnd(7)} ${String(r.name).slice(0, 24).padEnd(24)} ${String(r.from).padEnd(7)} ${String(r.score ?? '–').padStart(5)}  ${r.why}`;
-    log(`\nNeu in der Watchlist (${report.enter.length}):`); report.enter.forEach((r) => log(line(r)));
-    log(`\nIns Archiv (${report.leave.length}):`); report.leave.forEach((r) => log(line(r)));
-    log(`\nQualitätsplätze (${res.quality.length}):`); res.quality.forEach((r) => log(`  ${String(r.qrank).padStart(3)} ${r.symbol.padEnd(7)} ${String(r.name).slice(0, 24).padEnd(24)} ${r.bucket.padEnd(7)} ${String(r.qscore).padStart(5)}  Health ${r.health} · ROIC ${r.roic} · Bias ${r.bias}`));
-    if (process.env.DIAG) {
-      const ki = new Map();
-      const rk = (market0?.briefings ?? []).filter((b) => b.kind === 'ranking').sort((a, b) => (a.day < b.day ? 1 : -1))[0];
-      for (const [list, v] of Object.entries(rk?.lists ?? {})) for (const it of v.items ?? []) { const cur = ki.get(it.symbol); if (!cur || it.rank < cur.rank) ki.set(it.symbol, { rank: it.rank, list }); }
-      const d = (r) => `  ${String(r.rank ?? '').padStart(3)} ${String(r.symbol).padEnd(6)} ${String(r.score ?? '–').padStart(5)} Bias ${String(r.bias ?? '–').padStart(4)} Sc ${String(r.overall ?? '–').padStart(3)} Tr ${String(r.trend ?? '–').padStart(3)} H ${String(r.health ?? '–').padStart(3)} | 1M ${String(r.perf_1m ?? '–').padStart(6)} 3M ${String(r.perf_3m ?? '–').padStart(6)} | unterHoch ${String(r.off_high ?? '–').padStart(5)}% ${String(r.off_atr ?? '–').padStart(4)}ATR neuesHoch ${r.fresh_high ? 'ja' : r.fresh_high === false ? 'nein' : '–'} Aufwärts ${r.uptrend ? 'ja' : r.uptrend === false ? 'nein' : '–'}${ki.has(r.symbol) ? ` | KI ${ki.get(r.symbol).list} #${ki.get(r.symbol).rank}` : ''}`;
-      log(`\nDIAG KI-Ranking vom ${rk?.day ?? '–'} · Abgänge:`); [...res.leave].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)).forEach((r) => log(d(r)));
-      const setup = (r) => r.setup;
-      const free = rows.filter((r) => !r.protect.length && r.score != null);
-      log(`\nDIAG Setup (6M-Hoch im letzten Monat, SMA20>50>200, über SMA20, ≤ 3 ATR unter Hoch): ${free.filter(setup).length} freie Titel · davon in der Auswahl ${res.watch.filter(setup).length} · unter den Abgängen ${res.leave.filter(setup).length}`);
-      log('DIAG Setup-Titel ausserhalb der Auswahl, beste 25 nach Score:'); free.filter((r) => setup(r) && !chosenIds.has(r.id)).sort((a, b) => b.score - a.score).slice(0, 25).forEach((r) => log(`${d(r)} [${r.bucket}]`));
-    }
-    if (process.env.DIAG_SYMBOLS) {
-      const want = new Set(process.env.DIAG_SYMBOLS.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean));
-      const keys = ['close', 'change', 'perf_w', 'perf_1m', 'perf_3m', 'perf_6m', 'high_1m', 'low_1m', 'high_3m', 'high_6m', 'price_52_week_high', 'price_52_week_low', 'sma20', 'sma50', 'sma100', 'sma200', 'ema20', 'rsi', 'adx', 'atr', 'avg_vol_10d', 'average_volume_30d_calc', 'market_cap'];
-      for (const c of cands.filter((x) => want.has(String(x.symbol).toUpperCase()))) {
-        const r = rows.find((x) => x.id === c.id);
-        const m = metricsOf(c);
-        log(`\nDIAG ${c.symbol} (${c.exchange}) – Bucket ${c._bucket} · Rang ${r?.rank ?? '–'} · Q-Rang ${r?.qrank ?? '–'} · in Auswahl ${chosenIds.has(c.id)} · Schutz ${r?.protect.join('/') || '–'}`);
-        log(`  Zeile: ${JSON.stringify(r)}`);
-        log(`  Kennzahlen: ${JSON.stringify({ res: m?.res, res_dist: m?.res_dist, sup: m?.sup, sup_dist: m?.sup_dist, high_dist: m?.high_dist, range_1m: m?.range_1m, off_low_1m: m?.off_low_1m, vol_ratio: m?.vol_ratio, trend_strength: m?.trend_strength })}`);
-        log(`  TV: ${JSON.stringify(Object.fromEntries(keys.map((k) => [k, c.tv_data?.[k] ?? null])))}`);
-        const sa = c.swing_analysis;
-        if (sa?.ohlc?.length) log(`  Kerzen (letzte 30, ${sa.currency ?? '?'}, Stand ${sa.fetched_at ?? '?'}): ${sa.ohlc.slice(-30).map((b) => `${b.date?.slice(5)} ${Math.round(b.c * 100) / 100}`).join(' · ')}`);
-        if (sa?.resistance?.length || sa?.support?.length) log(`  Zonen: Res ${JSON.stringify((sa.resistance ?? []).slice(0, 3))} · Sup ${JSON.stringify((sa.support ?? []).slice(0, 3))}`);
-      }
-    }
-    log(`\nInbox → Archiv: ${toArchive.length}${live ? '' : ' (Probelauf)'} · Inbox gelöscht (ohne Daten/Dubletten): ${report.deleted.length}`);
-    log(`\nHart gelöscht und gesperrt (${drop.length})${live ? '' : ' – Probelauf, nichts gelöscht'}:`);
-    for (const d of report.hard.dropped) log(`  ${String(d.symbol).padEnd(7)} ${String(d.name).slice(0, 24).padEnd(24)} ${String(d.from).padEnd(7)} ${d.why}`);
-    if (exclProtected.length) { log(`\nAusgeschlossen, aber geschützt (bleiben):`); for (const d of report.hard.excluded_protected) log(`  ${String(d.symbol).padEnd(7)} ${String(d.name).slice(0, 24).padEnd(24)} ${String(d.from).padEnd(7)} ${d.why}`); }
-  }
   log(`✓ Bericht ${report.day} gespeichert (${JSON.stringify(report).length} Zeichen, ${reports.length} Berichte)`);
-
   printSummary();
   if (errors.length) process.exit(1);
 }
