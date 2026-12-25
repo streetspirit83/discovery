@@ -1760,6 +1760,33 @@ export class CandidateList {
     }
   }
 
+  /** Zahl der gezeigten Titel links neben der Suche (Topbar). */
+  renderCount(n) {
+    const el = (this.countEl ??= document.getElementById('list-count'));
+    if (!el) return;
+    el.firstElementChild.textContent = n;
+    el.title = `${n} Titel in der Tabelle`;
+  }
+
+  /** Zeile eines Titels sichtbar machen (nach dem Schließen des Detail-Sheets). Steht sie schon frei zwischen
+   *  Kopfzeile und unterem Rand, bewegt sich nichts. Fehlt sie noch (Häppchen), holt es die laufende Zeichnung nach. */
+  revealRow(id) {
+    this._reveal = null;
+    const scroller = this.thead.closest('.content');
+    if (!id || !scroller) return;
+    const tr = this.tbody.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+    if (!tr) {
+      const n = this.getFiltered();
+      if (this.tbody.rows.length < n.length && n.some((c) => c.id === id)) this._reveal = id;
+      return;
+    }
+    const box = scroller.getBoundingClientRect(), r = tr.getBoundingClientRect();
+    const top = (this.thead.querySelector('th') ?? scroller).getBoundingClientRect().bottom;   // sticky sind die th, nicht thead
+    const bottom = this.bulkBar.classList.contains('is-open') ? this.bulkBar.getBoundingClientRect().top : box.bottom;
+    if (r.top >= top && r.bottom <= bottom) return;
+    scroller.scrollTop += r.top - top - (bottom - top - r.height) / 2;
+  }
+
   renderRows() {
     if (this._hold) { this._dirty = true; return; }
     if (this._rrSoon) { clearTimeout(this._rrSoon); this._rrSoon = 0; }
@@ -1776,6 +1803,13 @@ export class CandidateList {
       this.renderThead();
     }
     const rows = this.getSorted(this.getFiltered());
+    this.renderCount(rows.length);
+    /* Gescrollt wird #content, nicht das Fenster. Zeigt die Liste denselben Ausschnitt wie zuvor (nur Daten
+       nachgeladen), bleibt die Stelle stehen; bei neuem Bucket, Filter oder neuer Sortierung nicht. */
+    const scroller = this.table?.closest('.content');
+    const viewKey = JSON.stringify([this.bucket, this.viewMode, this.sort, this.filters, this.showSelectedOnly, this.pinIds ? [...this.pinIds] : null]);
+    const keepY = viewKey === this._viewKey ? scroller?.scrollTop ?? 0 : 0;
+    this._viewKey = viewKey;
     this.tbody.innerHTML = '';
 
     if (rows.length === 0) {
@@ -2027,6 +2061,7 @@ export class CandidateList {
       this.syncSelectAll(rows);
       this.renderBulkBar();
       this.onAfterRender?.();
+      if (this._reveal) this.revealRow(this._reveal);
     };
     const appendRange = (from, to) => {
       const frag = document.createDocumentFragment();
@@ -2034,8 +2069,9 @@ export class CandidateList {
       this.tbody.appendChild(frag);
     };
     const FIRST = 40, CHUNK = 80;
-    if (rows.length <= FIRST + CHUNK || window.scrollY > 200) {
+    if (rows.length <= FIRST + CHUNK || keepY > 200) {
       appendRange(0, rows.length);
+      if (keepY && scroller.scrollTop !== keepY) scroller.scrollTop = keepY;
       finish();
       return;
     }

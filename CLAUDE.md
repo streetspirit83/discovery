@@ -148,7 +148,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 **components/** (UI):
 - `candidate-list.js` – the main table; 5 views (Standard / Performance / Price /
   Metrics / Fundamental), sorting, filters, column resize, bulk actions, currency
-  toggle. Largest file; header and cell order per view must stay in sync — die
+  toggle. Seit 25.12.2026: `renderCount` zeigt links neben der Suche (`#list-count`) die Zahl der gezeigten Titel; gescrollt wird
+  `#content` (nie `window`), `renderRows` hält die Stelle bei gleichem Ausschnitt, `revealRow(id)` stellt die Tabelle nach dem
+  Schließen des Detail-Sheets auf den zuletzt gezeigten Titel. Largest file; header and cell order per view must stay in sync — die
   Standard-Ansicht rendert Kopf und Zellen an zwei getrennten Stellen, ein
   Versatz fällt sonst nicht auf. Die Spalten **Sup · Range · Res** (Standard nach „52W")
   zeigen Watch Ranges in der Liste: dieselbe Rechnung wie das Modal (`lib/range-levels.js`),

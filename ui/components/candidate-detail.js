@@ -3205,8 +3205,9 @@ export class CandidateDetail {
   hide() {
     this.exitChartFs();
     this.destroyChart();
+    const id = this.candidate?.id;
     this.candidate = null;
-    this.onClose?.();
+    this.onClose?.(id);
   }
 
   /** Großer Chart (1J mit Levels und Alerts) direkt öffnen — Ziel der Spalten Sup · Range · Res.

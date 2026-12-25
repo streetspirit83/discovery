@@ -129,12 +129,18 @@ svg { display:block; }
 /* Topbar-Suche (ersetzt den Discovery-Titel): schlanke Pille links, nimmt den
    Platz vor den Icon-Buttons ein und schrumpft auf schmalen Screens. */
 .topbar__search {
-  flex:1; min-width:0; max-width:320px;
+  flex:1; min-width:0; max-width:220px;
   display:flex; align-items:center; gap:var(--s-1);
   height:32px; padding:0 var(--s-2);
   background:var(--surface-3); border:1px solid var(--border);
   border-radius:var(--r-pill);
 }
+/* Zahl der gezeigten Titel links neben der Suche */
+.topbar__count {
+  flex:none; min-width:30px; display:flex; flex-direction:column; align-items:center;
+  line-height:1.1; color:var(--muted); font-size:11px;
+}
+.topbar__count b { font-size:var(--fs-1); font-weight:var(--fw-med); color:var(--text); font-variant-numeric:tabular-nums; }
 .topbar__search:focus-within { border-color:var(--accent); }
 .topbar__search-icon { display:flex; color:var(--muted); flex:none; }
 .topbar__search input {
@@ -1497,7 +1503,7 @@ td.rg-r { padding-left:var(--s-1); }
    2) Beim Runterscrollen in der Tabelle klappen Topbar + Subbar ein (die
       obersten zwei Leisten), die Filterbar bleibt. Scroll hoch → wieder da. */
 @media (max-width:767px) {
-  .topbar__search { max-width:none; flex:0 0 55vw; }
+  .topbar__search { max-width:none; flex:0 0 36vw; }
   .topbar {
     overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
     scroll-behavior:smooth;

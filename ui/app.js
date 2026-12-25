@@ -4,13 +4,13 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261225c';
 import { openGlossary } from './components/glossary-modal.js?v=20261225i';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261225d';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261225j';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261225d';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261225i';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261225j';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -40,7 +40,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261225d';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261225j';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -1206,7 +1206,7 @@ function openDetailSheet() {
   updateScrim();
 }
 
-function closeDetailSheet() {
+function closeDetailSheet(id) {
   detailSheetOpen = false;
   viewEnd();
   document.getElementById('detail-sheet').classList.remove('is-open');
@@ -1214,6 +1214,7 @@ function closeDetailSheet() {
   // If the sheet was opened from the Monitor dashboard, restore it (X or scrim).
   returnClose = null;
   if (returnToMonitor) { const back = returnToMonitor; returnToMonitor = null; back(); }
+  else candidateList?.revealRow(id);   // Tabelle steht beim zuletzt gezeigten Titel (auch nach Zurück/Weiter)
 }
 
 function renderBucketSheet() {
@@ -1379,12 +1380,11 @@ function scheduleViewRefresh() {
     const b = currentBlobType;
     const inView = (t) => t === b || (b === 'all' && (t === 'watch' || t === 'archive'));
     if (!['inbox', 'archive', 'export', 'watch'].some((t) => inView(t) && allBlobs[t])) return;
-    const y = window.scrollY, openId = candidateDetail?.candidate?.id;
+    const openId = candidateDetail?.candidate?.id;
     const sel = new Set(candidateList.selected);
     await switchBlob(b);
     for (const id of sel) candidateList.selected.add(id);
     if (sel.size) { candidateList.renderRows(); }
-    window.scrollTo(0, y);
     if (openId) {
       const c = allBlobs[b]?.candidates?.find((x) => x.id === openId);
       if (c && candidateDetail.candidate?.id === openId) { candidateDetail.candidate = c; candidateDetail.render(); }
@@ -1821,7 +1821,7 @@ function showPinnedInList(ids, note = '') {
   parkedModal?.close(); parkedModal = null;      // Tabelle statt Rückkehr ins Briefing
   candidateList.setPinned(ids);
   renderSelectedPill();
-  window.scrollTo(0, 0);
+  document.getElementById('content').scrollTop = 0;
   toast(`${ids.length} Titel in der Tabelle${note}`, 'success', note ? 4000 : 2000);
 }
 
