@@ -2,7 +2,7 @@
  * Fertige Werte je Titel aus `score-neu.js` mit den ausgelieferten Vergleichstabellen, einmal je tv_data-Stand gerechnet.
  * Genutzt von Tabelle, Detail-Sheet, Vergleich und Kontrolle, damit überall dieselbe Zahl steht.
  */
-import { computeScoreNeu, computeSubstanz, sizeFactorOf } from './score-neu.js?v=20261225c';
+import { computeScoreNeu, computeSubstanz, sizeFactorOf } from './score-neu.js?v=20261225d';
 import { SCORE_REF } from './score-ref.js?v=20261225c';
 
 const cache = new WeakMap();

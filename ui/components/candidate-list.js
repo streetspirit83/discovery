@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225b';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225d';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225c';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261225c';
@@ -10,9 +10,9 @@ import { computeHealthScore } from '../lib/tv-health-score.js';
 import { computeEntryScore }  from '../lib/tv-entry-score.js';
 import { computeEntryPrices } from '../lib/tv-entry-prices.js';
 import { computeOverallScore } from '../lib/tv-overall-score.js';
-import { scoreWarn } from '../lib/score-neu.js?v=20261225c';
-import { newScores, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225c';
-import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225c';
+import { scoreWarn } from '../lib/score-neu.js?v=20261225d';
+import { newScores, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225d';
+import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225d';
 import { ptDrift } from '../lib/pt-drift.js?v=20261224b';
 import { computeUpsidePotential, monthlyGrowthRate } from '../lib/tv-upside.js';
 import { fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
@@ -45,7 +45,7 @@ import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261208c';
 import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib/momentum-entry.js?v=20261225c';
-import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225c';
+import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 
@@ -495,6 +495,7 @@ function sortValue(c, col) {
     case 'tv_vol30d': return tv?.average_volume_30d_calc ?? null;
     case 'trade_volr10': return volRatioPct(c, 10);
     case 'trade_volr30': return volRatioPct(c, 30);
+    case 'tv_rating':  return tv?.rating ?? null;
     case 'tv_rating1m':return tv?.recommend_all_1m ?? null;
     case 'tv_mcap':   return tv?.market_cap ?? null;
     case 'star':      return c.in_portfolio ? 1 : 0;
@@ -752,7 +753,7 @@ const DETAIL_CHART_KEYS = new Set(['range_sup', 'range_pos', 'range_res']);
 const DETAIL_TAB_BY_KEY = {
   ls_price: 'performance', ls_chg: 'performance', dyn: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
-  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend', tw: 'trend', trend200: 'trend',
+  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend', tw: 'trend', trend200: 'trend', tv_rating: 'trend',
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental', pt_drift: 'forecast', odds_up: 'trade', odds_down: 'trade',
   tv_pt: 'forecast', tv_fair: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
@@ -1058,10 +1059,11 @@ const VIEWS = {
 // Score view: all scoring columns (Standard keeps only the headline Score) plus
 // the performance + raw-metric columns folded in for a single analytical deep-dive.
 VIEWS.score = [
-  { key:'tv_overall_score',        label:'Score',  title:'Overall Score 0–100', num:true, fmt:c=>renderOverallScore(liveOverallScore(c.tv_data)) },
-  { key:'score_neu', label:'Score neu', title:'Trade bis etwa 3 Monate, 0–100: 75 % Momentum, 25 % Zahlen', num:true, fmt:c=>newScoreCell(c, 'score') },
-  { key:'substanz',  label:'Substanz',  title:'Anlage 2 bis 3 Jahre, 0–100: Firma und Preis', num:true, fmt:c=>newScoreCell(c, 'sub') },
+  { key:'tv_overall_score',        label:'Score alt',  title:'Bisheriger Score 0–100', num:true, fmt:c=>renderOverallScore(liveOverallScore(c.tv_data)) },
+  { key:'score_neu', label:'Score', title:'Trade bis etwa 3 Monate, 0–100: 75 % Momentum, 25 % Zahlen', num:true, fmt:c=>newScoreCell(c, 'score') },
+  { key:'substanz',  label:'Subst',  title:'Substanz: Anlage 2 bis 3 Jahre, 0–100: Firma und Preis', num:true, fmt:c=>newScoreCell(c, 'sub') },
   { key:'pt_drift',  label:'ZielΔ',     title:'Zieländerung der Analysten minus Kursänderung in Prozentpunkten, über 4 bis 14 Wochen · positiv = die Ziele steigen schneller als der Kurs · Zusatzinfo, zählt in keinem Score · füllt sich ab etwa 4 Wochen Aufzeichnung', num:true, fmt:ptDriftCell },
+  { key:'tv_rating',               label:'TV·1T',  title:'Technisches Tagesurteil von TradingView, −1 bis +1 · gleitende Durchschnitte und Indikatoren · keine Analystenmeinung', num:true, fmt:c=>{ const r=c.tv_data?.rating; return `<span class="tv-rating-txt--${tvRatingClass(r)}">${r!=null?`${tvRatingGlyph(r)} ${fmtNum(r,2)}`:'—'}</span>`; } },
   { key:'tv_rating1m',             label:'Trend',  title:'Empfehlung 1 Monat (Trend)', num:true, fmt:c=>{ const r=c.tv_data?.recommend_all_1m; return `<span class="tv-rating-txt--${tvRatingClass(r)}">${r!=null?`${tvRatingGlyph(r)} ${fmtNum(r,2)}`:'—'}</span>`; } },
   { key:'sma_rev', label:'Umkehr', num:true,
     title:`SMA-Trendumkehr −100…+100 (gerichtet): misst Wechsel, nicht Zustand · Kreuzung SMA20/50 in 10 T ±${REV.CROSS_FAST} · Golden/Death Cross SMA50/200 in 20 T ±${REV.CROSS_SLOW} · Richtungswechsel SMA20 ±${REV.FLIP} · Beschleunigung SMA50 ±${REV.ACC} · Kurs über/unter SMA20+50 ±${REV.PRICE} · ab ±${REV.CONFIRMED} bestätigt, ab ±${REV.EARLY} früh · zweite Zeile = Auslöser · sortiert nach Wert`,
@@ -1577,9 +1579,9 @@ export class CandidateList {
       range_sup: () => this.thNum('range_sup', 'Sup', 'N\u00e4chster Support wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he'),
       range_pos: () => this.thNum('range_pos', 'Range', 'Position des Kurses zwischen Support und Resistance \u00b7 Pfeil: 5-Tage-Trend ab \u00b11 % \u00b7 rot/gr\u00fcn: Bruch oder Ausbruch'),
       range_res: () => this.thNum('range_res', 'Res', 'N\u00e4chste Resistance wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he', 'rg-r'),
-      tv_overall_score: () => this.thNum('tv_overall_score', 'Score', 'Overall Score 0\u2013100 \u00b7 alle weiteren Scores in der \u201eScore\u201c-Ansicht, Metadaten in \u201eMeta\u201c'),
-      score_neu: () => this.thNum('score_neu', 'Score neu', 'Score neu 0\u2013100 f\u00fcr Trades bis etwa 3 Monate \u00b7 75 % Momentum (6 und 12 Monate ohne den letzten Monat, geteilt durch die Schwankung), 25 % Zahlen (Gewinn- und Umsatzwachstum) \u00b7 gelber Rahmen = starker Score bei sehr schwacher Substanz'),
-      substanz: () => this.thNum('substanz', 'Substanz', 'Substanz 0\u2013100 f\u00fcr 2 bis 3 Jahre \u00b7 Firma (ROIC, Cashflow, R\u00fcckk\u00e4ufe bzw. Verw\u00e4sserung) und Preis (Cashflow-, Gewinn-, Umsatzrendite) \u00b7 Finanzwerte ohne Wert'),
+      tv_overall_score: () => this.thNum('tv_overall_score', 'Score alt', 'Bisheriger Score 0\u2013100 \u00b7 alle weiteren Scores in der \u201eScore\u201c-Ansicht, Metadaten in \u201eMeta\u201c'),
+      score_neu: () => this.thNum('score_neu', 'Score', 'Score 0\u2013100 f\u00fcr Trades bis etwa 3 Monate \u00b7 75 % Momentum (6 und 12 Monate ohne den letzten Monat, geteilt durch die Schwankung), 25 % Zahlen (Gewinn- und Umsatzwachstum) \u00b7 gelber Rahmen = starker Score bei sehr schwacher Substanz'),
+      substanz: () => this.thNum('substanz', 'Subst', 'Substanz 0\u2013100 f\u00fcr 2 bis 3 Jahre \u00b7 Firma (ROIC, Cashflow, R\u00fcckk\u00e4ufe bzw. Verw\u00e4sserung) und Preis (Cashflow-, Gewinn-, Umsatzrendite) \u00b7 Finanzwerte ohne Wert'),
       odds_up: () => this.thNum('odds_up', '+20%', 'Chance: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % höher \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose \u00b7 immer mit −20% lesen'),
       odds_down: () => this.thNum('odds_down', '\u221220%', 'Risiko: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % tiefer \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose'),
       bias: () => this.thNum('bias', 'Bias', 'Markt-Bias \u2212100\u2026+100 aus drei Ebenen: Regime (SMA200 \u00b7 Golden/Death-Cross \u00b7 Weekly-EMA-Stack, 40%) \u00b7 Trend (Daily-EMA-Stack \u00b7 ADX\u00d7DI \u00b7 Aroon \u00b7 Perf.1M, 35%) \u00b7 Momentum (PerfW \u00b7 \u03941T \u00b7 MACD \u00b7 RSI, 25%) \u00b7 Volumen verst\u00e4rkt oder d\u00e4mpft, dreht aber nie \u00b7 Ring = ein Segment je Ebene, zweite Zeile = Trendalter'),
@@ -2764,7 +2766,7 @@ function renderOverallScore(os) {
     `<span class="score-gauge"><span class="score-gauge__fill" style="width:${w}%"></span></span></span>`;
 }
 
-/* „Score neu“ und „Substanz“ (lib/score-neu.js). */
+/* „Score“ (Schlüssel score_neu) und „Substanz“ (lib/score-neu.js). */
 /* Chance +20 % / Risiko −20 % in 3 Wochen (lib/move-odds.js); Tönung voll ab 25 %. */
 function oddsTd(c, side) {
   const o = moveOdds(c);

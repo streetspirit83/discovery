@@ -43,14 +43,14 @@ export function signalColumns(cands) {
   const trend = (rows) => rows.map((r) => ({ c: r.c, val: r.ogrm != null ? `Ø ${pct(r.ogrm, 1)}/M` : '–' }));
   const col = (key, group, label, title, rows) => ({ key, group, label, title, rows });
   return [
-    col('score_up', 'bull', 'Score', 'Score gestiegen · Δ vs. Vortag', delta(score.risers, 'dOverall')),
+    col('score_up', 'bull', 'Score\nalt', 'Score alt gestiegen · Δ vs. Vortag', delta(score.risers, 'dOverall')),
     col('mom_up', 'bull', 'Mom.', 'Momentum gestiegen · Δ vs. Vortag', delta(mom.risers, 'dMom')),
     col('pchs_up', 'bull', 'PCHS', 'PCHS / Zyklus gestiegen · Δ vs. Vortag', delta(pchs.risers, 'dPchs')),
     col('macd_up', 'bull', 'MACD', 'MACD bullish gedreht', macd.bullish.map((r) => ({ c: r.c, val: 'gedreht' }))),
     col('sma_up', 'bull', 'SMA×', 'SMA-Kreuzung nach oben · vs. Vortag', cross(sma.bullish)),
     col('trend_up', 'bull', 'Trend', 'Trend stark · 1W, 1M und 3M positiv', trend(tr.clean)),
     col('radar', 'bull', 'Radar', 'Trend-Radar · Kurzfrist-Score ≥ 40', radar.rising.map((r) => ({ c: r.c, val: String(r.score) }))),
-    col('score_dn', 'bear', 'Score', 'Score gefallen · Δ vs. Vortag', delta(score.fallers, 'dOverall')),
+    col('score_dn', 'bear', 'Score\nalt', 'Score alt gefallen · Δ vs. Vortag', delta(score.fallers, 'dOverall')),
     col('mom_dn', 'bear', 'Mom.', 'Momentum gefallen · Δ vs. Vortag', delta(mom.fallers, 'dMom')),
     col('pchs_dn', 'bear', 'PCHS', 'PCHS / Zyklus gefallen · Δ vs. Vortag', delta(pchs.fallers, 'dPchs')),
     col('macd_dn', 'bear', 'MACD', 'MACD bearish gedreht', macd.bearish.map((r) => ({ c: r.c, val: 'gedreht' }))),
@@ -71,7 +71,7 @@ export function signalColumns(cands) {
  * kommt `cap` aus dem gewählten Horizont. */
 export const COLOR_MODES = [
   { key: 'perf',   label: 'Perf.',  title: 'Performance im gewählten Horizont', mid: 0,  fmt: (v) => pct(v, 1) },
-  { key: 'dscore', label: 'ΔScore', title: 'Score-Veränderung gegen Vortag',    mid: 0,  cap: 8,  fmt: (v) => `Δ ${sgn(v, Number.isInteger(v) ? 0 : 1)}` },
+  { key: 'dscore', label: 'ΔScore', title: 'Veränderung von „Score alt“ gegen Vortag',    mid: 0,  cap: 8,  fmt: (v) => `Δ ${sgn(v, Number.isInteger(v) ? 0 : 1)}` },
   { key: 'rsi',    label: 'RSI',    title: 'RSI (14) · neutral bei 50',          mid: 50, cap: 25, fmt: (v) => `RSI ${Math.round(v)}` },
   { key: 's200',   label: 'SMA200', title: 'Abstand des Kurses zur SMA200',     mid: 0,  cap: 30, fmt: (v) => pct(v) },
   { key: 'bias',   label: 'Bias',   title: 'Bias −100 … +100',                  mid: 0,  cap: 60, fmt: (v) => `Bias ${sgn(v)}` },

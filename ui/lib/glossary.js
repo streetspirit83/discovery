@@ -8,11 +8,11 @@
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
-import { TW, TW_PARTS } from './trend-risk.js?v=20261225c';
+import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225c';
 import { DYN } from './live-dynamics.js?v=20261225c';
-import { SCORE_NEU } from './score-neu.js?v=20261225c';
+import { SCORE_NEU } from './score-neu.js?v=20261225d';
 import { SCORE_REF } from './score-ref.js?v=20261225c';
 import { MD, MD_PARTS } from './market-day.js?v=20261224b';
 
@@ -110,7 +110,7 @@ export const GLOSSARY = [
       read: '▲ steigend · ▼ fallend · → seitwärts, bezogen auf die letzten rund 21 Handelstage.', warn: 'Braucht geladene Tageskerzen, sonst leer.', rel: ['sma', 's200dist'] }),
   e('trend', 'kurz', [], 'Ersatzwert', 'Kurze Kurshistorie, z. B. nach einem Börsengang',
     'Zahlen mit gepunkteter Linie stammen aus Ersatzrechnungen, weil der Titel noch keine SMA200 oder kein volles Jahr hat.', {
-      read: 'SMA100, 50, 20 oder 10 ersetzt die SMA200. Score neu nutzt den längsten vorhandenen Zeitraum und zieht ihn zur Mitte. Substanz nimmt das letzte Geschäftsjahr.',
+      read: 'SMA100, 50, 20 oder 10 ersetzt die SMA200. Score nutzt den längsten vorhandenen Zeitraum und zieht ihn zur Mitte. Substanz nimmt das letzte Geschäftsjahr.',
       warn: 'Im Rückblick sagten diese Werte die nächsten 3 Monate nach einem Börsengang nicht voraus. Vorsicht bleibt sinnvoll, weil es nur wenige Kurstage gibt.',
       rel: ['me', 'tw', 'trend200'] }),
   e('trend', 'trend200', ['trend200'], '200er', 'Trend an der SMA200',
@@ -155,18 +155,22 @@ export const GLOSSARY = [
   e('trend', 'mtfa', ['tv_mtfa'], 'MTFA', 'Multi-Timeframe-Alignment',
     'Zeigt, ob Tages-, Wochen- und Monatsbild in dieselbe Richtung zeigen.', {
       read: 'Drei Punkte: grün bullish, rot bearish, hohl neutral. Drei gleiche = einheitlich.', rel: ['bias'] }),
+  e('trend', 'rating1d', ['tv_rating'], 'TV·1T', 'TradingView-Technik (Tag)',
+    'Technisches Tagesurteil von TradingView aus gleitenden Durchschnitten und Indikatoren wie RSI und MACD.', {
+      read: 'Von −1 bis +1. Über 0,1 Buy, über 0,5 Strong Buy, darunter gespiegelt Sell und Strong Sell.',
+      warn: 'Keine Analystenmeinung. Kann „Buy“ zeigen, obwohl die Substanz schwach ist: Hier zählt nur der Kursverlauf.', rel: ['rating', 'substanz', 'bias'] }),
   e('trend', 'rating', ['tv_rating1m'], 'Trend · Rat1M', 'TradingView-Empfehlung 1 Monat',
     'Gesamturteil von TradingView aus vielen technischen Indikatoren.', {
       read: 'Von −1 bis +1. Ab etwa 0,6 gilt es im Monitor als „Strong Buy“.', warn: 'Rein technisch, keine Analystenmeinung.', rel: ['ana'] }),
 
   /* ── Qualität und Bewertung ── */
-  e('value', 'score', ['tv_overall_score'], 'Score', 'Overall Score',
+  e('value', 'score', ['tv_overall_score'], 'Score alt', 'Bisheriger Score',
     'Gesamtnote aus Performance, Wachstum, Trend und Finanzlage.', {
       read: 'Ab 70 stark, ab 55 gut, ab 40 gemischt, darunter schwach.',
       warn: 'Junge Performance wiegt schwer. Ein hoher Score sagt deshalb nicht, dass der Einstieg gerade günstig ist.',
       calc: ['Woche 15 · Monat 15 · EBITDA-Wachstum 15 · Stärke 12 · Trend 10 · Entry 10 · Health 10 · PCHS 8 · Tag 5', 'Fehlende Werte werden herausgerechnet, unter 40 % Datenbasis kein Score'],
       rel: ['health', 'staerke', 'entry', 'pchs'] }),
-  e('value', 'score_neu', ['score_neu'], 'Score neu', 'Neuer Score für Trades',
+  e('value', 'score_neu', ['score_neu'], 'Score', 'Score für Trades bis 3 Monate',
     'Zeigt, wie stark ein Titel für die nächsten Wochen bis etwa 3 Monate dasteht.', {
       read: `Ab ${SCORE_NEU.strong} stark, ab ${SCORE_NEU.weak} mittel, darunter schwach. Gelber Rahmen: Score ab ${SCORE_NEU.warnScore}, aber Substanz höchstens ${SCORE_NEU.warnSub}.`,
       warn: 'Im Rückblick in Europa klar besser als der Zufall, in den USA nicht gesichert. Er sagt nicht, ob der Einstieg gerade günstig ist. Titel ohne volles Börsenjahr haben keinen Wert.',
@@ -174,7 +178,7 @@ export const GLOSSARY = [
         `Zahlen ${SCORE_NEU.zahlen} %: Gewinn- und Umsatzwachstum im Quartal und ob sich der Umsatz beschleunigt. Fehlen sie, zählt nur Momentum`,
         `Vergleichswerte vom ${SCORE_REF.date.split('-').reverse().join('.')}`],
       rel: ['substanz', 'score', 'atrp'] }),
-  e('value', 'substanz', ['substanz'], 'Substanz', 'Firma und Preis für 2 bis 3 Jahre',
+  e('value', 'substanz', ['substanz'], 'Substanz', 'Spalte „Subst“: Firma und Preis für 2 bis 3 Jahre',
     'Zeigt, wie gut die Firma verdient und wie teuer die Aktie dafür ist.', {
       read: `Ab ${SCORE_NEU.strong} stark, ab ${SCORE_NEU.weak} mittel, darunter schwach. Schwache Titel brachen im Rückblick deutlich öfter ein.`,
       warn: 'Finanzwerte haben keinen Wert, weil die Kennzahlen dort nicht passen. Verglichen wird immer mit US-Firmen.',

@@ -20,11 +20,11 @@
 
 import { icons } from '../lib/icons.js?v=20261103f';
 import { filterMultiSelect } from './filter-multiselect.js?v=20261206h';
-import { newScores } from '../lib/new-scores.js?v=20261225c';
-import { liveOverallScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261225c';
+import { newScores } from '../lib/new-scores.js?v=20261225d';
+import { liveOverallScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261225d';
 import { monthlyGrowthRate } from '../lib/tv-upside.js';
 import { computeBias, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
-import { trendRisk, TW_LEVEL } from '../lib/trend-risk.js?v=20261225c';
+import { trendRisk, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { trend200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { MEGA_CLUSTERS, megaClusterOf } from '../lib/sector-clusters.js?v=20260807a';
@@ -205,7 +205,7 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
       </div>
       <div class="modal-body">
         <div class="ctl-row">
-          <span class="ctl-label">Score</span>
+          <span class="ctl-label">Score alt</span>
           <div class="ctl-range" id="ctl-range">
             <div class="ctl-range__track"></div>
             <div class="ctl-range__fill" id="ctl-range-fill"></div>
@@ -221,7 +221,7 @@ export function renderControlModal({ candidates = [], bucket = '', onApply } = {
           <span class="ctl-range__val" id="ctl-new-val">alle</span>
         </div>
         <label class="ctl-noscore">
-          <input type="checkbox" id="ctl-noscore" checked> Kandidaten ohne Score einbeziehen
+          <input type="checkbox" id="ctl-noscore" checked> Kandidaten ohne „Score alt“ einbeziehen
         </label>
         <div class="ctl-segs" id="ctl-segs">${SEGS.map((s, i) => `
           ${i === 0 ? '<div class="ctl-head">Bias je Ebene</div>' : s.key === 'me' ? '<div class="ctl-head">Einstieg und Woche</div>' : ''}

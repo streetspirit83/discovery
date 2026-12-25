@@ -1,5 +1,5 @@
 /**
- * „Score neu“ und „Substanz“ (seit 24.12.2026) — reine Logik, kein DOM. Zwei getrennte Urteile, bewusst kein Mischwert:
+ * „Score“ (bis 25.12.2026 „Score neu“, Schlüssel score_neu) und „Substanz“ (seit 24.12.2026) — reine Logik, kein DOM. Zwei getrennte Urteile, bewusst kein Mischwert:
  *
  *   Score neu (Trade, bis etwa 3 Monate), 0–100 = 75 % Momentum + 25 % Zahlen
  *     Momentum: Kursplus über 12 und 6 Monate ohne den letzten Monat ÷ ATRP, Rang gegen die Region (USA oder Europa)

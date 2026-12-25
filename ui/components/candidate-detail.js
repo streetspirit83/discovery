@@ -4,10 +4,9 @@ import { flagHtml } from '../lib/isin-country.js?v=20261223b';
 import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
-} from '../lib/price-viz.js?v=20261208d';
-import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225c';
-import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225c';
-import { liveOverallScore } from '../lib/dashboard-metrics.js?v=20261103h';
+} from '../lib/price-viz.js?v=20261225d';
+import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225d';
+import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225d';
 import { icons } from '../lib/icons.js?v=20261103f';
 import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
@@ -35,7 +34,7 @@ import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
 import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261225c';
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
-import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225c';
+import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
@@ -1365,13 +1364,22 @@ function renderQEntryBlock(c) {
     Allzeithoch ${q.athDist == null ? '—' : pct(-q.athDist)}. Keine Kaufempfehlung.</p>`;
 }
 
-/* Zusammenspiel (seit 25.12.2026): Score neu = Trendstärke, ME = Einstieg, TW = Trendgefährdung. */
+/* Technisches Tagesurteil von TradingView (Recommend.All), seit 25.12.2026 hier statt im Fund.-Tab unter der Substanz. Wie Spalte „TV·1T“. */
+function renderTvRatingBlock(c) {
+  const r = c.tv_data?.rating;
+  if (r == null) return '';
+  return `<h4 class="pv-subhead">TradingView-Technik (Tag)</h4>
+    <div class="tb-stats">${trendStat('Urteil', `<span class="tv-rating tv-rating--${tvRatingClass(r)}">${tvRatingLabel(r)}</span>`, `${r > 0 ? '+' : r < 0 ? '−' : ''}${fmtN(Math.abs(r), 2)} auf −1 bis +1`)}</div>
+    <p class="tb-hint">Fasst gleitende Durchschnitte und Indikatoren wie RSI und MACD auf Tagesbasis zusammen. Keine Analystenmeinung, sagt nichts über Firma oder Preis.</p>`;
+}
+
+/* Zusammenspiel (seit 25.12.2026): Score = Trendstärke, ME = Einstieg, TW = Trendgefährdung. */
 /* Kurze Historie (lib/short-history.js, seit 25.12.2026): ein Hinweis für alle Ersatzwerte im Reiter Trend. */
 function renderShortBlock(c) {
   if (!isShort(c)) return '';
   const s = newScores(c).score, a = anchorOf(c);
   return `<h4 class="pv-subhead">Kurze Historie</h4>
-    <p class="tb-hint"><b class="qe-warn">${shortNote(c)}.</b> ${s?.note ? `${s.note.replace('Ersatzwert: ', 'Score neu: ')}. ` : ''}${a?.src === 'Lage der Linien' ? 'Mit geladenen Tageskerzen wird die Richtung genauer. ' : ''}Im Rückblick sagten diese Werte die nächsten 3 Monate nach einem Börsengang nicht verlässlich voraus. In dieser Zeit schlossen 39 % der jungen Aktien in den USA und 23 % in Europa zwischendurch mindestens 20 % tiefer.</p>`;
+    <p class="tb-hint"><b class="qe-warn">${shortNote(c)}.</b> ${s?.note ? `${s.note.replace('Ersatzwert: ', 'Score: ')}. ` : ''}${a?.src === 'Lage der Linien' ? 'Mit geladenen Tageskerzen wird die Richtung genauer. ' : ''}Im Rückblick sagten diese Werte die nächsten 3 Monate nach einem Börsengang nicht verlässlich voraus. In dieser Zeit schlossen 39 % der jungen Aktien in den USA und 23 % in Europa zwischendurch mindestens 20 % tiefer.</p>`;
 }
 
 function renderComboBlock(c) {
@@ -1380,7 +1388,7 @@ function renderComboBlock(c) {
   const tone = { pos: 'pos', neg: 'neg', warn: 'qe-warn', info: 'qe-ai', muted: '' }[k.tone];
   return `<h4 class="pv-subhead">Zusammenspiel</h4>
     <div class="tb-stats">
-      ${trendStat('Score neu', `${s.total}`, 'Trendstärke')}
+      ${trendStat('Score', `${s.total}`, 'Trendstärke')}
       ${trendStat('ME', `${q.score}`, q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg')}
       ${trendStat('TW', `${t.score}`, TW_LEVEL[t.level].label)}
     </div>
@@ -1477,7 +1485,7 @@ function renderTrendTab(c) {
     // Die Retail-Stimmung hängt nicht an den TV-Daten — sie bleibt auch ohne
     // berechenbares Bias sichtbar, sonst wäre der Tab hier komplett leer.
     return `<p class="pv-empty">Kein Bias berechenbar – „TV Daten" in der Subbar laden.</p>`
-      + renderShortBlock(c) + renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
+      + renderShortBlock(c) + renderTvRatingBlock(c) + renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
   }
 
   const age  = b.neutral ? null : trendAge(tv, b.sign);
@@ -1584,7 +1592,7 @@ function renderTrendTab(c) {
      Das Regime-Segment im Ring sagt nur „Kurs über/unter der SMA200"; hier
      steht, ob die Linie selbst steigt, fällt oder liegt und wie schnell.
      Quelle sind dieselben Tageskerzen wie oben (analysis.sma). */
-  const smaBlock = renderShortBlock(c) + renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
+  const smaBlock = renderShortBlock(c) + renderTvRatingBlock(c) + renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
 
   /* 6 · Fragilität */
   const frag = fragilityItems(c, tv, bars);
@@ -2184,7 +2192,6 @@ function renderFundamentalTab(c, disp) {
   }
 
   const su = newScores(c).sub;
-  const ratingClass = tvRatingClass(tv.rating);
   const fmtSigned = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`;
 
   // Signierter Meter (Wachstum): Nulllinie in der Mitte, Balken nach rechts/links.
@@ -2233,14 +2240,11 @@ function renderFundamentalTab(c, disp) {
 
   return `
     <div class="fund-head">
-      ${scoreRingSVG(su.total, NEW_SCORE_CLASS[su.level] ?? null)}
+      ${scoreRingSVG(su.total, NEW_SCORE_CLASS[su.level] ?? null, 'Substanz', su.total == null ? su.why : su.note)}
       <div class="fund-head__info">
         <div class="fund-head__title">Substanz${su.level ? ` · <span class="fund-head__label">${su.level}</span>` : ''}</div>
         <div class="fund-head__sub">${su.total == null ? su.why : `2 bis 3 Jahre · Firma ${su.firma} · Preis ${su.preis}${su.proxy ? ' · Zahlen des letzten Geschäftsjahres' : ''}`}</div>
-        <div class="fund-head__meta">
-          <span class="tv-rating tv-rating--${ratingClass}">${tvRatingLabel(tv.rating)}${tv.rating != null ? ` (${tv.rating.toFixed(2)})` : ''}</span>
-          ${tv.earnings_next_date ? `<span class="fund-earn" title="Nächste Earnings">📅 ${formatDate(new Date(tv.earnings_next_date * 1000).toISOString())}</span>` : ''}
-        </div>
+        ${tv.earnings_next_date ? `<div class="fund-head__meta"><span class="fund-earn" title="Nächste Earnings">📅 ${formatDate(new Date(tv.earnings_next_date * 1000).toISOString())}</span></div>` : ''}
         <div class="fund-head__sub">MCap ${formatMarketCap(tv.market_cap)} · Beta ${tv.beta != null ? tv.beta.toFixed(2) : '—'} · Stand ${formatDate(tv.fetched_at) || '—'}</div>
       </div>
     </div>
@@ -3249,7 +3253,7 @@ export class CandidateDetail {
         </div>
         <div class="detail-header-right">
           <div class="detail-score-stack">
-            ${(() => { const ov = liveOverallScore(c.tv_data); return scoreRingSVG(ov?.total ?? null, ov?.labelCode ?? null); })()}
+            ${(() => { const s = newScores(c).score; return scoreRingSVG(s.total, NEW_SCORE_CLASS[s.level] ?? null, 'Score', s.total == null ? s.why : s.note); })()}
             ${this.bucket === 'watch' || (this.bucket === 'all' && c._bucket === 'watch')
               ? `<button class="detail-watch${c.watch_flag ? ' is-active' : ''}" id="detail-watch"
                   aria-pressed="${c.watch_flag ? 'true' : 'false'}"

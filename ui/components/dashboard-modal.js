@@ -54,9 +54,9 @@ import { liveListHtml, weeklyRankingsHtml, rotationTabHtml, RANK_SEGS } from './
 import { liveRankings, rankingPoints } from '../lib/rankings-filter.js?v=20261126a';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
-import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261119c';
+import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225d';
 import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261225c';
-import { signalColumns } from '../lib/market-signals.js?v=20261116c';
+import { signalColumns } from '../lib/market-signals.js?v=20261225d';
 import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-heatmap.js?v=20261204a';
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261225c';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261225c';

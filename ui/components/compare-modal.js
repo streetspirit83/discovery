@@ -19,7 +19,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { newScores } from '../lib/new-scores.js?v=20261225c';
+import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { liveOverallScore } from '../lib/dashboard-metrics.js?v=20261103h';
 import { computeUpsidePotential, monthlyGrowthRate } from '../lib/tv-upside.js?v=20260807a';
 import { classifyCluster, tradeTarget, exitLevels } from '../lib/trade-setup.js?v=20260807a';
@@ -81,8 +81,8 @@ function rrRatio(tv) {
  * gut noch schlecht, eine Ampel würde in die Irre führen.)
  */
 export const METRICS = [
-  { key: 'score',    label: 'Score',   dir: 'high', group: true,  title: 'Overall Score 0–100',                    get: (c) => liveOverallScore(c.tv_data)?.total,  fmt: (v) => nf(v, 0) },
-  { key: 'score_neu', label: 'Score neu', dir: 'high', title: 'Trade bis etwa 3 Monate: Momentum und Zahlen, 0–100', get: (c) => newScores(c).score.total,              fmt: (v) => nf(v, 0) },
+  { key: 'score',    label: 'Score alt', dir: 'high', group: true,  title: 'Bisheriger Score 0–100',                    get: (c) => liveOverallScore(c.tv_data)?.total,  fmt: (v) => nf(v, 0) },
+  { key: 'score_neu', label: 'Score', dir: 'high', title: 'Trade bis etwa 3 Monate: Momentum und Zahlen, 0–100', get: (c) => newScores(c).score.total,              fmt: (v) => nf(v, 0) },
   { key: 'substanz', label: 'Substanz', dir: 'high', title: 'Anlage 2 bis 3 Jahre: Firma und Preis, 0–100',     get: (c) => newScores(c).sub.total,                fmt: (v) => nf(v, 0) },
 
   { key: 'd1w',      label: 'Δ1W',     dir: 'high', group: true,  title: 'Veränderung 1 Woche',                     get: (c) => c.tv_data?.change_1w,                fmt: pct },
@@ -132,7 +132,7 @@ function cellStyle(t) {
 /* ── Gewinner-Leiste ──────────────────────────────────────────────────────── */
 
 const WINNERS = [
-  { key: 'score',  label: 'Bester Score' },
+  { key: 'score',  label: 'Bester Score alt' },
   { key: 'p6m',    label: 'Beste 6M' },
   { key: 'rr',     label: 'Bestes R:R' },
   { key: 'substanz', label: 'Beste Substanz' },

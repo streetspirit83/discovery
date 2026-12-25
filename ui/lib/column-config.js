@@ -30,9 +30,9 @@ export const STD_COLUMNS = [
   { id: 'range_sup',        label: 'Sup',     group: 'range',     desc: 'Nächster Support (Watch Ranges)' },
   { id: 'range_pos',        label: 'Range',   group: 'range',     desc: 'Kurs zwischen Support und Resistance' },
   { id: 'range_res',        label: 'Res',     group: 'range',     desc: 'Nächste Resistance (Watch Ranges)' },
-  { id: 'tv_overall_score', label: 'Score',   group: 'quality',   desc: 'Overall Score 0–100' },
-  { id: 'score_neu',        label: 'Score neu', group: 'quality', desc: 'Trade bis 3 Monate: Momentum und Zahlen, 0–100', after: 'tv_overall_score' },
-  { id: 'substanz',         label: 'Substanz', group: 'quality',  desc: 'Anlage 2–3 Jahre: Firma und Preis, 0–100', after: 'score_neu' },
+  { id: 'tv_overall_score', label: 'Score alt', group: 'quality', desc: 'Bisheriger Score 0–100' },
+  { id: 'score_neu',        label: 'Score',   group: 'quality',   desc: 'Trade bis 3 Monate: Momentum und Zahlen, 0–100', after: 'tv_overall_score' },
+  { id: 'substanz',         label: 'Subst',   group: 'quality',   desc: 'Substanz für 2–3 Jahre: Firma und Preis, 0–100', after: 'score_neu' },
   { id: 'odds_up',          label: '+20%',    group: 'quality',   desc: 'Chance: in 3 Wochen mindestens einmal 20 % höher', after: 'substanz' },
   { id: 'odds_down',        label: '−20%',    group: 'quality',   desc: 'Risiko: in 3 Wochen mindestens einmal 20 % tiefer', after: 'odds_up' },
   { id: 'bias',             label: 'Bias',    group: 'quality',   desc: 'Markt-Bias −100…+100' },
@@ -56,6 +56,7 @@ export const STD_COLUMNS = [
   // Aus anderen Ansichten (seit 08.12.2026): die wichtigsten, ausgeliefert ausgeblendet; Kopf und Zelle
   // kommen aus der jeweiligen Ansicht (VIEWS in candidate-list.js, Schlüssel = id).
   { id: 'tv_rsi',           label: 'RSI',     group: 'extra',     desc: 'Relative Strength Index (Metrics)' },
+  { id: 'tv_rating',        label: 'TV·1T',   group: 'extra',     desc: 'Technisches Tagesurteil von TradingView (Score)' },
   { id: 'tv_rating1m',      label: 'Trend',   group: 'extra',     desc: 'TV-Empfehlung 1 Monat (Score)' },
   { id: 'pt_drift',         label: 'ZielΔ',   group: 'extra',     desc: 'Zieländerung der Analysten gegen den Kurs (Score)' },
   { id: 'tv_perf1m',        label: 'Perf1M',  group: 'extra',     desc: 'Performance 1 Monat' },

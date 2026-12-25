@@ -138,7 +138,7 @@ export function trendRiskSort(c) {
   return t?.score == null ? null : t.level === 'off' ? t.score - 1000 : t.score;
 }
 
-/* ── Zusammenspiel Score neu · ME · TW ─────────────────────────────────────── */
+/* ── Zusammenspiel Score · ME · TW ─────────────────────────────────────── */
 const COMBO = {
   HHL: ['pos',   'Trend und Zeitpunkt passen',  'Starker Trend, frisch gedreht, kaum Warnzeichen.'],
   HLL: ['info',  'Starker Trend, kein Einstieg', 'Der Trend trägt, aber gerade gibt es keinen günstigen Zeitpunkt. Auf einen Rücksetzer warten.'],
@@ -149,7 +149,7 @@ const COMBO = {
   LLL: ['muted', 'Kein Signal',                 'Weder Trendstärke noch Einstieg, aber auch keine Warnzeichen.'],
   LLH: ['neg',   'Schwach und gefährdet',       'Keine Trendstärke, kein Einstieg, viele Warnzeichen.'],
 };
-/** { code, tone, title, text } aus Score neu (hoch ab 67), ME (hoch = stark/gut) und TW (hoch ab 45). null, wenn einer fehlt. */
+/** { code, tone, title, text } aus Score (hoch ab 67), ME (hoch = stark/gut) und TW (hoch ab 45). null, wenn einer fehlt. */
 export function comboOf(score, me, tw, strong = 67) {
   if (score == null || !me || tw?.score == null) return null;
   const code = `${score >= strong ? 'H' : 'L'}${me.level === 'strong' || me.level === 'good' ? 'H' : 'L'}${tw.level === 'off' || tw.score >= TW.raised ? 'H' : 'L'}`;
