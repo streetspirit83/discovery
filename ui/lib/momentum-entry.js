@@ -34,9 +34,9 @@
 import { computePriceClusters } from './price-cluster.js?v=20260807a';
 import { fairValue } from './tv-reverse-dcf.js?v=20260814o';
 import { qualityEntry, qeHit } from './quality-entry.js?v=20261204q';
-import { barFeatures, structureOf } from './trend-bars.js?v=20261225b';
-import { trend200 } from './trend200.js?v=20261225b';
-import { anchorOf, isShort, lineName, perfSpan, SCALE } from './short-history.js?v=20261225b';
+import { barFeatures, structureOf } from './trend-bars.js?v=20261225c';
+import { trend200 } from './trend200.js?v=20261225c';
+import { anchorOf, isShort, lineName, perfSpan, SCALE } from './short-history.js?v=20261225c';
 
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const clamp01 = (x) => Math.max(0, Math.min(1, x));

@@ -2,14 +2,15 @@
  * Discovery Workspace – Main App
  */
 
-import { COLUMN_FILTERS } from './components/column-filter.js?v=20261225b';
-import { openGlossary } from './components/glossary-modal.js?v=20261225b';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261225b';
+import { COLUMN_FILTERS } from './components/column-filter.js?v=20261225c';
+import { openGlossary } from './components/glossary-modal.js?v=20261225c';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261225c';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
-import { openColumnEditor } from './components/column-editor.js?v=20261225a';
+import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
+import { openColumnEditor } from './components/column-editor.js?v=20261225b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261225b';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261225c';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -18,36 +19,36 @@ import { renderAlertModal } from './components/alert-modal.js?v=20261103h';
 import { openTriggerEditor } from './components/trigger-modal.js?v=20261224b';
 import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261222b';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
-import { openPeerImportModal } from './components/peer-import-modal.js?v=20261225b';
+import { openPeerImportModal } from './components/peer-import-modal.js?v=20261225c';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261222g';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225b';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225c';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
-import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261225b';
-import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261225b';
+import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261225c';
+import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261225c';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225b';
-import { loadDynamics, dynOf, tradingNow } from './lib/live-dynamics.js?v=20261225b';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225c';
+import { loadDynamics, dynOf, tradingNow } from './lib/live-dynamics.js?v=20261225c';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261225b';
-import { renderCompareModal } from './components/compare-modal.js?v=20261225b';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261225c';
+import { renderCompareModal } from './components/compare-modal.js?v=20261225c';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
-import { fetchTVEnrichment, fetchFxRate, fetchMarketIndicators, EXCHANGE_CURRENCY } from './lib/tv-enrichment.js?v=20261225b';
+import { fetchTVEnrichment, fetchFxRate, fetchMarketIndicators, EXCHANGE_CURRENCY } from './lib/tv-enrichment.js?v=20261225c';
 import { fetchIndexRows } from './lib/tv-indices.js?v=20261023a';
 import { trackSignals } from './lib/signal-tracker.js?v=20261103h';
 import { fetchCompanyProfile, fetchCompanyNews, fetchLatestTranscript, compactProfile, cachedCompanyProfile } from './lib/company-profile.js?v=20261101b';
-import { fetchTvNews, buildTvNews, mergeNews } from './lib/tv-news.js?v=20261225b';
-import { netBalance } from './lib/analyst-events.js?v=20261225b';
+import { fetchTvNews, buildTvNews, mergeNews } from './lib/tv-news.js?v=20261225c';
+import { netBalance } from './lib/analyst-events.js?v=20261225c';
 import { fetchStocktwitsSentiment } from './lib/stocktwits-sentiment.js?v=20260818a';
 import { fetchFmpValuation } from './lib/fmp-valuation.js?v=20260818a';
 import { fetchYahooTargets, yahooSymbol, yahooFresh } from './lib/analyst-targets.js?v=20260819g';
@@ -59,7 +60,7 @@ import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { setMarketContext } from './lib/headline-prompt.js?v=20261222g';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
-import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261225b';
+import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261225c';
 import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261220g';
 import { cachedSectorMarket } from './lib/sector-market.js?v=20261220g';
 import { buildSectorTree } from './lib/sector-tree.js?v=20261215a';
@@ -71,7 +72,7 @@ import { initFullscreen } from './lib/fullscreen.js?v=20261223a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261225b';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261225c';
 import { viewStart, viewEnd, STALE_DAYS, initViewSync } from './lib/view-tracker.js?v=20261208c';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
@@ -130,7 +131,7 @@ const uiState = (() => {
   return s;
 })();
 function saveUiState() {
-  try { localStorage.setItem(UI_KEY, JSON.stringify(uiState)); } catch {}
+  setItemSafe(UI_KEY, JSON.stringify(uiState));
 }
 
 // ── App globals ────────────────────────────────────────────────────────────────
@@ -3281,6 +3282,7 @@ async function handleExport() {
 }
 
 async function init() {
+  tidyStorage();   // abgelaufene Zwischenspeicher weg, sonst läuft der Browser-Speicher voll
   // Momentum-Einstieg (Spalte „ME“): Peers aus allen geladenen Buckets, Sektor-Hypothesen aus dem market-Blob.
   setMomentumContext(() => ({
     universe: ['watch', 'archive', 'inbox', 'export'].flatMap((b) => allBlobs[b]?.candidates ?? [])

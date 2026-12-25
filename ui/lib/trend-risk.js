@@ -13,10 +13,10 @@
  *   zählt beim Trendbruch die EMA20 allein. „Kein Aufwärtstrend“ gilt erst ab einer SMA50, eine SMA20 sagt dafür zu wenig.
  * Verlauf: `d5`/`d20` = Änderung gegen vor 5 und 20 Handelstagen, nur aus den Kerzen-Bausteinen.
  */
-import { barFeatures, structureOf } from './trend-bars.js?v=20261225b';
-import { trend200 } from './trend200.js?v=20261225b';
-import { anchorOf, isShort, perfSpan } from './short-history.js?v=20261225b';
-import { peerMedians, momentumContextVersion } from './momentum-entry.js?v=20261225b';
+import { barFeatures, structureOf } from './trend-bars.js?v=20261225c';
+import { trend200 } from './trend200.js?v=20261225c';
+import { anchorOf, isShort, perfSpan } from './short-history.js?v=20261225c';
+import { peerMedians, momentumContextVersion } from './momentum-entry.js?v=20261225c';
 import { ptDrift } from './pt-drift.js?v=20261224b';
 
 export const TW_PARTS = [

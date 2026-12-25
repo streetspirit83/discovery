@@ -16,7 +16,7 @@
  * Alle Teile sind Ränge gegen feste Vergleichstabellen (`score-ref.js`), nicht gegen die eigene Liste.
  * Der alte Score (`tv-overall-score.js`), Rotation und Rankings nutzen dieses Modul nicht.
  */
-import { perfSpan } from './short-history.js?v=20261225b';
+import { perfSpan } from './short-history.js?v=20261225c';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 

@@ -8,7 +8,7 @@
  * Kurze Historie: Vor dem 14. Handelstag gibt es keine ATRP, dann zählt die mittlere Tagesspanne (`volatility_m`, im Schnitt fast gleich groß).
  * Börsengänge: kein Zuschlag, die Häufigkeiten passten im Rückblick auch im ersten Jahr (docs/IPO_PROXIES.md).
  */
-import { regionOf } from './score-neu.js?v=20261225b';
+import { regionOf } from './score-neu.js?v=20261225c';
 
 export const MOVE = { pct: 20, days: 15, earnDays: 21 };
 /* Stützstellen: mittlere ATRP je Klasse → Häufigkeit in % (EU 2,03 Mio., USA 1,21 Mio. Fälle, 06/2000–12/2026). */

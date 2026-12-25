@@ -1,21 +1,22 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225a';
-import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225b';
+import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225b';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225c';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
-import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261225b';
+import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261225c';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
 import { computeEntryScore }  from '../lib/tv-entry-score.js';
 import { computeEntryPrices } from '../lib/tv-entry-prices.js';
 import { computeOverallScore } from '../lib/tv-overall-score.js';
-import { scoreWarn } from '../lib/score-neu.js?v=20261225b';
-import { newScores, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225b';
-import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225b';
+import { scoreWarn } from '../lib/score-neu.js?v=20261225c';
+import { newScores, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225c';
+import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225c';
 import { ptDrift } from '../lib/pt-drift.js?v=20261224b';
 import { computeUpsidePotential, monthlyGrowthRate } from '../lib/tv-upside.js';
 import { fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
-import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261225b';
+import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261225c';
 import { computeMomentumCheck } from '../lib/tv-momentum-check.js';
 import { checkTradeRepublic } from '../lib/tr-check.js?v=20260807a';
 import { fetchLsQuote } from '../lib/ls-intraday.js?v=20261026a';
@@ -29,7 +30,7 @@ import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
 import { candidateTriggeredCount } from '../lib/alerts.js?v=20261103h';
 import { classifyCluster, tradeTarget, breakoutEntry, pivotSet, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { detectBreakoutSetup, detectBreakdownRisk, detectBottomSignal, MIN_SNAPSHOTS, MIN_SNAPSHOTS_BOTTOM, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
-import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261225b';
+import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261225c';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { lsTrend } from '../lib/ls-trend.js?v=20260807a';
 import { trendScore } from '../lib/trend-radar.js?v=20261103h';
@@ -39,14 +40,14 @@ import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v
 import { regimeStats } from '../lib/tv-bias-history.js?v=20260807a';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
-import { smaTrendScore, smaReversal, REV } from '../lib/sma-trend-score.js?v=20261225b';
+import { smaTrendScore, smaReversal, REV } from '../lib/sma-trend-score.js?v=20261225c';
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261208c';
-import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib/momentum-entry.js?v=20261225b';
-import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225b';
-import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225b';
-import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225b';
+import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib/momentum-entry.js?v=20261225c';
+import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225c';
+import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
+import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -1653,13 +1654,13 @@ export class CandidateList {
   saveColWidths(widths, sig) {
     const all = this.loadColWidths();
     all[this.viewMode] = { sig, widths };
-    try { localStorage.setItem(COL_WIDTH_KEY, JSON.stringify(all)); } catch {}
+    setItemSafe(COL_WIDTH_KEY, JSON.stringify(all));
   }
 
   clearColWidths(ths) {
     const all = this.loadColWidths();
     delete all[this.viewMode];
-    try { localStorage.setItem(COL_WIDTH_KEY, JSON.stringify(all)); } catch {}
+    setItemSafe(COL_WIDTH_KEY, JSON.stringify(all));
     ths.forEach((th) => { th.style.width = ''; });
     this.table.classList.remove('candidate-table--fixed');
   }

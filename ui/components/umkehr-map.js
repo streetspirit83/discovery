@@ -11,7 +11,7 @@
  */
 
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
-import { smaReversal, smaTrendScore, REV } from '../lib/sma-trend-score.js?v=20261225b';
+import { smaReversal, smaTrendScore, REV } from '../lib/sma-trend-score.js?v=20261225c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const sg = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;

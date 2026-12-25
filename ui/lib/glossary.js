@@ -7,13 +7,13 @@
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
-import { ME, ME_PARTS } from './momentum-entry.js?v=20261225b';
-import { TW, TW_PARTS } from './trend-risk.js?v=20261225b';
-import { T200 } from './trend200.js?v=20261225b';
-import { SMA_TS, REV } from './sma-trend-score.js?v=20261225b';
-import { DYN } from './live-dynamics.js?v=20261225b';
-import { SCORE_NEU } from './score-neu.js?v=20261225b';
-import { SCORE_REF } from './score-ref.js?v=20261225b';
+import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
+import { TW, TW_PARTS } from './trend-risk.js?v=20261225c';
+import { T200 } from './trend200.js?v=20261225c';
+import { SMA_TS, REV } from './sma-trend-score.js?v=20261225c';
+import { DYN } from './live-dynamics.js?v=20261225c';
+import { SCORE_NEU } from './score-neu.js?v=20261225c';
+import { SCORE_REF } from './score-ref.js?v=20261225c';
 import { MD, MD_PARTS } from './market-day.js?v=20261224b';
 
 const de = (n) => String(n).replace('.', ',');

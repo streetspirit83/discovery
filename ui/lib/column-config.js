@@ -7,7 +7,11 @@
  * Symbol, ★ und Aktion sind fest und stehen nicht in dieser Liste.
  */
 
+import { setItemSafe } from './safe-storage.js?v=20261225b';
+
 const KEY = 'discovery_std_cols';
+/** Stand der Sitzung, falls der Browser das Speichern verweigert: Die Auswahl gilt dann bis zum Neuladen. */
+let memAll = null;
 
 /** Alle konfigurierbaren Spalten der Standardtabelle, in der ausgelieferten Reihenfolge. */
 export const STD_COLUMNS = [
@@ -84,6 +88,7 @@ export const DEFAULT_LAYOUTS = {
 };
 
 function loadAll() {
+  if (memAll) return structuredClone(memAll);
   try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; }
 }
 
@@ -110,14 +115,21 @@ export function visibleColumns(name) {
   return order.filter((id) => !o.has(id));
 }
 
+/** @returns {boolean} dauerhaft gespeichert? */
+function storeAll(all) {
+  const ok = setItemSafe(KEY, JSON.stringify(all));
+  memAll = ok ? null : all;
+  return ok;
+}
+
 export function saveLayout(name, layout) {
   const all = loadAll();
   all[name] = { order: [...layout.order], off: [...layout.off] };
-  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {}
+  return storeAll(all);
 }
 
 export function resetLayout(name) {
   const all = loadAll();
   delete all[name];
-  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {}
+  return storeAll(all);
 }

@@ -5,8 +5,8 @@ import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
 } from '../lib/price-viz.js?v=20261208d';
-import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225b';
-import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225b';
+import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225c';
+import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225c';
 import { liveOverallScore } from '../lib/dashboard-metrics.js?v=20261103h';
 import { icons } from '../lib/icons.js?v=20261103f';
 import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
@@ -14,7 +14,7 @@ import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { detectBottomSignal, detectBreakoutSetup, detectBreakdownRisk, MIN_SNAPSHOTS, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
 import { classifyCluster, tradeTarget, breakoutEntry, exitLevels } from '../lib/trade-setup.js?v=20260807a';
-import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261225b';
+import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261225c';
 import { normalizeExchange } from '../lib/exchange-map.js';
 import { swingLadderSVG, isUsTicker, detectPivots, yahooChartSymbol, SMA_PERIODS } from '../lib/tv-swings.js?v=20260818a';
 import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
@@ -22,7 +22,7 @@ import { regimeStats, detectDivergence, WARMUP as BIAS_WARMUP } from '../lib/tv-
 import { bollinger, supertrend, cci, smaSeries } from '../lib/chart-indicators.js?v=20260818a';
 import { transcriptLlmText } from '../lib/company-profile.js?v=20261101b';
 import { businessFocus } from '../lib/business-focus.js?v=20261222c';
-import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261225b';
+import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261225c';
 import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
 import { armedLevels, rangeAlarmOn } from '../lib/range-alarm.js?v=20261104b';
@@ -33,11 +33,11 @@ import { buildForecast, futureBusinessDays, probAtOrAbove, SIGMA_FROM_ATRP, DRIF
 import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.js?v=20260819g';
 import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
-import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261225b';
-import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225b';
-import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225b';
-import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225b';
-import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225b';
+import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261225c';
+import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
+import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225c';
+import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
+import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 // Lucide „minus“ für eine neutrale These (lokal, damit icons.js mit seinen vielen Importen unverändert bleibt).

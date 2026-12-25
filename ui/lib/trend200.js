@@ -13,7 +13,7 @@
  * (ab 10 Tagen, auf 20 hochgerechnet). `over` = Kurs mehr als 60 % über der Linie: im Rückblick deutlich mehr große Ausschläge.
  * Titel ohne SMA200 (kurze Historie): dieselbe Rechnung mit der Ersatzlinie aus `short-history.js`, Rückgabe `proxy: true`, `n` = Länge.
  */
-import { anchorOf, SCALE } from './short-history.js?v=20261225b';
+import { anchorOf, SCALE } from './short-history.js?v=20261225c';
 import { SIDE_BAND_PCT } from './sma-trend.js?v=20260831a';
 
 export const T200 = { fast: 20, slow: 50, band: SIDE_BAND_PCT, over: 60, minDays: 10, freshDays: 10 };

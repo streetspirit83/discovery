@@ -21,7 +21,7 @@ import { icons } from '../lib/icons.js?v=20261117a';
 import {
   setupMetrics, quintileEdges, quintileOf, quantile,
   SETUP_TYPES, SETUP_COLS, THRESH, REV_ROWS, SIGNAL_ROWS,
-} from '../lib/setup-metrics.js?v=20261225b';
+} from '../lib/setup-metrics.js?v=20261225c';
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));

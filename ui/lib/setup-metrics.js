@@ -16,9 +16,9 @@
 import { classifyCluster } from './trade-setup.js?v=20260807a';
 import { detectBreakoutSetup } from './ls-history-signals.js?v=20260807a';
 import { sma200DistPct } from './sma200-extremes.js?v=20261106b';
-import { smaReversal, smaTrendScore } from './sma-trend-score.js?v=20261225b';
+import { smaReversal, smaTrendScore } from './sma-trend-score.js?v=20261225c';
 import { resBreak1d } from './res-break.js?v=20261202a';
-import { momentumEntry, meHit } from './momentum-entry.js?v=20261225b';
+import { momentumEntry, meHit } from './momentum-entry.js?v=20261225c';
 
 /* ── Setup-Spalte ─────────────────────────────────────────────────────────── */
 

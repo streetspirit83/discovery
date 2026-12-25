@@ -3655,6 +3655,7 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .ce-sw input:focus-visible + i { outline:2px solid var(--accent); outline-offset:2px; }
 .ce-foot { justify-content:space-between; align-items:center; }
 .ce-hint { font-size:var(--fs-1); color:var(--muted); }
+.ce-hint.is-warn { color:var(--neg); }
 
 /* ── Aktien/ETF-Schalter ganz links in der Filterleiste (seit 08.12.2026) ── */
 .type-switch { display:inline-flex; flex-shrink:0; padding:2px; gap:2px; background:var(--surface-3);
