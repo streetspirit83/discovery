@@ -24,13 +24,14 @@
  */
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
-import { MD_TICKERS } from '../lib/market-day-data.js?v=20261224b';
+import { MD_TICKERS } from '../lib/market-day-data.js?v=20261225l';
 import { liveSummary } from '../lib/market-summary.js?v=20261222h';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
-import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
-import { createDynamicsMap, dynamicsSlot } from './dynamics-map.js?v=20261225k';
+import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261225l';
+import { createDynamicsMap, dynamicsSlot } from './dynamics-map.js?v=20261225l';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
+import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261225i';
 import { regimeText } from '../lib/trade-rules.js?v=20261225i';
@@ -236,6 +237,14 @@ function renderEntry(b, find) {
    kind 'daily' desselben Tages (neu: agenda[], news[]; alte Tagesbriefings tragen indices/top/flop …). */
 const LIGHT = { green: { label: 'Einstiegstag', cls: 'pos' }, yellow: { label: 'Selektiv', cls: 'warn' }, red: { label: 'Abwarten', cls: 'neg' } };
 const LEVEL = { strong: 'stark', good: 'gut' };
+/* Datum an jedem Abschnitt, jeder Meldung und jeder These (Vorgabe David, 25.12.2026): „Do 24.12.“ bzw. kurz „24.12.“. */
+const dm = (iso) => (iso ? shortDay(iso).replace('.,', '') : '');
+const dmShort = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
+const berlinDay = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+/** US-Handelstag vor `day` (nicht `day` selbst). */
+const usBefore = (day) => prevNyseTradingDay(new Date(Date.parse(`${day}T12:00:00Z`) - 864e5).toISOString().slice(0, 10));
+const FOLDS = new Set();   // aufgeklappte Abschnitte in „Heute“ (Marktlage, Rückenwind), nur für die Sitzung
+const fold = (key, head, body) => `<details class="mt-sec" data-mt-fold="${key}"${FOLDS.has(key) ? ' open' : ''}><summary>${head}</summary><div class="mt-sec__body">${body}</div></details>`;
 const timeOf = (iso) => (iso ? new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }) : '');
 const wdOf = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
 
@@ -318,7 +327,7 @@ function dataBlock(live) {
     tile('Volumen', p0(m.vol_up_pct), 'aufwärts', cls('volume'), `Anteil der volumengewichteten Bewegung nach oben${last}. Öffnet deine 20 Titel im Plus mit dem höchsten relativen Volumen`, 'list:volUp'),
     tile('Einstiege', res.setups_total ?? '–', res.watch_n ? `von ${res.watch_n}` : 'Watchlist', cls('setups'), 'Watchlist-Titel mit Momentum-Einstieg stark/gut, öffnet sie in der Tabelle', 'list:setups'),
   ];
-  const when = pre ? `Futures/VIX ${timeOf(res.at)}, sonst US-Schluss` : live.phase === 'live' ? `live ${timeOf(res.at)}` : 'Schlussstand';
+  const when = pre ? `Futures/VIX ${dm(live.day)} ${timeOf(res.at)}, sonst US-Schluss ${dm(usBefore(live.day))}` : live.phase === 'live' ? `live ${dm(live.day)} ${timeOf(res.at)}` : `Schluss ${dm(live.day)}`;
   return `<section class="bf-section"><h3 class="bf-h">US-Marktdaten <span class="mb-tag">· ${esc(when)}</span></h3>
     <div class="bf-tiles mt-data">${row1.join('')}</div><div class="bf-tiles mt-data">${row2.join('')}</div></section>`;
 }
@@ -327,7 +336,7 @@ function liveNewsRows() {
   const ns = LIVE?.news ?? [];
   const item = (n) => `<li class="mt-news">
       <span class="mt-news__tag"><span class="mt-chip">${esc(n.index)}</span></span>
-      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.title, source: n.source, date: n.date, index: n.index }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.title)}</a> <span class="mb-tag">· ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
+      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.title, source: n.source, date: n.date, index: n.index }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.title)}</a> <span class="mb-tag">· ${esc(dmShort(berlinDay(n.date)))} ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
       ${n.source_url ? `<a class="link-chip" href="${esc(n.source_url)}" target="_blank" rel="noopener" title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
   return ns.map(item);
@@ -351,7 +360,8 @@ function ampelCard(md, note, calc = '', newest = false) {
   const opened = !!ph && ph !== 'pre';   // ab der Eröffnung: Live-Zusammenfassung statt Gretas Text und der Gründe
   const summary = opened ? liveSummary(res) : '';
   const market = ph && ph !== 'pre' && !measured ? 'US-Börse' : 'US-Vorbörse';
-  const state = measured ? `gemessen ${timeOf(md.at)}` : res ? (ph === 'live' ? `live ${timeOf(res.at)}` : ph === 'post' ? 'Schlussstand' : `vorläufig ${timeOf(res.at)}`) : '';
+  const on = (iso) => `${dm(berlinDay(iso))}, ${timeOf(iso)}`;
+  const state = measured ? `gemessen ${on(md.at)}` : res ? (ph === 'live' ? `live ${on(res.at)}` : ph === 'post' ? `Schluss ${dm(LIVE.day)}` : `vorläufig ${on(res.at)}`) : '';
   const delta = !measured && ph !== 'pre' && md?.score != null && res?.score != null ? res.score - md.score : null;
   const meta = [];
   if (x?.score != null) meta.push(`${esc(x.score)} Punkte`);
@@ -407,23 +417,23 @@ let REGIME_DAY = null;
 function regimeBlock() {
   const list = REGIME_REGIONS.map(marketRegime).filter(Boolean);
   if (!list.length) return '';
-  return `<div class="mt-regime"><div class="mt-card__kicker">Gesamtmarkt für neue Einstiege</div>${list.map((m) => `<div class="mt-regime__row"><b>${esc(m.label)}</b>
+  return `<div class="mt-regime"><div class="mt-card__kicker">Gesamtmarkt für neue Einstiege${list[0].at ? ` · ${esc(dm(berlinDay(list[0].at)))}` : ''}</div>${list.map((m) => `<div class="mt-regime__row"><b>${esc(m.label)}</b>
     <span class="${m.weak ? 'warn' : 'pos'}">${m.weak ? 'bremst' : 'trägt'}</span><small>${esc(regimeText(m))}</small></div>`).join('')}</div>`;
 }
 
-function agendaBlock(md, note, find) {
-  const ag = (note?.agenda ?? []).map((a) => `<li class="mt-ag"><span class="mt-ag__when">${esc(a.time ?? (a.date ? wdOf(a.date) : ''))}</span>
+function agendaBlock(md, note, find, day) {
+  const ag = (note?.agenda ?? []).map((a) => `<li class="mt-ag"><span class="mt-ag__when">${esc([a.date && a.date !== day ? dm(a.date) : '', a.time ?? ''].filter(Boolean).join(' '))}</span>
     <span class="mt-ag__text">${a.symbol ? `${symHtml(a, find)} ` : ''}${esc(a.text)}</span></li>`);
   const seen = new Set((note?.agenda ?? []).filter((a) => a.symbol).map((a) => String(a.symbol).toUpperCase()));
   const erAll = (md?.earnings ?? []).filter((e) => !seen.has(String(e.symbol).toUpperCase()));
-  const er = erAll.slice(0, 6).map((e) => `<li class="mt-ag"><span class="mt-ag__when">${esc(e.days === 0 ? 'heute' : wdOf(e.date))}</span>
+  const er = erAll.slice(0, 6).map((e) => `<li class="mt-ag"><span class="mt-ag__when">${esc(dm(e.date))}</span>
     <span class="mt-ag__text">${e.star ? '★ ' : ''}${symHtml(e, find)} Earnings</span></li>`);
   if (!ag.length && !er.length) return '';
   const more = erAll.length > 6 ? `<li class="mt-ag"><span class="mt-ag__when"></span><span class="mt-ag__text mb-muted">+ ${erAll.length - 6} weitere Earnings in 5 Tagen</span></li>` : '';
-  return `<section class="bf-section"><h3 class="bf-h">Heute im Blick</h3><ul class="mb-list mt-agenda">${[...ag, ...er].join('')}${more}</ul></section>`;
+  return `<section class="bf-section"><h3 class="bf-h">Termine <span class="mb-tag">· ${esc(dm(day))}</span></h3><ul class="mb-list mt-agenda">${[...ag, ...er].join('')}${more}</ul></section>`;
 }
 
-function setupsBlock(md, find, desk, stale = false) {
+function setupsBlock(md, find, desk, stale = false, day = null) {
   const rows = md?.setups ?? [];
   if (!rows.length) return '';
   const row = (x) => `<li class="mt-setup">
@@ -433,7 +443,7 @@ function setupsBlock(md, find, desk, stale = false) {
       ${x.earn ? '<span class="mt-earn" title="Earnings in den nächsten 7 Tagen">● Earn.</span>' : ''}
       ${x.crv != null ? `<span class="mb-num--sm pos" title="Chance-Risiko bis zum Widerstand">CRV ${esc(nf(1).format(x.crv))}</span>` : ''}
     </li>`;
-  return `<section class="bf-section"><h3 class="bf-h">Einstiegskandidaten <span class="mb-tag">· ${md.setups_total ?? rows.length} Watchlist-Titel stark/gut${(md.setups_total ?? 0) > rows.length ? `, die besten ${rows.length}` : ''}${stale ? ' · ohne Live-Kurse' : ''}</span></h3>
+  return `<section class="bf-section"><h3 class="bf-h">Einstiegskandidaten <span class="mb-tag">· ${md.setups_total ?? rows.length} Watchlist-Titel stark/gut${(md.setups_total ?? 0) > rows.length ? `, die besten ${rows.length}` : ''}${day ? ` · Kurse vom ${esc(dm(day))}` : ''}${stale ? ', ohne Live-Kurse' : ''}</span></h3>
     <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
 }
 
@@ -451,7 +461,7 @@ function picksBlock(pk, find) {
     </li>`;
   };
   const td = pk.trading_day ? ` · Schluss ${pk.trading_day.slice(8, 10)}.${pk.trading_day.slice(5, 7)}.` : '';
-  return `<section class="bf-section"><h3 class="bf-h">Tagessieger <span class="mb-tag">· Watchlist${esc(td)}, Signallage</span></h3>
+  return `<section class="bf-section"><h3 class="bf-h">Tagessieger <span class="mb-tag">· ${esc(dm(pk.day))} · Watchlist${esc(td)}, Signallage</span></h3>
     <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
 }
 
@@ -469,13 +479,13 @@ function worldBlock(res) {
       <span class="mb-idx__abs">${esc(absVal(x.close))}</span><span class="mb-idx__abs mt-state">${esc(state)}</span>`, x.fresh ? '' : ' mt-old');
   };
   const ab = res.abroad;
-  return `<section class="bf-section"><h3 class="bf-h">Asien und Europa <span class="mb-tag">· zählt nicht zur US-Ampel</span></h3>
+  return `<section class="bf-section"><h3 class="bf-h">Asien und Europa <span class="mb-tag">· ${esc(dm(LIVE?.day))} · zählt nicht zur US-Ampel</span></h3>
     <div class="bf-tiles mt-data">${Object.entries(WORLD).map(tile).join('')}</div>
     <p class="bf-foot pv-muted">${esc(ab ? ab.parts.map((p) => `${p.label} ${nf(0).format(p.points)}/${p.max}${p.key === 'news' ? ` (${p.text})` : ''}`).join(' · ') : 'Heute kein Handel in Asien und Europa.')}</p></section>`;
 }
 
 /* Rückenwind/Gegenwind: Sektoren des Tages, davor der Trendpfeil (Anteil der US-Aktien des Sektors über der SMA200, wie Handelsregel 1), darunter die These. */
-function windBlock(md, desk, isLive = false) {
+function windBlock(md, desk, isLive = false, day = null) {
   const b = md?.breadth;
   if (!b?.sector_best?.length) return '';
   const secs = marketRegime('US')?.sectors ?? {};
@@ -484,54 +494,73 @@ function windBlock(md, desk, isLive = false) {
     const g = secs[x.sector], t = !g ? null : g[1] >= 50 ? ['pos', icons.trendingUp, 'aufwärts'] : g[1] < 40 ? ['neg', icons.trendingDown, 'abwärts'] : ['mb-muted', icons.arrowRight ?? icons.chevronRight, 'seitwärts'];
     const h = deskBadge(desk, x.sector);
     return `<li class="mt-wind"><span class="mt-wind__t ${t?.[0] ?? ''}"${t ? ` title="Trend ${t[2]}: ${Math.round(g[1])} % der ${g[0]} US-Aktien über SMA200"` : ''}>${t?.[1] ?? ''}</span>
-      <span class="mt-wind__n">${esc(x.sector)}<small class="${h ? TH[h.stance] ?? '' : 'mb-muted'}"${h?.thesis ? ` title="${esc(h.thesis)}"` : ''}>${h ? `These ${esc(h.stance)}${h.contra ? ', Trend widerspricht' : ''}` : 'keine These'}</small></span>
+      <span class="mt-wind__n">${esc(x.sector)}<small class="${h ? TH[h.stance] ?? '' : 'mb-muted'}"${h?.thesis ? ` title="${esc(h.thesis)}"` : ''}>${h ? `These ${esc(h.stance)}${h.contra ? ', Trend widerspricht' : ''}${h.day ? ` · ${dmShort(h.day)}` : ''}` : 'keine These'}</small></span>
       <span class="mb-num ${tone(x.median_chg)}">${esc(pct(x.median_chg))}</span></li>`;
   };
-  return `<section class="bf-section"><h3 class="bf-h">Rückenwind und Gegenwind <span class="mb-tag">· ${isLive ? 'heute' : 'letzter Handelstag'}${b.sector_src === 'market' ? ', US-Markt' : ', eigener Bestand'}</span></h3>
-    <div class="mb-secs"><div><div class="mb-sub">Rückenwind</div><ul class="mb-list">${b.sector_best.map(it).join('')}</ul></div><div><div class="mb-sub">Gegenwind</div><ul class="mb-list">${b.sector_worst.map(it).join('')}</ul></div></div></section>`;
+  const mini = (x) => `<span class="mt-mini"><span class="${tone(x.median_chg)}">${esc(pctT(x.median_chg))}</span> ${esc(x.sector)}</span>`;
+  return fold('wind', `<span class="mt-sec__t">Rückenwind und Gegenwind <span class="mb-tag">· ${esc(dm(day))}${isLive ? ', live' : ''}${b.sector_src === 'market' ? ', US-Markt' : ', eigener Bestand'}</span></span>
+      <span class="mt-minis">${mini(b.sector_best[0])}${b.sector_worst?.[0] ? mini(b.sector_worst[0]) : ''}</span>`,
+  `<div class="mb-secs"><div><div class="mb-sub">Rückenwind</div><ul class="mb-list">${b.sector_best.map(it).join('')}</ul></div><div><div class="mb-sub">Gegenwind</div><ul class="mb-list">${b.sector_worst.map(it).join('')}</ul></div></div>
+    <p class="bf-foot pv-muted">Pfeil = Trend des Sektors (Anteil der US-Aktien über SMA200), Datum = Tag der These.</p>`);
 }
 
 function newsRefRows(note, find) {
   const ns = (note?.news ?? []).filter((n) => n?.headline);
   const item = (n) => `<li class="mt-news">
       <span class="mt-news__tag">${n.symbol ? symHtml(n, find) : `<span class="mt-chip">${esc(n.tag ?? '')}</span>`}</span>
-      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.headline, source: n.source, date: note.day, c: n.symbol ? find(n.symbol, n.exchange)?.cand ?? null : null, symbol: n.symbol, exchange: n.exchange, facts: n.tag ? [n.tag] : [] }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.headline)}</a>${n.source ? ` <span class="mb-tag">· ${esc(n.source)}</span>` : ''}</span>
+      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.headline, source: n.source, date: note.day, c: n.symbol ? find(n.symbol, n.exchange)?.cand ?? null : null, symbol: n.symbol, exchange: n.exchange, facts: n.tag ? [n.tag] : [] }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.headline)}</a><span class="mb-tag"> · ${esc(dmShort(n.date?.slice?.(0, 10) ?? note.day))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
       ${n.url ? `<a class="link-chip" href="${esc(n.url)}" target="_blank" rel="noopener" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
   return ns.map(item);
 }
 
-/* News in einem Block: ab der US-Eröffnung zuerst Markt-Schlagzeilen, sonst Gretas Meldungen zu Titeln und Thesen. Drei sichtbar, der Rest klappt auf. */
-function dayNewsBlock(note, find, opened) {
+/* News in der aufgeklappten Marktlage: ab der US-Eröffnung zuerst Markt-Schlagzeilen, sonst Gretas Meldungen zu Titeln und Thesen. Gretas Meldungen
+   tragen den Tag ihres Eintrags, solange sie selbst kein `date` mitbringen. */
+function dayNews(note, find, opened) {
   const ref = newsRefRows(note, find), live = liveNewsRows();
-  const rows = opened ? [...live.slice(0, 2), ...ref, ...live.slice(2)] : [...ref, ...live];
-  if (!rows.length) return '';
-  return `<section class="bf-section"><h3 class="bf-h">News</h3><ul class="mb-list">${rows.slice(0, 3).join('')}</ul>
-    ${rows.length > 3 ? `<details class="mt-fold"><summary>${rows.length - 3} weitere</summary><ul class="mb-list">${rows.slice(3).join('')}</ul></details>` : ''}</section>`;
+  return opened ? [...live.slice(0, 2), ...ref, ...live.slice(2)] : [...ref, ...live];
 }
 
-/* Marktlage (seit 25.12.2026): neun Kurse in drei Dreierreihen – USA und VIX, US-Futures und Europa, Asien. Jede Kachel öffnet den Chart. */
-function quotesBlock(md, live, newest) {
+/* Marktlage (seit 25.12.2026, Vorgabe David): zugeklappt eine Zeile mit einem farbigen Feld je Kurs, aufgeklappt zwei Reihen mit je vier Kursen,
+   darunter der VIX als Balken und die News. Jeder Kurs trägt seinen Handelstag und öffnet den Chart. */
+const VIX_MAX = 40;
+function vixBar(x, day) {
+  const v = x?.close;
+  if (v == null) return '';
+  const [cls, txt] = v < 18 ? ['pos', 'ruhig'] : v < 25 ? ['warn', 'unruhig'] : ['neg', 'nervös'], at = (n) => `${Math.min(100, (n / VIX_MAX) * 100).toFixed(1)}%`;
+  return `<a class="mt-vix" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(MD_TICKERS.VIX.tickers[0])}&amp;interval=1D" target="_blank" rel="noopener" title="Erwartete Schwankung des S&amp;P 500, Chart in TradingView">
+    <span class="mt-vix__head"><b>VIX</b> <b class="${cls}">${nf(1).format(v)} ${txt}</b><span class="mb-tag">${x.change != null ? `${esc(pctT(x.change))} · ` : ''}${esc(dm(day))}</span></span>
+    <span class="mt-vix__rail"><i class="pos" style="width:${at(18)}"></i><i class="warn" style="width:${at(7)}"></i><i class="neg" style="flex:1"></i><span class="mt-vix__mark" style="left:${at(v)}"></span></span>
+    <span class="mt-vix__scale"><span style="left:0">0</span><span style="left:${at(18)}">18</span><span style="left:${at(25)}">25</span><span style="left:100%">${VIX_MAX}+</span></span></a>`;
+}
+function marketBlock(md, live, newest, news, day) {
   const q = newest ? QUOTES : null;
   const ix = { ...(md?.indices ?? {}), ...(q?.indices ?? {}), ...(live?.res?.indices ?? {}) }, w = q?.world ?? live?.res?.world ?? {};
-  if (!newest && !Object.keys(ix).length) return '';
-  const wait = newest && !q?.at && !q?.err ? '…' : '–';
-  const tile = (label, ticker, x, { sub, cls = tone(x?.change), main = x?.change != null ? pctT(x.change) : wait, old = false, tip = '' } = {}) => tileLink(ticker, `${label}: Chart in TradingView${tip}`,
-    `<span class="bf-tile__label">${esc(label)}</span><span class="mb-idx__day ${cls}">${esc(main)}</span><span class="mb-idx__abs">${esc(sub ?? absVal(x?.close))}</span>`, old ? ' mt-old' : '');
-  const md_ = (k, label, o) => tile(label, MD_TICKERS[k].tickers[0], ix[k], o);
-  const wl = (k) => { const x = w[k], old = !!x && !x.fresh; return tile(WORLD[k].label, WORLD[k].ticker, x, { old, sub: old && x.day ? `Stand ${wdOf(x.day)}` : undefined, tip: old ? ' (heute kein Kurs)' : '' }); };
-  const v = ix.VIX?.close;
-  const vix = md_('VIX', 'VIX', { main: v != null ? nf(1).format(v) : wait, cls: v == null ? '' : v < 18 ? 'pos' : v < 25 ? 'warn' : 'neg', sub: ix.VIX?.change != null ? pctT(ix.VIX.change) : '–', tip: ' (bis 18 ruhig, ab 25 nervös)' });
-  const rows = newest ? [[md_('SPX', 'S&P 500'), md_('NDX', 'Nasdaq 100'), vix], [md_('ES', 'S&P Future'), md_('NQ', 'NQ Future'), wl('DAX')], [wl('SX5E'), wl('NI225'), wl('KOSPI')]]
-    : [[md_('SPX', 'S&P 500'), md_('NDX', 'Nasdaq 100'), vix]];
-  const at = q?.at ? `${timeOf(new Date(q.at).toISOString())}${q.session ? '' : ' · US-Börse zu, letzter Schluss'}` : newest ? '' : 'Stand der Messung';
-  return `<section class="bf-section"><h3 class="bf-h">Marktlage${at ? ` <span class="mb-tag">· ${esc(at)}</span>` : ''}</h3>
-    ${q?.err ? `<p class="mt-card__meta warn">Kurse nicht abrufbar: ${esc(q.err)}</p>` : ''}
-    ${rows.map((t) => `<div class="bf-tiles mt-data">${t.join('')}</div>`).join('')}</section>`;
+  if (!newest && !Object.keys(ix).length && !news.length) return '';
+  const wait = newest && !q?.at && !q?.err ? '…' : '–', today = berlinDay(Date.now());
+  // Ältere Messungen kennen den Handelstag der Kurse nicht: S&P 500 und Nasdaq 100 standen vor der Eröffnung auf dem Schluss des Vortags.
+  const dayOf = (k) => ix[k]?.day ?? (!newest && ix[k] ? (k === 'SPX' || k === 'NDX' ? usBefore(day) : day) : null);
+  const us = (k, label, short) => ({ label, short, ticker: MD_TICKERS[k].tickers[0], x: ix[k], day: dayOf(k), old: newest && !!ix[k]?.day && ix[k].day < usBefore(today) });
+  const wl = (k, short) => ({ label: WORLD[k].label, short, ticker: WORLD[k].ticker, x: w[k], day: w[k]?.day ?? null, old: !!w[k] && !w[k].fresh });
+  const usRow = [us('SPX', 'S&P 500', 'S&P'), us('NDX', 'Nasdaq', 'NDX'), us('ES', 'S&P Fut', 'ES'), us('NQ', 'NQ Fut', 'NQ')].filter((t) => newest || t.x);
+  const rows = newest ? [usRow, [wl('DAX', 'DAX'), wl('SX5E', 'SX5E'), wl('NI225', 'NIK'), wl('KOSPI', 'KOS')]] : [usRow];
+  const vday = dayOf('VIX'), v = ix.VIX?.close;
+  const chg = (t) => (t.x?.change != null ? pctT(t.x.change) : wait);
+  const cell = (short, val, cls, old, tip) => `<span class="mt-ind mt-ind--${cls || 'none'}${old ? ' mt-old' : ''}" title="${esc(tip)}"><small>${esc(short)}</small>${esc(val)}</span>`;
+  const strip = `<span class="mt-inds">${rows.flat().map((t) => cell(t.short, t.x?.change != null ? pct(t.x.change).replace(' %', '') : wait, tone(t.x?.change), t.old, `${t.label} ${chg(t)}${t.day ? `, ${dm(t.day)}` : ''}`)).join('')}${
+    cell('VIX', v != null ? nf(0).format(v) : wait, v == null ? '' : v < 18 ? 'pos' : v < 25 ? 'warn' : 'neg', false, `VIX ${v != null ? nf(1).format(v) : ''}${vday ? `, ${dm(vday)}` : ''}`)}</span>`;
+  const tile = (t) => tileLink(t.ticker, `${t.label}: Chart in TradingView`, `<span class="bf-tile__label">${esc(t.label)}</span><span class="mb-idx__day ${tone(t.x?.change)}">${esc(chg(t))}</span>
+    <span class="mb-idx__abs">${esc(absVal(t.x?.close))}</span><span class="mb-idx__abs mt-state">${esc(t.day ? dmShort(t.day) : '–')}</span>`, t.old ? ' mt-old' : '');
+  const at = q?.at ? `${dm(berlinDay(q.at))}, ${timeOf(new Date(q.at).toISOString())}` : !newest && md?.at ? `${dm(berlinDay(md.at))}, ${timeOf(md.at)}` : dm(day);
+  const newsHtml = news.length ? `<h3 class="bf-h">News</h3><ul class="mb-list">${news.slice(0, 5).join('')}</ul>${news.length > 5 ? `<details class="mt-fold"><summary>${news.length - 5} weitere</summary><ul class="mb-list">${news.slice(5).join('')}</ul></details>` : ''}` : '<p class="pv-muted">Noch keine News für diesen Tag.</p>';
+  return fold('market', `<span class="mt-sec__t">Marktlage <span class="mb-tag">· ${esc(at)}${news.length ? ` · ${news.length} News` : ''}</span></span>${strip}`,
+    `${q?.err ? `<p class="mt-card__meta warn">Kurse nicht abrufbar: ${esc(q.err)}</p>` : ''}
+    ${rows.map((r) => `<div class="bf-tiles mt-data">${r.map(tile).join('')}</div>`).join('')}
+    ${vixBar(ix.VIX, vday)}${newsHtml}`);
 }
 
 /* „Gestern in Kürze“: alte Tagesbriefings zeigen ihren Inhalt, neue Tage die Werte der Ampel-Rechnung. */
-function yesterdayBlock(md, note, find) {
+function yesterdayBlock(md, note, find, day) {
   let inner = '';
   if (note && (note.indices || note.top || note.breadth)) {
     inner = `${indicesBlock(note.indices)}${breadthBlock(note.breadth)}${moverBlock('Top Movers', note.top, find)}${moverBlock('Flops', note.flop, find)}
@@ -551,7 +580,7 @@ function yesterdayBlock(md, note, find) {
       ${md.movers ? `<div class="mb-secs"><ul class="mb-list">${md.movers.top.map(mv).join('')}</ul><ul class="mb-list">${md.movers.flop.map(mv).join('')}</ul></div>` : ''}`;
   }
   if (!inner.trim()) return '';
-  return `<details class="mt-yday"><summary>Gestern in Kürze <span class="mb-tag">· Indizes, Breite, Top/Flop</span></summary><div class="mt-yday__body">${inner}</div></details>`;
+  return `<details class="mt-yday"><summary>Letzter Handelstag in Kürze <span class="mb-tag">· ${esc(dm(day))} · Indizes, Breite, Top/Flop</span></summary><div class="mt-yday__body">${inner}</div></details>`;
 }
 
 function renderToday(x, find, desk) {
@@ -564,18 +593,18 @@ function renderToday(x, find, desk) {
   const opened = !!live && live.phase !== 'pre';
   const liveWind = opened && !!live.res?.breadth?.sector_best?.length;
   const newest = x.day === DYN_DAY || x.day === REGIME_DAY;
-  /* Aufbau seit 25.12.2026 (David): A Ampel · Marktlage · Rücken-/Gegenwind · News, B Dynamik. Alles Weitere klappt auf:
+  /* Aufbau seit 25.12.2026 (David): A Ampel · Marktlage samt News · Rücken-/Gegenwind (beide zugeklappt), B Dynamik mit Trends zuerst. Alles Weitere klappt auf:
      Rechnung und US-Marktdaten unter „Mehr zur Ampel“, Termine, Kandidaten und Rückblick unter „Termine, Kandidaten und mehr“. */
   const calc = partsBlock(md, live?.res, `${dataBlock(live)}${live ? worldBlock(live.res) : ''}${newest ? regimeBlock() : ''}`);
-  const wind = windBlock(live?.res?.breadth?.sector_best?.length ? live.res : base, desk, liveWind);
-  const more = [agendaBlock(base, note, find), setupsBlock(opened ? live.res ?? base : base, find, desk, opened), picksBlock(picks, find),
-    yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find)].join('');
+  const prev = usBefore(x.day);   // Breite, Sektoren und Kandidaten beruhen vor der Eröffnung auf dem letzten US-Schluss
+  const wind = windBlock(live?.res?.breadth?.sector_best?.length ? live.res : base, desk, opened && live.phase === 'live' && liveWind, liveWind ? x.day : prev);
+  const more = [agendaBlock(base, note, find, x.day), setupsBlock(opened ? live.res ?? base : base, find, desk, opened, prev), picksBlock(picks, find),
+    yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find, prev)].join('');
   const html = `
     <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
     ${ampelCard(md, note, calc, newest)}
-    ${quotesBlock(md, live, newest)}
+    ${marketBlock(md, live, newest, dayNews(note, find, opened), x.day)}
     ${wind}
-    ${dayNewsBlock(note, find, opened)}
     ${x.day === DYN_DAY ? dynamicsSlot() : ''}
     ${more.trim() ? `<details class="mt-fold mt-fold--more" data-mt-more${MORE_OPEN || !newest ? ' open' : ''}><summary>Termine, Kandidaten und mehr</summary><div class="mt-yday__body">${more}</div></details>` : ''}
     ${base ? '<p class="bf-foot pv-muted">Regelbasierte Einordnung des Marktumfelds, keine Kauf- oder Verkaufsempfehlung.</p>' : ''}`;
@@ -1274,9 +1303,9 @@ export function renderMarketBriefingModal(opts = {}) {
     cause: (t) => {
       const syms = new Set(t.list.map((p) => String(p.sym).toUpperCase())), names = [t.label, t.sub].filter(Boolean).map((v) => v.toLowerCase());
       const n = (current[0]?.note?.news ?? []).find((v) => v?.headline && ((v.symbol && syms.has(String(v.symbol).toUpperCase())) || (v.tag && names.includes(String(v.tag).toLowerCase()))));
-      return n ? `News: ${esc(n.headline)}${n.source ? ` (${esc(n.source)})` : ''}` : '';
+      return n ? `News ${esc(dmShort(n.date?.slice?.(0, 10) ?? current[0].note.day))}: ${esc(n.headline)}${n.source ? ` (${esc(n.source)})` : ''}` : '';
     },
-    thesis: (t) => { const b = t.sub && deskBadge(opts.getDesk?.() ?? null, t.sector, t.sub); return b ? `These ${esc(b.stance)}${b.contra ? ', Trend widerspricht' : ''}` : ''; },
+    thesis: (t) => { const b = t.sub && deskBadge(opts.getDesk?.() ?? null, t.sector, t.sub); return b ? `These ${esc(b.stance)}${b.contra ? ', Trend widerspricht' : ''}${b.day ? ` · ${dmShort(b.day)}` : ''}` : ''; },
   });
 
   /* Symbol (+ Börse) → Kandidat. Ohne passende Börse gewinnt der erste Treffer
@@ -1304,7 +1333,7 @@ export function renderMarketBriefingModal(opts = {}) {
   });
   body.addEventListener('change', (e) => dyn.change(e));
   body.addEventListener('keydown', (e) => dyn.key(e));
-  body.addEventListener('toggle', (e) => { if (e.target.matches?.('.mt-calc')) CALC_OPEN = e.target.open; if (e.target.matches?.('[data-mt-more]') && (Number(pick.value) || 0) === 0) MORE_OPEN = e.target.open; }, true);
+  body.addEventListener('toggle', (e) => { if (e.target.matches?.('.mt-calc')) CALC_OPEN = e.target.open; if (e.target.matches?.('[data-mt-more]') && (Number(pick.value) || 0) === 0) MORE_OPEN = e.target.open; const fk = e.target.dataset?.mtFold; if (fk) FOLDS[e.target.open ? 'add' : 'delete'](fk); }, true);
   body.addEventListener('click', async (e) => {
     if (dyn.click(e)) return;
     if (e.target.closest('[data-live-refresh]')) { runQuotes(true); runLive(true); return; }

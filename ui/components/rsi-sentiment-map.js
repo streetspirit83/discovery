@@ -13,7 +13,7 @@
  * Einstand); die Legende filtert. Zoom/Tippen/Legende aus components/zoom-scatter.js, Zustand hält der Aufrufer.
  */
 
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261225l';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const sp = (v, d = 2) => (v == null || Number.isNaN(v) ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d).replace('.', ',')}`);

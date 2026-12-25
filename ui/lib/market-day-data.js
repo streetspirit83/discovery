@@ -19,7 +19,7 @@ export const MD_TICKERS = {
   ES:  { market: 'futures', tickers: ['CME_MINI:ES1!'] },
   NQ:  { market: 'futures', tickers: ['CME_MINI:NQ1!'] },
 };
-const IDX_COLS = ['close', 'change', 'SMA20', 'SMA50', 'SMA200'];
+const IDX_COLS = ['close', 'change', 'SMA20', 'SMA50', 'SMA200', 'time_business_day'];
 const YAHOO = { SPX: '%5EGSPC', NDX: '%5ENDX' };
 const YF_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -51,7 +51,7 @@ export async function fetchIndices(proxy, { futures = true, log = () => {} } = {
     const t = tickers.find((x) => data.get(x)?.[0] != null);
     if (!t) continue;
     const d = data.get(t);
-    out[code] = { ticker: t, close: d[0], change: d[1], sma20: d[2], sma50: d[3], sma200: d[4] };
+    out[code] = { ticker: t, close: d[0], change: d[1], sma20: d[2], sma50: d[3], sma200: d[4], day: d[5] ? new Date(d[5] * 1000).toISOString().slice(0, 10) : null };
   }
   return out;
 }

@@ -1,6 +1,6 @@
 # Chance +20 % / Risiko −20 % in 3 Wochen
 
-Stand 24.12.2026. Code: `ui/lib/move-odds.js`. Anzeige: Spalten „+20%“ und „−20%“ (Standard), Detail-Sheet › Trade.
+Stand 24.12.2026. Code: `ui/lib/move-odds.js`. Anzeige: Spalten „+20%“ und „−20%“ (Standard), Detail-Sheet › Entry.
 
 **Frage:** Wie oft lag der Schlusskurs in den nächsten 15 Handelstagen mindestens einmal 20 % höher bzw. tiefer?
 

@@ -36,7 +36,9 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
-import { tradeRule } from '../lib/trade-rules.js?v=20261225i';
+import { tradeRule, TR } from '../lib/trade-rules.js?v=20261225i';
+import { entryZones } from '../lib/entry-zones.js?v=20261225l';
+import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225l';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261225i';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
@@ -59,7 +61,7 @@ const TABS = [
   { key: 'performance', label: 'Perf.' },
   { key: 'trend',       label: 'Trend' },
   { key: 'forecast',    label: 'Prog.' },
-  { key: 'trade',       label: 'Trade' },
+  { key: 'trade',       label: 'Entry' },
   { key: 'fundamental', label: 'Fund.' },
   { key: 'news',        label: 'News' },
 ];
@@ -414,16 +416,6 @@ function priceClustersDisp(c, disp) {
 
 /* ── Hero panel (Performance tab): price → S/R → target at a glance ───────── */
 
-function heroStation(label, value, kurs, cls = '') {
-  const has = value != null;
-  const delta = has && kurs != null && kurs > 0 ? (value - kurs) / kurs * 100 : null;
-  return `<div class="hero__st ${cls}">
-    <span class="hero__st-lbl">${label}</span>
-    <span class="hero__st-val">${has ? fmtNum(value) : '—'}</span>
-    <span class="hero__st-delta ${delta == null ? '' : delta >= 0 ? 'pos' : 'neg'}">${delta != null ? fmtPct(delta) : '&nbsp;'}</span>
-  </div>`;
-}
-
 // Hero price row (Perf tab): current price + change + source, R:R and the €/$
 // toggle. The level stations + volume chips moved to the Trade tab (heroLevels).
 function heroPriceRow(c, disp, tl) {
@@ -444,31 +436,7 @@ function heroPriceRow(c, disp, tl) {
 
 // Hero level stations (Trade tab): Stop/Support/Kurs/Resist/Target stat-blocks,
 // proportional track, and the Vol Ø10d/Ø30d chips.
-function heroLevels(c, disp, pc, tl) {
-  if (!tl || tl.kurs == null) return '';
-  const sup = pc?.nearestSup?.mid ?? null;
-  const res = pc?.nearestRes?.mid ?? null;
-
-  // Thin proportional track: where the price sits between stop and target.
-  const stations = [
-    ['Stop', tl.stopL, 'hero__st--stop'],
-    ['Support', sup, ''],
-    ['Kurs', tl.kurs, 'hero__st--kurs'],
-    ['Resist', res, ''],
-    ['Target', tl.target, 'hero__st--target'],
-  ];
-  const present = stations.map(([, v]) => v).filter((v) => v != null);
-  let track = '';
-  if (present.length >= 3) {
-    const lo = Math.min(...present), hi = Math.max(...present);
-    if (hi > lo) {
-      const pad = (hi - lo) * 0.04;
-      const pos = (v) => ((v - lo + pad) / (hi - lo + 2 * pad) * 100).toFixed(1);
-      track = `<div class="hero__track">${stations.filter(([, v]) => v != null).map(([lbl, v, cls]) =>
-        `<span class="hero__dot ${cls}" style="left:${pos(v)}%" title="${lbl} ${fmtNum(v)}"></span>`).join('')}</div>`;
-    }
-  }
-
+function volumeRow(c) {
   // Volume vs the 10d/30d averages (last snapshot day; LS history = EUR-venue volume).
   const lastSnap = Array.isArray(c.ls_history) && c.ls_history.length ? c.ls_history[c.ls_history.length - 1] : null;
   const v = lastSnap?.volume ?? null;
@@ -483,11 +451,7 @@ function heroLevels(c, disp, pc, tl) {
         ${spike ? '<span class="hero__spike">SPIKE</span>' : ''}
       </div>` : '';
 
-  return `<div class="hero hero--levels">
-    <div class="hero__stations">${stations.map(([lbl, v2, cls]) => heroStation(lbl, v2, tl.kurs, cls)).join('')}</div>
-    ${track}
-    ${volRow}
-  </div>`;
+  return volRow;
 }
 
 /* ── Tab 1: Performance ───────────────────────────────────────────────────── */
@@ -898,14 +862,7 @@ function renderAnalystPanel(c) {
     ${status}`;
 }
 
-/* ── Tab 2: Trade (live values from trade-setup / ls-history-signals) ─────── */
-
-function phCard(title, tag, note) {
-  return `<div class="ph-card">
-    <div class="ph-card__head">${title}${tag ? `<span class="ph-tag">${tag}</span>` : ''}</div>
-    <p>${note}</p>
-  </div>`;
-}
+/* ── Reiter Entry (Schlüssel `trade`, live values from trade-setup / ls-history-signals) ─────── */
 
 // Swing-Analyse card (TwelveData). Shows the zone ladder when computed, else a
 // hint that the candles load with the sheet. Non-US tickers get a
@@ -951,15 +908,6 @@ function oddsBlock(c) {
   return `<h4 class="pv-subhead">Nächste 3 Wochen</h4>
     ${row('Chance +20 %', o.up, 'pos')}${row('Risiko −20 %', o.down, 'neg')}
     <p class="pv-muted">Mindestens ein Schlusskurs dort. Nach 3 Wochen noch bei +20 %: ${oddsText(o.end)}. So oft kam es bei Aktien aus ${o.region === 'US' ? 'den USA' : 'Europa'} mit ähnlicher ATRP (${fmtNum(o.atrp, 1)} %${o.estAtrp ? ', geschätzt' : ''}) vor, keine Prognose.${o.earnings ? ' <b>Quartalszahlen in dieser Zeit sind nicht eingerechnet.</b>' : ''}</p>`;
-}
-
-/* Größe nach Schwankung (seit 24.12.2026): übliche ATRP der Region ÷ ATRP des Titels. Nur Einordnung, kein Betrag. */
-function sizeBlock(c) {
-  const s = sizeFactor(c);
-  if (!s) return '';
-  const where = s.region === 'US' ? 'USA' : 'Europa';
-  return `<h4 class="pv-subhead">Größe nach Schwankung</h4>
-    <p class="pv-muted"><b>${fmtNum(s.factor, 1)}-fach</b> einer üblichen Position · ATRP ${fmtNum(s.atrp, 1)} %, üblich in ${where} ${fmtNum(s.usual, 1)} %${s.capped ? ' · auf 1,5 gedeckelt' : ''}</p>`;
 }
 
 // One row of the vertical ticket scale: label · price · Δ% vs Kurs.
@@ -1034,47 +982,62 @@ function renderTradeTab(c, disp, pc, tl, side) {
     ];
 
   const otherExits = side === 'long' ? exitChips(ex?.long, ex?.primaryLong?.key) : exitChips(ex?.short, 'chand');
-
-  return `
+  const ticketHtml = `
     <div class="trade-head">
       ${cl ? `<span class="cluster-badge cluster-badge--${cl.key}" title="ATRP ${fmtNum(c.tv_data?.atrp, 1)}% · MCap ${formatMarketCap(c.tv_data?.market_cap)} · ATR-Mult ${cl.atrMult} · Vol-Basis ØV${cl.volBasis}">${cl.label}</span>` : ''}
       ${side === 'long' && rr != null ? `<span class="trade-head__target" title="Chance-Risiko: (Target − Entry) / (Entry − Stop)">R:R <b>${fmtNum(rr, 1)}</b></span>` : ''}
-      ${curToggle(disp, 'trade-head__cur')}
     </div>
-    ${heroLevels(c, disp, pc, tl)}
     <div class="tab-bar ticket__seg" role="tablist">
       <button class="tab-btn${side === 'long' ? ' active' : ''}" data-side="long" role="tab" aria-selected="${side === 'long'}">Long</button>
       <button class="tab-btn${side === 'short' ? ' active' : ''}" data-side="short" role="tab" aria-selected="${side === 'short'}">Short</button>
     </div>
-    <div class="ticket">
-      ${(() => {
-        const rows = ticket.map(([lbl, v, cls, tip]) => ticketRow(lbl, v, kurs, cls, tip));
-        // Portfolio-Einstand direkt unter KURS, mit echtem P/L (Kurs vs. Einstand)
-        // statt der üblichen Δ-Lesart (Level vs. Kurs).
-        const mkE = mkEntryDisp(c, disp);
-        if (mkE != null) {
-          const pl = kurs != null && mkE > 0 ? ((kurs - mkE) / mkE) * 100 : null;
-          const mkRow = `<div class="ticket__row ticket__row--mk" title="Einstand aus dem Merkliste-Portfolio (EUR → Anzeigewährung)${c.mk_shares ? ` · ${c.mk_shares} Stk` : ''} · Δ = P/L des Kurses vs. Einstand">
-            <span class="ticket__lbl">★ Einstand</span>
-            <span class="ticket__val">${fmtNum(mkE)}</span>
-            <span class="ticket__delta ${pl == null ? '' : pl >= 0 ? 'pos' : 'neg'}">${pl != null ? fmtPct(pl) : ''}</span>
-          </div>`;
-          const kursIdx = ticket.findIndex(([, , cls]) => cls === 'ticket__row--kurs');
-          rows.splice((kursIdx < 0 ? rows.length : kursIdx + 1), 0, mkRow);
-        }
-        return rows.join('');
-      })()}
-    </div>
-    ${oddsBlock(c)}
-    ${sizeBlock(c)}
-    ${positionBlock(c)}
-    ${otherExits ? `<h4 class="pv-subhead">Weitere Exits</h4>${otherExits}` : ''}
-    <h4 class="pv-subhead">Ausbruchs-Signale (nächste ~10 T)</h4>
-    ${probBar('Brk↑', bo, 'breakoutProbabilityPct', { extendedNarrowRange: 'Range', volumeConfirmation: 'Vol', moneyFlowBullish: 'Money-Flow', flatTopBullFlag: 'Flat-Top/Flag' }, c.ls_history, 'pos')}
-    ${probBar('Brk↓', bd, 'breakdownProbabilityPct', { volumeSpikeNoFollowThrough: 'Spike o. Follow-Through', distributionDay: 'Distribution-Day', nearRecentHigh: 'Nähe Hoch' }, c.ls_history, 'neg')}
-    ${swingCard(c)}
-    ${phCard('Analyst Targets', '', 'Platzhalter – Datenquelle folgt.')}
-  `;
+    <div class="ticket">${ticket.map(([lbl, v, cls, tip]) => ticketRow(lbl, v, kurs, cls, tip)).join('')}</div>
+    ${otherExits ? `<h4 class="pv-subhead">Weitere Exits</h4>${otherExits}` : ''}`;
+  const signals = `${volumeRow(c)}${probBar('Brk↑', bo, 'breakoutProbabilityPct', { extendedNarrowRange: 'Range', volumeConfirmation: 'Vol', moneyFlowBullish: 'Money-Flow', flatTopBullFlag: 'Flat-Top/Flag' }, c.ls_history, 'pos')}
+    ${probBar('Brk↓', bd, 'breakdownProbabilityPct', { volumeSpikeNoFollowThrough: 'Spike o. Follow-Through', distributionDay: 'Distribution-Day', nearRecentHigh: 'Nähe Hoch' }, c.ls_history, 'neg')}`;
+  const odds = moveOdds(c), pos = positionBlock(c), sh = c.mk_shares, px = c.ls_quote?.price;
+  const pl = c.mk_entry > 0 && px != null ? (px / c.mk_entry - 1) * 100 : null;
+
+  /* Aufbau seit 25.12.2026 (David): oben Urteil, schematischer Chart und vier Kacheln, alles Weitere als Zeile zum Aufklappen. */
+  return `${renderEntryBlock(c, disp, pc, tl)}
+    <div class="tb-accs">
+      ${pos ? trendAcc('pos', 'Position', [sh != null ? `${Number(sh).toLocaleString('de-DE')} Stück` : null, pl == null ? null : `<b class="${pl >= 0 ? 'pos' : 'neg'}">${fmtPct(pl)}</b>`].filter(Boolean).join(' · '), pos) : ''}
+      ${odds ? trendAcc('odds', 'Nächste 3 Wochen', `<span class="pos">+20 %: ${oddsText(odds.up)}</span> · <span class="neg">−20 %: ${oddsText(odds.down)}</span>`, oddsBlock(c)) : ''}
+      ${trendAcc('ticket', 'Order-Marken', [rr != null && side === 'long' ? `R:R ${fmtNum(rr, 1)}` : null, side === 'long' ? 'Long' : 'Short'].filter(Boolean).join(' · '), ticketHtml)}
+      ${trendAcc('brk', 'Ausbruchs-Signale', [bo ? `↑ ${bo.breakoutProbabilityPct}%` : null, bd ? `↓ ${bd.breakdownProbabilityPct}%` : null].filter(Boolean).join(' · ') || 'keine LS-Historie', signals)}
+      ${trendAcc('swing', 'Swing-Zonen', c.swing_analysis && !c.swing_analysis.error ? `${c.swing_analysis.bars} Kerzen` : 'keine Kerzen', swingCard(c))}
+    </div>`;
+}
+
+/* Kauf- und Verkaufszonen (lib/entry-zones.js): Urteil der Handelsregel, wo der Kurs gerade steht, Chart, Kacheln, Zonen mit Grundlage. */
+function renderEntryBlock(c, disp, pc, tl) {
+  const s = newScores(c).score, rule = tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
+  const z = entryZones(disp.tv, pc, { kurs: tl.kurs, stopPct: TR.stop, strong: !s?.proxy && s?.momentum >= TR.momentum });
+  if (!z) return '';
+  const a = c.swing_analysis, bf = Array.isArray(a?.ohlc) ? barsDisplayFactor(disp, a) : null;
+  const closes = bf != null ? a.ohlc.slice(-60).map((b) => b.c * bf) : tl.lsF != null && Array.isArray(c.ls_history) ? c.ls_history.map((h) => h.close * tl.lsF).filter((v) => v > 0) : [];
+  if (closes.length) closes.push(z.kurs);
+  const off = rule?.tone === 'neg', wait = rule && !off && rule.key !== 'dip';
+  const p1 = (v) => `${fmtN(Math.abs(v), 1)} %`, b1 = z.buys[0];
+  const where = z.state === 'buy' ? 'Kurs steht in Kaufzone 1' : z.state === 'sell' ? 'Kurs steht in Verkaufszone 1'
+    : `${b1 ? `${p1(z.distBuy)} über Kaufzone 1, ` : 'Keine Kaufzone in Reichweite, '}${p1(z.distSell)} bis Verkaufszone 1`;
+  const hint = !rule ? '' : off ? `Handelsregel: ${rule.title}. Kaufzonen nur zur Orientierung.` : wait ? `Handelsregel: ${rule.title}.` : `Handelsregel: ${rule.title}, Umfeld ${rule.rules[0].state === 'ok' ? 'trägt' : 'gemischt'}.`;
+  const me = momentumEntry(c), size = sizeFactor(c);
+  const tile = (label, val, sub, cls = '', tip = '') => `<div class="tb-tile"${tip ? ` title="${tip}"` : ''}><span class="tb-tile__lbl">${label}</span><span class="tb-tile__val ${cls}">${val}</span><span class="tb-tile__sub">${sub}</span></div>`;
+  const crv = z.crv == null ? null : Math.floor(Math.min(z.crv, 99) * 10) / 10;
+  const row = (name, x, cls) => `<li><b class="${cls}">${name}</b><span>${zoneRange(x)}</span><small>${x.basis.slice(0, 4).join(' · ')}${x.basis.length > 4 ? ' …' : ''}</small></li>`;
+  return `<section class="ez-card">
+    <div class="ez-head"><div><div class="ez-where ${z.state === 'buy' && !off ? 'pos' : z.state === 'sell' ? 'neg' : ''}">${where}</div>${hint ? `<p class="${off ? 'neg' : wait ? 'qe-warn' : 'pos'}">${hint}</p>` : ''}</div>${curToggle(disp, 'trade-head__cur')}</div>
+    ${entryChartSVG(z, { closes, entry: mkEntryDisp(c, disp), off })}
+  </section>
+  <div class="tb-tiles">
+    ${tile('ME', me?.score ?? '—', !me ? 'kein Wert' : me.level !== 'none' ? ME_LEVEL[me.level].label : 'kein Einstieg', me ? { strong: 'pos', good: 'pos', near: 'qe-warn', lurk: 'qe-ai', none: '' }[me.level] : '')}
+    ${tile('CRV', crv == null ? '—' : fmtN(crv, 1), z.state === 'buy' ? 'ab Kurs' : 'ab Kauf 1', crv == null ? '' : crv >= 2 ? 'pos' : crv < 1 ? 'neg' : '', 'Weg bis Verkaufszone 1 geteilt durch den Weg zum Stopp unter der Kaufzone. Die Spalte CRV rechnet ab dem aktuellen Kurs mit eigenem Mindest-Stopp.')}
+    ${tile(`Stopp −${TR.stop} %`, zonePrice(z.stopRule), z.state === 'buy' ? 'ab Kurs' : b1 ? 'ab Kauf 1' : 'ab Kurs')}
+    ${tile('Größe', size ? `${fmtN(size.factor, 1)}×` : '—', size ? `ATRP ${fmtN(size.atrp, 1)} %` : 'kein Wert', '', 'Faktor auf eine übliche Position nach der Schwankung des Titels')}
+  </div>
+  ${trendAcc('zones', 'Zonen im Einzelnen', `${z.buys.length} Kauf · ${z.sells.length} Verkauf`, `<ul class="ez-list">${[...z.sells].reverse().map((x) => row(`Verkauf ${z.sells.indexOf(x) + 1}`, x, 'neg')).join('')}${z.buys.map((x, i) => row(`Kauf ${i + 1}`, x, 'pos')).join('')}</ul>
+    <p class="tb-hint">Eine Zone entsteht, wo mehrere Marken dicht beieinander liegen (Hochs und Tiefs, SMA, Pivots).${z.breakout ? ` Ausbruch: Schlusskurs über dem 52-Wochen-Hoch ${zonePrice(z.breakout)}, nur bei starkem Momentum gezeigt.` : ''} Im Rückblick mit US-Titeln drehte der Kurs an solchen Zonen nicht öfter als an zufälligen Marken. Sie helfen bei Abstand, Chance-Risiko und Stopp, sind aber keine Prognose und keine Kaufempfehlung.</p>`)}`;
 }
 
 /* ── Tab 2: Trend ─────────────────────────────────────────────────────────────
@@ -3237,7 +3200,8 @@ export class CandidateDetail {
     // Der Forecast-Chart entsteht erst hier: vorher ist sein Panel versteckt und
     // damit 0 px breit (siehe initForecastChart).
     if (tab === 'forecast') this.initForecastChart();
-    if (tab === 'trend') { this.maybeLoadSector(); this.maybeLoadRegime(); }
+    if (tab === 'trend') this.maybeLoadSector();
+    if (tab === 'trend' || tab === 'trade') this.maybeLoadRegime();
   }
 
   /* Sektor-Block im Trend-Tab: einmal je Titel laden, erneut wenn inzwischen Tageskerzen da sind
@@ -3253,7 +3217,7 @@ export class CandidateDetail {
 
   /* Marktlage für die Handelsregel (lib/market-regime.js): höchstens alle 6 h, erst mit offenem Trend-Tab. */
   maybeLoadRegime() {
-    if (this.candidate && this.activeTab === 'trend' && regimeStale()) this.onAction?.('marketRegime', this.candidate);
+    if (this.candidate && (this.activeTab === 'trend' || this.activeTab === 'trade') && regimeStale()) this.onAction?.('marketRegime', this.candidate);
   }
 
   render() {

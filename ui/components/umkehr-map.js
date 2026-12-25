@@ -10,7 +10,7 @@
  * Zustand `{zs, win}` hält der Aufrufer (`defaultUmkState`), Klicks über `umkMapClick`.
  */
 
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261225l';
 import { smaReversal, smaTrendScore, REV } from '../lib/sma-trend-score.js?v=20261225c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));

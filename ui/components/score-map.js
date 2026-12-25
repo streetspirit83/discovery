@@ -2,12 +2,12 @@
  * Landkarte des Monitors (seit 25.12.2026, Vorgabe David): erste Karte im Reiter „Dynamik“.
  *
  * x = Score (Trade bis 3 Monate), y = Substanz (Anlage 2–3 Jahre), Farbe = Trendwendegefahr (TW), Punktgröße = Börsenwert. Vier Bereiche um `CUT`
- * („stark“ ab 67 wie in der Rotation): beides stark · nur Trade · nur Substanz. Bewusst kein Mischwert. Zoom, Tippen, Legende und Tabelle aus
+ * („stark“ ab 67 wie in der Rotation): beides stark · nur Trade · nur Substanz. Bewusst kein Mischwert. Ohne Tabelle (Vorgabe David), Zoom, Tippen und Legende aus
  * components/zoom-scatter.js; Zustand hält der Aufrufer (`defaultScoreState`).
  *
  * Dazu die Kachel „Handelsregel“ (`ruleListHtml`): Titel je Urteil aus lib/trade-rules.js, antippen filtert alle Grafiken.
  */
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261225l';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { trendRisk, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
@@ -37,16 +37,6 @@ export function scorePoints(cands) {
 }
 export const scoreVisibleIds = (cands, st) => [...new Set(zsVisible(scorePoints(cands), FULL, st.zs).map((p) => p.id))];
 
-function tableHtml(prs) {
-  const rows = prs.map((ps) => ps[0]).sort((a, b) => Math.min(b.x, b.y) - Math.min(a.x, a.y)).slice(0, 60);
-  const cls = (v) => (v >= CUT ? 'pos' : v < 33 ? 'neg' : '');
-  return `<div class="tm-scan"><div class="tm-head am-head"><span class="tm-th" style="text-align:left">Titel</span><span class="tm-th">Score</span><span class="tm-th">Subst</span><span class="tm-th">TW</span></div>
-    <div class="dash-group" data-group="score.map">${rows.map((p) => `<button class="dash-row tm-row am-row" data-id="${esc(p.c.id)}">
-        <span class="dash-row__sym"><span class="dash-sym">${esc(p.c.symbol)}</span><span class="dash-ex">${esc(p.c.name ?? p.c.exchange ?? '')}</span></span>
-        <span class="tm-cell ${cls(p.x)}">${Math.round(p.x)}</span><span class="tm-cell ${cls(p.y)}">${Math.round(p.y)}</span>
-        <span class="tm-cell tm-score" style="--tm-c:var(${TW_TONE[p.group]})">${p.tw == null ? '—' : Math.round(p.tw)}</span></button>`).join('')}</div></div>`;
-}
-
 export function scoreMapHtml(cands, st) {
   const pts = scorePoints(cands), miss = cands.length - pts.length;
   if (!pts.length) return '<p class="dash-empty">Kein Titel hat Score und Substanz. Beide kommen mit der nächsten TV-Aktualisierung.</p>';
@@ -55,7 +45,7 @@ export function scoreMapHtml(cands, st) {
     zones: [{ x0: CUT, x1: 100, y0: CUT, y1: 100, tone: '--pos' }, { x0: CUT, x1: 100, y0: 0, y1: CUT, tone: '--accent' }, { x0: 0, x1: CUT, y0: CUT, y1: 100, tone: '--ai' }],
     title: 'Landkarte', xLabel: 'Score (Trade bis 3 Monate)', yLabel: 'Substanz (2–3 Jahre)', xShort: 'Score', yShort: 'Substanz',
     quads: [{ x: 'r', y: 't', text: 'beides stark', cls: 'sm-quad tm-quad--pos' }, { x: 'l', y: 't', text: 'nur Substanz' }, { x: 'r', y: 'b', text: 'nur Trade' }],
-    tableHtml, note: `Farbe = Trendwendegefahr, Größe = Börsenwert, stark ab ${CUT}. Tabelle nach dem schwächeren der beiden Werte.${miss ? ` ${miss} Titel ohne Score oder Substanz fehlen.` : ''}`,
+    note: `Farbe = Trendwendegefahr, Größe = Börsenwert, stark ab ${CUT}.${miss ? ` ${miss} Titel ohne Score oder Substanz fehlen.` : ''}`,
   });
 }
 
@@ -75,9 +65,8 @@ export function ruleListHtml(groups, sel, known = true) {
   const n = (k) => groups.get(k)?.length ?? 0, max = Math.max(1, ...RULES.map(([k]) => n(k)));
   if (!RULES.some(([k]) => n(k))) return '';
   const mixed = (groups.get('dip') ?? []).filter((x) => x.rules[0].state === 'warn').length;
-  return `<section class="dash-card rl" aria-label="Nach Handelsregel"><header class="dash-card__head"><h3>Nach Handelsregel</h3><span class="rk-stand">${sel ? 'filtert alle Grafiken' : 'antippen filtert'}</span></header>
-    <div class="mrl-list">${RULES.map(([k, label, tone, text]) => `<button type="button" class="mrl-row${sel === k ? ' is-sel' : ''}" data-rule="${k}" aria-pressed="${sel === k}"${n(k) || sel === k ? '' : ' disabled'}>
-      <span class="mrl-name">${label}<small>${k === 'dip' && mixed ? `${text}, davon ${mixed} mit gemischtem Umfeld` : text}</small></span><b class="${tone}">${n(k)}</b>
-      <span class="mrl-bar"><i style="width:${n(k) ? Math.max(2, (n(k) / max) * 100).toFixed(0) : 0}%;background:var(--${tone})"></i></span></button>`).join('')}</div>
-    <p class="md-note">Die oberste nicht erfüllte Regel bestimmt das Urteil. Regel 1 bewertet Branche und Thema${known ? '' : ', die Marktlage lädt noch'}. Keine Kaufempfehlung.</p></section>`;
+  return `<section class="mrl" aria-label="Nach Handelsregel"><header class="mrl-head"><b>Nach Handelsregel</b><span>${sel ? 'filtert alle Grafiken, nochmal tippen hebt auf' : `antippen filtert${known ? '' : ' · Marktlage lädt noch'}`}</span></header>
+    <div class="mrl-list">${RULES.map(([k, label, tone, text]) => `<button type="button" class="mrl-row${sel === k ? ' is-sel' : ''}" data-rule="${k}" aria-pressed="${sel === k}" title="${k === 'dip' && mixed ? `${text}, davon ${mixed} mit gemischtem Umfeld` : text}"${n(k) || sel === k ? '' : ' disabled'}>
+      <span class="mrl-name">${label}</span><b class="${tone}">${n(k)}</b>
+      <span class="mrl-bar"><i style="width:${n(k) ? Math.max(2, (n(k) / max) * 100).toFixed(0) : 0}%;background:var(--${tone})"></i></span></button>`).join('')}</div></section>`;
 }

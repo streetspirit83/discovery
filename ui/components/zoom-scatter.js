@@ -53,7 +53,7 @@ export function zsVisible(points, full, st) {
  * @param {string} o.title, o.xLabel, o.yLabel
  * @param {Array<{axis:'x'|'y', v:number, cls?:string, label?:string}>} [o.refs]  Hilfslinien
  * @param {Array<{x:'l'|'r', y:'t'|'b', text:string, cls?:string}>} [o.quads]      Ecktexte
- * @param {(rows)=>string} o.tableHtml  Tabelle der Titel im Ausschnitt (eine Zeile je id)
+ * @param {(rows)=>string} [o.tableHtml]  Tabelle der Titel im Ausschnitt (eine Zeile je id); ohne = nur Anzahl und „In Tabelle öffnen“
  * @param {string} [o.note]
  */
 export function zoomScatterHtml(o) {
@@ -115,11 +115,11 @@ export function zoomScatterHtml(o) {
   const rows = [...byId.values()];
   const head = `<div class="zs-tab__head"><span><b>${rows.length}</b> ${zoomed ? 'Titel im Ausschnitt' : 'Titel'}${zoomed ? ` · ${esc(o.xShort ?? o.xLabel)} ${fmtR(d.x0)}…${fmtR(d.x1)} · ${esc(o.yShort ?? o.yLabel)} ${fmtR(d.y0)}…${fmtR(d.y1)}` : ''}</span>
       ${rows.length ? `<button type="button" class="btn btn-sm btn-primary" data-zs-show="${esc(key)}">In Tabelle öffnen</button>` : ''}</div>`;
-  const table = rows.length ? o.tableHtml(rows) : '<p class="dash-empty">Kein Titel im Ausschnitt.</p>';
+  const table = !o.tableHtml ? '' : rows.length ? o.tableHtml(rows) : '<p class="dash-empty">Kein Titel im Ausschnitt.</p>';
   return `<section class="sm-card zs" data-zs="${esc(key)}" aria-label="${esc(o.title)}">
     <div class="zs-head"><span class="sm-card__head">${esc(o.title)} <small>${all.length} Punkte · ziehen = Zoom${zoomed ? ` · Stufe ${st.zoom.length}` : ''}</small></span>${tools}</div>
     <div class="zs-legend" role="group" aria-label="Farbgruppen">${legend}</div>
-    <div class="zs-body"><div class="zs-plotcol">
+    <div class="zs-body${o.tableHtml ? '' : ' zs-body--solo'}"><div class="zs-plotcol">
       ${all.length >= 2 ? svg : '<p class="dash-empty">Zu wenige Titel mit Daten für die Grafik.</p>'}
       ${o.note ? `<p class="md-note">${esc(o.note)}</p>` : ''}</div>
     <div class="zs-tab">${head}${table}</div></div>

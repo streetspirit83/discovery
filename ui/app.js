@@ -10,7 +10,7 @@ import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261225d';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261225j';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261225l';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -24,16 +24,17 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261225k';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225k';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225l';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime } from './lib/market-regime.js?v=20261225i';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261225c';
-import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261225c';
+import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261225l';
+import { usTradingDay } from './lib/market-calendar.js?v=20261218a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225k';
-import { fetchIndices, fetchWorld } from './lib/market-day-data.js?v=20261224b';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225l';
+import { fetchIndices, fetchWorld } from './lib/market-day-data.js?v=20261225l';
 import { packStand, addStand, timeLabel } from './lib/dyn-stands.js?v=20261225k';
 import { businessFocus } from './lib/business-focus.js?v=20261222c';
 import { tradeRule } from './lib/trade-rules.js?v=20261225i';
@@ -2003,9 +2004,11 @@ async function loadDynamicsMap(force = false) {
     } catch (e) { saved = `Zeitstand nicht gespeichert: ${e.message}`; }
   }
   const o = tradingNow();
-  const state = o.us && o.eu ? 'USA und Europa live' : o.us ? 'USA live, Europa letzter Schluss' : o.eu ? 'Europa live, USA letzter Schluss' : 'letzter Schlussstand';
+  const dm = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.,', '');
+  const usDay = usTradingDay(new Date(at)), day = dm(o.eu && !o.us ? berlinDay() : usDay);
+  const state = o.us && o.eu ? 'USA und Europa live' : o.us ? 'USA live, Europa letzter Schluss' : o.eu ? `Europa live, USA Schluss ${dm(usDay)}` : `US-Schluss ${dm(usDay)}`;
   const miss = hits.length - points.length;
-  return { points, stands: dynStands ?? [], saved, note: `${new Date(at).toTimeString().slice(0, 5)} Uhr · ${state}${o.us || o.eu ? ', 15 min verzögert' : ''}${miss ? ` · ${miss} ohne Werte` : ''}` };
+  return { points, stands: dynStands ?? [], saved, day, note: `${dm(new Date(at).toLocaleDateString('sv-SE'))}, ${new Date(at).toTimeString().slice(0, 5)} Uhr · ${state}${o.us || o.eu ? ', 15 min verzögert' : ''}${miss ? ` · ${miss} ohne Werte` : ''}` };
 }
 function dynAuth() {
   const backendUrl = localStorage.getItem('discovery_backend_url'), secret = localStorage.getItem('discovery_secret');

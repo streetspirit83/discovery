@@ -4,9 +4,10 @@
  *
  * x = stärker/schwächer als der Markt (Tagesveränderung minus Median, in ATR), y = relatives Volumen (log, 1 = üblich), Farbe = Stufe des
  * Momentum-Einstiegs wie Spalte „ME“. Pfeile zeigen die Wanderung seit dem gewählten Stand (grün = stärker), auf der ganzen Karte nur die weitesten, im
- * Zoom und in einer Auswahl alle. Filter: Bucket, Sektor. Auswahl: Rahmen ziehen, Feldnamen antippen, Stufe oder Wechsel im Fahrplan, Trend antippen;
+ * Zoom und in einer Auswahl alle. Filter: Bucket, Sektor. Auswahl: Rahmen ziehen, Feldnamen antippen, Stufe oder Wechsel im Fahrplan, Fadenkreuz am Trend;
  * die Liste darunter zeigt sie, „In Tabelle öffnen“ gibt sie weiter. Titel antippen öffnet ihn.
  * Zoom: zwei Finger (spreizen und schieben), Strg + Mausrad bzw. Trackpad, im Vollbild Mausrad, oder Lupe +/−; mit gezogenem Rahmen zoomt Lupe + dorthin.
+ * „Trends jetzt“ steht vor der Karte; ein Trend öffnet seine Titel direkt in der Haupttabelle.
  * „Aktualisieren“ lädt Kurse neu und speichert einen Zeitstand (`load(true)`).
  *
  * Das Briefing zeichnet seinen Inhalt per innerHTML neu; der Zustand liegt deshalb hier in `createDynamicsMap`, `mount(root)` hängt alles wieder ein.
@@ -28,6 +29,8 @@ const BUCKET = Object.fromEntries(BUCKETS);
 /* Felder der Karte: Name in der Ecke, antippbar. x-Grenze 0, y-Grenze DS.loud. */
 const FIELDS = [['schwach, viel Volumen', 0, 1], ['stark, viel Volumen', 1, 1], ['schwach, ruhig', 0, 0], ['stark, ruhig', 1, 0]];
 const ARROW_MIN = 0.12;
+// Lucide „crosshair“, lokal, damit icons.js unverändert bleibt.
+const MARK = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/></svg>';
 const lvl = (p) => (TONES[p.me?.level] ? p.me.level : 'none');
 
 /** Rahmenplatz im Briefing; Inhalt nur, wenn aufgeklappt. */
@@ -37,7 +40,7 @@ export const dynamicsSlot = () => '<section class="bf-section dynm" data-dynm ar
  * @param {{ load:(force:boolean)=>Promise<{points:object[], note:string, stands:object[], saved?:string}>, cause?:(t)=>string, thesis?:(t)=>string, onShow:(hits:object[])=>void, onOpen:(hit:object)=>void }} o
  */
 export function createDynamicsMap(o) {
-  const st = { open: true, sector: '', bucket: '', win: null, ids: null, idsLabel: '', flow: false, trends: false, all: false, view: null, sel: null, tap: null, data: null, loading: false, err: null };
+  const st = { open: true, sector: '', bucket: '', win: null, ids: null, idsLabel: '', flow: false, trends: true, all: false, view: null, sel: null, tap: null, data: null, loading: false, err: null };
   let root = null, ro = null, drag = null, pinch = null, W = 0, H = 0;
   const fingers = new Map();
   const $ = (s) => root?.querySelector(s);
@@ -102,6 +105,7 @@ export function createDynamicsMap(o) {
         ${st.data ? (ws.length ? chips('data-dynm-win', ws.map((x) => [x.key, x.label]), w.key, 'Vergleich') : '<p class="dynm-note">Noch kein früherer Zeitstand. Pfeile, Fahrplan und Status der Trends erscheinen ab dem nächsten.</p>') : ''}
         <div class="dynm-row">${chips('data-dynm-bucket', BUCKETS.filter(([k]) => !k || pts.some((p) => p.bucket === k)), st.bucket, 'Bucket')}
           <select class="bf-pick" data-dynm-sector aria-label="Sektor"><option value="">Alle Sektoren</option>${sectors.map((x) => `<option${x === st.sector ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+        <details class="dynm-fold" data-dynm-fold="trends"${st.trends ? ' open' : ''}><summary>Trends jetzt <span class="mb-tag" data-dynm-tn></span></summary><div data-dynm-trends></div></details>
         <canvas class="dynm-plot" role="img"></canvas>
         <div class="dynm-leg" data-dynm-leg></div>
         <div class="dynm-row dynm-act"><span class="dynm-sel" aria-live="polite"></span>
@@ -110,7 +114,6 @@ export function createDynamicsMap(o) {
           <button type="button" class="btn btn-sm btn-primary" data-dynm-show>In Tabelle öffnen</button></div>
         <div data-dynm-list></div>
         <details class="dynm-fold" data-dynm-fold="flow"${st.flow ? ' open' : ''}><summary>Fahrplan <span class="mb-tag">· wer wechselt die Stufe</span></summary><div data-dynm-flow></div></details>
-        <details class="dynm-fold" data-dynm-fold="trends"${st.trends ? ' open' : ''}><summary>Trends jetzt <span class="mb-tag" data-dynm-tn></span></summary><div data-dynm-trends></div></details>
       </div>` : ''}`;
     ro?.disconnect();
     for (const d of root.querySelectorAll('[data-dynm-fold]')) d.addEventListener('toggle', () => { st[d.dataset.dynmFold] = d.open; });
@@ -171,15 +174,16 @@ export function createDynamicsMap(o) {
     const el = $('[data-dynm-trends]');
     if (!el || !st.data) return;
     trendNow = trendsOf(all(), win()?.stand ?? null);
-    $('[data-dynm-tn]').textContent = `· ${trendNow.length || 'keine'}`;
+    $('[data-dynm-tn]').textContent = `· ${trendNow.length || 'keine'} · ${st.data.day ?? ''}${win() ? `, ${win().label.toLowerCase()}` : ''}`;
     const CLS = { neu: 'pos', 'hält an': '', dreht: 'warn' };
     el.innerHTML = trendNow.length ? trendNow.map((t, i) => {
       const on = st.ids && t.ids.length === st.ids.size && t.ids.every((id) => st.ids.has(id));
       const cause = o.cause?.(t) ?? '', th = o.thesis?.(t) ?? '';
-      return `<button type="button" class="dynm-trend${on ? ' is-on' : ''}" data-dynm-trend="${i}" aria-pressed="${!!on}">
+      return `<div class="dynm-trend${on ? ' is-on' : ''}"><button type="button" class="dynm-trend__go" data-dynm-trend="${i}" title="Diese ${t.list.length} Titel in der Tabelle zeigen">
         <span class="dynm-trend__head"><span class="${t.dir > 0 ? 'pos' : 'neg'}">${t.dir > 0 ? icons.trendingUp : icons.trendingDown}</span><b>${esc(t.label)}</b>${t.status ? `<span class="mt-chip dynm-st ${CLS[t.status]}">${t.status}</span>` : ''}</span>
         <span class="dynm-trend__sub">${t.list.length} Titel, im Mittel ${nf(Math.abs(t.med), 1)} ATR ${t.dir > 0 ? 'stärker' : 'schwächer'} als der Markt, Volumen ${nf(t.rel, 1)}× · ${esc(t.list.slice(0, 3).map((p) => p.sym).join(', '))}</span>
-        ${th ? `<span class="dynm-trend__sub">${th}</span>` : ''}${cause ? `<span class="dynm-trend__sub">${cause}</span>` : ''}</button>`;
+        ${th ? `<span class="dynm-trend__sub">${th}</span>` : ''}${cause ? `<span class="dynm-trend__sub">${cause}</span>` : ''}</button>
+        <button type="button" class="icon-btn" data-dynm-mark="${i}" aria-pressed="${!!on}" title="Auf der Karte markieren" aria-label="${esc(t.label)} auf der Karte markieren">${MARK}</button></div>`;
     }).join('') : '<p class="dynm-note">Zurzeit bewegt sich keine Gruppe gemeinsam und mit erhöhtem Volumen vom Markt weg.</p>';
   }
   let flowNow = null, trendNow = [];
@@ -387,7 +391,8 @@ export function createDynamicsMap(o) {
       else if (e.target.closest('[data-dynm-bucket]')) { st.bucket = e.target.closest('[data-dynm-bucket]').dataset.dynmBucket; clearSel(); shell(); }
       else if (e.target.closest('[data-dynm-more]')) { if (st.all) this.show(); else { st.all = true; list(); } }
       else if (e.target.closest('[data-dynm-id]')) { const p = st.data?.points.find((x) => x.id === e.target.closest('[data-dynm-id]').dataset.dynmId); if (p) o.onOpen(p.hit); }
-      else if (e.target.closest('[data-dynm-trend]') && !e.target.closest('a')) { const t = trendNow[Number(e.target.closest('[data-dynm-trend]').dataset.dynmTrend)]; if (t) pickIds(t.ids, t.label); }
+      else if (e.target.closest('[data-dynm-trend]') && !e.target.closest('a')) { const t = trendNow[Number(e.target.closest('[data-dynm-trend]').dataset.dynmTrend)]; if (t) o.onShow(t.list.map((p) => p.hit)); }
+      else if (e.target.closest('[data-dynm-mark]')) { const t = trendNow[Number(e.target.closest('[data-dynm-mark]').dataset.dynmMark)]; if (t) pickIds(t.ids, t.label); }
       else if (e.target.closest('[data-dynm-pick]')) {
         const [a, b, c] = e.target.closest('[data-dynm-pick]').dataset.dynmPick.split(':'), i = Number(a.slice(1));
         if (a[0] === 'c') pickIds(flowNow.cols[i][Number(b)], STAGES[Number(b)].label);

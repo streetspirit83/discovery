@@ -15,7 +15,7 @@
  * Zustand `tm` hält der Aufrufer (`defaultTrendState`), Klicks laufen über `trendMapClick`.
  */
 
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261225l';
 import { smaTrendScore, TREND_STATUS, TREND_MARKETS, marketOf, SMA_TS } from '../lib/sma-trend-score.js?v=20261225c';
 import { USD_PER } from '../lib/rankings-filter.js?v=20261126a';
 

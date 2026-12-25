@@ -22,7 +22,7 @@ import {
   setupMetrics, quintileEdges, quintileOf, quantile,
   SETUP_TYPES, SETUP_COLS, THRESH, REV_ROWS, SIGNAL_ROWS,
 } from '../lib/setup-metrics.js?v=20261225c';
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261126a';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261225l';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const TYPE = Object.fromEntries(SETUP_TYPES.map((t) => [t.key, t]));
