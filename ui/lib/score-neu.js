@@ -9,9 +9,15 @@
  *     Preis: FCF-, Gewinn- und Umsatzrendite
  *     Finanzwerte: kein Wert, die Kennzahlen passen dort nicht.
  *
+ * Kurze Historie (`proxy: true`, seit 25.12.2026, docs/IPO_PROXIES.md): Momentum aus dem längsten vorhandenen Zeitraum gegen eine eigene
+ * Tabelle, zur Mitte (50) gezogen, je weniger er über den vollen Wert aussagt (`MOM_PROXY`). Substanz: fehlt der Wert aus den letzten
+ * vier Quartalen, rechnen Jahreszahlen (Aktienrückkäufe zählen dann nicht, der Börsengang verzerrt sie).
+ *
  * Alle Teile sind Ränge gegen feste Vergleichstabellen (`score-ref.js`), nicht gegen die eigene Liste.
  * Der alte Score (`tv-overall-score.js`), Rotation und Rankings nutzen dieses Modul nicht.
  */
+import { perfSpan } from './short-history.js?v=20261225b';
+
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 export const SCORE_NEU = { momentum: 75, zahlen: 25, strong: 67, weak: 33, warnScore: 70, warnSub: 20 };
@@ -25,6 +31,27 @@ export function momentumRaw(tv) {
   if (all != null && Math.abs(all - y) < 0.01) return null;
   const f = (p) => (1 + p / 100) / (1 + m / 100) - 1;
   return (f(y) + f(h)) * 50 / a;
+}
+
+/* Ersatz je Kurshistorie: Tabelle, Feld, Anteil des Rangs, der zählt. 0,85 und 0,5 = gemessene Rangkorrelation mit dem vollen Wert;
+   unter 3 Monaten liegt sie bei 0, dort bleibt nur ein kleiner Rest (0,25). */
+const MOM_PROXY = {
+  '6-12M': { grid: 'mom6', field: 'perf_6m', exMonth: true, k: 0.85, label: '6 Monate' },
+  '3-6M':  { grid: 'mom3', field: 'perf_3m', exMonth: true, k: 0.5, label: '3 Monate' },
+  '1-3M':  { grid: 'mom1', field: 'perf_all', exMonth: false, k: 0.25, label: 'seit Handelsbeginn' },
+  '<1M':   { grid: 'mom1', field: 'perf_all', exMonth: false, k: 0.25, label: 'seit Handelsbeginn' },
+};
+/** Rohwert eines kürzeren Zeitraums ÷ Schwankung; `exMonth` lässt den letzten Monat weg. */
+export function momentumShortRaw(tv, field, exMonth) {
+  const p = num(tv?.[field]), m = num(tv?.perf_1m), a = num(tv?.atrp) > 0 ? tv.atrp : num(tv?.volatility_m);
+  if (p == null || !(a > 0) || (exMonth && (m == null || m <= -100))) return null;
+  return (exMonth ? ((1 + p / 100) / (1 + m / 100) - 1) * 100 : p) / a;
+}
+function momentumProxy(tv, ref, region) {
+  const q = MOM_PROXY[perfSpan(tv)];
+  if (!q || !(num(tv.ema10) > 0 || num(tv.sma20) > 0 || num(tv.atrp) > 0)) return null;
+  const r = rankIn(ref[q.grid]?.[region], momentumShortRaw(tv, q.field, q.exMonth));
+  return r == null ? null : { m: 50 + (r - 50) * q.k, label: q.label, k: q.k };
 }
 
 export function zahlenInputs(tv) {
@@ -41,6 +68,14 @@ export function substanzInputs(tv) {
     roic: num(tv?.return_on_invested_capital), fcf_bilanz: fcf != null && assets > 0 ? fcf / assets : null, rueckkauf: num(tv?.share_buyback_ratio_fy),
     fcf_rendite: s != null && fm != null ? s * fm : null, gewinn_rendite: s != null && nm != null ? s * nm : null, umsatz_rendite: s,
   };
+}
+
+/** Fehlende Werte aus dem letzten Geschäftsjahr; Umsatz und Börsenwert liefert TradingView in derselben Währung. */
+export function substanzFy(tv, x = substanzInputs(tv)) {
+  const rev = num(tv?.total_revenue_fy), cap = num(tv?.market_cap), fcf = num(tv?.free_cash_flow_fy), ni = num(tv?.net_income_fy), assets = num(tv?.total_assets_fq);
+  const per = (v) => (v != null && cap > 0 ? (v / cap) * 100 : null);
+  return { roic: x.roic ?? num(tv?.return_on_invested_capital_fy), fcf_bilanz: x.fcf_bilanz ?? (fcf != null && assets > 0 ? fcf / assets : null), rueckkauf: null,
+    fcf_rendite: x.fcf_rendite ?? per(fcf), gewinn_rendite: x.gewinn_rendite ?? per(ni), umsatz_rendite: x.umsatz_rendite ?? (rev != null && cap > 0 ? rev / cap : null) };
 }
 
 /** Rang 0–100 eines Werts in einer Tabelle mit 101 aufsteigenden Stützstellen (linear dazwischen, Mitte bei Gleichstand). */
@@ -68,12 +103,14 @@ export function computeScoreNeu(c, ref) {
   if (isFund(c)) return { total: null, why: 'nur für Aktien' };
   if (!('perf_y' in tv)) return { total: null, why: 'kommt mit der nächsten TradingView-Aktualisierung' };
   const region = regionOf(c.exchange);
-  const m = rankIn(ref.mom[region], momentumRaw(tv));
-  if (m == null) return { total: null, why: 'kein volles Jahr Kurshistorie oder Kursdaten fehlen' };
+  let m = rankIn(ref.mom[region], momentumRaw(tv)), px = null;
+  if (m == null) { px = momentumProxy(tv, ref, region); m = px?.m ?? null; }
+  if (m == null) return { total: null, why: 'unter 10 Handelstage Kurshistorie oder Kursdaten fehlen' };
   const zi = zahlenInputs(tv);
   const z = mean(Object.keys(zi).map((k) => rankIn(ref[k], zi[k])), 1);
   const total = Math.round(z == null ? m : (m * SCORE_NEU.momentum + z * SCORE_NEU.zahlen) / 100);
-  return { total, momentum: Math.round(m), zahlen: z == null ? null : Math.round(z), region, level: levelOf(total) };
+  return { total, momentum: Math.round(m), zahlen: z == null ? null : Math.round(z), region, level: levelOf(total), proxy: px != null,
+    ...(px && { note: `Ersatzwert: Momentum nur aus ${px.label === 'seit Handelsbeginn' ? 'der Zeit seit Handelsbeginn' : px.label === '6 Monate' ? '6 Monaten' : '3 Monaten'}, zählt zu ${Math.round(px.k * 100)} %, Rest neutral` }) };
 }
 
 /** Substanz eines Kandidaten: { total, firma, preis, level } oder { total: null, why }. */
@@ -83,12 +120,16 @@ export function computeSubstanz(c, ref) {
   if (isFund(c)) return { total: null, why: 'nur für Aktien' };
   if (c.sector === 'Finance') return { total: null, why: 'Finanzwert, die Kennzahlen passen dort nicht' };
   if (!('total_assets_fq' in tv)) return { total: null, why: 'kommt mit der nächsten TradingView-Aktualisierung' };
-  const x = substanzInputs(tv);
+  let x = substanzInputs(tv), proxy = false;
   const part = (keys) => mean(keys.map((k) => rankIn(ref[k], x[k])), 2);
-  const firma = part(SUB_KEYS.firma), preis = part(SUB_KEYS.preis);
+  let firma = part(SUB_KEYS.firma), preis = part(SUB_KEYS.preis);
+  if (firma == null || preis == null) {
+    x = substanzFy(tv, x); proxy = true;
+    firma = firma ?? part(SUB_KEYS.firma); preis = preis ?? part(SUB_KEYS.preis);
+  }
   if (firma == null || preis == null) return { total: null, why: 'zu wenige Firmenzahlen' };
   const total = Math.round(rankIn(ref.substanz, (firma + preis) / 2));
-  return { total, firma: Math.round(firma), preis: Math.round(preis), level: levelOf(total) };
+  return { total, firma: Math.round(firma), preis: Math.round(preis), level: levelOf(total), proxy, ...(proxy && { note: 'Ersatzwert: Zahlen des letzten Geschäftsjahres statt der letzten vier Quartale' }) };
 }
 
 /** Übliche Positionsgröße nach Schwankung: Median-ATRP der Region ÷ ATRP des Titels, höchstens `SIZE_MAX`. */

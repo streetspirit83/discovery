@@ -7,13 +7,13 @@
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
-import { ME, ME_PARTS } from './momentum-entry.js?v=20261225a';
-import { TW, TW_PARTS } from './trend-risk.js?v=20261225a';
-import { T200 } from './trend200.js?v=20261225a';
-import { SMA_TS, REV } from './sma-trend-score.js?v=20261127b';
-import { DYN } from './live-dynamics.js?v=20261224b';
-import { SCORE_NEU } from './score-neu.js?v=20261224b';
-import { SCORE_REF } from './score-ref.js?v=20261224b';
+import { ME, ME_PARTS } from './momentum-entry.js?v=20261225b';
+import { TW, TW_PARTS } from './trend-risk.js?v=20261225b';
+import { T200 } from './trend200.js?v=20261225b';
+import { SMA_TS, REV } from './sma-trend-score.js?v=20261225b';
+import { DYN } from './live-dynamics.js?v=20261225b';
+import { SCORE_NEU } from './score-neu.js?v=20261225b';
+import { SCORE_REF } from './score-ref.js?v=20261225b';
 import { MD, MD_PARTS } from './market-day.js?v=20261224b';
 
 const de = (n) => String(n).replace('.', ',');
@@ -108,6 +108,11 @@ export const GLOSSARY = [
   e('trend', 's200', ['sma200_trend'], 'S200Ø', 'Wachstum der SMA200',
     'Wie stark die 200-Tage-Linie im Schnitt pro Monat steigt oder fällt.', {
       read: '▲ steigend · ▼ fallend · → seitwärts, bezogen auf die letzten rund 21 Handelstage.', warn: 'Braucht geladene Tageskerzen, sonst leer.', rel: ['sma', 's200dist'] }),
+  e('trend', 'kurz', [], 'Ersatzwert', 'Kurze Kurshistorie, z. B. nach einem Börsengang',
+    'Zahlen mit gepunkteter Linie stammen aus Ersatzrechnungen, weil der Titel noch keine SMA200 oder kein volles Jahr hat.', {
+      read: 'SMA100, 50, 20 oder 10 ersetzt die SMA200. Score neu nutzt den längsten vorhandenen Zeitraum und zieht ihn zur Mitte. Substanz nimmt das letzte Geschäftsjahr.',
+      warn: 'Im Rückblick sagten diese Werte die nächsten 3 Monate nach einem Börsengang nicht voraus. Vorsicht bleibt sinnvoll, weil es nur wenige Kurstage gibt.',
+      rel: ['me', 'tw', 'trend200'] }),
   e('trend', 'trend200', ['trend200'], '200er', 'Trend an der SMA200',
     'Verbindet zwei Fragen: Steht der Kurs über der 200-Tage-Linie, und steigt die Linie selbst?', {
       read: `Pfeil = Richtung der Linie, „über“ oder „unter“ = Lage des Kurses. ▲ über ist ein Aufwärtstrend, → über ein Übergang, ▼ über eine Erholung, ▲ unter ein möglicher Bruch, sonst kein Aufwärtstrend. Darunter die Änderung in ${T200.fast} Handelstagen, ↘ = Linie flacht ab, ! = Kurs über ${T200.over} % darüber.`,

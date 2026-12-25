@@ -9,11 +9,11 @@
  * Jede Tabelle hat 101 Stützstellen (0 … 100 %). Danach `?v=` von score-ref.js hochzählen (Kette bis index.html).
  */
 import fs from 'node:fs';
-import { momentumRaw, zahlenInputs, substanzInputs, rankIn, SUB_KEYS } from '../../ui/lib/score-neu.js';
+import { momentumRaw, momentumShortRaw, zahlenInputs, substanzInputs, rankIn, SUB_KEYS } from '../../ui/lib/score-neu.js';
 
 const FIELDS = {
   name: 'name', sector: 'sector', type: 'type', market_cap: 'market_cap_basic', close: 'close',
-  perf_1m: 'Perf.1M', perf_6m: 'Perf.6M', perf_y: 'Perf.Y', perf_all: 'Perf.All', atrp: 'ATRP',
+  perf_1m: 'Perf.1M', perf_3m: 'Perf.3M', perf_6m: 'Perf.6M', perf_y: 'Perf.Y', perf_all: 'Perf.All', atrp: 'ATRP',
   return_on_invested_capital: 'return_on_invested_capital', free_cash_flow_ttm: 'free_cash_flow_ttm', total_assets_fq: 'total_assets_fq',
   share_buyback_ratio_fy: 'share_buyback_ratio_fy', price_revenue_ttm: 'price_revenue_ttm', net_margin_ttm: 'net_margin_ttm',
   free_cash_flow_margin_ttm: 'free_cash_flow_margin_ttm', net_income_yoy_growth_fq: 'net_income_yoy_growth_fq',
@@ -48,6 +48,10 @@ const eu = [];
 for (const m of EU) eu.push(...await scan(m, 5e8));
 const nf = us.filter((t) => t.sector !== 'Finance');
 const ref = { mom: { US: grid(us.map(momentumRaw)), EU: grid(eu.map(momentumRaw)) } };
+// Kurze Historie: Tabellen je Zeitraum, nur aus Titeln mit vollem Jahr.
+const full = (l) => l.filter((t) => momentumRaw(t) != null);
+const short = (f, ex) => ({ US: grid(full(us).map((t) => momentumShortRaw(t, f, ex))), EU: grid(full(eu).map((t) => momentumShortRaw(t, f, ex))) });
+const extra = { mom6: short('perf_6m', true), mom3: short('perf_3m', true), mom1: short('perf_1m', false) };
 const inputs = nf.map((t) => ({ ...zahlenInputs(t), ...substanzInputs(t) }));
 for (const k of Object.keys(inputs[0])) ref[k] = grid(inputs.map((x) => x[k]).filter((v) => v != null));
 const raw = inputs.map((x) => {
@@ -72,6 +76,7 @@ export const SCORE_REF = {
   ${row('US', ref.mom.US)}
   ${row('EU', ref.mom.EU)}
   },
+${Object.entries(extra).map(([k, v]) => `  ${k}: {\n  ${row('US', v.US)}\n  ${row('EU', v.EU)}\n  },`).join('\n')}
 ${Object.entries(ref).filter(([k]) => k !== 'mom').map(([k, v]) => row(k, v)).join('\n')}
 };
 `);

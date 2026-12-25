@@ -4,8 +4,11 @@
  * Gemessene Häufigkeit, keine Prognose: Wie oft lag der Schlusskurs in den nächsten 15 Handelstagen mindestens einmal 20 % höher
  * (`up`) bzw. tiefer (`down`), bei Aktien derselben Region mit ähnlicher ATRP? `end` = am 15. Tag noch bei +20 %.
  * Momentum, Woche und Lehrbuchformel verbesserten das Ergebnis nicht. Beide Seiten immer zusammen zeigen.
+ *
+ * Kurze Historie: Vor dem 14. Handelstag gibt es keine ATRP, dann zählt die mittlere Tagesspanne (`volatility_m`, im Schnitt fast gleich groß).
+ * Börsengänge: kein Zuschlag, die Häufigkeiten passten im Rückblick auch im ersten Jahr (docs/IPO_PROXIES.md).
  */
-import { regionOf } from './score-neu.js?v=20261224b';
+import { regionOf } from './score-neu.js?v=20261225b';
 
 export const MOVE = { pct: 20, days: 15, earnDays: 21 };
 /* Stützstellen: mittlere ATRP je Klasse → Häufigkeit in % (EU 2,03 Mio., USA 1,21 Mio. Fälle, 06/2000–12/2026). */
@@ -31,12 +34,12 @@ function at(x, xs, ys) {
 
 /** { up, end, down, atrp, region, earnings } in % oder null (keine ATRP, ETF). `earnings` = Zahlen in den nächsten 3 Wochen. */
 export function moveOdds(c, now = Date.now()) {
-  const tv = c?.tv_data, a = Number(tv?.atrp);
+  const tv = c?.tv_data, own = Number(tv?.atrp), a = own > 0 ? own : Number(tv?.volatility_m);
   if (!(a > 0) || tv.instrument_type === 'fund' || c.asset_type === 'etf') return null;
   const region = regionOf(c.exchange), t = T[region];
   const e = tv.earnings_next_date, ts = e == null ? NaN : typeof e === 'number' ? e * 1000 : Date.parse(e);
   const d = (ts - now) / 864e5;
-  return { up: at(a, t.x, t.up), end: at(a, t.x, t.end), down: at(a, t.x, t.down), atrp: a, region, earnings: d >= -0.5 && d <= MOVE.earnDays };
+  return { up: at(a, t.x, t.up), end: at(a, t.x, t.end), down: at(a, t.x, t.down), estAtrp: !(own > 0), atrp: a, region, earnings: d >= -0.5 && d <= MOVE.earnDays };
 }
 /** Anzeige ohne Scheingenauigkeit: „<1 %“, sonst ganze Prozent. */
 export const oddsText = (v) => (v < 1 ? '<1 %' : `${Math.round(v)} %`);

@@ -19,7 +19,7 @@ import { computeOverallScore }       from './tv-overall-score.js';
 import { computeMomentumCheck }      from './tv-momentum-check.js';
 import { normalizeExchange }         from './exchange-map.js';
 import { assetTypeFromTv }           from './instrument-type.js?v=20260831a';
-import { upsertSmaHist }             from './sma-trend-score.js?v=20261127b';
+import { upsertSmaHist }             from './sma-trend-score.js?v=20261225b';
 
 const SNAPSHOT_MAX = 5; // keep up to 5 days of score history per candidate
 
@@ -293,6 +293,12 @@ const TV_COLUMNS = [
   'net_margin_ttm',                            // 143
   'net_income_yoy_growth_fq',                  // 144
   'total_revenue_yoy_growth_fq',               // 145
+  // Ersatzwerte bei kurzer Historie (lib/short-history.js, lib/score-neu.js)
+  'ipo_offer_date',                            // 146 — Epoch s, bei alten Firmen das alte Datum
+  'return_on_invested_capital_fy',             // 147
+  'free_cash_flow_fy',                         // 148
+  'total_revenue_fy',                          // 149
+  'net_income_fy',                             // 150
 ];
 
 const COL = {
@@ -452,6 +458,11 @@ recommendMA1M: 53,
   netMarginTtm:          143,
   netIncomeGrowthFq:     144,
   revGrowthFq:           145,
+  ipoDate:               146,
+  roicFy:                147,
+  fcfFy:                 148,
+  revenueFy:             149,
+  netIncomeFy:           150,
 };
 
 /* Faktor für die Kursziele, damit sie in der Einheit des Kurses stehen.
@@ -702,6 +713,11 @@ recommend_ma_1m: d[COL.recommendMA1M] ?? null,
       net_margin_ttm:              d[COL.netMarginTtm]      ?? null,
       net_income_yoy_growth_fq:    d[COL.netIncomeGrowthFq] ?? null,
       total_revenue_yoy_growth_fq: d[COL.revGrowthFq]       ?? null,
+      ipo_offer_date:                d[COL.ipoDate]     ?? null,
+      return_on_invested_capital_fy: d[COL.roicFy]      ?? null,
+      free_cash_flow_fy:             d[COL.fcfFy]       ?? null,
+      total_revenue_fy:              d[COL.revenueFy]   ?? null,
+      net_income_fy:                 d[COL.netIncomeFy] ?? null,
       // Trade view fields (weekly/monthly pivots, Demark 1W, 20-day Donchian)
       pivot_r1_1w:          d[COL.pivotR1_1w]          ?? null,
       pivot_r2_1w:          d[COL.pivotR2_1w]          ?? null,

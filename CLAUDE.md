@@ -229,6 +229,12 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (`docs/ME_TW_BACKTEST.md`) keine Vorhersagekraft über die ATRP hinaus.
 - **200er-Trend** (`lib/trend200.js`, seit 25.12.2026): Kurslage und Richtung der SMA200 zusammen (`up` · `flat` · `recover` · `dip` · `down`), 20 und 50 Handelstage.
   Spalte `trend200` („200er“) hinter S200Ø, Baustein im ME, Bezug für die TW, Detail-Sheet › SMA200-Trend, Kontrolle. Quelle Kerzen, sonst `tv_data.sma_hist`.
+- **Kurze Historie** (`lib/short-history.js`, seit 25.12.2026, Methode und Rückblick `docs/IPO_PROXIES.md`): Titel ohne SMA200 (`isShort`, z. B. nach einem Börsengang)
+  bekommen Ersatzwerte (`proxy: true`, gepunktet unterstrichen über `.is-proxy`, Grund im Tooltip, Block „Kurze Historie“ im Reiter Trend). `anchorOf` = längste SMA mit Verlauf
+  (100 → 50 → 20 → 10) für 200er, ME und TW, „flach“ dort breiter (`SCALE`); Score neu = Momentum aus 6M/3M/seit Handelsbeginn, zur Mitte gezogen (`MOM_PROXY`, Tabellen
+  `mom6/mom3/mom1` in `score-ref.js`); Substanz = Zahlen des letzten Geschäftsjahres; ±20 % = `volatility_m`, wenn die ATRP fehlt. TW und 200er brauchen rund 20 Handelstage.
+  ZielΔ hat keinen Ersatz. Ersatzwerte zählen nicht in Markttag-Ampel und Signal-Journal. Scanner-Spalten 146–150: `ipo_offer_date` und vier `_fy`-Felder.
+  **Yahoo:** `range=max&interval=1d` liefert keine Tageskerzen (je nach Alter Stunden bis Monate), immer `2y`/`10y` oder `period1`/`period2` nehmen.
 - **Sektor-Entwicklung** (seit 05.12.2026, Detail-Sheet › Trend nach dem Qualitäts-Einstieg, `renderSectorBlock`): Logik
   `lib/sector-context.js` (rein): `peerStats` = Median 1W/1M/3M/6M (`perf_w/perf_1m/perf_3m/perf_6m`) für Sub-Sektor und Sektor
   aus **allen** Buckets (Dubletten einmal, ohne den Titel selbst) plus Rang im Sub-Sektor nach 3M; `sectorEtf` = US-Branchen-ETF

@@ -111,7 +111,7 @@ async function main() {
   const watchKeys = new Set(watchList.map((c) => `${c.symbol}:${c.exchange}`));
   const setups = universe.filter((c) => watchKeys.has(`${c.symbol}:${c.exchange}`)).map((c) => {
     const m = momentumEntry(c);
-    return m && m.level !== 'none' ? { symbol: c.symbol, exchange: c.exchange, name: c.tv_data?.description ?? c.name ?? null,
+    return m && !m.proxy && m.level !== 'none' ? { symbol: c.symbol, exchange: c.exchange, name: c.tv_data?.description ?? c.name ?? null,
       sector: c.sector ?? null, sub_sector: c.sub_sector ?? null, level: m.level, score: Math.round(m.score), earn: !!m.earn,
       crv: Number.isFinite(m.crv) ? Math.round(m.crv * 10) / 10 : null } : null;
   }).filter(Boolean);

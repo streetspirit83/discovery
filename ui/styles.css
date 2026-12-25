@@ -3543,6 +3543,8 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .smts-bar__fill { display:block; height:100%; border-radius:var(--r-pill); background:var(--accent); }
 .smts-bar__fill.is-na { background:transparent; }
 .smts-bar__val { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+/* Ersatzwert bei kurzer Kurshistorie (lib/short-history.js): gepunktete Linie unter der Zahl, Grund im Tooltip. */
+.is-proxy:not(.qe-ring):not(.smts), .qe-ring.is-proxy .qe-ring__v, .smts.is-proxy .smts__v { text-decoration:underline dotted; text-underline-offset:3px; text-decoration-thickness:1px; }
 /* ME und TW: Erklärung je Baustein in eigener Zeile statt abgeschnitten. */
 .smts-bars--note { gap:var(--s-2); }
 .smts-bars--note .smts-bar { grid-template-columns:112px minmax(40px, 1fr) 3.5em; row-gap:0; }

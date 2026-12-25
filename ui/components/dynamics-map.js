@@ -11,7 +11,7 @@
  * hängt die Grafik nach jeder Neuzeichnung wieder ein. Punkt: { id, sym, name, sector, change, dist, rel, me: { level, score }, hit }.
  */
 import { icons } from '../lib/icons.js?v=20261123a';
-import { DYN } from '../lib/live-dynamics.js?v=20261224b';
+import { DYN } from '../lib/live-dynamics.js?v=20261225b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (v, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');

@@ -4,7 +4,7 @@
  * Scanner-Näherungen oder lassen den Baustein weg.
  */
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
-export const BARS = { freshDays: 10, min: 80, pivot: 4, look: 70, volN: 20, tol: 0.5 };
+export const BARS = { freshDays: 10, min: 25, full: 80, pivot: 4, look: 70, volN: 20, tol: 0.5 };
 
 /** Frische Kerzen [{c,h,l,v}] (älteste zuerst) oder null. */
 export function freshBars(c) {
@@ -61,7 +61,9 @@ function pivots(b, i) {
 /** Merkmale zum Tag i (Standard: letzte Kerze). */
 export function featuresAt(p, i = p.b.length - 1) {
   const { b } = p;
-  if (i < 60) return null;
+  if (i < 24) return null;
+  // Kurze Historie: die ersten drei Handelstage nach dem Börsengang haben ein Vielfaches des üblichen Volumens und zählen nicht als Maßstab.
+  const young = b.length < 180, v0 = young ? 3 : 0, minPrev = young ? 8 : 30;
   const close = b[i].c, tol = 1 - BARS.tol / 100;
   const { hi, lo } = pivots(b, i);
   const [h1, h2] = [hi.at(-1), hi.at(-2)], [l1, l2] = [lo.at(-1), lo.at(-2)];
@@ -69,15 +71,15 @@ export function featuresAt(p, i = p.b.length - 1) {
   // Tieferes Tief: letztes Tief unter dem vorletzten oder der Kurs schließt schon darunter.
   const lowerLow = l1 == null ? null : close < b[l1].l * tol || (l2 != null && b[l1].l < b[l2].l * tol);
 
-  const win = [], prev = b.slice(Math.max(0, i - 69), i - 19).map((x) => x.v).filter(Boolean);
-  for (let j = i - BARS.volN + 1; j <= i; j++) win.push({ d: b[j].c / b[j - 1].c - 1, v: b[j].v });
-  const okVol = win.filter((x) => x.v).length >= 15 && prev.length >= 30;
+  const win = [], prev = b.slice(Math.max(v0, i - 69), Math.max(v0, i - 19)).map((x) => x.v).filter(Boolean);
+  for (let j = Math.max(1, i - BARS.volN + 1); j <= i; j++) win.push({ d: b[j].c / b[j - 1].c - 1, v: b[j].v });
+  const okVol = win.filter((x) => x.v).length >= 15 && prev.length >= minPrev;
   const up = win.filter((x) => x.v && x.d > 0).map((x) => x.v), dn = win.filter((x) => x.v && x.d < 0).map((x) => x.v);
   const base = okVol ? mean(prev) : null;
   const sellRatio = okVol && up.length >= 3 && dn.length >= 3 ? mean(dn) / mean(up) : null;
   const sellDays = okVol ? win.filter((x) => x.v && x.d < -0.005 && x.v > 1.2 * base).length : null;
   // Volumen der letzten 3 Tage gegen die 20 davor, dazu ob der Kurs in diesen 3 Tagen stieg.
-  const v3 = [b[i], b[i - 1], b[i - 2]].map((x) => x.v).filter(Boolean), v20 = b.slice(i - 22, i - 2).map((x) => x.v).filter(Boolean);
+  const v3 = [b[i], b[i - 1], b[i - 2]].map((x) => x.v).filter(Boolean), v20 = b.slice(Math.max(v0, i - 22), i - 2).map((x) => x.v).filter(Boolean);
   const turnVol = v3.length === 3 && v20.length >= 15 ? mean(v3) / mean(v20) : null;
   const up3 = close > b[i - 3].c;
 
@@ -85,10 +87,10 @@ export function featuresAt(p, i = p.b.length - 1) {
   let top = Math.max(1, i - 62); for (let j = top; j <= i; j++) if (b[j].c >= b[top].c) top = j;
   let bot = top; for (let j = top; j <= i; j++) if (b[j].c < b[bot].c) bot = j;
   let pullVol = null;
-  if (bot - top >= 3 && top >= 30) {
+  if (bot - top >= 3 && top >= (young ? v0 + 8 : 30)) {
     const d = []; for (let j = top + 1; j <= bot; j++) if (b[j].c < b[j - 1].c && b[j].v) d.push(b[j].v);
-    const a = b.slice(Math.max(0, top - 50), top).map((x) => x.v).filter(Boolean);
-    if (d.length >= 2 && a.length >= 25) pullVol = mean(d) / mean(a);
+    const a = b.slice(Math.max(v0, top - 50), top).map((x) => x.v).filter(Boolean);
+    if (d.length >= 2 && a.length >= (young ? 8 : 25)) pullVol = mean(d) / mean(a);
   }
 
   // Divergenz: letztes Hoch (höchstens 15 Tage alt) über dem vorigen, RSI dort mindestens 3 Punkte tiefer.

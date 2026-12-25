@@ -21,6 +21,8 @@
  *   (tieferes Hoch, tieferes Tief und Kurs unter der SMA50).
  * Stufen (nur mit allen Pflichten): stark ≥ 78 · gut ≥ 65 · nahe ≥ 55. Sonst „lauert“, wenn der alte Qualitäts-Einstieg
  *   (ruhiger Rücksetzer, noch nicht gedreht) mindestens „nahe“ ist, sonst keine Stufe.
+ * Kurze Historie (`proxy`): Ersatzlinie statt SMA200 (`short-history.js`), fehlende Bausteine werden herausgerechnet statt mit 0 gezählt
+ *   (unter 60 % der Punkte keine Stufe). Solche Titel zählen nicht in Markttag-Ampel und Signal-Journal.
  * Marktbreite: Liegen weniger als 40 % des Bestands über der SMA50, nur noch Warnung (`regimeWeak`), keine Abstufung.
  * Fehlende Bausteine zählen 0 Punkte; `quality` = Anteil der Punkte mit Daten.
  * Earnings in den nächsten 7 Tagen: Hinweis `earn`, kein Ausschluss.
@@ -32,8 +34,9 @@
 import { computePriceClusters } from './price-cluster.js?v=20260807a';
 import { fairValue } from './tv-reverse-dcf.js?v=20260814o';
 import { qualityEntry, qeHit } from './quality-entry.js?v=20261204q';
-import { barFeatures, structureOf } from './trend-bars.js?v=20261225a';
-import { trend200 } from './trend200.js?v=20261225a';
+import { barFeatures, structureOf } from './trend-bars.js?v=20261225b';
+import { trend200 } from './trend200.js?v=20261225b';
+import { anchorOf, isShort, lineName, perfSpan, SCALE } from './short-history.js?v=20261225b';
 
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -181,12 +184,13 @@ export function momentumEntry(c) {
 
 function compute(c, tv, cx) {
   const close = num(tv.close) ?? num(tv.close_1m);
-  const s200 = num(tv.sma200);
+  const proxy = isShort(c), line = proxy ? anchorOf(c) : null;
+  const s200 = proxy ? line?.level : num(tv.sma200), lineLabel = line ? lineName(line) : 'SMA200';
   if (!(close > 0) || !(s200 > 0)) return null;
   const parts = {};
   const part = (key, frac, note) => {
     const def = ME_PARTS.find((p) => p.key === key);
-    parts[key] = { ...def, pts: frac == null ? 0 : Math.round(clamp01(frac) * def.max * 10) / 10, note, missing: frac == null };
+    parts[key] = { ...def, label: key === 'trend' && proxy ? `${lineLabel}-Trend` : def.label, pts: frac == null ? 0 : Math.round(clamp01(frac) * def.max * 10) / 10, note, missing: frac == null };
   };
   /* Gewichtetes Mittel [[Anteil 0–1 oder null, Gewicht], …] über die vorhandenen Werte. */
   const mix = (xs) => { const v = xs.filter(([x]) => x != null), w = v.reduce((s, [, g]) => s + g, 0); return w ? v.reduce((s, [x, g]) => s + x * g, 0) / w : null; };
@@ -239,16 +243,16 @@ function compute(c, tv, cx) {
 
   // Relative Stärke: Verbesserung gegen die Vergleichstitel
   const peer = peerMedians(c), peerM1 = peer?.m1 ?? null, useSub = peer?.useSub ?? false;
-  const m1 = num(tv.perf_1m);
+  const m1 = proxy && perfSpan(tv) === '<1M' ? null : num(tv.perf_1m);
   const rel1 = m1 != null && peerM1 != null ? m1 - peerM1 : null;
   const relW = wk != null && peer?.w1 != null ? wk - peer.w1 : null;
   part('rs', mix([[rel1 == null ? null : ramp(rel1, -2, 5), 8], [relW == null ? null : ramp(relW, -1, 2), 7]]),
     `gegen ${useSub ? 'Sub-Sektor' : 'Sektor'}: 1 Monat ${sg(rel1, ' Pp')} · Woche ${sg(relW, ' Pp')}`);
 
   // Trendqualität: Steigung der SMA200, fallend zieht ab
-  const t2 = trend200(c);
-  const fT = !t2?.known ? null : t2.s20 < 0 ? -clamp01(-t2.s20 / ME.slope20) : mix([[ramp(t2.s20, 0, ME.slope20), 6], [t2.s50 == null ? null : ramp(t2.s50, 0, ME.slope50), 4]]);
-  part('trend', fT, fT == null ? 'noch keine Historie' : `SMA200 ${sg(t2.s20)} in 20 Tagen${t2.s50 == null ? '' : ` · ${sg(t2.s50)} in 50`}`);
+  const t2 = trend200(c), slope20 = ME.slope20 * (line ? SCALE[line.n] : 1);
+  const fT = !t2?.known ? null : t2.s20 == null ? { up: 0.5, side: 0, down: -0.5 }[t2.dir] : t2.s20 < 0 ? -clamp01(-t2.s20 / slope20) : mix([[ramp(t2.s20, 0, slope20), 6], [t2.s50 == null ? null : ramp(t2.s50, 0, ME.slope50), 4]]);
+  part('trend', fT, fT == null ? 'noch keine Historie' : t2.s20 == null ? `${lineLabel} ${{ up: 'steigt', side: 'flach', down: 'fällt' }[t2.dir]}, aus der Lage der Linien` : `${lineLabel} ${sg(t2.s20)} in 20 Tagen${t2.s50 == null ? '' : ` · ${sg(t2.s50)} in 50`}`);
   if (fT < 0) parts.trend.pts = Math.round(fT * ME.slopeNeg * 10) / 10;
 
   // Nicht heiß gelaufen: graduell, keine harte Grenze
@@ -268,19 +272,20 @@ function compute(c, tv, cx) {
   const bearish = Boolean(struct?.lowerHigh && struct?.lowerLow && s50 && close < s50);
   const hypo = c.sector && cx.desk ? (hypoOf(cx.desk, c.sector, c.sub_sector)) : null;
   const gates = [
-    { key: 'trend', label: 'über SMA200', ok: close > s200 },
+    { key: 'trend', label: `über ${lineLabel}`, ok: close > s200 },
     { key: 'turn',  label: 'über EMA20', ok: aboveEma },
     { key: 'crv',   label: 'Chance-Risiko ≥ 1:1', ok: crv != null && crv >= ME.crvZero },
     { key: 'sub',   label: 'Sektor-These nicht negativ', ok: hypo?.stance !== 'negativ' },
     { key: 'struct', label: 'keine bärische Struktur', ok: !bearish },
   ];
   const pass = gates.every((g) => g.ok);
-  const score = Math.max(0, Math.round(ME_PARTS.reduce((s, p) => s + parts[p.key].pts, 0)));
   const quality = ME_PARTS.reduce((s, p) => s + (parts[p.key].missing ? 0 : p.max), 0);
+  const sum = Math.max(0, ME_PARTS.reduce((s, p) => s + parts[p.key].pts, 0));
+  const score = Math.round(proxy && quality > 0 ? (sum / quality) * 100 : sum);
   const L = ME.levels;
-  let level = !pass ? 'none' : score >= L.strong ? 'strong' : score >= L.good ? 'good' : score >= L.near ? 'near' : 'none';
+  let level = !pass || (proxy && quality < 60) ? 'none' : score >= L.strong ? 'strong' : score >= L.good ? 'good' : score >= L.near ? 'near' : 'none';
   const regimeWeak = cx.breadth50 != null && cx.breadth50 < ME.breadthWeak;
-  const qe = qualityEntry(c);
+  const qe = qualityEntry(proxy ? { ...c, tv_data: { ...tv, sma200: s200 } } : c);
   if (level === 'none' && qeHit(qe) && !aboveEma) level = 'lurk';
   const ed = earnDays(tv);
 
@@ -288,7 +293,7 @@ function compute(c, tv, cx) {
     score, level, pass, gates, quality, parts: ME_PARTS.map((p) => parts[p.key]),
     earn: ed != null && ed <= ME.earnDays ? Math.max(0, Math.round(ed)) : null,
     regimeWeak, breadth50: cx.breadth50, hypo: hypo?.stance ?? null,
-    close, res, sup, room, risk, crv, depth, rsi, dEmaAtr, rel1, relW, peerM1, useSub, athDist, qe, t200: t2,
+    close, res, sup, room, risk, crv, depth, rsi, dEmaAtr, rel1, relW, peerM1, useSub, athDist, qe, t200: t2, proxy, lineLabel,
   };
 }
 

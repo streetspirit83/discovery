@@ -73,7 +73,8 @@ export function upsertSmaHist(hist, tv, seed = null) {
     }
   }
   const s20 = num(tv?.sma20), s50 = num(tv?.sma50), s200 = num(tv?.sma200);
-  if (s20 == null || s50 == null || s200 == null) return rows.length ? rows.slice(0, SMA_TS.HIST_MAX) : null;
+  // Ohne SMA50/SMA200 (kurze Historie) trotzdem mitschreiben: short-history.js liest die kürzeren Linien, die Leser hier filtern.
+  if (s20 == null) return rows.length ? rows.slice(0, SMA_TS.HIST_MAX) : null;
   const day = tradingDay((tv.fetched_at ?? new Date().toISOString()).slice(0, 10));
   const row = [day, r5(s20), r5(s50), r5(num(tv.sma100)), r5(s200)];
   if (rows[0] && rows[0][0] === day) rows[0] = row;

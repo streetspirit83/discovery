@@ -5,8 +5,8 @@ import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
 } from '../lib/price-viz.js?v=20261208d';
-import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261224c';
-import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261224b';
+import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225b';
+import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225b';
 import { liveOverallScore } from '../lib/dashboard-metrics.js?v=20261103h';
 import { icons } from '../lib/icons.js?v=20261103f';
 import { colorTagOf } from '../lib/color-tags.js?v=20261206h';
@@ -14,7 +14,7 @@ import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { detectBottomSignal, detectBreakoutSetup, detectBreakdownRisk, MIN_SNAPSHOTS, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
 import { classifyCluster, tradeTarget, breakoutEntry, exitLevels } from '../lib/trade-setup.js?v=20260807a';
-import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261224b';
+import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261225b';
 import { normalizeExchange } from '../lib/exchange-map.js';
 import { swingLadderSVG, isUsTicker, detectPivots, yahooChartSymbol, SMA_PERIODS } from '../lib/tv-swings.js?v=20260818a';
 import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
@@ -22,7 +22,7 @@ import { regimeStats, detectDivergence, WARMUP as BIAS_WARMUP } from '../lib/tv-
 import { bollinger, supertrend, cci, smaSeries } from '../lib/chart-indicators.js?v=20260818a';
 import { transcriptLlmText } from '../lib/company-profile.js?v=20261101b';
 import { businessFocus } from '../lib/business-focus.js?v=20261222c';
-import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261224b';
+import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261225b';
 import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
 import { armedLevels, rangeAlarmOn } from '../lib/range-alarm.js?v=20261104b';
@@ -33,10 +33,11 @@ import { buildForecast, futureBusinessDays, probAtOrAbove, SIGMA_FROM_ATRP, DRIF
 import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.js?v=20260819g';
 import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
-import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261127b';
-import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225a';
-import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225a';
-import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225a';
+import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261225b';
+import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225b';
+import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225b';
+import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225b';
+import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225b';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 // Lucide „minus“ für eine neutrale These (lokal, damit icons.js mit seinen vielen Importen unverändert bleibt).
@@ -947,7 +948,7 @@ function oddsBlock(c) {
     </div>`;
   return `<h4 class="pv-subhead">Nächste 3 Wochen</h4>
     ${row('Chance +20 %', o.up, 'pos')}${row('Risiko −20 %', o.down, 'neg')}
-    <p class="pv-muted">Mindestens ein Schlusskurs dort. Nach 3 Wochen noch bei +20 %: ${oddsText(o.end)}. So oft kam es bei Aktien aus ${o.region === 'US' ? 'den USA' : 'Europa'} mit ähnlicher ATRP (${fmtNum(o.atrp, 1)} %) vor, keine Prognose.${o.earnings ? ' <b>Quartalszahlen in dieser Zeit sind nicht eingerechnet.</b>' : ''}</p>`;
+    <p class="pv-muted">Mindestens ein Schlusskurs dort. Nach 3 Wochen noch bei +20 %: ${oddsText(o.end)}. So oft kam es bei Aktien aus ${o.region === 'US' ? 'den USA' : 'Europa'} mit ähnlicher ATRP (${fmtNum(o.atrp, 1)} %${o.estAtrp ? ', geschätzt' : ''}) vor, keine Prognose.${o.earnings ? ' <b>Quartalszahlen in dieser Zeit sind nicht eingerechnet.</b>' : ''}</p>`;
 }
 
 /* Größe nach Schwankung (seit 24.12.2026): übliche ATRP der Region ÷ ATRP des Titels. Nur Einordnung, kein Betrag. */
@@ -1252,7 +1253,7 @@ function trend200Line(c) {
   const t = trend200(c);
   if (!t?.known) return '';
   const s = T200_STATE[t.state];
-  return `<p class="tb-hint"><b class="${s.tone === 'warn' ? 'qe-warn' : s.tone}">${s.label}.</b> ${s.text}${t.fading ? ' Die Linie flacht ab.' : ''}${t.over ? ` Der Kurs steht mehr als ${T200.over} % darüber, dort waren die Ausschläge in beide Richtungen deutlich größer.` : ''}</p>`;
+  return `<p class="tb-hint"><b class="${s.tone === 'warn' ? 'qe-warn' : s.tone}">${s.label}.</b> ${t.proxy ? s.text.replace('SMA200', lineName(anchorOf(c))) : s.text}${t.fading ? ' Die Linie flacht ab.' : ''}${t.over ? ` Der Kurs steht mehr als ${T200.over} % darüber, dort waren die Ausschläge in beide Richtungen deutlich größer.` : ''}</p>`;
 }
 
 function renderSma200Block(c) {
@@ -1261,6 +1262,8 @@ function renderSma200Block(c) {
   const headline = `<h4 class="pv-subhead">SMA200-Trend</h4>${trend200Line(c)}`;
 
   if (!t) {
+    if (shortNote(c)) return `${headline}
+      <p class="tb-hint">Für die SMA200 fehlen noch Handelstage, das Wachstum je Monat gibt es deshalb noch nicht.</p>`;
     const src = isUsTicker(c) ? 'TD' : 'YF';
     return `${headline}
       <p class="tb-hint">Noch keine Tageskerzen geladen. Der 1-Jahres-Abruf im
@@ -1330,7 +1333,7 @@ function renderSmaScoreBlock(c) {
 function renderQEntryBlock(c) {
   const q = momentumEntry(c);
   const headline = '<h4 class="pv-subhead">Momentum-Einstieg</h4>';
-  if (!q) return `${headline}<p class="tb-hint">Braucht TV-Schluss und SMA200 aus den TV-Daten.</p>`;
+  if (!q) return `${headline}<p class="tb-hint">Braucht TV-Schluss und mindestens 10 Handelstage.</p>`;
   const tone = { strong: 'pos', good: 'pos', near: 'qe-warn', lurk: 'qe-ai', none: '' }[q.level];
   const pct = (v, d = 1) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${fmtN(Math.abs(v), d)}%`);
   const bar = (p) => `<div class="smts-bar"><span>${p.label}</span>
@@ -1356,13 +1359,21 @@ function renderQEntryBlock(c) {
     </div>
     <div class="qe-gates">${gates}${notes}</div>
     <div class="smts-bars smts-bars--note">${q.parts.map(bar).join('')}</div>
-    <p class="tb-hint">${verdict} Gesucht ist der Rücksetzer im Aufwärtstrend, der gerade dreht: über steigender SMA200, zurück über der EMA20 mit
+    <p class="tb-hint">${verdict} Gesucht ist der Rücksetzer im Aufwärtstrend, der gerade dreht: über steigender ${q.lineLabel}, zurück über der EMA20 mit
     steigendem Volumen, wenig Verkaufsvolumen auf dem Weg nach unten und Chance-Risiko bis zum nächsten Widerstand oder Kurshoch ab ${ME.crvZero}:1, voll ab
-    ${ME.crvFull}:1. Eine fallende SMA200 zieht Punkte ab. Im Rückblick schlugen stark und gut den Durchschnitt nicht.${q.quality < 100 ? ` Daten: ${q.quality} %.` : ''}
+    ${ME.crvFull}:1. Eine fallende ${q.lineLabel} zieht Punkte ab. Im Rückblick schlugen stark und gut den Durchschnitt nicht.${q.quality < 100 ? ` Daten: ${q.quality} %.` : ''}
     Allzeithoch ${q.athDist == null ? '—' : pct(-q.athDist)}. Keine Kaufempfehlung.</p>`;
 }
 
 /* Zusammenspiel (seit 25.12.2026): Score neu = Trendstärke, ME = Einstieg, TW = Trendgefährdung. */
+/* Kurze Historie (lib/short-history.js, seit 25.12.2026): ein Hinweis für alle Ersatzwerte im Reiter Trend. */
+function renderShortBlock(c) {
+  if (!isShort(c)) return '';
+  const s = newScores(c).score, a = anchorOf(c);
+  return `<h4 class="pv-subhead">Kurze Historie</h4>
+    <p class="tb-hint"><b class="qe-warn">${shortNote(c)}.</b> ${s?.note ? `${s.note.replace('Ersatzwert: ', 'Score neu: ')}. ` : ''}${a?.src === 'Lage der Linien' ? 'Mit geladenen Tageskerzen wird die Richtung genauer. ' : ''}Im Rückblick sagten diese Werte die nächsten 3 Monate nach einem Börsengang nicht verlässlich voraus. In dieser Zeit schlossen 39 % der jungen Aktien in den USA und 23 % in Europa zwischendurch mindestens 20 % tiefer.</p>`;
+}
+
 function renderComboBlock(c) {
   const s = newScores(c).score, q = momentumEntry(c), t = trendRisk(c), k = comboOf(s?.total ?? null, q, t);
   if (!k) return '';
@@ -1394,7 +1405,7 @@ function renderTwBlock(c) {
       ${trendStat('Daten', `${t.quality}%`, t.partial ? 'unvollständig' : 'vollständig genug')}
     </div>
     <div class="smts-bars smts-bars--note">${t.parts.map(bar).join('')}</div>
-    <p class="tb-hint">Hoch = mehr Warnzeichen. Ab ${TW.tired} erste Ermüdung, ab ${TW.raised} erhöht, ab ${TW.strong} stark.${t.level === 'off' ? ' Der Titel steht unter der SMA200, es gibt also keinen Aufwärtstrend, der kippen könnte.' : ''}${t.capped ? ` Struktur, Momentum und Trendbruch zählen zusammen höchstens ${TW.capUnconfirmed}, weil weder Volumen noch Sektorvergleich sie bestätigen.` : ''}
+    <p class="tb-hint">Hoch = mehr Warnzeichen. Ab ${TW.tired} erste Ermüdung, ab ${TW.raised} erhöht, ab ${TW.strong} stark.${t.level === 'off' ? ` Der Titel steht unter der SMA${t.t200.n}, es gibt also keinen Aufwärtstrend, der kippen könnte.` : ''}${t.capped ? ` Struktur, Momentum und Trendbruch zählen zusammen höchstens ${TW.capUnconfirmed}, weil weder Volumen noch Sektorvergleich sie bestätigen.` : ''}
     „Analysten“ ersetzt Gewinnrevisionen, für die es keine kostenlose Historie gibt. <b>Im Rückblick sagte ein hoher Wert keine Einbrüche voraus, die nicht schon die ATRP erklärt.</b> Deshalb nur eine Beschreibung, kein Verkaufssignal.</p>`;
 }
 
@@ -1466,7 +1477,7 @@ function renderTrendTab(c) {
     // Die Retail-Stimmung hängt nicht an den TV-Daten — sie bleibt auch ohne
     // berechenbares Bias sichtbar, sonst wäre der Tab hier komplett leer.
     return `<p class="pv-empty">Kein Bias berechenbar – „TV Daten" in der Subbar laden.</p>`
-      + renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
+      + renderShortBlock(c) + renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
   }
 
   const age  = b.neutral ? null : trendAge(tv, b.sign);
@@ -1573,7 +1584,7 @@ function renderTrendTab(c) {
      Das Regime-Segment im Ring sagt nur „Kurs über/unter der SMA200"; hier
      steht, ob die Linie selbst steigt, fällt oder liegt und wie schnell.
      Quelle sind dieselben Tageskerzen wie oben (analysis.sma). */
-  const smaBlock = renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
+  const smaBlock = renderShortBlock(c) + renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
 
   /* 6 · Fragilität */
   const frag = fragilityItems(c, tv, bars);
@@ -2225,7 +2236,7 @@ function renderFundamentalTab(c, disp) {
       ${scoreRingSVG(su.total, NEW_SCORE_CLASS[su.level] ?? null)}
       <div class="fund-head__info">
         <div class="fund-head__title">Substanz${su.level ? ` · <span class="fund-head__label">${su.level}</span>` : ''}</div>
-        <div class="fund-head__sub">${su.total == null ? su.why : `2 bis 3 Jahre · Firma ${su.firma} · Preis ${su.preis}`}</div>
+        <div class="fund-head__sub">${su.total == null ? su.why : `2 bis 3 Jahre · Firma ${su.firma} · Preis ${su.preis}${su.proxy ? ' · Zahlen des letzten Geschäftsjahres' : ''}`}</div>
         <div class="fund-head__meta">
           <span class="tv-rating tv-rating--${ratingClass}">${tvRatingLabel(tv.rating)}${tv.rating != null ? ` (${tv.rating.toFixed(2)})` : ''}</span>
           ${tv.earnings_next_date ? `<span class="fund-earn" title="Nächste Earnings">📅 ${formatDate(new Date(tv.earnings_next_date * 1000).toISOString())}</span>` : ''}

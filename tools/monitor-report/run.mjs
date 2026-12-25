@@ -496,7 +496,7 @@ async function signalJournal(fresh, report, prevJournal, auth) {
   const ampel = (market?.market_day?.days ?? []).find((d) => d.day === day) ?? null;
   const watch = fresh.filter((c) => c._bucket === 'watch' && c.tv_data?.close > 0)
     .map((c) => ({ symbol: c.symbol, exchange: normalizeExchange(c.exchange) || c.exchange, close: c.tv_data.close, c }));
-  const entry = journalEntry({ day, watch, ampel, spx, meVersion: ME.version, levelOf: (w) => { try { return momentumEntry(w.c)?.level ?? null; } catch { return null; } } });
+  const entry = journalEntry({ day, watch, ampel, spx, meVersion: ME.version, levelOf: (w) => { try { const m = momentumEntry(w.c); return m && !m.proxy ? m.level : null; } catch { return null; } } });
   const closes = new Map(fresh.filter((c) => c.tv_data?.close > 0).map((c) => [sjKey({ symbol: c.symbol, exchange: normalizeExchange(c.exchange) || c.exchange }), Number(c.tv_data.close)]));
   const measured = journalMeasure(journalAdd(prevJournal, entry), { day, closes, spx: spx?.close ?? null, daysBetween: nyseTradingDaysBetween });
   const g = entry.groups;

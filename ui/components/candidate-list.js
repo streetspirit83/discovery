@@ -1,21 +1,21 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225a';
-import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225a';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225b';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
-import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261224b';
+import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
 import { computeEntryScore }  from '../lib/tv-entry-score.js';
 import { computeEntryPrices } from '../lib/tv-entry-prices.js';
 import { computeOverallScore } from '../lib/tv-overall-score.js';
-import { scoreWarn } from '../lib/score-neu.js?v=20261224b';
-import { newScores, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261224b';
-import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261224c';
+import { scoreWarn } from '../lib/score-neu.js?v=20261225b';
+import { newScores, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225b';
+import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225b';
 import { ptDrift } from '../lib/pt-drift.js?v=20261224b';
 import { computeUpsidePotential, monthlyGrowthRate } from '../lib/tv-upside.js';
 import { fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
-import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261224b';
+import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261225b';
 import { computeMomentumCheck } from '../lib/tv-momentum-check.js';
 import { checkTradeRepublic } from '../lib/tr-check.js?v=20260807a';
 import { fetchLsQuote } from '../lib/ls-intraday.js?v=20261026a';
@@ -29,7 +29,7 @@ import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
 import { candidateTriggeredCount } from '../lib/alerts.js?v=20261103h';
 import { classifyCluster, tradeTarget, breakoutEntry, pivotSet, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { detectBreakoutSetup, detectBreakdownRisk, detectBottomSignal, MIN_SNAPSHOTS, MIN_SNAPSHOTS_BOTTOM, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
-import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261225a';
+import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261225b';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { lsTrend } from '../lib/ls-trend.js?v=20260807a';
 import { trendScore } from '../lib/trend-radar.js?v=20261103h';
@@ -39,13 +39,14 @@ import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v
 import { regimeStats } from '../lib/tv-bias-history.js?v=20260807a';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
-import { smaTrendScore, smaReversal, REV } from '../lib/sma-trend-score.js?v=20261127b';
+import { smaTrendScore, smaReversal, REV } from '../lib/sma-trend-score.js?v=20261225b';
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261208c';
-import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib/momentum-entry.js?v=20261225a';
-import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225a';
-import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225a';
+import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib/momentum-entry.js?v=20261225b';
+import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225b';
+import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225b';
+import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225b';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -836,15 +837,15 @@ function fairPctTd(c) {
 const ME_TONE = { strong: '--pos', good: '--pos', near: '--warn', lurk: '--ai', none: '--muted' };
 function qEntryTd(c) {
   const q = momentumEntry(c);
-  if (!q) return '<td class="num"><span class="muted-dash" title="Braucht TV-Schluss und SMA200">—</span></td>';
-  const tip = [`Momentum-Einstieg ${q.score}/100 · ${q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg'}`,
+  if (!q) return '<td class="num"><span class="muted-dash" title="Braucht TV-Schluss und mindestens 10 Handelstage">—</span></td>';
+  const tip = [...(q.proxy ? [shortNote(c)] : []), `Momentum-Einstieg ${q.score}/100 · ${q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg'}`,
     ...(q.level === 'lurk' ? [`Lauert: ruhiger Rücksetzer (Q-Einstieg ${q.qe?.score}), noch nicht gedreht`] : []),
     ...(q.earn != null ? [`Earnings in ${q.earn} Tagen`] : []),
     ...(q.regimeWeak ? [`Marktumfeld schwach: nur ${Math.round(q.breadth50)} % des Bestands über SMA50`] : []),
     ...q.parts.map((p) => `${p.label} ${fmtNum(p.pts, 0)}/${p.max}: ${p.note}`),
     ...q.gates.filter((g) => !g.ok).map((g) => `Pflicht verfehlt: ${g.label}`)].join('\n');
   const R = 10, C = 2 * Math.PI * R, arc = (C * q.score) / 100;
-  return `<td class="num qe-td"><span class="qe-ring qe-ring--${q.level}${q.earn != null ? ' qe-ring--earn' : ''}" style="--qe-c:var(${ME_TONE[q.level]})" title="${tip}">
+  return `<td class="num qe-td"><span class="qe-ring qe-ring--${q.level}${q.proxy ? ' is-proxy' : ''}${q.earn != null ? ' qe-ring--earn' : ''}" style="--qe-c:var(${ME_TONE[q.level]})" title="${tip}">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="qe-ring__track" cx="13" cy="13" r="${R}"/>
       <circle class="qe-ring__arc" cx="13" cy="13" r="${R}" stroke-dasharray="${arc.toFixed(1)} ${C.toFixed(1)}"/></svg>
     <span class="qe-ring__v">${q.score}</span></span></td>`;
@@ -856,12 +857,12 @@ const TW_TONE = { ok: '--pos', tired: '--warn', raised: '--neg', strong: '--neg'
 const deltaText = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}`;
 function twTd(c) {
   const t = trendRisk(c);
-  if (t?.score == null) return `<td class="num"><span class="muted-dash" title="${t ? `Zu wenige Daten (${t.quality} %)` : 'Nur für Aktien mit TV-Schluss und SMA200'}">—</span></td>`;
-  const tip = [`Trendwendegefahr ${t.score}/100 · ${TW_LEVEL[t.level].label}`,
+  if (t?.score == null) return `<td class="num"><span class="muted-dash" title="${t ? `Zu wenige Daten (${t.quality} %)` : 'Nur für Aktien ab 10 Handelstagen'}">—</span></td>`;
+  const tip = [...(t.proxy ? [shortNote(c)] : []), `Trendwendegefahr ${t.score}/100 · ${TW_LEVEL[t.level].label}`,
     ...(t.d5 != null ? [`Verlauf: ${deltaText(t.d5)} in 5, ${t.d20 == null ? '—' : deltaText(t.d20)} in 20 Handelstagen`] : []),
     ...t.parts.map((p) => `${p.label} ${p.missing ? '—' : `${fmtNum(p.pts, 0)}/${p.max}`}: ${p.note}`), `Daten ${t.quality} %`].join('\n');
   const R = 10, C = 2 * Math.PI * R, arc = (C * t.score) / 100;
-  return `<td class="num qe-td"><span class="qe-ring${t.level === 'off' ? ' qe-ring--none' : ''}${t.partial ? ' qe-ring--lurk' : ''}${t.turning && t.level !== 'off' ? ' qe-ring--earn' : ''}" style="--qe-c:var(${TW_TONE[t.level]})" title="${tip}">
+  return `<td class="num qe-td"><span class="qe-ring${t.level === 'off' ? ' qe-ring--none' : ''}${t.partial ? ' qe-ring--lurk' : ''}${t.proxy ? ' is-proxy' : ''}${t.turning && t.level !== 'off' ? ' qe-ring--earn' : ''}" style="--qe-c:var(${TW_TONE[t.level]})" title="${tip}">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="qe-ring__track" cx="13" cy="13" r="${R}"/>
       <circle class="qe-ring__arc" cx="13" cy="13" r="${R}" stroke-dasharray="${arc.toFixed(1)} ${C.toFixed(1)}"/></svg>
     <span class="qe-ring__v">${t.score}</span></span></td>`;
@@ -870,20 +871,21 @@ function twTd(c) {
 const T200_TONE = { pos: '--pos', warn: '--warn', neg: '--neg' };
 function trend200Cell(c) {
   const t = trend200(c);
-  if (!t?.known) return `<span class="muted-dash" title="${t ? 'Noch keine Historie der SMA200: Titel einmal öffnen, dann laden die Tageskerzen' : 'Braucht TV-Schluss und SMA200'}">—</span>`;
+  if (!t?.known) return `<span class="muted-dash" title="${t ? 'Noch keine Historie der SMA200: Titel einmal öffnen, dann laden die Tageskerzen' : 'Braucht TV-Schluss und mindestens 10 Handelstage'}">—</span>`;
   const s = T200_STATE[t.state], ch = (v) => `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), 1)}%`;
-  const tip = [`${s.label}: ${s.text}`, `SMA200 ${ch(t.s20)} in 20 Tagen${t.s50 == null ? '' : `, ${ch(t.s50)} in 50 Tagen`} · Kurs ${ch(t.dist)} zur Linie`,
+  const line = t.proxy ? lineName(anchorOf(c)) : 'SMA200';
+  const tip = [...(t.proxy ? [shortNote(c)] : []), `${s.label}: ${s.text.replace('SMA200', line)}`, `${t.s20 == null ? `${line}: Richtung aus der Lage der Linien` : `${line} ${ch(t.s20)} in 20 Tagen`}${t.s50 == null ? '' : `, ${ch(t.s50)} in 50 Tagen`} · Kurs ${ch(t.dist)} zur Linie`,
     ...(t.fading ? ['Die Linie flacht ab'] : []), ...(t.over ? [`Mehr als ${T200.over} % über der Linie: große Ausschläge in beide Richtungen`] : [])].join('\n');
-  return `<span class="smts" style="--smts-c:var(${T200_TONE[s.tone]})" title="${tip}"><span class="smts__v">${SMA_DIR_GLYPH[t.dir]} ${s.short}</span><span class="smts__s">${ch(t.s20)}${t.fading ? ' ↘' : t.over ? ' !' : ''}</span></span>`;
+  return `<span class="smts${t.proxy ? ' is-proxy' : ''}" style="--smts-c:var(${T200_TONE[s.tone]})" title="${tip}"><span class="smts__v">${SMA_DIR_GLYPH[t.dir]} ${s.short}</span><span class="smts__s">${t.proxy ? line : ch(t.s20)}${t.fading ? ' ↘' : t.over ? ' !' : ''}</span></span>`;
 }
 
 /* Standard-Spalte „CRV“ (seit 22.12.2026, wählbar): Chance-Risiko aus dem Momentum-Einstieg = Luft bis zum nächsten Widerstand ÷
    Abstand zum Stopp, abgerundet wie im Detail-Sheet. Grün ab 2 (volle Punkte im ME), rot unter 1 (Pflicht verfehlt). */
 function crvCell(c) {
   const q = momentumEntry(c);
-  if (q?.crv == null) return '<span class="muted-dash" title="Braucht TV-Schluss, SMA200 und Kurslevels">—</span>';
-  const tip = `Chance-Risiko ${fmtNum(Math.floor(q.crv * 10) / 10, 1)}:1 · Luft +${fmtNum(q.room, 1)}% ${q.res ? `bis ${q.res.members.map((m) => m.label).slice(0, 2).join(' · ')}` : '(kein Widerstand darüber, 3 ATR angesetzt)'} · Stopp −${fmtNum(q.risk, 1)}%`;
-  return `<span class="${q.crv >= ME.crvFull ? 'pos' : q.crv < ME.crvZero ? 'neg' : ''}" title="${tip}">${fmtNum(Math.floor(q.crv * 10) / 10, 1)}</span>`;
+  if (q?.crv == null) return '<span class="muted-dash" title="Braucht TV-Schluss und Kurslevels">—</span>';
+  const tip = `${q.proxy ? `${shortNote(c)}\n` : ''}Chance-Risiko ${fmtNum(Math.floor(q.crv * 10) / 10, 1)}:1 · Luft +${fmtNum(q.room, 1)}% ${q.res ? `bis ${q.res.members.map((m) => m.label).slice(0, 2).join(' · ')}` : '(kein Widerstand darüber, 3 ATR angesetzt)'} · Stopp −${fmtNum(q.risk, 1)}%`;
+  return `<span class="${q.crv >= ME.crvFull ? 'pos' : q.crv < ME.crvZero ? 'neg' : ''}${q.proxy ? ' is-proxy' : ''}" title="${tip}">${fmtNum(Math.floor(q.crv * 10) / 10, 1)}</span>`;
 }
 
 /* Standard-Spalte „Setup": Setup-Icon aus der Trade-Ansicht + Umkehr-Signal (Score-Ansicht) kompakt,
@@ -2766,8 +2768,8 @@ function renderOverallScore(os) {
 function oddsTd(c, side) {
   const o = moveOdds(c);
   if (!o) return '<td class="num"><span class="muted-dash" title="Nur für Aktien mit ATRP">—</span></td>';
-  const tip = `Chance +20 %: ${oddsText(o.up)} · Risiko −20 %: ${oddsText(o.down)} · ATRP ${fmtNum(o.atrp, 1)} %${o.earnings ? ' · Quartalszahlen in den nächsten 3 Wochen, nicht eingerechnet' : ''}`;
-  return `<td class="num"${tintBg(side === 'up', o[side] / 25)}><span title="${tip}">${oddsText(o[side])}</span></td>`;
+  const tip = `Chance +20 %: ${oddsText(o.up)} · Risiko −20 %: ${oddsText(o.down)} · ATRP ${fmtNum(o.atrp, 1)} %${o.estAtrp ? ' (geschätzt)' : ''}${o.earnings ? ' · Quartalszahlen in den nächsten 3 Wochen, nicht eingerechnet' : ''}`;
+  return `<td class="num"${tintBg(side === 'up', o[side] / 25)}><span${o.estAtrp ? ' class="is-proxy"' : ''} title="${tip}">${oddsText(o[side])}</span></td>`;
 }
 function ptDriftCell(c) {
   const d = ptDrift(c.tv_data);
@@ -2782,7 +2784,7 @@ function newScoreCell(c, kind) {
   const tip = kind === 'score'
     ? `${r.level} · Momentum ${r.momentum} (Rang ${r.region === 'US' ? 'USA' : 'Europa'}) · Zahlen ${r.zahlen ?? 'fehlen'}${warn ? ` · Vorsicht: Substanz nur ${sub.total}` : ''}`
     : `${r.level} · Firma ${r.firma} · Preis ${r.preis}`;
-  return `<span class="overall-score overall-score--${NEW_SCORE_CLASS[r.level]}${warn ? ' overall-score--warn' : ''}" title="${tip}">${r.total}` +
+  return `<span class="overall-score overall-score--${NEW_SCORE_CLASS[r.level]}${warn ? ' overall-score--warn' : ''}${r.proxy ? ' is-proxy' : ''}" title="${r.proxy ? `${r.note} · ` : ''}${tip}">${r.total}` +
     `<span class="score-gauge"><span class="score-gauge__fill" style="width:${r.total}%"></span></span></span>`;
 }
 

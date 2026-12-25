@@ -11,7 +11,9 @@
  * Richtung = Änderung der SMA200 über 20 Handelstage, flach bis ±0,5 % (wie `sma-trend.js`). Dazu 50 Handelstage: Läuft die Linie
  * jetzt weniger als halb so schnell wie im 50-Tage-Schnitt, „flacht ab“. Historie: Kerzen (`swing_analysis.sma`), sonst `tv_data.sma_hist`
  * (ab 10 Tagen, auf 20 hochgerechnet). `over` = Kurs mehr als 60 % über der Linie: im Rückblick deutlich mehr große Ausschläge.
+ * Titel ohne SMA200 (kurze Historie): dieselbe Rechnung mit der Ersatzlinie aus `short-history.js`, Rückgabe `proxy: true`, `n` = Länge.
  */
+import { anchorOf, SCALE } from './short-history.js?v=20261225b';
 import { SIDE_BAND_PCT } from './sma-trend.js?v=20260831a';
 
 export const T200 = { fast: 20, slow: 50, band: SIDE_BAND_PCT, over: 60, minDays: 10, freshDays: 10 };
@@ -49,9 +51,10 @@ export function trend200(c) {
 }
 function compute(c, tv) {
   const close = num(tv.close) ?? num(tv.close_1m), s200 = num(tv.sma200);
+  if (close && !s200) return proxy(c, close);
   if (!close || !s200) return null;
   const dist = (close / s200 - 1) * 100, s = series200(c);
-  const base = { dist, over: dist > T200.over, s20: null, s50: null, dir: null, fading: false, days: 0, src: null, state: close > s200 ? null : 'down', known: false };
+  const base = { dist, over: dist > T200.over, s20: null, s50: null, dir: null, fading: false, days: 0, src: null, state: close > s200 ? null : 'down', known: false, n: 200, proxy: false };
   if (!s || s.v.length <= T200.minDays) return base;
   const n = s.v.length - 1, chg = (k) => (n >= k ? (s.v[n] / s.v[n - k] - 1) * 100 : null);
   const s20 = chg(T200.fast) ?? ((s.v[n] / s.v[0]) ** (T200.fast / n) - 1) * 100, s50 = chg(T200.slow);
@@ -60,8 +63,18 @@ function compute(c, tv) {
   return { ...base, s20, s50, dir, state, known: true, days: n, src: s.src,
     fading: s50 != null && s50 > 2 * T200.band && s20 < (s50 * T200.fast) / T200.slow / 2 };
 }
+/** Ersatz mit kürzerer Linie; `s20` fehlt, wenn die Richtung nur aus der Lage der Linien stammt. */
+function proxy(c, close) {
+  const a = anchorOf(c);
+  if (!a) return null;
+  const dist = (close / a.level - 1) * 100, band = T200.band * SCALE[a.n], n = a.series ? a.series.length - 1 : 0;
+  const s20 = a.series ? (n >= T200.fast ? a.series[n] / a.series[n - T200.fast] - 1 : (a.series[n] / a.series[0]) ** (T200.fast / n) - 1) * 100 : null;
+  const dir = s20 == null ? a.dir : s20 > band ? 'up' : s20 < -band ? 'down' : 'side';
+  const state = dir == null ? (dist > 0 ? null : 'down') : dist > 0 ? { up: 'up', side: 'flat', down: 'recover' }[dir] : dir === 'up' ? 'dip' : 'down';
+  return { state, dist, over: false, s20, s50: null, dir, fading: false, days: n, src: a.src, known: dir != null, n: a.n, proxy: true };
+}
 /** Sortierwert: Zustand, darin die Steigung. Ohne Historie null. */
 export function trend200Sort(c) {
   const t = trend200(c);
-  return t?.known ? T200_STATE[t.state].rank * 100 + Math.max(-49, Math.min(49, t.s20)) : null;
+  return t?.known ? T200_STATE[t.state].rank * 100 + Math.max(-49, Math.min(49, t.s20 ?? 0)) : null;
 }

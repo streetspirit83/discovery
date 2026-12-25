@@ -9,11 +9,14 @@
  * Gewinnrevisionen liefert keine kostenlose Quelle mit Historie. Ersatz: Änderung des Ø-Kursziels (ab 4 Wochen `pt_hist`), sonst Analysten-Saldo 30 Tage.
  * Keine Doppelzählung: Struktur, Momentum und Trendbruch messen dasselbe Fallen. Bestätigen weder Sektorvergleich noch Volumen, zählen sie zusammen höchstens 30.
  * Fehlende Bausteine werden herausgerechnet; `quality` = Anteil der Punkte mit Daten (Näherungen halb), unter 50 kein Wert.
+ * Kurze Historie (`proxy`): Trendlinie aus `short-history.js`; unter 3 Monaten vergleicht Momentum die Woche mit den drei davor, ohne SMA50
+ *   zählt beim Trendbruch die EMA20 allein. „Kein Aufwärtstrend“ gilt erst ab einer SMA50, eine SMA20 sagt dafür zu wenig.
  * Verlauf: `d5`/`d20` = Änderung gegen vor 5 und 20 Handelstagen, nur aus den Kerzen-Bausteinen.
  */
-import { barFeatures, structureOf } from './trend-bars.js?v=20261225a';
-import { trend200 } from './trend200.js?v=20261225a';
-import { peerMedians, momentumContextVersion } from './momentum-entry.js?v=20261225a';
+import { barFeatures, structureOf } from './trend-bars.js?v=20261225b';
+import { trend200 } from './trend200.js?v=20261225b';
+import { anchorOf, isShort, perfSpan } from './short-history.js?v=20261225b';
+import { peerMedians, momentumContextVersion } from './momentum-entry.js?v=20261225b';
 import { ptDrift } from './pt-drift.js?v=20261224b';
 
 export const TW_PARTS = [
@@ -81,28 +84,34 @@ export function trendRisk(c) {
 
 function compute(c, tv) {
   const close = num(tv.close) ?? num(tv.close_1m);
-  if (!(close > 0) || !(num(tv.sma200) > 0)) return null;
+  const proxy = isShort(c);
+  if (!(close > 0) || !(num(tv.sma200) > 0 || (proxy && anchorOf(c)))) return null;
   const bf = barFeatures(c), f = bf?.now ?? null;
   const fr = {}, note = {}, approx = new Set();
   const set = (k, v, n) => { fr[k] = v; note[k] = n; };
 
+  const span = proxy ? perfSpan(tv) : null, wk = num(tv.perf_w), under1 = span === '<1M', under3 = under1 || span === '1-3M';
   const m1 = num(tv.perf_1m), m3 = num(tv.perf_3m), peer = peerMedians(c);
-  const rel = m1 != null && peer?.m1 != null ? m1 - peer.m1 : null;
-  set('rs', rel == null ? null : ramp(rel, 0, -10), rel == null ? 'keine Vergleichstitel' : `1 Monat ${pct(rel).replace(' %', ' Pp')} gegen ${peer.useSub ? 'Sub-Sektor' : 'Sektor'}`);
+  const relWk = under1 && wk != null && peer?.w1 != null;
+  const rel = relWk ? wk - peer.w1 : !under1 && m1 != null && peer?.m1 != null ? m1 - peer.m1 : null;
+  set('rs', rel == null ? null : ramp(rel, 0, relWk ? -5 : -10), rel == null ? 'keine Vergleichstitel' : `1 ${relWk ? 'Woche' : 'Monat'} ${pct(rel).replace(' %', ' Pp')} gegen ${peer.useSub ? 'Sub-Sektor' : 'Sektor'}`);
 
   const st = structureOf(c, f);
   set('struct', st ? fStruct(st) : null, !st ? 'keine Daten' : `${st.lowerHigh && st.lowerLow ? 'tiefere Hochs und Tiefs' : st.lowerHigh ? 'tieferes Hoch' : st.lowerLow ? 'tieferes Tief' : 'intakt'}${st.approx ? ' (genähert)' : ''}`);
   if (st?.approx) approx.add('struct');
 
-  const slow = slowdown(m1, m3), macd = num(tv.macd), sig = num(tv.macd_signal), under = macd != null && sig != null ? macd < sig : null;
+  // Unter 3 Monaten ist Perf.3M der Wert seit Handelsbeginn: dann Woche gegen das Wochentempo der drei Wochen davor.
+  const byWeek = under3 && !under1 && wk != null && m1 != null && wk > -99;
+  const slow = byWeek ? 2 * ((((1 + m1 / 100) / (1 + wk / 100)) ** (1 / 3) - 1) * 100 - wk) : under3 ? null : slowdown(m1, m3), macd = num(tv.macd), sig = num(tv.macd_signal), under = macd != null && sig != null ? macd < sig : null;
   const fm = slow == null ? null : under == null ? ramp(slow, 0, 10) : ramp(slow, 0, 10) * 0.7 + (under ? 0.3 : 0);
-  set('mom', fm, slow == null ? 'keine Daten' : `1 Monat ${pct(m1)}, 3 Monate ${pct(m3)}${under == null ? '' : ` · MACD ${under ? 'unter' : 'über'} Signal`}`);
+  set('mom', fm, slow == null ? 'keine Daten' : `${byWeek ? `Woche ${pct(wk)}, 1 Monat ${pct(m1)}` : `1 Monat ${pct(m1)}, 3 Monate ${pct(m3)}`}${under == null ? '' : ` · MACD ${under ? 'unter' : 'über'} Signal`}`);
 
   const fv = fVol(f);
   set('vol', fv, fv == null ? 'braucht Tageskerzen' : `Verlusttage ${x1(f.sellRatio)}× Volumen der Gewinntage · starker Verkauf an ${f.sellDays} von 20 Tagen`);
 
   const e20 = num(tv.ema20) ?? num(tv.sma20), s50 = num(tv.sma50);
-  set('brk', e20 && s50 ? (close < e20 ? 0.4 : 0) + (close < s50 ? 0.6 : 0) : null,
+  if (proxy && e20 && !s50) set('brk', close < e20 ? 1 : 0, `${close < e20 ? 'unter' : 'über'} EMA20 (noch keine SMA50)`);
+  else set('brk', e20 && s50 ? (close < e20 ? 0.4 : 0) + (close < s50 ? 0.6 : 0) : null,
     !(e20 && s50) ? 'keine Daten' : close < e20 && close < s50 ? 'unter EMA20 und SMA50' : close < s50 ? 'unter SMA50' : close < e20 ? 'unter EMA20' : 'über EMA20 und SMA50');
 
   const dr = ptDrift(tv), an = c.analyst_30d;
@@ -118,10 +127,10 @@ function compute(c, tv) {
   const quality = t ? Math.round(TW_PARTS.reduce((s, p) => s + (fr[p.key] == null ? 0 : p.max * (approx.has(p.key) ? 0.5 : 1)), 0)) : 0;
   const t200 = trend200(c);
   const parts = TW_PARTS.map((p) => ({ ...p, pts: fr[p.key] == null ? 0 : Math.round(fr[p.key] * p.max * 10) / 10, missing: fr[p.key] == null, note: note[p.key] }));
-  if (!t || quality < TW.minQuality) return { score: null, level: null, quality, partial: true, parts, capped: false, d5: null, d20: null, turning: false, t200 };
+  if (!t || quality < TW.minQuality) return { score: null, level: null, quality, partial: true, parts, capped: false, d5: null, d20: null, turning: false, t200, proxy };
   const score = Math.round(t.score), b0 = barScore(bf?.now), b5 = barScore(bf?.d5), b20 = barScore(bf?.d20);
   const d5 = b0 != null && b5 != null ? Math.round(b0 - b5) : null, d20 = b0 != null && b20 != null ? Math.round(b0 - b20) : null;
-  return { score, level: t200?.state === 'down' ? 'off' : twLevelOf(score), quality, partial: quality < 80, parts, capped: t.capped, d5, d20, turning: d5 != null && d5 >= TW.turn, t200 };
+  return { score, level: t200?.state === 'down' && t200.n >= 50 ? 'off' : twLevelOf(score), quality, partial: proxy || quality < 80, parts, capped: t.capped, d5, d20, turning: d5 != null && d5 >= TW.turn, t200, proxy };
 }
 /** Sortierwert: Titel im Aufwärtstrend nach Punkten, danach die ohne Aufwärtstrend. */
 export function trendRiskSort(c) {
