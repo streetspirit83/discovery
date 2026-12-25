@@ -1,5 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225a';
+import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225b';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225a';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261224b';
@@ -1651,13 +1652,13 @@ export class CandidateList {
   saveColWidths(widths, sig) {
     const all = this.loadColWidths();
     all[this.viewMode] = { sig, widths };
-    try { localStorage.setItem(COL_WIDTH_KEY, JSON.stringify(all)); } catch {}
+    setItemSafe(COL_WIDTH_KEY, JSON.stringify(all));
   }
 
   clearColWidths(ths) {
     const all = this.loadColWidths();
     delete all[this.viewMode];
-    try { localStorage.setItem(COL_WIDTH_KEY, JSON.stringify(all)); } catch {}
+    setItemSafe(COL_WIDTH_KEY, JSON.stringify(all));
     ths.forEach((th) => { th.style.width = ''; });
     this.table.classList.remove('candidate-table--fixed');
   }

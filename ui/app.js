@@ -4,10 +4,11 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261225a';
 import { openGlossary } from './components/glossary-modal.js?v=20261225a';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261225a';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261225b';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
-import { openColumnEditor } from './components/column-editor.js?v=20261225a';
+import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
+import { openColumnEditor } from './components/column-editor.js?v=20261225b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
 import { CandidateDetail } from './components/candidate-detail.js?v=20261225a';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
@@ -38,7 +39,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261225a';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261225b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261224b';
 import { loadStorageClient } from './lib/storage-client.js?v=20261107f';
 import { enrichBulk } from './lib/claude-api.js';
@@ -130,7 +131,7 @@ const uiState = (() => {
   return s;
 })();
 function saveUiState() {
-  try { localStorage.setItem(UI_KEY, JSON.stringify(uiState)); } catch {}
+  setItemSafe(UI_KEY, JSON.stringify(uiState));
 }
 
 // ── App globals ────────────────────────────────────────────────────────────────
@@ -3281,6 +3282,7 @@ async function handleExport() {
 }
 
 async function init() {
+  tidyStorage();   // abgelaufene Zwischenspeicher weg, sonst läuft der Browser-Speicher voll
   // Momentum-Einstieg (Spalte „ME“): Peers aus allen geladenen Buckets, Sektor-Hypothesen aus dem market-Blob.
   setMomentumContext(() => ({
     universe: ['watch', 'archive', 'inbox', 'export'].flatMap((b) => allBlobs[b]?.candidates ?? [])

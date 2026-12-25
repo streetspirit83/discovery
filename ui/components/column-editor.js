@@ -7,11 +7,12 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout } from '../lib/column-config.js?v=20261225a';
+import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout } from '../lib/column-config.js?v=20261225b';
 
 // Lucide „grip-vertical“ (lokal, damit icons.js samt Import-Kaskade unverändert bleibt).
 const GRIP = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>';
 
+const HINT = 'Symbol, ★ und Aktion bleiben fest · gilt auf diesem Gerät';
 const GROUP_LABEL = { move: 'Bewegung', range: 'Range', quality: 'Qualität', substance: 'Substanz', portfolio: 'Portfolio', extra: 'Andere Ansicht' };
 
 /**
@@ -37,7 +38,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
       </div>
       <div class="modal-body ce-body"><ul class="ce-list" id="ce-list"></ul></div>
       <div class="modal-footer ce-foot">
-        <span class="ce-hint">Symbol, ★ und Aktion bleiben fest · gilt auf diesem Gerät</span>
+        <span class="ce-hint">${HINT}</span>
         <button class="btn btn-secondary" id="ce-reset">Zurücksetzen</button>
       </div>
     </div>`;
@@ -46,7 +47,12 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
   const list = overlay.querySelector('#ce-list');
   const body = overlay.querySelector('.ce-body');
 
-  const commit = () => { saveLayout(tab, state); onChange?.(tab); };
+  const hint = overlay.querySelector('.ce-hint');
+  const saved = (ok) => {
+    hint.textContent = ok ? HINT : 'Browser-Speicher voll: Auswahl gilt nur bis zum Neuladen';
+    hint.classList.toggle('is-warn', !ok);
+  };
+  const commit = () => { saved(saveLayout(tab, state)); onChange?.(tab); };
 
   const render = () => {
     overlay.querySelectorAll('[data-tab]').forEach((b) => {
@@ -87,7 +93,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
   }));
 
   overlay.querySelector('#ce-reset').addEventListener('click', () => {
-    resetLayout(tab);
+    saved(resetLayout(tab));
     state = resolveLayout(tab);
     render();
     onChange?.(tab);

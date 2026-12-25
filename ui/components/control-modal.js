@@ -21,7 +21,7 @@
 import { icons } from '../lib/icons.js?v=20261103f';
 import { filterMultiSelect } from './filter-multiselect.js?v=20261206h';
 import { newScores } from '../lib/new-scores.js?v=20261224b';
-import { liveOverallScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261225a';
+import { liveOverallScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261225b';
 import { monthlyGrowthRate } from '../lib/tv-upside.js';
 import { computeBias, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
 import { trendRisk, TW_LEVEL } from '../lib/trend-risk.js?v=20261225a';
