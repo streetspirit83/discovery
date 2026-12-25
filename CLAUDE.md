@@ -232,6 +232,11 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (`docs/ME_TW_BACKTEST.md`) keine Vorhersagekraft über die ATRP hinaus.
 - **200er-Trend** (`lib/trend200.js`, seit 25.12.2026): Kurslage und Richtung der SMA200 zusammen (`up` · `flat` · `recover` · `dip` · `down`), 20 und 50 Handelstage.
   Spalte `trend200` („200er“) hinter S200Ø, Baustein im ME, Bezug für die TW, Detail-Sheet › SMA200-Trend, Kontrolle. Quelle Kerzen, sonst `tv_data.sma_hist`.
+- **Trend-Ampel** (`lib/trend-light.js`, seit 25.12.2026, Vorgabe David): fünf Zustände über einige Wochen — grüner Kreis `up` · grünes Dreieck nach unten `up_risk` ·
+  grau `side` · rotes Dreieck nach oben `down_turn` · roter Kreis `down` — aus SMA20 gegen SMA50, Steigung der SMA50 (10 Tage, ±0,8 %) und Kurslage; lila Rand = Einstufung in den
+  letzten 4 Handelstagen gewechselt. Spalte `trend_light` („Ampel“) hinter Subst, in Standard **und** Live ausgeliefert sichtbar; im Detail-Sheet oben rechts auf der Handelsregel-Karte, Text
+  in deren Details. Quelle Kerzen, ab dem letzten Kerzentag `tv_data.sma_hist` (seitdem mit Schlusskurs als 6. Wert, ältere Zeilen über `snapshot`). Kann dem 200er-Trend widersprechen.
+  **Reine Anzeige**, zählt nirgends mit: kündigt im Rückblick (`tools/backtest/trend-light.mjs`) Farbwechsel an, keine Renditen. Test `node tools/trend-light/test.mjs`.
 - **Handelsregel** (`lib/trade-rules.js`, seit 25.12.2026, Freigabe David): sechs Börsenregeln mit Rangfolge, die oberste nicht erfüllte bestimmt das Urteil —
   Markt trägt je Titel (`lib/market-fit.js`: Breite über SMA200 im Sub-Sektor der Region, ab 10 Titeln, sonst Sektor; < 40 % bremst, ab 50 % trägt; Thema aus `theme_signal` und These aus dem Sektor-Desk verschieben zusammen um höchstens eine Stufe; schwacher Gesamtmarkt aus `lib/market-regime.js` begrenzt auf „gemischt“) · fallendes Messer (≥ 30 % unter 52W-Hoch und unter SMA200) ·
   200er-Trend · Rücksetzer (Momentum ≥ 80, 3M oberes, Woche unteres Drittel der Region) · überdehnt (> 60 % über SMA200, nur Größenhinweis) · Vorgabe −15 %. Schwellen in

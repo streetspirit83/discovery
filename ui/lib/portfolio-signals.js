@@ -11,8 +11,8 @@
  */
 
 import { signalColumns } from './market-signals.js?v=20261225k';
-import { situationKey, SETUP_TYPES } from './setup-metrics.js?v=20261225c';
-import { smaReversal } from './sma-trend-score.js?v=20261225c';
+import { situationKey, SETUP_TYPES } from './setup-metrics.js?v=20261225o';
+import { smaReversal } from './sma-trend-score.js?v=20261225o';
 import { resBreak1d } from './res-break.js?v=20261202a';
 import { momentumEntry, meHit } from './momentum-entry.js?v=20261225c';
 

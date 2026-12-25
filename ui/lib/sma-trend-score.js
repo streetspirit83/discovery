@@ -51,7 +51,7 @@ const r5 = (v) => (v == null ? null : Number(v.toPrecision(5)));
 /* ── Historie fortschreiben (tv-enrichment → buildUpdates) ─────────────────── */
 
 /**
- * upsertSmaHist(hist, tv, seed) → [[day, s20, s50, s100, s200], …] (neueste zuerst, höchstens HIST_MAX)
+ * upsertSmaHist(hist, tv, seed) → [[day, s20, s50, s100, s200, close], …] (neueste zuerst, höchstens HIST_MAX)
  *
  * Ein Eintrag je Tag, der letzte Abruf des Tages gewinnt. Ein neuer Tag mit exakt denselben vier Werten
  * wie der Vortag (Wochenende, Feiertag: kein neuer Bar) ersetzt den Vortag nicht, sondern entfällt —
@@ -65,7 +65,7 @@ export function upsertSmaHist(hist, tv, seed = null) {
       const d0 = s?.d ?? (s?.at ? String(s.at).slice(0, 10) : null);
       const d = d0 ? tradingDay(d0) : null;
       if (!d || num(s.sma20) == null || num(s.sma50) == null || num(s.sma200) == null) continue;
-      const row = [d, r5(s.sma20), r5(s.sma50), r5(num(s.sma100)), r5(s.sma200)];
+      const row = [d, r5(s.sma20), r5(s.sma50), r5(num(s.sma100)), r5(s.sma200), r5(num(s.close))];
       const last = rows[rows.length - 1];
       if (last && last[0] === d) continue;
       if (last && same(last, row)) continue;
@@ -76,9 +76,9 @@ export function upsertSmaHist(hist, tv, seed = null) {
   // Ohne SMA50/SMA200 (kurze Historie) trotzdem mitschreiben: short-history.js liest die kürzeren Linien, die Leser hier filtern.
   if (s20 == null) return rows.length ? rows.slice(0, SMA_TS.HIST_MAX) : null;
   const day = tradingDay((tv.fetched_at ?? new Date().toISOString()).slice(0, 10));
-  const row = [day, r5(s20), r5(s50), r5(num(tv.sma100)), r5(s200)];
+  const row = [day, r5(s20), r5(s50), r5(num(tv.sma100)), r5(s200), r5(num(tv.close))];   // Schlusskurs seit 25.12.2026 (trend-light.js)
   if (rows[0] && rows[0][0] === day) rows[0] = row;
-  else if (rows[0] && same(rows[0], row)) { /* kein neuer Handelstag */ }
+  else if (rows[0] && same(rows[0], row)) { rows[0] = [...rows[0].slice(0, 5), row[5]]; /* kein neuer Handelstag */ }
   else if (!rows[0] || rows[0][0] < day) rows.unshift(row);
   return rows.slice(0, SMA_TS.HIST_MAX);
 }

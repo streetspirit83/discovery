@@ -13,7 +13,7 @@ import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { detectBottomSignal, detectBreakoutSetup, detectBreakdownRisk, MIN_SNAPSHOTS, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
 import { classifyCluster, tradeTarget, breakoutEntry, exitLevels } from '../lib/trade-setup.js?v=20260807a';
-import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261225c';
+import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261225o';
 import { normalizeExchange } from '../lib/exchange-map.js';
 import { swingLadderSVG, isUsTicker, detectPivots, yahooChartSymbol, SMA_PERIODS } from '../lib/tv-swings.js?v=20260818a';
 import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
@@ -21,7 +21,7 @@ import { regimeStats, detectDivergence, WARMUP as BIAS_WARMUP } from '../lib/tv-
 import { bollinger, supertrend, cci, smaSeries } from '../lib/chart-indicators.js?v=20260818a';
 import { transcriptLlmText } from '../lib/company-profile.js?v=20261101b';
 import { businessFocus } from '../lib/business-focus.js?v=20261222c';
-import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261225c';
+import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261225o';
 import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
 import { armedLevels, rangeAlarmOn, levelAlarm } from '../lib/range-alarm.js?v=20261104b';
@@ -32,7 +32,7 @@ import { buildForecast, futureBusinessDays, probAtOrAbove, SIGMA_FROM_ATRP, DRIF
 import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.js?v=20260819g';
 import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
-import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261225c';
+import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261225o';
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
@@ -41,6 +41,7 @@ import { entryZones } from '../lib/entry-zones.js?v=20261225l';
 import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225n';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261225i';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
+import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261225o';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
@@ -1389,12 +1390,15 @@ function renderRuleBlock(c) {
       <span><b>${r.label}</b>${[r.note].flat().map((t) => `<small>${escProfile(t)}</small>`).join('')}</span></li>`).join('');
   const size = x.over ? 'Stark überdehnt: kleiner einsteigen, kein Verkaufssignal.' : x.size ? `Größe nach Schwankung ${fmtN(x.size.factor, 1)}-fach.` : '';
   const open = x.rules.filter((r) => r.state === 'ok').length;
-  return `<section class="tb-rulecard tb-rulecard--${x.tone}">
+  const tl = trendLight(c), tlTxt = tl ? trendLightText(tl) : null;
+  return `<section class="tb-rulecard tb-rulecard--${x.tone}${tl ? ' has-tl' : ''}">
+    ${tl ? `<span class="tb-rulecard__tl" role="img" aria-label="Trend-Ampel: ${tlTxt.join(' ')}" title="${tlTxt.join('\n')}">${trendLightSVG(tl)}</span>` : ''}
     <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}</div>
     <div class="tb-rulecard__title ${TONE_CLS[x.tone]}">${x.title}</div>
     <p>${escProfile(x.text)}${size && (x.over || x.key === 'dip' || x.key === 'strong') && x.tone !== 'neg' ? ` ${size}` : ''}</p>
     <details class="tb-rulecard__more" data-tb-acc="rules"${TB_OPEN.has('rules') ? ' open' : ''}><summary>${open} von 5 Regeln erfüllt</summary>
       <ul class="tb-rules">${rows}</ul>
+      ${tl ? `<p class="tb-hint"><b>Trend-Ampel: ${tlTxt[0]}.</b> ${tlTxt.slice(1).join(' ')} Sie blickt auf einige Wochen, die Regel „Aufwärtstrend“ auf die lange Linie. Beides kann sich widersprechen.</p>` : ''}
       ${k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''}
       <p class="tb-hint">Die oberste nicht erfüllte Regel hat Vorrang. Regel 1 bewertet Branche und Thema des Titels wie in der Sektor-Map, diese Fassung ist nicht im Rückblick geprüft. Die übrigen Regeln sind einzeln geprüft, nicht in Kombination. Keine Kaufempfehlung.</p>
     </details></section>`;

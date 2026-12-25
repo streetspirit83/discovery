@@ -18,7 +18,7 @@ import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20
 import { newsMood } from './market-world.js?v=20261222b';
 import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261225l';
 import { isNyseTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
-import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261225c';
+import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261225o';
 import { normalizeExchange } from './exchange-map.js';
 
 export const LIVE_EVERY_MS = 15 * 60e3;

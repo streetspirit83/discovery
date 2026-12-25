@@ -12,9 +12,10 @@ import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { TR } from './trade-rules.js?v=20261225i';
 import { FIT } from './market-fit.js?v=20261225i';
 import { REGIME } from './market-regime.js?v=20261225i';
+import { TL } from './trend-light.js?v=20261225o';
 import { T200 } from './trend200.js?v=20261225c';
-import { SMA_TS, REV } from './sma-trend-score.js?v=20261225c';
-import { DYN } from './live-dynamics.js?v=20261225k';
+import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
+import { DYN } from './live-dynamics.js?v=20261225o';
 import { SCORE_NEU } from './score-neu.js?v=20261225d';
 import { SCORE_REF } from './score-ref.js?v=20261225c';
 import { MD, MD_PARTS } from './market-day.js?v=20261224b';
@@ -127,6 +128,12 @@ export const GLOSSARY = [
       read: 'SMA100, 50, 20 oder 10 ersetzt die SMA200. Score nutzt den längsten vorhandenen Zeitraum und zieht ihn zur Mitte. Substanz nimmt das letzte Geschäftsjahr.',
       warn: 'Im Rückblick sagten diese Werte die nächsten 3 Monate nach einem Börsengang nicht voraus. Vorsicht bleibt sinnvoll, weil es nur wenige Kurstage gibt.',
       rel: ['me', 'tw', 'trend200'] }),
+  e('trend', 'ampel', ['trend_light'], 'Ampel', 'Trend-Ampel',
+    'Zeigt auf einen Blick, wohin ein Titel über einige Wochen läuft und ob der Trend zu drehen droht.', {
+      read: `Grüner Kreis = Aufwärtstrend, grau = seitwärts, roter Kreis = Abwärtstrend. Grünes Dreieck nach unten = Trend noch positiv, droht zu kippen. Rotes Dreieck nach oben = Trend noch negativ, könnte nach oben drehen. Lila Rand = Einstufung in den letzten ${TL.fresh} Handelstagen gewechselt.`,
+      warn: 'Kein Kauf- oder Verkaufssignal. Im Rückblick wechselten Dreiecke meist die Farbe, sagten aber keine bessere oder schlechtere Rendite voraus. Knapp ein Viertel der Wechsel war nach höchstens 3 Tagen wieder zurückgenommen.',
+      calc: [`Richtung: SMA20 über oder unter SMA50, dazu die SMA50 mindestens ${de(TL.band)} % in ${TL.slope} Handelstagen steigend oder fallend`, 'Dreieck grün: Kurs unter der SMA50 oder unter der fallenden SMA20', 'Dreieck rot: Kurs über der SMA50 oder über der steigenden SMA20'],
+      rel: ['trend200', 'tw', 'me', 'sma'] }),
   e('trend', 'trend200', ['trend200'], '200er', 'Trend an der SMA200',
     'Verbindet zwei Fragen: Steht der Kurs über der 200-Tage-Linie, und steigt die Linie selbst?', {
       read: `Pfeil = Richtung der Linie, „über“ oder „unter“ = Lage des Kurses. ▲ über ist ein Aufwärtstrend, → über ein Übergang, ▼ über eine Erholung, ▲ unter ein möglicher Bruch, sonst kein Aufwärtstrend. Darunter die Änderung in ${T200.fast} Handelstagen, ↘ = Linie flacht ab, ! = Kurs über ${T200.over} % darüber.`,

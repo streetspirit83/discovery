@@ -2888,6 +2888,11 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 .tb-rulecard__title { font-size:var(--fs-5); font-weight:var(--fw-bold); line-height:1.25; }
 .tb-rulecard__title.pos { color:var(--pos); } .tb-rulecard__title.neg { color:var(--neg); }
 .tb-rulecard > p { font-size:var(--fs-2); line-height:1.4; margin:var(--s-1) 0 0; }
+.tb-rulecard { position:relative; } .tb-rulecard__tl { position:absolute; top:var(--s-2); right:var(--s-2); line-height:0; }
+.tb-rulecard__tl .tl { width:36px; height:36px; } .tb-rulecard.has-tl .tb-rulecard__kick, .tb-rulecard.has-tl .tb-rulecard__title { padding-right:44px; }
+/* Trend-Ampel (lib/trend-light.js): lila Rand = frisch gewechselt */
+.tl { width:26px; height:26px; overflow:visible; stroke-linejoin:round; } .tl-cell { display:inline-flex; vertical-align:middle; } td.tl-td { text-align:center; }
+.tl__fill { fill:var(--tl-c); stroke:var(--tl-c); stroke-width:1; } .tl__ring { fill:var(--ai); stroke:var(--ai); stroke-width:8; } .tl__gap { fill:var(--surface); stroke:var(--surface); stroke-width:3.5; }
 .tb-rulecard__more > summary { cursor:pointer; list-style:revert; font-size:var(--fs-1); color:var(--muted); min-height:32px; line-height:32px; }
 .tb-rules { list-style:none; margin:0 0 var(--s-2); padding:0; display:flex; flex-direction:column; gap:var(--s-2); }
 .tb-rule { display:flex; gap:var(--s-2); font-size:var(--fs-2); line-height:1.3; }

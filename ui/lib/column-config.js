@@ -33,6 +33,7 @@ export const STD_COLUMNS = [
   { id: 'tv_overall_score', label: 'Score alt', group: 'quality', desc: 'Bisheriger Score 0–100' },
   { id: 'score_neu',        label: 'Score',   group: 'quality',   desc: 'Trade bis 3 Monate: Momentum und Zahlen, 0–100', after: 'tv_overall_score' },
   { id: 'substanz',         label: 'Subst',   group: 'quality',   desc: 'Substanz für 2–3 Jahre: Firma und Preis, 0–100', after: 'score_neu' },
+  { id: 'trend_light',      label: 'Ampel',   group: 'quality',   desc: 'Trend-Ampel: Richtung und mögliche Wende, lila Rand = neu', after: 'substanz' },
   { id: 'odds_up',          label: '+20%',    group: 'quality',   desc: 'Chance: in 3 Wochen mindestens einmal 20 % höher', after: 'substanz' },
   { id: 'odds_down',        label: '−20%',    group: 'quality',   desc: 'Risiko: in 3 Wochen mindestens einmal 20 % tiefer', after: 'odds_up' },
   { id: 'bias',             label: 'Bias',    group: 'quality',   desc: 'Markt-Bias −100…+100' },

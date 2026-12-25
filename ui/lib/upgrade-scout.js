@@ -19,7 +19,7 @@
  * eigenen Score. Der Bericht zeigt dafür den Rotations-Score neben der Schwelle.
  */
 
-import { parseAnalystHeadline, ANALYST_ACTIONS, googleNewsUrl } from './tv-news.js?v=20261225c';
+import { parseAnalystHeadline, ANALYST_ACTIONS, googleNewsUrl } from './tv-news.js?v=20261225o';
 import { normalizeExchange } from './exchange-map.js';
 
 export { googleNewsUrl };

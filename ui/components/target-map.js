@@ -11,7 +11,7 @@
  */
 
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261225l';
-import { smaTrendScore, TREND_STATUS } from '../lib/sma-trend-score.js?v=20261225c';
+import { smaTrendScore, TREND_STATUS } from '../lib/sma-trend-score.js?v=20261225o';
 import { fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
 import { USD_PER } from '../lib/rankings-filter.js?v=20261126a';
 

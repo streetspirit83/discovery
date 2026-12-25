@@ -6,7 +6,7 @@
  *
  * Auswertung und Zustand (`filters.setup`, `filters.land`) liegen in candidate-list.js, die Pillen in app.js.
  */
-import { priceSituation } from '../lib/setup-metrics.js?v=20261225c';
+import { priceSituation } from '../lib/setup-metrics.js?v=20261225o';
 import { isinCountry, countryName, countrySortKey, flagEmoji, flagSupported } from '../lib/isin-country.js?v=20261223b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
