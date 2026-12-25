@@ -24,7 +24,7 @@ import { businessFocus } from '../lib/business-focus.js?v=20261222c';
 import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261225c';
 import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
-import { armedLevels, rangeAlarmOn } from '../lib/range-alarm.js?v=20261104b';
+import { armedLevels, rangeAlarmOn, levelAlarm } from '../lib/range-alarm.js?v=20261104b';
 import { candidateQuoteEur } from '../lib/alerts.js?v=20261103h';
 import { eurBasisFactor, barsUnitAdj } from '../lib/eur-basis.js?v=20261103h';
 import { reverseDcf, growthLadder, impliedGrowthForValue, fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
@@ -38,7 +38,7 @@ import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=2026122
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
 import { tradeRule, TR } from '../lib/trade-rules.js?v=20261225i';
 import { entryZones } from '../lib/entry-zones.js?v=20261225l';
-import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225l';
+import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225n';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261225i';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
@@ -946,7 +946,7 @@ function probBar(label, r, pctKey, codeMap, hist, dir) {
   </div>`;
 }
 
-function renderTradeTab(c, disp, pc, tl, side) {
+function renderTradeTab(c, disp, pc, tl, side, archived = false) {
   const tv = disp.tv;
   if (!tv || !tl) return `<p class="pv-empty">Keine TV-Daten – „TV Daten“ in der Tabelle laden.</p>`;
   const { cl, ex, kurs, target, entryL, stopL, rr, brk, lsF } = tl;
@@ -999,7 +999,7 @@ function renderTradeTab(c, disp, pc, tl, side) {
   const pl = c.mk_entry > 0 && px != null ? (px / c.mk_entry - 1) * 100 : null;
 
   /* Aufbau seit 25.12.2026 (David): oben Urteil, schematischer Chart und vier Kacheln, alles Weitere als Zeile zum Aufklappen. */
-  return `${renderEntryBlock(c, disp, pc, tl)}
+  return `${renderEntryBlock(c, disp, pc, tl, archived)}
     <div class="tb-accs">
       ${pos ? trendAcc('pos', 'Position', [sh != null ? `${Number(sh).toLocaleString('de-DE')} Stück` : null, pl == null ? null : `<b class="${pl >= 0 ? 'pos' : 'neg'}">${fmtPct(pl)}</b>`].filter(Boolean).join(' · '), pos) : ''}
       ${odds ? trendAcc('odds', 'Nächste 3 Wochen', `<span class="pos">+20 %: ${oddsText(odds.up)}</span> · <span class="neg">−20 %: ${oddsText(odds.down)}</span>`, oddsBlock(c)) : ''}
@@ -1010,13 +1010,19 @@ function renderTradeTab(c, disp, pc, tl, side) {
 }
 
 /* Kauf- und Verkaufszonen (lib/entry-zones.js): Urteil der Handelsregel, wo der Kurs gerade steht, Chart, Kacheln, Zonen mit Grundlage. */
-function renderEntryBlock(c, disp, pc, tl) {
+function renderEntryBlock(c, disp, pc, tl, archived = false) {
   const s = newScores(c).score, rule = tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
   const z = entryZones(disp.tv, pc, { kurs: tl.kurs, stopPct: TR.stop, strong: !s?.proxy && s?.momentum >= TR.momentum });
   if (!z) return '';
   const a = c.swing_analysis, bf = Array.isArray(a?.ohlc) ? barsDisplayFactor(disp, a) : null;
   const closes = bf != null ? a.ohlc.slice(-60).map((b) => b.c * bf) : tl.lsF != null && Array.isArray(c.ls_history) ? c.ls_history.map((h) => h.close * tl.lsF).filter((v) => v > 0) : [];
   if (closes.length) closes.push(z.kurs);
+  // Aktive Sup-/Res-Levels wie in Liste und 1J-Chart, samt Zustand des Range-Alarms.
+  const rg = chartRange(c, disp);
+  const levels = rg ? ['res', 'sup'].filter((side) => rg.v[side] > 0).map((side) => {
+    const { state: st, thr } = levelAlarm(c, side, rg.v[side], rg.v.p, { archived });
+    return { side, price: rg.v[side] * rg.k, alarm: st === 'armed' || st === 'fired' ? st : '', alarmAt: st === 'moved' ? thr * rg.k : null };
+  }) : [];
   const off = rule?.tone === 'neg', wait = rule && !off && rule.key !== 'dip';
   const p1 = (v) => `${fmtN(Math.abs(v), 1)} %`, b1 = z.buys[0];
   const where = z.state === 'buy' ? 'Kurs steht in Kaufzone 1' : z.state === 'sell' ? 'Kurs steht in Verkaufszone 1'
@@ -1028,7 +1034,7 @@ function renderEntryBlock(c, disp, pc, tl) {
   const row = (name, x, cls) => `<li><b class="${cls}">${name}</b><span>${zoneRange(x)}</span><small>${x.basis.slice(0, 4).join(' · ')}${x.basis.length > 4 ? ' …' : ''}</small></li>`;
   return `<section class="ez-card">
     <div class="ez-head"><div><div class="ez-where ${z.state === 'buy' && !off ? 'pos' : z.state === 'sell' ? 'neg' : ''}">${where}</div>${hint ? `<p class="${off ? 'neg' : wait ? 'qe-warn' : 'pos'}">${hint}</p>` : ''}</div>${curToggle(disp, 'trade-head__cur')}</div>
-    ${entryChartSVG(z, { closes, entry: mkEntryDisp(c, disp), off })}
+    ${entryChartSVG(z, { closes, entry: mkEntryDisp(c, disp), off, levels })}
   </section>
   <div class="tb-tiles">
     ${tile('ME', me?.score ?? '—', !me ? 'kein Wert' : me.level !== 'none' ? ME_LEVEL[me.level].label : 'kein Einstieg', me ? { strong: 'pos', good: 'pos', near: 'qe-warn', lurk: 'qe-ai', none: '' }[me.level] : '')}
@@ -1037,7 +1043,7 @@ function renderEntryBlock(c, disp, pc, tl) {
     ${tile('Größe', size ? `${fmtN(size.factor, 1)}×` : '—', size ? `ATRP ${fmtN(size.atrp, 1)} %` : 'kein Wert', '', 'Faktor auf eine übliche Position nach der Schwankung des Titels')}
   </div>
   ${trendAcc('zones', 'Zonen im Einzelnen', `${z.buys.length} Kauf · ${z.sells.length} Verkauf`, `<ul class="ez-list">${[...z.sells].reverse().map((x) => row(`Verkauf ${z.sells.indexOf(x) + 1}`, x, 'neg')).join('')}${z.buys.map((x, i) => row(`Kauf ${i + 1}`, x, 'pos')).join('')}</ul>
-    <p class="tb-hint">Eine Zone entsteht, wo mehrere Marken dicht beieinander liegen (Hochs und Tiefs, SMA, Pivots).${z.breakout ? ` Ausbruch: Schlusskurs über dem 52-Wochen-Hoch ${zonePrice(z.breakout)}, nur bei starkem Momentum gezeigt.` : ''} Im Rückblick mit US-Titeln drehte der Kurs an solchen Zonen nicht öfter als an zufälligen Marken. Sie helfen bei Abstand, Chance-Risiko und Stopp, sind aber keine Prognose und keine Kaufempfehlung.</p>`)}`;
+    <p class="tb-hint">Sup und Res sind die aktiven Levels aus Watch Ranges, wie in Liste und 1J-Chart; kräftig gestrichelt = Alarm scharf. Eine Zone entsteht, wo mehrere Marken dicht beieinander liegen (Hochs und Tiefs, SMA, Pivots).${z.breakout ? ` Ausbruch: Schlusskurs über dem 52-Wochen-Hoch ${zonePrice(z.breakout)}, nur bei starkem Momentum gezeigt.` : ''} Im Rückblick mit US-Titeln drehte der Kurs an solchen Zonen nicht öfter als an zufälligen Marken. Sie helfen bei Abstand, Chance-Risiko und Stopp, sind aber keine Prognose und keine Kaufempfehlung.</p>`)}`;
 }
 
 /* ── Tab 2: Trend ─────────────────────────────────────────────────────────────
@@ -3234,7 +3240,7 @@ export class CandidateDetail {
       performance: renderPerformanceTab(c, disp, pc, tl, this.chartHorizon, { horizonPicked: this.horizonPicked, zoom: this.chartZoom, showInd: this.showInd }),
       trend:       renderTrendTab(c),
       forecast:    renderForecastTab(c, disp, fi),
-      trade:       renderTradeTab(c, disp, pc, tl, this.tradeSide),
+      trade:       renderTradeTab(c, disp, pc, tl, this.tradeSide, this.bucket === 'archive' || c._bucket === 'archive'),
       fundamental: renderFundamentalTab(c, disp),
       news:        renderNewsTab(c),
     };

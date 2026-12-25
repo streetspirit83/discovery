@@ -1118,6 +1118,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
 - **Detail-Sheet › Entry** (seit 25.12.2026, vorher „Trade“, Schlüssel bleibt `trade`): oben Handelsregel, schematischer Chart (`components/entry-chart.js`) und Kacheln
   ME · CRV · Stopp −15 % · Größe, Rest als aufklappbare Zeilen. Kauf- und Verkaufszonen aus `lib/entry-zones.js` (`EZ`, Preiszonen von `price-cluster.js`). Sagt die
   Handelsregel „kein Einstieg“, sind die Kaufzonen gesperrt (Umriss). Zonen haben im Rückblick keine Prellwirkung, nur Abstand, CRV und Stopp. Reine Anzeige.
+  Der Chart zeigt auch die aktiven Sup-/Res-Levels (`chartRange`, wie Liste und 1J-Chart; kräftig gestrichelt = Range-Alarm scharf, weit entfernte nur als Marke mit Pfeil am Rand).
 - **Monitor auf neue Indikatoren** (seit 25.12.2026, geht älteren Beschreibungen vor): Reiter Dynamik startet mit der **Landkarte** (`components/score-map.js`:
   Score × Substanz, Farbe TW, stark ab 67, ohne Tabelle), direkt darunter der Filter **Nach Handelsregel** (`tradeRule` je Titel, Feld antippen filtert alles). Signal-Spalten: Score, Subst, ME, 200er,
   TW, MACD, SMA×, RSI, S200. Rankings (`lib/monitor-rankings.js`): beide stark · Score · Substanz · Einstieg, 10 je Liste, 3 je Sektor. Score alt, PCHS, Trend-Radar,
