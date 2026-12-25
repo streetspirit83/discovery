@@ -32,6 +32,8 @@ import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-sca
 import { createDynamicsMap, dynamicsSlot } from './dynamics-map.js?v=20261225c';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
+import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261225e';
+import { regimeText } from '../lib/trade-rules.js?v=20261225e';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -394,6 +396,15 @@ function partsBlock(md, live = null) {
   return `<details class="mt-calc"${CALC_OPEN ? ' open' : ''}><summary>Wie gerechnet?${live && morning.size ? ' <span class="mb-tag">· Strich = 14:45 Uhr</span>' : ''}</summary><div class="mt-parts">${list.map(bar).join('')}</div></details>`;
 }
 
+/* Marktlage für die Handelsregeln (seit 25.12.2026), nur am neuesten Tag: langfristiger Trendfilter je Region, unabhängig von der Tagesampel. */
+let REGIME_DAY = null;
+function regimeBlock() {
+  const list = REGIME_REGIONS.map(marketRegime).filter(Boolean);
+  if (!list.length) return '';
+  return `<div class="mt-regime"><div class="mt-card__kicker">Marktlage für neue Einstiege</div>${list.map((m) => `<div class="mt-regime__row"><b>${esc(m.label)}</b>
+    <span class="${m.weak ? 'warn' : 'pos'}">${m.weak ? 'bremst' : 'trägt'}</span><small>${esc(regimeText(m))}</small></div>`).join('')}</div>`;
+}
+
 function agendaBlock(md, note, find) {
   const ag = (note?.agenda ?? []).map((a) => `<li class="mt-ag"><span class="mt-ag__when">${esc(a.time ?? (a.date ? wdOf(a.date) : ''))}</span>
     <span class="mt-ag__text">${a.symbol ? `${symHtml(a, find)} ` : ''}${esc(a.text)}</span></li>`);
@@ -526,6 +537,7 @@ function renderToday(x, find, desk) {
   const html = `
     <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
     ${ampelCard(md, note, parts)}
+    ${x.day === REGIME_DAY ? regimeBlock() : ''}
     ${x.day === DYN_DAY ? dynamicsSlot() : ''}
     ${dataBlock(live)}
     ${order.join('')}
@@ -1322,6 +1334,7 @@ export function renderMarketBriefingModal(opts = {}) {
     const mount = (i, keep = false) => {
       const top = body.scrollTop;
       DYN_DAY = activeKey === 'daily' && opts.loadDynamics ? current[0]?.day ?? null : null;
+      REGIME_DAY = activeKey === 'daily' ? current[0]?.day ?? null : null;
       body.innerHTML = scoutBar() + KINDS.find((k) => k.key === kindOf(current[i])).render(current[i], find, opts.getDesk?.() ?? null);
       dyn.mount(body);
       if (activeKey !== 'daily') addToc(body);   // „Heute“ ist kurz und beginnt mit der Ampel, ohne Inhaltsverzeichnis
@@ -1392,6 +1405,7 @@ export function renderMarketBriefingModal(opts = {}) {
       remountLive();
     };
     liveTick = setInterval(() => { runLive(); if (dyn.isOpen && !hidden() && document.visibilityState === 'visible') dyn.refresh(); }, 60e3);
+    opts.loadRegime?.().then((fresh) => { if (fresh && activeKey === 'daily' && current.length && overlay.isConnected) mount(Number(pick.value) || 0, true); }).catch(() => {});
     showKind(opts.kind && KINDS.some((k) => k.key === opts.kind) ? opts.kind : 'daily');
     runLive();
   })();
