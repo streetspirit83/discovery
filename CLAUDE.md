@@ -81,7 +81,8 @@ Push-Kanal: Der Knopf „🔍 Discovery“ (`#c=<id>`) öffnet die installierte 
 wird nicht eingecheckt: `android-app.yml` (von Hand oder bei Änderungen in `android-app/`) kopiert `ui/` nach `www/`,
 erzeugt das Projekt, baut eine Debug-APK und legt sie ins Vorab-Release `android-latest` (`discovery.apk`). Fester
 Signaturschlüssel über das Secret `ANDROID_KEYSTORE_B64`, sonst aus dem Actions-Cache. In der APK läuft kein Service
-Worker (`window.Capacitor`). Eine neue UI-Fassung kommt erst mit einem neuen APK-Build in die App.
+Worker (`window.Capacitor`). Eine neue UI-Fassung kommt erst mit einem neuen APK-Build in die App; ohne Zugriff auf
+`gh workflow run` stösst eine Änderung an `android-app/BUILD.txt` auf `main` ihn an.
 
 ## Startzeit (seit Nov. 2026, gemessen mit `diag-startup-bench.yml`)
 - **Blob-Cache:** Beim ersten Laden eines Buckets je Sitzung zeichnet die App den letzten Stand aus IndexedDB
@@ -1080,7 +1081,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   **Greta** stösst seit 22.12.2026 um 8:45 Uhr New York (meist 14:45 Berlin) zuerst `market-day.yml` an (`dry=false`, ohne `force`; der GitHub-Zeitplan startete bis zu 8 h zu spät und
   damit ausserhalb des Rechenfensters, er bleibt nur Reserve) und ergänzt dann (geplante Aufgabe „Greta · Markttag: Termine und News“, vorher „Marktbriefing werktags“
   7:07) einen Eintrag `kind: daily` mit `title, lead, agenda[{time|date, text, symbol?, exchange?}], news[{tag|symbol+exchange,
-  headline, source, url}], sources` – kein Rückblick mehr, das Artefakt „Marktbriefing“ bekommt keine Tagesbriefings mehr. Sie stösst
+  headline, date (Erscheinungstag JJJJ-MM-TT), source, url}], sources` – kein Rückblick mehr, das Artefakt „Marktbriefing“ bekommt keine Tagesbriefings mehr. Sie stösst
   den Monitor-Bericht an, wenn seit gestern 20 Uhr kein erfolgreicher Lauf da ist.
 - **Themen-Signal** (seit 23.12.2026, Viktor/Jonas/Greta; `tools/theme-signal/`, Workflow `theme-signal.yml` freitags früh, Reserve samstags; Methode und
   Rückblick in `docs/THEMEN_SIGNAL.md`): misst wöchentlich je Thema aus Business Focus (187 Schlüssel) Kurs und Geschäft eines Titelkorbs gegen den Markt
