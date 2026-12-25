@@ -50,7 +50,7 @@
 import { icons } from '../lib/icons.js?v=20261123a';
 import { isMarketWeekend } from '../lib/market-hours.js?v=20261201a';
 import { pulse } from '../lib/dashboard-metrics.js?v=20261103h';
-import { liveListHtml, weeklyRankingsHtml, rotationTabHtml, RANK_SEGS } from './rankings-panel.js?v=20261225e';
+import { liveListHtml, weeklyRankingsHtml, rotationTabHtml, rotationLogClick, LOG_START, RANK_SEGS } from './rankings-panel.js?v=20261225h';
 import { liveRankings, rankingPoints } from '../lib/rankings-filter.js?v=20261126a';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261126a';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
@@ -696,11 +696,14 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   }
   /* Reiter Rotation: Tagesbericht der Auto-Rotation (`auto_rotation` im market-Blob,
      derselbe Abruf wie die Rankings). Der Schalter Probelauf/Scharf gilt ab dem nächsten Lauf. */
+  rk.log = { ...LOG_START };
   const renderRotation = () => {
     if (rk.tab !== 'rotation') return;
+    const top = bodyEl.scrollTop;                // Filter im Protokoll zeichnen neu, die Stelle bleibt
     bodyEl.innerHTML = rk.err ? `<p class="dash-muted">Rotation konnte nicht geladen werden: ${esc(rk.err)}</p>`
-      : rk.data ? rotationTabHtml({ auto: rk.data.auto, find: rk.data.find, day: rk.rotDay, running: rk.rotating, trash: rk.trash, trashOpen: rk.trashOpen })
+      : rk.data ? rotationTabHtml({ auto: rk.data.auto, find: rk.data.find, day: rk.rotDay, running: rk.rotating, trash: rk.trash, trashOpen: rk.trashOpen, log: rk.log })
       : '<p class="dash-muted"><span class="ls-loading"></span> Lade Rotation …</p>';
+    bodyEl.scrollTop = top;
   };
   /* Papierkorb: erst beim Aufklappen laden (eigener Blob). */
   async function openTrash() {
@@ -945,7 +948,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (rkBtn) { state.rkList = rkBtn.dataset.mdRk; renderRankings(); return; }
     /* Rotation: Lauf wählen und Modus umschalten. */
     const rotDay = e.target.closest('[data-rot-day]');
-    if (rotDay) { rk.rotDay = rotDay.dataset.rotDay; renderRotation(); return; }
+    if (rotDay) { rk.rotDay = rotDay.dataset.rotDay; rk.log = { ...LOG_START }; renderRotation(); return; }
+    if (rk.tab === 'rotation' && rotationLogClick(e, rk.log)) { renderRotation(); return; }
     if (e.target.closest('[data-rot-now]')) {
       if (rk.rotating || !onRotateNow) return;
       const isLive = rk.data?.auto?.mode === 'live';

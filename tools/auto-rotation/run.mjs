@@ -191,7 +191,7 @@ async function main() {
     ...drop.map(({ c, why, blocked }) => { const r = rowOf(c); return { id: c.id, bucket: c._bucket, symbol: c.symbol, exchange: c.exchange ?? '', name: r.name, reason: why, blocked, score: r.score, sub: r.sub, kind: 'hard' }; }),
     ...res.overflow.map((r) => ({ id: r.id, bucket: r.bucket, symbol: r.symbol, exchange: r.exchange, name: r.name, reason: whyOverflow(r), blocked: false, score: r.score, sub: r.sub, kind: 'cap' })),
   ];
-  const toBury = (trash?.candidates ?? []).filter((c) => (startedAt - Date.parse(c._trash?.at ?? '')) / 864e5 >= RULES.trashDays).length;
+  const toBury = (trash?.candidates ?? []).filter((c) => (startedAt - Date.parse(c._trash?.at ?? '')) / 864e5 >= RULES.trashDays);
 
   const errors = [];
   let tvWritten = 0;
@@ -236,7 +236,7 @@ async function main() {
     }
     if (inboxDupes.length) moved.deleted = (await step('Inbox-Dubletten löschen', () => storage({ op: 'delete_candidates', blob_type: 'inbox', candidate_ids: inboxDupes.map((c) => c.id) })))?.removed ?? 0;
     // 4. Papierkorb → Friedhof.
-    if (toBury) moved.buried = (await step('Friedhof', () => storage({ op: 'bury_trash', older_than_days: RULES.trashDays })))?.buried ?? 0;
+    if (toBury.length) moved.buried = (await step('Friedhof', () => storage({ op: 'bury_trash', older_than_days: RULES.trashDays })))?.buried ?? 0;
     log(`Geschrieben: TV-Daten ${tvWritten} · rein ${moved.in} · raus ${moved.out} · nachgezogen ${moved.pulled} · Inbox → Archiv ${moved.archived} · Papierkorb ${moved.trashed} · Friedhof ${moved.buried} · Auge +${moved.eyes_on}/−${moved.eyes_off} · Dubletten ${moved.deleted}${errors.length ? ` · ${errors.length} Fehler` : ''}`);
   }
 
@@ -258,11 +258,12 @@ async function main() {
     pulled: res.pulled.map((r) => item(r, `Geschützt: ${r.protect.join(', ')}`)),
     eyes: { manual: res.eyes_manual, auto: res.eyes.length, on: res.eyes_on.map(short), off: res.eyes_off.map(short) },
     kept_no_data: res.kept_no_data.map(short),
-    inbox: { checked: inboxCheck.length, archived: res.toArchive.length, archived_symbols: res.toArchive.map((r) => r.symbol), dupes: inboxDupes.length,
+    inbox: { checked: inboxCheck.length, archived: res.toArchive.length, archived_items: res.toArchive.map(short), dupes: inboxDupes.length,
       waiting: waiting.map(({ c, why: w }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: 'inbox', why: w })) },
     trash: { count: trashItems.length, hard: trashItems.filter((t) => t.kind === 'hard').map(trashRow), cap: trashItems.filter((t) => t.kind === 'cap').map(trashRow),
       excluded_protected: exclProtected.map(({ c, why: w }) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, from: c._bucket, why: w })) },
-    buried: live ? moved.buried : toBury,
+    buried: live ? moved.buried : toBury.length,
+    buried_items: toBury.map((c) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: c.name ?? c.symbol, score: c._trash?.score ?? null, sub: c._trash?.sub ?? null, why: c._trash?.reason ?? '' })),
     selection: res.watch.map((r) => ({ symbol: r.symbol, exchange: r.exchange, name: r.name, slot: r.slot, rank: r.rank, score: r.score, sub: r.sub, new: r.bucket !== 'watch' })),
     moved: live ? moved : null, errors,
   };
@@ -274,7 +275,7 @@ async function main() {
       ['Papierkorb, harte Kriterien', report.trash.hard], ['Papierkorb, Obergrenze', report.trash.cap], ['Wartet in der Inbox', report.inbox.waiting], ['Ausgeschlossen, aber geschützt', report.trash.excluded_protected]]) {
       log(`\n${label} (${list.length}):`); list.forEach((r) => log(line(r)));
     }
-    log(`\nInbox → Archiv: ${report.inbox.archived} · Friedhof fällig: ${toBury}${live ? '' : ' (Probelauf, nichts verschoben)'}`);
+    log(`\nInbox → Archiv: ${report.inbox.archived} · Friedhof fällig: ${toBury.length}${live ? '' : ' (Probelauf, nichts verschoben)'}`);
     const want = new Set((process.env.DIAG_SYMBOLS ?? '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean));
     for (const r of rows.filter((x) => want.has(String(x.symbol).toUpperCase()))) log(`DIAG ${JSON.stringify({ ...r, name: byId.get(r.id)?.name })}`);
   };

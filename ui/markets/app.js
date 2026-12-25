@@ -1,6 +1,6 @@
 import { runScreen, rowsToCandidates } from '../lib/tv-screener.js?v=20261123a';
 import { MARKETS } from '../lib/tv-fields.js?v=20261123a';
-import { loadStorageClient } from '../lib/storage-client.js?v=20261225e';
+import { loadStorageClient } from '../lib/storage-client.js?v=20261225h';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
 import { renderRotation } from './rotation.js?v=20261209a';
 import { loadTvMarket, TVM_COLS } from '../lib/tv-market-data.js?v=20261221g';

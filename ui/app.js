@@ -24,7 +24,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261225d';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225e';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225h';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime } from './lib/market-regime.js?v=20261225e';
@@ -32,7 +32,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261225c';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225e';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225h';
 import { loadDynamics, dynOf, tradingNow } from './lib/live-dynamics.js?v=20261225c';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
@@ -42,7 +42,7 @@ import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/rang
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
 import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261225d';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
-import { loadStorageClient } from './lib/storage-client.js?v=20261225e';
+import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
 import { fetchTVEnrichment, fetchFxRate, fetchMarketIndicators, EXCHANGE_CURRENCY } from './lib/tv-enrichment.js?v=20261225c';
 import { fetchIndexRows } from './lib/tv-indices.js?v=20261023a';

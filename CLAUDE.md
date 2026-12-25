@@ -1158,6 +1158,7 @@ Trend-Radar, Ausbruch-Setup und die Inbox-Pflichten ATH/Monatsplus/Finanzlage si
 - **Abbruch ohne Änderung:** Merkliste oder Papierkorb nicht lesbar, < 70 % TV-Daten oder Scores, LS für > 30 % nicht abrufbar.
 - **Modus** im market-Blob (`auto_rotation.mode`, Schalter im Reiter): `dry` schreibt nur den Bericht. Workflow von Hand: `dry` (Standard), `no_report` (nur Log), `set_mode`, `symbols`.
 - **Bericht:** `auto_rotation.reports` (30, je scharfem Lauf einer, `selection` nur im neuesten), ohne KI, `rotationTabHtml` in `rankings-panel.js` zeigt nur Version ≥ 6.
+  **Änderungsprotokoll** (`rotationChanges`, `logHtml`): jede automatische Änderung eine Zeile (Symbol · Weg · Score/Substanz · Grund), Filter nach Art, je Lauf oder über alle scharfen Läufe.
   Gleiche Concurrency-Gruppe wie der Monitor-Bericht, weil beide den market-Blob schreiben.
 
 ## Analysten-Scout (`upgrade-scout.yml`, werktags alle 2 h 07:17–23:17 UTC, Sa/So 12:17)

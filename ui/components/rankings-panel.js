@@ -100,6 +100,60 @@ const autoFold = (title, body, attrs = '') => `<details class="dash-card rk-week
   </details>`;
 const autoList = (items, find, badge = () => '') => `<div class="rk-list">${items.map((it) => autoRowHtml(it, find, badge(it))).join('')}</div>`;
 
+/* ── Änderungsprotokoll: jede automatische Änderung eine Zeile, filterbar nach Art, je Lauf oder über alle Läufe ── */
+const LOG_KINDS = [['watch', 'Watchlist'], ['archive', 'Archiv'], ['eye', 'Auge'], ['trash', 'Papierkorb'], ['grave', 'Friedhof']];
+const LOG_PAGE = 40;
+/** Bericht → flache Liste [{kind, tone, way, symbol, exchange, name, score, sub, why, dry, at}]. */
+export function rotationChanges(r) {
+  const from = (it) => BUCKET_NAME[it.from] ?? '–';
+  const out = [];
+  const add = (kind, tone, list, way, why = (it) => it.why ?? '') => (list ?? []).forEach((it) => out.push({ kind, tone, way: way(it), why: why(it), symbol: it.symbol, exchange: it.exchange, name: it.name, score: it.score, sub: it.sub, at: r.at, dry: r.mode !== 'live' }));
+  add('watch', 'pos', r.enter, (it) => `${from(it)} → Watchlist`, (it) => `${SLOT_NAME[it.slot] ?? ''}, Rang ${it.rank ?? '–'}`);
+  add('watch', 'pos', r.pulled, (it) => `${from(it)} → Watchlist`);
+  add('archive', 'neg', r.leave, () => 'Watchlist → Archiv', (it) => (/^Score/.test(it.why ?? '') ? 'kein Platz mehr unter den Besten' : it.why));
+  add('archive', 'mut', r.inbox?.archived_items, () => 'Inbox → Archiv', () => 'Prüfung bestanden');
+  add('eye', 'pos', r.eyes?.on, () => 'Auge gesetzt', () => 'freier Platz, unter den Besten der Watchlist');
+  add('eye', 'neg', r.eyes?.off, () => 'Auge entfernt', () => 'nicht mehr unter den Besten oder Platz von Hand belegt');
+  add('trash', 'neg', r.trash?.hard, (it) => `${from(it)} → Papierkorb`, (it) => `${it.why}${it.blocked ? ' · dauerhaft gesperrt' : ''}`);
+  add('trash', 'neg', r.trash?.cap, (it) => `${from(it)} → Papierkorb`, () => 'Obergrenze erreicht, schwächster Titel');
+  add('grave', 'mut', r.buried_items, () => 'Papierkorb → Friedhof', (it) => it.why ?? '');
+  return out;
+}
+function logHtml(reports, r, { all, kind, max }, find) {
+  const src = all ? reports.filter((x) => x.mode === 'live') : [r];
+  const items = src.flatMap(rotationChanges);
+  const shown = kind ? items.filter((x) => x.kind === kind) : items;
+  const chip = (attr, on, label) => `<button type="button" class="chip-btn${on ? ' is-active' : ''}" ${attr} aria-pressed="${on}">${label}</button>`;
+  const day = (at) => new Date(at).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+  const row = (x) => {
+    const hit = find(x.symbol, x.exchange);
+    const tag = hit ? 'button' : 'div';
+    return `<${tag}${hit ? ` type="button" data-rk-id="${esc(hit.id)}"` : ''} class="rl-row rl-row--${x.tone}" title="${esc(x.name ?? '')}">
+      <b class="rl-sym">${esc(x.symbol)}</b><span class="rl-way">${esc(x.way)}</span>
+      <span class="rl-val">${x.score == null && x.sub == null ? '' : `${esc(n0(x.score))} · ${esc(n0(x.sub))}`}</span>
+      <span class="rl-why">${all ? `${esc(day(x.at))} · ` : ''}${esc(x.why)}</span></${tag}>`;
+  };
+  const count = (k) => items.filter((x) => x.kind === k).length;
+  return `<section class="dash-card"><header class="dash-card__head"><h3>${!all && r.mode !== 'live' ? 'Was sich ändern würde' : 'Automatische Änderungen'}</h3>
+      <span class="rk-stand">Score · Substanz</span></header>
+    <div class="dash-card__body">
+      <div class="rk-days" role="group" aria-label="Zeitraum">${chip('data-rl-all="0"', !all, 'Dieser Lauf')}${chip('data-rl-all="1"', all, 'Alle Läufe')}</div>
+      <div class="rk-days" role="group" aria-label="Art der Änderung">${chip('data-rl-kind=""', !kind, `Alle ${items.length}`)}${LOG_KINDS.filter(([k]) => count(k) || kind === k).map(([k, l]) => chip(`data-rl-kind="${k}"`, kind === k, `${l} ${count(k)}`)).join('')}</div>
+      ${shown.length ? `<div class="rl-list">${shown.slice(0, max).map(row).join('')}</div>` : '<p class="dash-muted">Keine Änderung.</p>'}
+      ${shown.length > max ? `<button type="button" class="btn btn-sm btn-secondary" data-rl-more>Weitere ${Math.min(LOG_PAGE, shown.length - max)} von ${shown.length - max} zeigen</button>` : ''}
+    </div></section>`;
+}
+export const LOG_START = { all: false, kind: '', max: LOG_PAGE };
+/** Klick im Protokoll → true, wenn neu gezeichnet werden muss. */
+export function rotationLogClick(e, st) {
+  const a = e.target.closest('[data-rl-all]'), k = e.target.closest('[data-rl-kind]');
+  if (a) Object.assign(st, { all: a.dataset.rlAll === '1', kind: '', max: LOG_PAGE });
+  else if (k) Object.assign(st, { kind: k.dataset.rlKind, max: LOG_PAGE });
+  else if (e.target.closest('[data-rl-more]')) st.max += LOG_PAGE;
+  else return false;
+  return true;
+}
+
 /* Papierkorb: trash = { items } | { loading } | { err } | null */
 function trashHtml(trash, open, days) {
   let body = '<p class="dash-muted"><span class="ls-loading"></span> Lade Papierkorb …</p>';
@@ -119,7 +173,7 @@ function trashHtml(trash, open, days) {
   return autoFold(`Papierkorb${items ? ` (${items.length})` : ''}`, body, ` data-rot-trash${open ? ' open' : ''}`);
 }
 
-export function rotationTabHtml({ auto, find, day = null, running = false, trash = null, trashOpen = false } = {}) {
+export function rotationTabHtml({ auto, find, day = null, running = false, trash = null, trashOpen = false, log = LOG_START } = {}) {
   find ??= () => null;
   const reports = (auto?.reports ?? []).filter((r) => (r.rules?.version ?? 0) >= 6);
   const mode = auto?.mode === 'live' ? 'live' : 'dry';
@@ -142,33 +196,24 @@ export function rotationTabHtml({ auto, find, day = null, running = false, trash
     `<button type="button" class="chip-btn${x === r ? ' is-active' : ''}" data-rot-day="${esc(x.at)}">${esc(chip(x))}</button>`).join('')}</div>` : '';
 
   const u = r.universe ?? {}, pr = r.protected ?? {}, d = r.data ?? {}, a = r.after ?? {}, cap = r.rules.caps, m = r.moved ?? {}, s = r.slots ?? {};
-  const eyes = r.eyes ?? { on: [], off: [] }, tr = r.trash ?? { hard: [], cap: [] }, ib = r.inbox ?? {};
+  const eyes = r.eyes ?? {}, tr = r.trash ?? { hard: [], cap: [] }, ib = r.inbox ?? {};
   const over = (v, max) => (v > max ? ` <b class="neg">${v - max} über der Grenze</b>` : '');
   const status = dry ? 'Probelauf: Es wurde nichts verschoben.'
     : `${r.errors?.length ? 'Scharf, mit Fehlern (siehe unten)' : 'Scharf'}: ${m.in ?? 0} neu in der Watchlist, ${m.out ?? 0} ins Archiv, ${m.trashed ?? 0} in den Papierkorb${m.buried ? `, ${m.buried} auf den Friedhof` : ''}.`;
   const facts = `
     <p class="rk-tags"><b>App:</b> ${esc(a.total)} von höchstens ${cap.total} Titeln (vorher ${esc(u.before)})${over(a.total, cap.total)}</p>
     <p class="rk-tags"><b>Watchlist:</b> ${esc(a.watch)} von höchstens ${cap.watch} (${SLOTS.map((g) => `${s[g] ?? 0} ${SLOT_NAME[g]}`).join(' · ')} · ${esc(pr.count ?? 0)} geschützt${a.etf_watch ? ` · ${a.etf_watch} ETF` : ''}${r.kept_no_data?.length ? ` · ${r.kept_no_data.length} ohne Daten` : ''})${over(a.watch, cap.watch)}</p>
-    <p class="rk-tags"><b>Auge:</b> ${esc(a.eye)} von höchstens ${cap.eye} (${esc(eyes.manual ?? 0)} von Hand · ${esc(eyes.auto ?? 0)} automatisch)${over(a.eye, cap.eye)}</p>
+    <p class="rk-tags"><b>Auge:</b> ${esc(a.eye)} von höchstens ${cap.eye} (${esc(eyes.manual ?? 0)} von Hand · ${esc(eyes.auto ?? 0)} automatisch)${over(a.eye, cap.eye)}${(eyes.manual ?? 0) >= cap.eye ? ` · Automatik füllt erst, wenn weniger als ${cap.eye} von Hand gesetzt sind` : ''}</p>
     <p class="rk-tags"><b>Geschützt:</b> ${esc(pr.star ?? 0)} Stern · ${esc(pr.eye ?? 0)} Auge von Hand · ${esc(pr.alarm ?? 0)} mit Alarm</p>
     <p class="rk-tags"><b>Inbox:</b> ${esc(ib.checked ?? 0)} geprüft · ${esc(ib.archived ?? 0)} ins Archiv · ${esc(ib.waiting?.length ?? 0)} warten auf Daten</p>
     <p class="rk-tags"><b>Daten:</b> TradingView ${esc(d.tv ?? '–')}/${esc(d.tv_total ?? '–')} · LS ${esc(d.ls_checked ?? '–')} geprüft, ${esc(d.ls_missing?.length ?? 0)} ohne Kurs</p>`;
 
-  const none = '<p class="dash-muted">Keine Änderung.</p>';
-  const enter = r.enter ?? [], leave = r.leave ?? [], pulled = r.pulled ?? [], sel = r.selection ?? [];
-  const cat = (label, items, opts = {}) => (items.length ? autoFold(`${label} (${items.length})`, (opts.note ?? '') + autoList(items, find)) : '');
+  const sel = r.selection ?? [];
+  const cat = (label, items) => (items.length ? autoFold(`${label} (${items.length})`, autoList(items, find)) : '');
   const parts = [
-    autoCard(`${dry ? 'Käme neu in die Watchlist' : 'Neu in der Watchlist'} (${enter.length})`, enter.length ? autoList(enter, find, (it) => it.rank ?? '') : none),
-    autoCard(`${dry ? 'Ginge ins Archiv' : 'Ins Archiv verschoben'} (${leave.length})`, leave.length ? autoList(leave, find) : none),
-    cat(dry ? 'Bekäme ein automatisches Auge' : 'Automatisches Auge gesetzt', eyes.on ?? []),
-    cat(dry ? 'Verlöre das automatische Auge' : 'Automatisches Auge entfernt', eyes.off ?? []),
-    cat(`Geschützte Titel ${dry ? 'kämen' : 'kamen'} in die Watchlist`, pulled),
-    cat(`Papierkorb: ${dry ? 'wären ' : ''}über der Obergrenze`, tr.cap ?? []),
-    cat('Papierkorb: Prüfung nicht bestanden', tr.hard ?? [], { note: `<p class="rk-tags">${(tr.hard ?? []).filter((x) => x.blocked).length} davon dauerhaft gesperrt, die Quellen bringen sie nicht zurück.</p>` }),
     cat('Ausgeschlossener Sub-Sektor, aber geschützt', tr.excluded_protected ?? []),
     cat('Wartet in der Inbox', ib.waiting ?? []),
   ];
-  if (ib.archived) parts.push(autoFold(`Inbox ${dry ? 'ginge' : 'ging'} ins Archiv (${ib.archived})`, `<p class="rk-tags">${ib.archived_symbols.map(esc).join(' · ')}</p>`));
   if (r.errors?.length) parts.push(autoCard('Fehler im Lauf', r.errors.map((e) => `<p class="rk-tags"><b class="neg">${esc(e)}</b></p>`).join('')));
   if (sel.length) {
     parts.push(autoFold(`Auswahl nach diesem Lauf (${sel.length})`, SLOTS.map((g) => {
@@ -177,9 +222,10 @@ export function rotationTabHtml({ auto, find, day = null, running = false, trash
     }).join('')));
   }
   return `${modeBar}${days}
-    <p class="rk-stand">Lauf vom ${esc(runLabel(r))} · Werte rechts: Score · Substanz</p>
+    <p class="rk-stand">Lauf vom ${esc(runLabel(r))}</p>
     <p class="rk-lead">${esc(status)}</p>
     ${autoCard('Überblick', facts)}
+    ${logHtml(reports, r, log, find)}
     ${parts.filter(Boolean).join('\n')}
     ${bin}`;
 }
