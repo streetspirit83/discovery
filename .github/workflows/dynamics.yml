@@ -1,0 +1,41 @@
+name: Dynamik-Zeitstand
+
+# Speichert, wo jeder Titel gerade steht (tools/dynamics/run.mjs). Die App zeigt daraus, wohin Titel gewandert sind.
+# Nach der Markttag-Ampel (14:45 Uhr, US-Börse noch zu) und nach dem Monitor-Bericht (US-Schluss), dazu vormittags für Europa
+# und zwei Stände während des US-Handels. Verspätete GitHub-Starts schaden nicht: Jeder Stand trägt seine echte Uhrzeit.
+on:
+  workflow_run:
+    workflows: ['Markttag-Ampel (vor der US-Eröffnung)', 'Monitor-Bericht – Google Doc + JSON (Watchlist + Archiv, nur Aktien)']
+    types: [completed]
+  schedule:
+    - cron: '17 9 * * 1-5'
+    - cron: '17 16 * * 1-5'
+    - cron: '17 18 * * 1-5'
+    - cron: '27 21 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Nur rechnen und ins Log schreiben, nichts speichern'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dynamics
+  cancel-in-progress: false
+
+jobs:
+  stand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/dynamics/run.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}

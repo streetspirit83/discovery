@@ -18,7 +18,7 @@ import {
   countryCoverage, indicesFor, dimsOf,
 } from '../lib/market-scope.js?v=20261116d';
 import { INDEX_GROUPS, allIndexEntries } from '../lib/tv-indices.js?v=20261023a';
-import { COLOR_MODES, metricFn } from '../lib/market-signals.js?v=20261225d';
+import { COLOR_MODES, metricFn } from '../lib/market-signals.js?v=20261225k';
 
 const LIST_COLLAPSED = 8;
 const INDEX_TTL_MS = 5 * 60 * 1000;

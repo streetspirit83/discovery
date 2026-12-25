@@ -7,7 +7,10 @@
  * Nur `VWAP|5` ist ein echter Tages-VWAP; das Feld `VWAP` ohne Zeitraum ist bloß (Hoch + Tief + Schluss) / 3.
  * Kurse kommen meist 15 min verzögert; ausserhalb des Handels gilt der letzte Schluss. LS-Kurse nie mit diesem VWAP verrechnen.
  *
- * Nichts wird gespeichert: Werte liegen nur im Speicher (`dynOf`), geteilt von Spalte „Dyn“ und Matrix im Briefing.
+ *   · `x`    = (Tagesveränderung − Median des Marktes) ÷ ATR in % → stärker oder schwächer als der Markt (seit 25.12.2026, Achse der Dynamik-Karte;
+ *              anders als der VWAP-Abstand über Stunden und Tage vergleichbar, Zeitstände in `dyn-stands.js`)
+ *
+ * Im Browser wird nichts gespeichert: Werte liegen nur im Speicher (`dynOf`), geteilt von Spalte „Dyn“ und Matrix im Briefing.
  * Kosten: je Markt ein Abruf je 400 Titel plus einer für den Marktvergleich, höchstens alle 15 min (`ttlMs`).
  */
 import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261225c';
@@ -45,11 +48,12 @@ export function medianOf(list) {
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 }
 
-/** Scanner-Zeile (Reihenfolge `COLS`) → { dist, rel, change } oder null. */
-export function dynFromRow(d, norm) {
+/** Scanner-Zeile (Reihenfolge `COLS`) → { dist, rel, change, x } oder null. `med` = Median der Tagesveränderung des Marktes. */
+export function dynFromRow(d, norm, med = null) {
   const close = num(d?.[0]), vwap = num(d?.[2]), atr = num(d?.[3]), rv = num(d?.[4]);
   if (close == null || !(vwap > 0) || !(atr > 0)) return null;
-  return { dist: (close - vwap) / atr, rel: rv != null && norm > 0 ? rv / norm : null, change: num(d[1]) };
+  const change = num(d[1]);
+  return { dist: (close - vwap) / atr, rel: rv != null && norm > 0 ? rv / norm : null, change, x: change != null && med != null ? (change - med) / ((atr / close) * 100) : null };
 }
 
 const clock = (tz, now) => {
@@ -74,7 +78,12 @@ export function ttlMs(now = new Date()) {
   return o.us || o.eu ? 15 * 60e3 - 30e3 : o.weekend ? Infinity : 2 * 3600e3;
 }
 
-async function scan({ backendUrl, secret }, market, body) {
+async function scan({ backendUrl, secret, direct = false }, market, body) {
+  if (direct) {                                                  // GitHub Action: ohne Netlify-Proxy
+    const r = await fetch(`https://scanner.tradingview.com/${market}/scan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`TV HTTP ${r.status}`);
+    return (await r.json())?.data ?? [];
+  }
   const res = await fetch(`${backendUrl.replace(/\/$/, '')}/api/scrape-proxy`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-discovery-secret': secret },
@@ -86,20 +95,22 @@ async function scan({ backendUrl, secret }, market, body) {
   return JSON.parse(w.body)?.data ?? [];
 }
 
-/** Median des relativen Volumens der grossen Titel eines Marktes = „normal“ an diesem Tag. */
+/** Median von relativem Volumen (`v`) und Tagesveränderung (`med`) der grossen Titel eines Marktes = „normal“ an diesem Tag. */
 async function loadNorm(auth, market, ex, maxAge) {
   const key = market === 'america' ? market : ex;
   const old = norms.get(key);
-  if (old && Date.now() - old.at < maxAge) return old.v;
+  if (old && Date.now() - old.at < maxAge) return old;
   const us = market === 'america';
   const filter = [{ left: 'type', operation: 'equal', right: 'stock' }, { left: RV, operation: 'nempty' }];
   if (us) filter.push({ left: 'is_primary', operation: 'equal', right: true });
   else filter.push({ left: 'exchange', operation: 'equal', right: TV_PREFIX_MAP[ex] });
   if (COUNTRY[ex]) filter.push({ left: 'country', operation: 'equal', right: COUNTRY[ex] });
-  const rows = await scan(auth, market, { filter, columns: [RV], sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' }, range: [0, us ? 1500 : 200] });
+  const rows = await scan(auth, market, { filter, columns: [RV, 'change'], sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' }, range: [0, us ? 1500 : 200] });
   const v = medianOf(rows.map((r) => r.d?.[0]));
-  if (v) norms.set(key, { v, at: Date.now() });
-  return v ?? old?.v ?? null;
+  const ch = rows.map((r) => num(r.d?.[1])).filter((c) => c != null).sort((a, b) => a - b);
+  const n = { v, med: ch.length ? ch[ch.length >> 1] : null, at: Date.now() };
+  if (v) norms.set(key, n);
+  return v ? n : old ?? null;
 }
 
 async function load(auth, cands, force) {
@@ -125,7 +136,7 @@ async function load(auth, cands, force) {
         const data = new Map((await scan(auth, market, { symbols: { tickers: part.map(([t]) => t), query: { types: [] } }, columns: COLS })).map((r) => [r.s, r.d]));
         for (const [t, k] of part) {
           tried.set(k, Date.now());
-          const d = dynFromRow(data.get(t), norm);
+          const d = dynFromRow(data.get(t), norm?.v, norm?.med);
           if (d) { store.set(k, { ...d, at: Date.now() }); changed++; }
         }
       }

@@ -1102,11 +1102,20 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   **Spalte „Dyn“** (`dyn`, `dynCell`; Live-Layout nach LSΔ, Standard aus): Pfeil = Lage zum VWAP, Balken = Volumen; Sortierung `dynSort` = Richtung ×
   Volumen. Lädt über `scheduleDyn` nur, solange sie sichtbar ist. Spalten mit `after` in `STD_COLUMNS` setzt `resolveLayout` auch in gespeicherten
   Layouts hinter die genannte Spalte statt ans Ende.
-  **Dynamik-Matrix** (`components/dynamics-map.js`, Briefing › Heute unter der Ampel, beim Öffnen immer **zugeklappt**, lädt erst beim Aufklappen): alle
-  Aktien aus Watchlist, Archiv, Export und Inbox als Punkte (Canvas), x = `dist`, y = `rel` (log), Farbe = Stufe des Momentum-Einstiegs wie Spalte „ME“ (seit 23.12.2026
-  abends, vorher Bias: der färbte fast 90 % der Punkte): stark/gut grün · nahe orange · lauert violett · sonst klein und grau; Legende zählt je Stufe im Ausschnitt. Rahmen ziehen = Auswahl → „In Tabelle öffnen“ (`showBriefingHitsInList`, Titel anderer Buckets nennt der Toast), tippen
-  = Titel, Sektorfilter, Vollbild. **Zoom** (seit 23.12.2026, `st.view`, bis 24×): zwei Finger, Strg/Trackpad + Mausrad (im Vollbild Mausrad), Lupe +/−; mit gezogenem
-  Rahmen zoomt Lupe + dorthin, „Gesamt“ zeigt alles; ohne Auswahl öffnet „In Tabelle öffnen“ den Ausschnitt. Zustand liegt in `createDynamicsMap`, weil das Briefing per innerHTML neu zeichnet (`mount`).
+  **Dynamik-Karte** (`components/dynamics-map.js`, Fassung 2 seit 25.12.2026, Briefing › Heute, offen): alle Aktien aller Buckets, x = Tagesbewegung minus
+  Markt-Median ÷ ATR (`x` aus `live-dynamics.js`), y = Volumen gegen den Markt (log), Farbe = Stufe des Momentum-Einstiegs, Pfeil = Weg seit dem gewählten
+  Zeitstand. Bucket-Knöpfe, Sektor, Zoom, Rahmen oder Feldname = Auswahl → Liste und „In Tabelle öffnen“. Aufklappbar: **Fahrplan** (Wechsel zwischen fünf Stufen,
+  Zahl oder Linie antippen wählt aus) und **Trends jetzt** (Sub-Sektoren nach festen Regeln, ohne KI; Ursache nur, wenn Gretas News passen).
+  Logik und Schwellen `lib/dyn-stands.js` (`DS`, ungetestet). **Zeitstände:** STATE-Blob `dynamics` {stands}, 7 Tage, höchstens 8 je Tag, geschrieben von
+  `dynamics.yml` (`tools/dynamics/run.mjs`: nach Ampel und Monitor-Bericht, dazu 09:17/16:17/18:17/21:27 UTC) und vom Knopf ⟳. Unveränderte Werte ergeben
+  keinen neuen Stand. Test `node tools/dynamics/test.mjs`. Reine Anzeige, zählt nicht in Score oder Rotation.
+- **Briefing › Heute, Aufbau** (seit 25.12.2026, geht älteren Beschreibungen vor): Ampel kompakt mit „Mehr zur Ampel“ (Phasen, Gründe, Bausteine, Marktdaten,
+  Gesamtmarkt) · Marktlage 3 × 3 (S&P 500, Nasdaq 100, VIX, S&P- und NQ-Future, DAX, Euro Stoxx 50, Nikkei, KOSPI; blass = Kurs nicht von heute) ·
+  Rückenwind/Gegenwind (`windBlock`: Trendpfeil = Anteil der US-Aktien des Sektors über SMA200, darunter die These) · News · Dynamik · „Termine, Kandidaten und mehr“.
+- **Monitor auf neue Indikatoren** (seit 25.12.2026, geht älteren Beschreibungen vor): Reiter Dynamik startet mit der **Landkarte** (`components/score-map.js`:
+  Score × Substanz, Farbe TW, stark ab 67), darunter **Nach Handelsregel** (`tradeRule` je Titel, Zeile antippen filtert alles). Signal-Spalten: Score, Subst, ME, 200er,
+  TW, MACD, SMA×, RSI, S200. Rankings (`lib/monitor-rankings.js`): beide stark · Score · Substanz · Einstieg, 10 je Liste, 3 je Sektor. Score alt, PCHS, Trend-Radar,
+  Bias und Health zeigt der Monitor nicht mehr. CSS-Klassen der Regelliste heissen `mrl-*` (`rl-*` gehört dem Detail-Sheet und den Rankings).
 - **Briefing › Team** (seit 18.12.2026, fünfter Reiter, `#briefing=team`; Logik `ui/lib/team.js`, Anzeige `renderTeam` in
   `market-briefing-modal.js`): ein Verlauf über alle Ergebnisse der Rollen aus `docs/TEAM.md` (Greta, Viktor, Jonas, Mira), neueste
   zuerst, Filter je Rolle, oben „Offene Vorschläge“ der letzten 14 Tage, unten die Teamaufstellung mit Zeitplan (`TEAM`, bei neuen

@@ -9,7 +9,7 @@
  * (Zeilenindex oder `all`).
  */
 
-import { SIGNAL_GROUPS } from '../lib/market-signals.js?v=20261225d';
+import { SIGNAL_GROUPS } from '../lib/market-signals.js?v=20261225k';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const TONE = { bull: '--pos', bear: '--neg', extreme: '--warn' };

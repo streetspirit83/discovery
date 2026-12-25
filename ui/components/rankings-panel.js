@@ -260,6 +260,20 @@ function liveRowHtml(it, key) {
   </button>`;
 }
 
+/** Zeile der Monitor-Ranglisten (lib/monitor-rankings.js): Score · Substanz · TW, dazu die übrigen Listen des Titels. */
+function monitorRowHtml(it, key, labels) {
+  const { c, m } = it, v = (x) => (x == null ? '—' : Math.round(x));
+  const others = (it.lists ?? []).filter((k) => k !== key).map((k) => labels[k]);
+  return `<button type="button" class="rk-row" data-rk-live="${esc(c.id)}">
+    <span class="rk-head"><span class="rk-rank">${it.rank}</span>
+      <span class="rk-id"><span class="rk-sym">${esc(c.symbol)}${c.watch_flag ? `<span class="rk-eye" title="Mit dem Auge markiert">${icons.eye}</span>` : ''}</span><span class="rk-name">${esc(c.name ?? '')}</span></span>
+      <span class="rk-val"><span class="rk-score">${v(it.score)}</span></span></span>
+    <p class="rk-tags">Score ${v(m.score)} · Substanz ${v(m.sub)} · TW ${v(m.tw)}${others.length ? ` · auch in ${esc(others.join(', '))}` : ''}</p></button>`;
+}
+export function monitorListHtml(l, labels) {
+  return `<p class="rk-question">${esc(l.question)}</p>${l.items.length ? `<div class="rk-list">${l.items.map((it) => monitorRowHtml(it, l.key, labels)).join('')}</div>` : '<p class="dash-muted">Zurzeit kein Titel.</p>'}`;
+}
+
 /** Eine Live-Liste (Frage + Zeilen) – auch einzeln im Markt-Dashboard des Monitors. */
 export function liveListHtml(l) {
   return `<p class="rk-question">${esc(l.question)}</p>
