@@ -9,8 +9,9 @@
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
-import { TR } from './trade-rules.js?v=20261225e';
-import { REGIME } from './market-regime.js?v=20261225e';
+import { TR } from './trade-rules.js?v=20261225i';
+import { FIT } from './market-fit.js?v=20261225i';
+import { REGIME } from './market-regime.js?v=20261225i';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225c';
 import { DYN } from './live-dynamics.js?v=20261225c';
@@ -54,10 +55,12 @@ export const GLOSSARY = [
         `Fehlende Daten werden herausgerechnet, unter ${TW.minQuality} % gibt es keinen Wert`],
       rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
   e('entry', 'regel', [], 'Handelsregel', 'Sechs Börsenregeln mit Rangfolge',
-    'Fasst im Detail › Trend zusammen, ob Markt, Trend und Zeitpunkt für einen neuen Einstieg zusammenpassen.', {
-      read: 'Die oberste nicht erfüllte Regel bestimmt das Urteil. „Rücksetzer im Trend“ heißt: Markt trägt, Aufwärtstrend intakt, starker Titel nach einer schwachen Woche.',
+    'Fasst im Detail › Trend zusammen, ob Branche und Thema, Trend und Zeitpunkt für einen neuen Einstieg zusammenpassen.', {
+      read: 'Die oberste nicht erfüllte Regel bestimmt das Urteil. „Rücksetzer im Trend“ heißt: Branche und Thema tragen, Aufwärtstrend intakt, starker Titel nach einer schwachen Woche.',
       warn: 'Die Regeln sind einzeln im Rückblick geprüft, in dieser Kombination nicht. Sie zählen in keinem Score und lösen keinen Alarm aus.',
-      calc: [`1 Markt: Index über der SMA200 und mindestens ${REGIME.breadth} % der Aktien über ihrer SMA200, getrennt für USA und Europa`,
+      calc: [`1 Markt trägt, je Titel: Anteil der Aktien über SMA200 im Sub-Sektor der Region, sonst im Sektor (unter ${FIT.weak} % bremst, ab ${FIT.ok} % trägt)`,
+        'Thema (Themen-Radar) und These (Sektor-Map) verschieben das Ergebnis zusammen um höchstens eine Stufe',
+        `Ein schwacher Gesamtmarkt begrenzt auf „gemischt“: Index unter der SMA200 oder unter ${REGIME.breadth} % der Aktien darüber`,
         `2 Kein fallendes Messer: nicht zugleich ${TR.knife} % unter dem 52-Wochen-Hoch und unter der SMA200`, '3 Aufwärtstrend laut 200er',
         `4 Rücksetzer: Momentum ab ${TR.momentum}, 3 Monate im oberen und Woche im unteren Drittel der Region`,
         `5 Nicht überdehnt: höchstens ${TR.over} % über der SMA200, sonst kleiner einsteigen`, `6 Verlust begrenzen: Vorgabe −${TR.stop} %`],

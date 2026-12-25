@@ -36,8 +36,8 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
-import { tradeRule } from '../lib/trade-rules.js?v=20261225e';
-import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261225e';
+import { tradeRule } from '../lib/trade-rules.js?v=20261225i';
+import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261225i';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
@@ -1155,7 +1155,7 @@ function biasSparkSVG(series, w = 320, h = 56) {
 }
 
 /* Trend-Tab kompakt (seit 25.12.2026, David): oben Handelsregel und vier Kennzahlen, alles Weitere als Zeile zum Aufklappen.
-   Was offen ist, bleibt offen, auch nach dem Neuzeichnen und beim Wischen zum nächsten Titel (`TB_OPEN`, nur für die Sitzung). */
+   Was offen ist, bleibt offen, auch nach dem Neuzeichnen und beim Blättern zum nächsten Titel (`TB_OPEN`, nur für die Sitzung). */
 const TB_OPEN = new Set();
 const TONE_CLS = { pos: 'pos', neg: 'neg', warn: 'qe-warn', info: 'qe-ai', muted: '' };
 function trendAcc(key, title, value, body) {
@@ -1411,22 +1411,23 @@ function trendTiles(c) {
 const WARN_TRI = STANCE_FLAT.replace('<path d="M5 12h14"/>', '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>');
 const RULE_ICON = { ok: () => icons.check, stop: () => icons.xMark, warn: () => WARN_TRI, na: () => STANCE_FLAT, info: () => STANCE_FLAT };
 const RULE_TXT = { ok: 'erfüllt', stop: 'nicht erfüllt', warn: 'eingeschränkt', na: 'keine Daten', info: 'Vorgabe' };
+let ruleCtx = () => ({});   // { desk, themes } für Regel 1, gesetzt im Konstruktor
 function renderRuleBlock(c) {
-  const x = tradeRule(c, marketRegime(regionOf(c.exchange)));
+  const x = tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
   if (!x) return '';
   const k = comboOf(newScores(c).score?.total ?? null, momentumEntry(c), trendRisk(c));
   const rows = x.rules.map((r) => `<li class="tb-rule tb-rule--${r.state}"><span class="tb-rule__ic" title="${RULE_TXT[r.state]}" aria-label="${RULE_TXT[r.state]}">${RULE_ICON[r.state]()}</span>
-      <span><b>${r.label}</b><small>${r.note}</small></span></li>`).join('');
+      <span><b>${r.label}</b>${[r.note].flat().map((t) => `<small>${escProfile(t)}</small>`).join('')}</span></li>`).join('');
   const size = x.over ? 'Stark überdehnt: kleiner einsteigen, kein Verkaufssignal.' : x.size ? `Größe nach Schwankung ${fmtN(x.size.factor, 1)}-fach.` : '';
   const open = x.rules.filter((r) => r.state === 'ok').length;
   return `<section class="tb-rulecard tb-rulecard--${x.tone}">
     <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}</div>
     <div class="tb-rulecard__title ${TONE_CLS[x.tone]}">${x.title}</div>
-    <p>${x.text}${size && (x.over || x.key === 'dip' || x.key === 'strong') && x.tone !== 'neg' ? ` ${size}` : ''}</p>
+    <p>${escProfile(x.text)}${size && (x.over || x.key === 'dip' || x.key === 'strong') && x.tone !== 'neg' ? ` ${size}` : ''}</p>
     <details class="tb-rulecard__more" data-tb-acc="rules"${TB_OPEN.has('rules') ? ' open' : ''}><summary>${open} von 5 Regeln erfüllt</summary>
       <ul class="tb-rules">${rows}</ul>
       ${k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''}
-      <p class="tb-hint">Die oberste nicht erfüllte Regel hat Vorrang. Einzeln im Rückblick geprüft, in dieser Kombination nicht. Keine Kaufempfehlung.</p>
+      <p class="tb-hint">Die oberste nicht erfüllte Regel hat Vorrang. Regel 1 bewertet Branche und Thema des Titels wie in der Sektor-Map, diese Fassung ist nicht im Rückblick geprüft. Die übrigen Regeln sind einzeln geprüft, nicht in Kombination. Keine Kaufempfehlung.</p>
     </details></section>`;
 }
 
@@ -2421,12 +2422,13 @@ function renderEnrichment(enrichment) {
 /* ── Component ────────────────────────────────────────────────────────────── */
 
 export class CandidateDetail {
-  constructor(sheetEl, { onAction, onClose, getSiblings, getDesk }) {
+  constructor(sheetEl, { onAction, onClose, getSiblings, getDesk, getThemes }) {
     this.el = sheetEl;
     this.onAction = onAction;
     this.onClose = onClose;
     this.getSiblings = getSiblings;   // () => ordered candidate list (current table sort)
     this.getDesk = getDesk;           // () => Sektor-Hypothesen ({hypo, trend} aus deskOf) oder null
+    ruleCtx = () => ({ desk: getDesk?.() ?? null, themes: getThemes?.() ?? null });
     this.candidate = null;
     this.bucket = null;       // aktiver Blob (Watch-Label-Toggle nur im Watch-Bucket)
     this.activeTab = 'performance';
@@ -3170,7 +3172,7 @@ export class CandidateDetail {
     return { tv: convertTv(c.tv_data, factor), cur, factor, fx, canSwitch, alt };
   }
 
-  // Step to the prev/next candidate in the current sort order (swipe / arrows).
+  // Step to the prev/next candidate in the current sort order (Knöpfe Zurück/Weiter).
   navigate(dir) {
     const list = this.getSiblings?.() ?? [];
     if (list.length < 2 || !this.candidate) return;
@@ -3185,7 +3187,7 @@ export class CandidateDetail {
   show(candidate) {
     const switched = this.candidate?.id !== candidate.id;
     if (switched) {
-      this.activeTab = 'performance'; // Tab 1 onload
+      // activeTab bleibt stehen: Der nächste Titel öffnet im zuletzt gewählten Reiter (David, 25.12.2026).
       this.chartHorizon = '1J';       // reset chart horizon per candidate
       this.horizonPicked = false;
       this.exitChartFs();             // Vollbild nicht auf den nächsten Ticker mitnehmen
@@ -3509,7 +3511,7 @@ export class CandidateDetail {
     this.el.querySelector('#st-load')?.addEventListener('pointerup', () => {
       this.onAction?.('stSentiment', c);
     });
-    // Sektor-Block: nachladen, sobald der Trend-Tab offen ist (auch nach Wischen und wenn Kerzen eintreffen).
+    // Sektor-Block: nachladen, sobald der Trend-Tab offen ist (auch nach dem Blättern und wenn Kerzen eintreffen).
     queueMicrotask(() => { this.maybeLoadSector(); this.maybeLoadRegime(); });
 
     // FMP-Zweitmeinung (nur US-Titel, 250 Anfragen/Tag) — ebenfalls on demand.

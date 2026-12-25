@@ -32,8 +32,8 @@ import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-sca
 import { createDynamicsMap, dynamicsSlot } from './dynamics-map.js?v=20261225c';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
-import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261225e';
-import { regimeText } from '../lib/trade-rules.js?v=20261225e';
+import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261225i';
+import { regimeText } from '../lib/trade-rules.js?v=20261225i';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -401,7 +401,7 @@ let REGIME_DAY = null;
 function regimeBlock() {
   const list = REGIME_REGIONS.map(marketRegime).filter(Boolean);
   if (!list.length) return '';
-  return `<div class="mt-regime"><div class="mt-card__kicker">Marktlage für neue Einstiege</div>${list.map((m) => `<div class="mt-regime__row"><b>${esc(m.label)}</b>
+  return `<div class="mt-regime"><div class="mt-card__kicker">Gesamtmarkt für neue Einstiege</div>${list.map((m) => `<div class="mt-regime__row"><b>${esc(m.label)}</b>
     <span class="${m.weak ? 'warn' : 'pos'}">${m.weak ? 'bremst' : 'trägt'}</span><small>${esc(regimeText(m))}</small></div>`).join('')}</div>`;
 }
 

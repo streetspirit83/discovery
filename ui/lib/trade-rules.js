@@ -2,7 +2,7 @@
  * Handelsregeln (seit 25.12.2026, Freigabe David, Greta) — reine Logik. Sechs Börsenweisheiten als messbare Regeln für Trades bis etwa 3 Monate.
  * Die Reihenfolge ist der Vorrang: Die erste Regel, die nicht passt, bestimmt das Ergebnis.
  *
- *   1 market  Don't fight the tape       Region schwach (`market-regime.js`) → neue Einstiege zurückstellen
+ *   1 market  Don't fight the tape       Branche und Thema des Titels schwach (`market-fit.js`) → neue Einstiege zurückstellen
  *   2 knife   Never catch a falling knife mindestens 30 % unter dem 52W-Hoch und unter der SMA200 → kein Einstieg, auch nicht bei Erholung
  *   3 trend   The trend is your friend    200er-Trend: „Kein Aufwärtstrend“ → kein Einstieg, Zwischenzustände → abwarten
  *   4 dip     Buy the dip                 Momentum im besten Fünftel, 3 Monate im oberen, Woche im unteren Drittel der Region
@@ -14,6 +14,7 @@
  */
 import { trend200, T200, T200_STATE } from './trend200.js?v=20261225c';
 import { newScores, sizeFactor } from './new-scores.js?v=20261225d';
+import { marketFit } from './market-fit.js?v=20261225i';
 import { regionOf } from './score-neu.js?v=20261225d';
 
 export const TR = { knife: 30, momentum: 80, over: T200.over, stop: 15 };
@@ -24,8 +25,8 @@ const pct = (v, d = 0) => `${v < 0 ? '−' : '+'}${n1(v, d)} %`;
 /** „S&P 500 +4 % zur SMA200 · 62 % der Aktien darüber“ */
 export const regimeText = (m) => [m.dist == null ? null : `${m.name} ${pct(m.dist, 1)} zur SMA200`, m.breadth == null ? null : `${n1(m.breadth)} % der Aktien über SMA200`].filter(Boolean).join(' · ');
 
-/** @param m Marktlage der Region (`marketRegime`) oder null. @returns { key, tone, title, text, rules[], size, over, region } oder null (Fonds, ohne Kurs). */
-export function tradeRule(c, m = null) {
+/** @param m Marktlage der Region (`marketRegime`) oder null. @param ctx { desk, themes } für `marketFit`. @returns { key, tone, title, text, rules[], size, over, region } oder null (Fonds, ohne Kurs). */
+export function tradeRule(c, m = null, ctx = {}) {
   const tv = c?.tv_data;
   if (!tv || tv.instrument_type === 'fund' || c.asset_type === 'etf') return null;
   const close = num(tv.close) ?? num(tv.close_1m), t = trend200(c), s = newScores(c).score;
@@ -34,7 +35,8 @@ export function tradeRule(c, m = null) {
   const line = t?.proxy ? `SMA${t.n}` : 'SMA200', where = m?.label ?? (regionOf(c.exchange) === 'US' ? 'USA' : 'Europa');
   const rules = [], add = (key, label, state, note) => rules.push({ key, label, state, note });
 
-  add('market', 'Markt trägt', !m ? 'na' : m.weak ? 'stop' : 'ok', m ? `${m.label}: ${regimeText(m)}` : `${where}: Marktlage noch nicht geladen`);
+  const fit = marketFit(c, m, ctx);
+  add('market', 'Markt trägt', fit.state, [...fit.lines, m ? `Gesamtmarkt ${m.label}${m.weak ? ' schwach' : ''}: ${regimeText(m)}` : `${where}: Marktlage noch nicht geladen`]);
 
   const knife = down != null && t?.dist != null && down >= TR.knife && t.dist < 0;
   add('knife', 'Kein fallendes Messer', down == null || t?.dist == null ? 'na' : knife ? 'stop' : 'ok',
@@ -64,8 +66,10 @@ export function tradeRule(c, m = null) {
     : strong === false ? ['weak', 'muted', 'Trend ja, Momentum zu schwach', 'Der Titel steigt, gehört aber nicht zum stärksten Fünftel seiner Region.']
     : !known ? ['na', 'muted', 'Trend intakt, Einstieg offen', 'Für die Rücksetzer-Regel fehlen noch Daten.']
     : ['strong', 'info', 'Starker Titel, kein Rücksetzer', p3 < m.p3hi ? 'Das lange Momentum ist stark, die letzten 3 Monate sind es nicht.' : 'Auf eine schwächere Woche warten.'];
-  const [key, tone, title, text] = m?.weak
-    ? ['market', own[1] === 'neg' ? 'neg' : 'warn', 'Markt bremst', `${m.label}: ${[m.below ? `${m.name} unter der SMA200` : null, m.thin ? `nur ${n1(m.breadth)} % der Aktien über SMA200` : null].filter(Boolean).join(', ')}. Neue Einstiege zurückstellen. Der Titel selbst: ${own[2]}.`]
+  const mixed = fit.capped ? 'Die Branche trägt, der Gesamtmarkt ist aber schwach.' : `Umfeld gemischt (${fit.head}).`;
+  const [key, tone, title, text] = fit.state === 'stop'
+    ? ['market', own[1] === 'neg' ? 'neg' : 'warn', 'Umfeld bremst', `${fit.head}. Neue Einstiege zurückstellen. Der Titel selbst: ${own[2]}.`]
+    : fit.state === 'warn' && own[1] !== 'neg' ? [own[0], own[1] === 'pos' ? 'warn' : own[1], own[2], `${own[3]} ${mixed}`]
     : own;
   return { key, tone, title, text, rules, size, over, region: where, marketKnown: !!m };
 }

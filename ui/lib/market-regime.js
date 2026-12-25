@@ -5,13 +5,17 @@
  * Markttag-Ampel). Europa: STOXX Europe 600, Aktien ab 1 Mrd. aus 15 Ländern. Dazu die Drittel-Grenzen der Region für „3 Monate stark,
  * Woche schwach“ (`p3hi`, `pwlo`). Ein Rang gegen die Region, keine festen Prozente, wie im Rückblick (Projekt-Doc „Trading-Hypothesen, Fassung 2“).
  *
+ * Aus denselben Zeilen kommt die Breite je Sektor und Sub-Sektor (`sectors`, `subs`: [Titel, % über SMA200], ab `minGroup` Titeln) für die
+ * Bewertung je Titel (`market-fit.js`).
+ *
  * Kosten: drei Proxy-Runden, höchstens alle 6 h je Gerät (localStorage `discovery_market_regime`). Ältere Werte gelten bis 4 Tage weiter.
  */
 import { setItemSafe } from './safe-storage.js?v=20261225b';
 
-export const REGIME = { breadth: 40, minRows: 200, ttlMs: 6 * 36e5, maxAgeMs: 4 * 864e5, retryMs: 2 * 6e4 };
+export const REGIME = { breadth: 40, minRows: 200, minGroup: 10, ttlMs: 6 * 36e5, maxAgeMs: 4 * 864e5, retryMs: 2 * 6e4 };
 const KEY = 'discovery_market_regime';
-const COLS = ['close', 'SMA200', 'Perf.3M', 'Perf.W'];
+const COLS = ['close', 'SMA200', 'Perf.3M', 'Perf.W', 'sector', 'industry'];
+export const GROUP_SEP = '\u0001';
 const EUROPE = ['germany', 'uk', 'france', 'netherlands', 'italy', 'spain', 'sweden', 'switzerland', 'denmark', 'norway', 'finland', 'belgium', 'austria', 'poland', 'portugal'];
 const REGIONS = {
   US: { label: 'USA', index: 'SP:SPX', name: 'S&P 500', endpoint: 'america', markets: ['america'], cap: 2e9 },
@@ -19,6 +23,13 @@ const REGIONS = {
 };
 export const REGIME_REGIONS = Object.keys(REGIONS);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** Breite je Gruppe: Schlüssel → [Titel, % über SMA200], nur ab `minGroup` Titeln mit SMA200. */
+function groupsOf(rows, keyOf) {
+  const g = {};
+  for (const d of rows) { const k = keyOf(d); if (k) { const x = (g[k] ??= [0, 0]); x[0]++; if (d[0] > d[1]) x[1]++; } }
+  return Object.fromEntries(Object.entries(g).filter(([, x]) => x[0] >= REGIME.minGroup).map(([k, [n, up]]) => [k, [n, Math.round((up / n) * 1000) / 10]]));
+}
 
 /** Scanner-Zeilen (`COLS`) und Indexzeile [close, SMA200] → Marktlage einer Region oder null ohne brauchbare Daten. */
 export function regimeOf(region, rows, idx) {
@@ -29,7 +40,8 @@ export function regimeOf(region, rows, idx) {
   if (breadth == null && dist == null) return null;
   const at = (i, q) => { const v = (rows ?? []).map((d) => num(d[i])).filter((x) => x != null).sort((a, b) => a - b); return v.length >= REGIME.minRows ? v[Math.floor(v.length * q)] : null; };
   const below = dist != null && dist < 0, thin = breadth != null && breadth < REGIME.breadth;
-  return { region, label: r.label, name: r.name, dist, breadth, below, thin, weak: below || thin, partial: breadth == null || dist == null, p3hi: at(2, 2 / 3), pwlo: at(3, 1 / 3) };
+  return { region, label: r.label, name: r.name, dist, breadth, below, thin, weak: below || thin, partial: breadth == null || dist == null, p3hi: at(2, 2 / 3), pwlo: at(3, 1 / 3),
+    sectors: groupsOf(both, (d) => d[4]), subs: groupsOf(both, (d) => (d[4] && d[5] ? `${d[4]}${GROUP_SEP}${d[5]}` : null)) };
 }
 
 let mem = null, loading = null, failAt = 0;
@@ -43,8 +55,10 @@ export function marketRegime(region) {
   const s = stored(), r = s?.regions?.[region];
   return r && Date.now() - s.at <= REGIME.maxAgeMs ? { ...r, at: s.at } : null;
 }
+/** Stand von vor den Branchenwerten (25.12.2026) gilt als veraltet. */
+const hasGroups = () => Object.values(stored()?.regions ?? {}).every((r) => r.subs);
 /** Neu holen? Nach einem Fehler erst nach `retryMs` wieder. */
-export const regimeStale = () => !loading && Date.now() - failAt > REGIME.retryMs && !(Date.now() - (stored()?.at ?? 0) < REGIME.ttlMs);
+export const regimeStale = () => !loading && Date.now() - failAt > REGIME.retryMs && !(Date.now() - (stored()?.at ?? 0) < REGIME.ttlMs && hasGroups());
 
 async function scan({ backendUrl, secret }, endpoint, body) {
   const res = await fetch(`${backendUrl.replace(/\/$/, '')}/api/scrape-proxy`, {

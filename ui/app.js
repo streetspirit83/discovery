@@ -3,14 +3,14 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261225c';
-import { openGlossary } from './components/glossary-modal.js?v=20261225e';
+import { openGlossary } from './components/glossary-modal.js?v=20261225i';
 import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261225d';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261225d';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261225e';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261225i';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -27,12 +27,12 @@ import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
 import { renderDashboardModal } from './components/dashboard-modal.js?v=20261225h';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
-import { loadMarketRegime } from './lib/market-regime.js?v=20261225e';
+import { loadMarketRegime } from './lib/market-regime.js?v=20261225i';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261225c';
 import { computeLiveDay, usSession, LIVE_EVERY_MS } from './lib/market-day-live.js?v=20261225c';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225h';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261225i';
 import { loadDynamics, dynOf, tradingNow } from './lib/live-dynamics.js?v=20261225c';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
@@ -665,6 +665,7 @@ async function loadSectorCorr(cands) {
 
 // ── Tagessieger-Abzeichen: neueste Einträge `picks` im market-Blob ───────────
 let dailyPickMap = null;
+let themeSignal = null;  // Themen-Radar (Block `theme_signal`), für Regel 1 der Handelsregel
 let sectorDesk = null;   // Sektor-Hypothesen (Greta) und Trend-Check (Viktor) aus dem market-Blob, fürs Detail-Sheet
 function attachDailyPicks(candidates) {
   for (const c of candidates) {
@@ -695,8 +696,10 @@ async function loadDailyPicks(force = false) {
       const briefings = market?.briefings ?? [];
       setBriefingDot(market?.market_day?.days?.[0]);
       dailyPickMap = latestPickKeys(briefings);
-      sectorDesk = deskOf(briefings);
+      sectorDesk = deskOf(briefings, market?.desk_review ?? null);
+      themeSignal = market?.theme_signal ?? null;
       invalidateMomentumContext();
+      if (candidateDetail?.candidate) candidateDetail.render();
     }
     catch (err) { console.warn('[daily-picks] load failed:', err.message); return; }
   }
@@ -1208,53 +1211,9 @@ function closeDetailSheet() {
   viewEnd();
   document.getElementById('detail-sheet').classList.remove('is-open');
   updateScrim();
-  // If the sheet was opened from the Monitor dashboard, restore it (X or swipe).
+  // If the sheet was opened from the Monitor dashboard, restore it (X or scrim).
   returnClose = null;
   if (returnToMonitor) { const back = returnToMonitor; returnToMonitor = null; back(); }
-}
-
-// Mobile swipe navigation for the detail sheet: swipe left → next candidate,
-// swipe right → previous. Gives a small damped drag feedback, then snaps back
-// and steps to the neighbour. Only acts on clearly-horizontal gestures so
-// vertical scrolling still works.
-function initSheetSwipe(el, { onPrev, onNext } = {}) {
-  let startX = 0, startY = 0, dx = 0, dragging = false, decided = false, horizontal = false;
-  const THRESHOLD = 60;
-
-  el.addEventListener('touchstart', (e) => {
-    if (!el.classList.contains('is-open') || e.touches.length !== 1) return;
-    // Don't hijack gestures that start inside the interactive Lightweight chart —
-    // let it pan/zoom (horizontal drag would otherwise trigger prev/next).
-    if (e.target.closest?.('.ls-chart, .pv-hb')) { dragging = false; return; }
-    startX = e.touches[0].clientX; startY = e.touches[0].clientY;
-    dx = 0; dragging = true; decided = false; horizontal = false;
-    el.style.transition = 'none';
-  }, { passive: true });
-
-  el.addEventListener('touchmove', (e) => {
-    if (!dragging) return;
-    dx = e.touches[0].clientX - startX;
-    const dy = e.touches[0].clientY - startY;
-    if (!decided) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      decided = true;
-      horizontal = Math.abs(dx) > Math.abs(dy);
-    }
-    if (!horizontal) return;                  // vertical scroll → leave alone
-    el.style.transform = `translateX(${(dx * 0.35).toFixed(0)}px)`; // damped feedback
-  }, { passive: true });
-
-  const end = () => {
-    if (!dragging) return;
-    dragging = false;
-    el.style.transition = '';
-    el.style.transform = '';                  // always snap back; navigation swaps content
-    if (!horizontal) return;
-    if (dx <= -THRESHOLD) onNext?.();
-    else if (dx >= THRESHOLD) onPrev?.();
-  };
-  el.addEventListener('touchend', end);
-  el.addEventListener('touchcancel', end);
 }
 
 function renderBucketSheet() {
@@ -3376,10 +3335,7 @@ async function init() {
     // Siblings = the candidates in the current table sort order, for prev/next.
     getSiblings: () => (candidateList ? candidateList.getSorted(candidateList.getFiltered()) : []),
     getDesk: () => sectorDesk,
-  });
-  initSheetSwipe(document.getElementById('detail-sheet'), {
-    onPrev: () => candidateDetail.navigate(-1),
-    onNext: () => candidateDetail.navigate(1),
+    getThemes: () => themeSignal,
   });
 
   // Apply saved view mode before first data load

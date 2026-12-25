@@ -1987,6 +1987,8 @@ a.md-ix__chip:hover { outline:2px solid var(--accent); outline-offset:-2px; }
 .score-ring--WEAK   .score-ring__val { stroke:var(--neg); } .score-ring--WEAK .score-ring__num { color:var(--neg); }
 .score-ring--empty  .score-ring__num { color:var(--muted); }
 
+/* Kein Wischen im Detail-Sheet: Auch die Zurück-Geste des Browsers (Chrome, seitliches Ziehen) soll den Titel nicht verlassen. */
+.sheet--detail { touch-action:pan-y pinch-zoom; }
 /* Detail prev/next navigation strip */
 .detail-nav {
   display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -1995,7 +1997,7 @@ a.md-ix__chip:hover { outline:2px solid var(--accent); outline-offset:-2px; }
 .detail-nav__btn {
   display:inline-flex; align-items:center; gap:4px; padding:5px 12px;
   background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-pill);
-  color:var(--text); font:inherit; font-size:var(--fs-1); font-weight:var(--fw-bold); cursor:pointer;
+  color:var(--text); font:inherit; font-size:var(--fs-1); font-weight:var(--fw-bold); cursor:pointer; min-height:40px;
 }
 .detail-nav__btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
 .detail-nav__btn:disabled { opacity:.4; cursor:default; }
