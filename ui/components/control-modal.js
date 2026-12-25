@@ -21,10 +21,12 @@
 import { icons } from '../lib/icons.js?v=20261103f';
 import { filterMultiSelect } from './filter-multiselect.js?v=20261206h';
 import { newScores } from '../lib/new-scores.js?v=20261224b';
-import { liveOverallScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261224c';
+import { liveOverallScore, capSizeFromMC, volRatioPct } from './candidate-list.js?v=20261225a';
 import { monthlyGrowthRate } from '../lib/tv-upside.js';
 import { computeBias, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
-import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
+import { trendRisk, TW_LEVEL } from '../lib/trend-risk.js?v=20261225a';
+import { trend200, T200_STATE } from '../lib/trend200.js?v=20261225a';
+import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225a';
 import { MEGA_CLUSTERS, megaClusterOf } from '../lib/sector-clusters.js?v=20260807a';
 
 const DIV_BUCKETS = [
@@ -94,6 +96,12 @@ const SEGS = [
   { key: 'me', label: 'ME', title: 'Momentum-Einstieg: Stufe wie in der Spalte „ME“',
     options: Object.entries(ME_LEVEL).map(([value, l]) => ({ value, label: value === 'none' ? 'kein' : l.label, tone: l.tone })),
     valueOf: (c) => momentumEntry(c)?.level ?? 'none' },
+  { key: 'tw', label: 'TW', title: 'Trendwendegefahr: Stufe wie in der Spalte „TW“, „kein“ = kein Aufwärtstrend, unter der SMA200',
+    options: Object.entries(TW_LEVEL).map(([value, l]) => ({ value, label: value === 'off' ? 'kein' : l.short, tone: l.tone })),
+    valueOf: (c) => trendRisk(c)?.level ?? null },
+  { key: 't200', label: '200er', title: 'Trend an der SMA200 wie in der Spalte „200er“',
+    options: Object.entries(T200_STATE).map(([value, l]) => ({ value, label: l.chip, tone: l.tone })),
+    valueOf: (c) => { const t = trend200(c); return t?.known ? t.state : null; } },
 ];
 const passesSeg = (c, seg, sel) => !sel.length || sel.includes(seg.valueOf(c));
 
@@ -173,7 +181,7 @@ export function matchesCriteria(c, crit) {
 
 const defaultCriteria = () => ({
   scoreMin: 0, scoreMax: 100, includeNoScore: true, newDays: 0,
-  regime: [], trend: [], momentum: [], me: [], pwMin: -PW, pwMax: PW,
+  regime: [], trend: [], momentum: [], me: [], tw: [], t200: [], pwMin: -PW, pwMax: PW,
   sectors: [], mega: [], health: [], caps: [], div: [], growth: [],
   chg1w: [], chg1m: [], ogrm: [], vol10d: [], vol30d: [],
 });

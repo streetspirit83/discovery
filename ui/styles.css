@@ -3543,6 +3543,10 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .smts-bar__fill { display:block; height:100%; border-radius:var(--r-pill); background:var(--accent); }
 .smts-bar__fill.is-na { background:transparent; }
 .smts-bar__val { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+/* ME und TW: Erklärung je Baustein in eigener Zeile statt abgeschnitten. */
+.smts-bars--note { gap:var(--s-2); }
+.smts-bars--note .smts-bar { grid-template-columns:112px minmax(40px, 1fr) 3.5em; row-gap:0; }
+.smts-bar__note { grid-column:1 / -1; color:var(--muted); }
 /* Qualitäts-Einstieg (Spalte „Q-Einst.“, Trend-Tab, Monitor) */
 .qe-td { width:1%; }
 .qe-ring { position:relative; display:inline-grid; place-items:center; width:26px; height:26px; vertical-align:middle; }

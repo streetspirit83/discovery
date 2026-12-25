@@ -34,7 +34,9 @@ import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.
 import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
 import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v=20261127b';
-import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
+import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225a';
+import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225a';
+import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225a';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 // Lucide „minus“ für eine neutrale These (lokal, damit icons.js mit seinen vielen Importen unverändert bleibt).
@@ -1245,10 +1247,18 @@ function trendSummary(b, age, frag, st) {
  * Währungsfrei — jede Zahl hier ist ein Verhältnis zweier Punkte derselben
  * Reihe, die Bar-Währung kürzt sich weg (deshalb kein barsDisplayFactor).
  */
+/* 200er-Trend (lib/trend200.js, Spalte „200er“): Kurslage und Richtung der Linie zusammen, in einem Satz. */
+function trend200Line(c) {
+  const t = trend200(c);
+  if (!t?.known) return '';
+  const s = T200_STATE[t.state];
+  return `<p class="tb-hint"><b class="${s.tone === 'warn' ? 'qe-warn' : s.tone}">${s.label}.</b> ${s.text}${t.fading ? ' Die Linie flacht ab.' : ''}${t.over ? ` Der Kurs steht mehr als ${T200.over} % darüber, dort waren die Ausschläge in beide Richtungen deutlich größer.` : ''}</p>`;
+}
+
 function renderSma200Block(c) {
   const a = c.swing_analysis;
   const t = sma200Trend(a);
-  const headline = '<h4 class="pv-subhead">SMA200-Trend</h4>';
+  const headline = `<h4 class="pv-subhead">SMA200-Trend</h4>${trend200Line(c)}`;
 
   if (!t) {
     const src = isUsTicker(c) ? 'TD' : 'YF';
@@ -1324,33 +1334,68 @@ function renderQEntryBlock(c) {
   const tone = { strong: 'pos', good: 'pos', near: 'qe-warn', lurk: 'qe-ai', none: '' }[q.level];
   const pct = (v, d = 1) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${fmtN(Math.abs(v), d)}%`);
   const bar = (p) => `<div class="smts-bar"><span>${p.label}</span>
-      <span class="smts-bar__track"><span class="smts-bar__fill${p.missing ? ' is-na' : ''}" style="width:${Math.round((p.pts / p.max) * 100)}%"></span></span>
-      <span class="smts-bar__val" title="${p.note}">${p.missing ? '—' : `${fmtN(p.pts, 0)}/${p.max}`} · ${p.note}</span></div>`;
+      <span class="smts-bar__track"><span class="smts-bar__fill${p.missing ? ' is-na' : ''}" style="width:${Math.max(0, Math.round((p.pts / p.max) * 100))}%"></span></span>
+      <span class="smts-bar__val">${p.missing ? '—' : `${p.pts < 0 ? '−' : ''}${fmtN(Math.abs(p.pts), 0)}/${p.max}`}</span><span class="smts-bar__note">${p.note}</span></div>`;
   const gates = q.gates.map((g) => `<span class="qe-gate ${g.ok ? 'is-ok' : 'is-miss'}">${g.ok ? '✓' : '✗'} ${g.label}</span>`).join('');
   const verdict = q.level === 'lurk'
     ? `Stufe <b>lauert</b>: ruhiger Rücksetzer (Qualitäts-Einstieg ${q.qe?.score}), aber noch nicht gedreht — erst über der EMA20 wird daraus ein Einstieg.`
     : q.level !== 'none'
-    ? `Stufe <b>${ME_LEVEL[q.level].label}</b>: alle Pflichten erfüllt, ${q.score} von 100 Punkten${q.regimeWeak ? ', wegen schwachen Marktumfelds eine Stufe tiefer' : ''}.`
-    : q.pass ? `Alle Pflichten erfüllt, aber nur ${q.score} Punkte (ab ${ME.levels.near} „nahe“)${q.regimeWeak ? ' bzw. wegen schwachen Marktumfelds abgestuft' : ''}.`
+    ? `Stufe <b>${ME_LEVEL[q.level].label}</b>: alle Pflichten erfüllt, ${q.score} von 100 Punkten.`
+    : q.pass ? `Alle Pflichten erfüllt, aber nur ${q.score} Punkte (ab ${ME.levels.near} „nahe“).`
     : `Kein Einstieg im Sinne des Indikators: ${q.gates.filter((g) => !g.ok).map((g) => g.label).join(', ')} nicht erfüllt.`;
   const notes = [
     q.earn != null ? `<span class="qe-gate is-miss">Earnings in ${q.earn} T</span>` : '',
-    q.regimeWeak ? `<span class="qe-gate is-miss">Markt schwach: ${Math.round(q.breadth50)} % über SMA50</span>` : '',
+    q.regimeWeak ? `<span class="qe-gate is-miss">Vorsicht, Markt schwach: nur ${Math.round(q.breadth50)} % über SMA50</span>` : '',
   ].join('');
   return `${headline}
     <div class="tb-stats">
       ${trendStat('M-Einstieg', `<span class="${tone}">${q.score}</span>`, q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg')}
       ${trendStat('Chance-Risiko', q.crv == null ? '—' : `${fmtN(Math.floor(q.crv * 10) / 10, 1)}:1`, q.room == null ? '' : `+${fmtN(q.room, 1)}% / −${fmtN(q.risk, 1)}%`)}
       ${trendStat('EMA20', q.dEmaAtr == null ? '—' : `${q.dEmaAtr >= 0 ? '+' : '−'}${fmtN(Math.abs(q.dEmaAtr), 1)} ATR`, 'Abstand')}
-      ${trendStat('RSI', q.rsi == null ? '—' : fmtN(q.rsi, 0), `Ziel ${ME.rsiLo}–${ME.rsiHi}`)}
+      ${trendStat('RSI', q.rsi == null ? '—' : fmtN(q.rsi, 0), `heiß ab ${ME.rsiHi}, voll ab ${ME.rsiHot}`)}
     </div>
     <div class="qe-gates">${gates}${notes}</div>
-    <div class="smts-bars">${q.parts.map(bar).join('')}</div>
-    <p class="tb-hint">${verdict} Gesucht ist der frisch gedrehte Rücksetzer im Aufwärtstrend mit Luft nach oben: über SMA200,
-    zurück über der EMA20 (höchstens ${ME.atrFresh} ATR darüber voll), MACD über Signal, Chance-Risiko bis zum nächsten Widerstand
-    gegen die nächste Unterstützung (Stopp mindestens 1 ATR bzw. ${ME.minRiskPct} %) ab ${ME.crvZero}:1, voll ab ${ME.crvFull}:1, stärker als der
-    ${q.useSub ? 'Sub-Sektor' : 'Sektor'} und nicht heiß gelaufen (RSI ≤ ${ME.rsiMax}, Woche unter +${ME.wkHot} %, unter dem oberen Bollinger-Band).
+    <div class="smts-bars smts-bars--note">${q.parts.map(bar).join('')}</div>
+    <p class="tb-hint">${verdict} Gesucht ist der Rücksetzer im Aufwärtstrend, der gerade dreht: über steigender SMA200, zurück über der EMA20 mit
+    steigendem Volumen, wenig Verkaufsvolumen auf dem Weg nach unten und Chance-Risiko bis zum nächsten Widerstand oder Kurshoch ab ${ME.crvZero}:1, voll ab
+    ${ME.crvFull}:1. Eine fallende SMA200 zieht Punkte ab. Im Rückblick schlugen stark und gut den Durchschnitt nicht.${q.quality < 100 ? ` Daten: ${q.quality} %.` : ''}
     Allzeithoch ${q.athDist == null ? '—' : pct(-q.athDist)}. Keine Kaufempfehlung.</p>`;
+}
+
+/* Zusammenspiel (seit 25.12.2026): Score neu = Trendstärke, ME = Einstieg, TW = Trendgefährdung. */
+function renderComboBlock(c) {
+  const s = newScores(c).score, q = momentumEntry(c), t = trendRisk(c), k = comboOf(s?.total ?? null, q, t);
+  if (!k) return '';
+  const tone = { pos: 'pos', neg: 'neg', warn: 'qe-warn', info: 'qe-ai', muted: '' }[k.tone];
+  return `<h4 class="pv-subhead">Zusammenspiel</h4>
+    <div class="tb-stats">
+      ${trendStat('Score neu', `${s.total}`, 'Trendstärke')}
+      ${trendStat('ME', `${q.score}`, q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg')}
+      ${trendStat('TW', `${t.score}`, TW_LEVEL[t.level].label)}
+    </div>
+    <p class="tb-hint"><b class="${tone}">${k.title}.</b> ${k.text}</p>`;
+}
+
+/* Trendwendegefahr (lib/trend-risk.js, seit 25.12.2026), wie Spalte „TW“. */
+function renderTwBlock(c) {
+  const t = trendRisk(c), head = '<h4 class="pv-subhead">Trendwendegefahr</h4>';
+  if (!t) return '';
+  if (t.score == null) return `${head}<p class="tb-hint">Zu wenige Daten (${t.quality} %). Mit geladenen Tageskerzen wird der Wert gerechnet.</p>`;
+  const tone = { ok: 'pos', tired: 'qe-warn', raised: 'neg', strong: 'neg', off: '' }[t.level];
+  const d = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}`);
+  const bar = (p) => `<div class="smts-bar"><span>${p.label}</span>
+      <span class="smts-bar__track"><span class="smts-bar__fill${p.missing ? ' is-na' : ''}" style="width:${Math.round((p.pts / p.max) * 100)}%"></span></span>
+      <span class="smts-bar__val">${p.missing ? '—' : `${fmtN(p.pts, 0)}/${p.max}`}</span><span class="smts-bar__note">${p.note}</span></div>`;
+  return `${head}
+    <div class="tb-stats">
+      ${trendStat('TW', `<span class="${tone}">${t.score}</span>`, TW_LEVEL[t.level].label)}
+      ${trendStat('5 Tage', d(t.d5), 'nur aus Kursdaten')}
+      ${trendStat('20 Tage', d(t.d20), 'nur aus Kursdaten')}
+      ${trendStat('Daten', `${t.quality}%`, t.partial ? 'unvollständig' : 'vollständig genug')}
+    </div>
+    <div class="smts-bars smts-bars--note">${t.parts.map(bar).join('')}</div>
+    <p class="tb-hint">Hoch = mehr Warnzeichen. Ab ${TW.tired} erste Ermüdung, ab ${TW.raised} erhöht, ab ${TW.strong} stark.${t.level === 'off' ? ' Der Titel steht unter der SMA200, es gibt also keinen Aufwärtstrend, der kippen könnte.' : ''}${t.capped ? ` Struktur, Momentum und Trendbruch zählen zusammen höchstens ${TW.capUnconfirmed}, weil weder Volumen noch Sektorvergleich sie bestätigen.` : ''}
+    „Analysten“ ersetzt Gewinnrevisionen, für die es keine kostenlose Historie gibt. <b>Im Rückblick sagte ein hoher Wert keine Einbrüche voraus, die nicht schon die ATRP erklärt.</b> Deshalb nur eine Beschreibung, kein Verkaufssignal.</p>`;
 }
 
 /* Sektor-Entwicklung (lib/sector-context.js, geladen über Aktion `sectorContext` in app.js beim Öffnen des
@@ -1421,7 +1466,7 @@ function renderTrendTab(c) {
     // Die Retail-Stimmung hängt nicht an den TV-Daten — sie bleibt auch ohne
     // berechenbares Bias sichtbar, sonst wäre der Tab hier komplett leer.
     return `<p class="pv-empty">Kein Bias berechenbar – „TV Daten" in der Subbar laden.</p>`
-      + renderQEntryBlock(c) + renderSectorBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
+      + renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + (smaTrendScore(c) ? renderSmaScoreBlock(c) : '') + renderStocktwitsBlock(c);
   }
 
   const age  = b.neutral ? null : trendAge(tv, b.sign);
@@ -1528,7 +1573,7 @@ function renderTrendTab(c) {
      Das Regime-Segment im Ring sagt nur „Kurs über/unter der SMA200"; hier
      steht, ob die Linie selbst steigt, fällt oder liegt und wie schnell.
      Quelle sind dieselben Tageskerzen wie oben (analysis.sma). */
-  const smaBlock = renderQEntryBlock(c) + renderSectorBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
+  const smaBlock = renderComboBlock(c) + renderQEntryBlock(c) + renderTwBlock(c) + renderSectorBlock(c) + renderSmaScoreBlock(c) + renderSma200Block(c);
 
   /* 6 · Fragilität */
   const frag = fragilityItems(c, tv, bars);

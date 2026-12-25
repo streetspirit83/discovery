@@ -48,7 +48,7 @@ import { normalizeState, mergeSnapshots, stateSeries, SNAP_LABEL } from './snaps
 import { buildScoutPool } from '../ai-scout/lib.mjs';
 import { buildFocus, fetchApeWisdom, buildSocial } from '../ai-scout/social.mjs';
 import { currentDesk, thesisTriggers, capState, deskOf } from '../../ui/lib/sector-desk.js';
-import { momentumEntry, setMomentumContext } from '../../ui/lib/momentum-entry.js';
+import { momentumEntry, setMomentumContext, ME } from '../../ui/lib/momentum-entry.js';
 import { nyseTradingDaysBetween } from '../../ui/lib/market-calendar.js';
 import { journalEntry, journalAdd, journalMeasure, journalSummary, sjKey } from '../../ui/lib/signal-journal.js';
 import { sectorStats, hypoReview } from './sector-stats.mjs';
@@ -496,7 +496,7 @@ async function signalJournal(fresh, report, prevJournal, auth) {
   const ampel = (market?.market_day?.days ?? []).find((d) => d.day === day) ?? null;
   const watch = fresh.filter((c) => c._bucket === 'watch' && c.tv_data?.close > 0)
     .map((c) => ({ symbol: c.symbol, exchange: normalizeExchange(c.exchange) || c.exchange, close: c.tv_data.close, c }));
-  const entry = journalEntry({ day, watch, ampel, spx, levelOf: (w) => { try { return momentumEntry(w.c)?.level ?? null; } catch { return null; } } });
+  const entry = journalEntry({ day, watch, ampel, spx, meVersion: ME.version, levelOf: (w) => { try { return momentumEntry(w.c)?.level ?? null; } catch { return null; } } });
   const closes = new Map(fresh.filter((c) => c.tv_data?.close > 0).map((c) => [sjKey({ symbol: c.symbol, exchange: normalizeExchange(c.exchange) || c.exchange }), Number(c.tv_data.close)]));
   const measured = journalMeasure(journalAdd(prevJournal, entry), { day, closes, spx: spx?.close ?? null, daysBetween: nyseTradingDaysBetween });
   const g = entry.groups;

@@ -7,7 +7,9 @@
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
-import { ME, ME_PARTS } from './momentum-entry.js?v=20261221a';
+import { ME, ME_PARTS } from './momentum-entry.js?v=20261225a';
+import { TW, TW_PARTS } from './trend-risk.js?v=20261225a';
+import { T200 } from './trend200.js?v=20261225a';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261127b';
 import { DYN } from './live-dynamics.js?v=20261224b';
 import { SCORE_NEU } from './score-neu.js?v=20261224b';
@@ -33,14 +35,22 @@ const e = (group, id, keys, term, name, short, o = {}) => ({ group, id, keys, te
 export const GLOSSARY = [
   /* ── Einstieg ── */
   e('entry', 'me', ['q_entry'], 'ME', 'Momentum-Einstieg',
-    'Zeigt, ob ein Titel im Aufwärtstrend nach einem Rücksetzer frisch gedreht hat und noch Luft nach oben ist.', {
+'Zeigt, ob ein Titel im Aufwärtstrend nach einem Rücksetzer gerade dreht und noch Luft nach oben ist.', {
       read: `Ab ${ME.levels.strong} stark, ab ${ME.levels.good} gut, ab ${ME.levels.near} nahe. „Lauert“ heißt: ruhiger Rücksetzer, aber noch nicht gedreht.`,
-      warn: 'Prüft nicht, ob die SMA200 steigt. Ein Titel knapp über einer fallenden SMA200 kann also bestehen. Der Erfolg der Signale ist noch nicht gemessen.',
-      calc: [`Punkte: Gedreht ${mePts.turn} · Chance-Risiko ${mePts.crv} · Rücksetzer ${mePts.pullback} · Momentum ${mePts.momentum} · Relative Stärke ${mePts.rs} · Nicht heiß ${mePts.cool} · Bewertung ${mePts.value}`,
-        `Pflicht: Kurs über SMA200 und EMA20, Chance-Risiko mindestens ${ME.crvZero}:1, Sektor-These nicht negativ`,
-        `Pflicht „nicht heiß“: RSI höchstens ${ME.rsiMax}, höchstens ${de(ME.atrHot)} ATR über der EMA20, Woche unter +${ME.wkHot} %, unter dem oberen Bollinger-Band`,
-        `Liegen weniger als ${ME.breadthWeak} % des Bestands über der SMA50, sinkt die Stufe um eins`],
-      rel: ['crv', 'setup', 'bias', 'rsi'] }),
+      warn: 'Im Rückblick 2018 bis 2026 entwickelten sich „stark“ und „gut“ nicht besser als der Durchschnitt. Der Wert hilft beim Zeitpunkt, nicht bei der Auswahl.',
+      calc: [`Punkte: Drehung ${mePts.turn} · Chance-Risiko ${mePts.crv} · Rücksetzer ${mePts.pullback} · Relative Stärke ${mePts.rs} · SMA200-Trend ${mePts.trend} · Momentum ${mePts.momentum} · Nicht heiß ${mePts.cool} · Bewertung ${mePts.value}`,
+        `Pflicht: Kurs über SMA200 und EMA20, Chance-Risiko mindestens ${ME.crvZero}:1, Sektor-These nicht negativ, keine bärische Struktur (tieferes Hoch und Tief unter der SMA50)`,
+        `Eine fallende SMA200 zieht bis zu ${ME.slopeNeg} Punkte ab`,
+        `Liegen weniger als ${ME.breadthWeak} % des Bestands über der SMA50, erscheint eine Warnung`],
+      rel: ['tw', 'crv', 'trend200', 'setup'] }),
+  e('entry', 'tw', ['tw'], 'TW', 'Trendwendegefahr',
+    'Zählt Warnzeichen dafür, dass ein Aufwärtstrend an Qualität verliert.', {
+      read: `Von 0 bis 100, hoch = mehr Warnzeichen. Ab ${TW.tired} erste Ermüdung, ab ${TW.raised} erhöht, ab ${TW.strong} stark. Grau = kein Aufwärtstrend. Punkt = in 5 Tagen deutlich gestiegen.`,
+      warn: 'Kein Verkaufssignal: Im Rückblick folgten auf hohe Werte nicht mehr Einbrüche, als die ATRP ohnehin erwarten lässt.',
+      calc: [TW_PARTS.map((p) => `${p.label} ${p.max}`).join(' · '),
+        `Struktur, Momentum und Trendbruch zählen zusammen höchstens ${TW.capUnconfirmed}, wenn Volumen und Sektorvergleich sie nicht bestätigen`,
+        `Fehlende Daten werden herausgerechnet, unter ${TW.minQuality} % gibt es keinen Wert`],
+      rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
   e('entry', 'crv', ['crv'], 'CRV', 'Chance-Risiko-Verhältnis',
     'Vergleicht die Luft bis zum nächsten Widerstand mit dem Abstand zum Stopp.', {
       read: `Ab ${de(ME.crvFull)} grün: Die Chance ist mindestens ${de(ME.crvFull)}-mal so groß wie das Risiko. Unter ${ME.crvZero} rot.`,
@@ -98,6 +108,11 @@ export const GLOSSARY = [
   e('trend', 's200', ['sma200_trend'], 'S200Ø', 'Wachstum der SMA200',
     'Wie stark die 200-Tage-Linie im Schnitt pro Monat steigt oder fällt.', {
       read: '▲ steigend · ▼ fallend · → seitwärts, bezogen auf die letzten rund 21 Handelstage.', warn: 'Braucht geladene Tageskerzen, sonst leer.', rel: ['sma', 's200dist'] }),
+  e('trend', 'trend200', ['trend200'], '200er', 'Trend an der SMA200',
+    'Verbindet zwei Fragen: Steht der Kurs über der 200-Tage-Linie, und steigt die Linie selbst?', {
+      read: `Pfeil = Richtung der Linie, „über“ oder „unter“ = Lage des Kurses. ▲ über ist ein Aufwärtstrend, → über ein Übergang, ▼ über eine Erholung, ▲ unter ein möglicher Bruch, sonst kein Aufwärtstrend. Darunter die Änderung in ${T200.fast} Handelstagen, ↘ = Linie flacht ab, ! = Kurs über ${T200.over} % darüber.`,
+      warn: 'Braucht Tageskerzen oder 10 Tage Historie. Unter der Linie waren Einbrüche im Rückblick etwas häufiger, auch bei gleicher ATRP.',
+      calc: [`Flach bis ±${de(T200.band)} % in ${T200.fast} Handelstagen`], rel: ['s200', 's200dist', 'me', 'tw'] }),
   e('trend', 's200dist', ['tv_sma200_dist'], '%S200', 'Abstand zur SMA200',
     'Wie weit der Kurs über oder unter der 200-Tage-Linie liegt.', {
       read: 'Positiv = darüber. Der Monitor wertet ab +30 % und ab −20 % als extrem.', warn: 'Ein sehr großer Abstand nach oben ist eher ein Zeichen für Überdehnung.', rel: ['sma', 's200', 'ath'] }),

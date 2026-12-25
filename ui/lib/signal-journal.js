@@ -23,7 +23,7 @@ export const sjKey = (c) => `${String(c.symbol ?? '').toUpperCase()}:${String(c.
  * Eintrag eines Tages. `watch` = Watchlist-Titel {symbol, exchange, close}, `levelOf(c)` = ME-Stufe
  * ('strong'|'good'|'near'|'lurk'|…), `ampel` = Morgen-Ampel dieses Tages (oder null), `spx` = {close, change}.
  */
-export function journalEntry({ day, watch = [], levelOf = () => null, ampel = null, spx = null }) {
+export function journalEntry({ day, watch = [], levelOf = () => null, ampel = null, spx = null, meVersion = 1 }) {
   const groups = { strong: [], good: [], near: [], lurk: [], rest: [] };
   for (const c of watch) {
     const close = num(c.close);
@@ -38,6 +38,7 @@ export function journalEntry({ day, watch = [], levelOf = () => null, ampel = nu
     spx_prev: sc > 0 && ch != null ? r2(sc / (1 + ch / 100)) : null,
     ampel: ampel?.light ? { light: ampel.light, score: ampel.score ?? null, quality: ampel.quality ?? null, version: ampel.version ?? 1 } : null,
     groups,
+    me_v: meVersion,
     m: {},
   };
 }
@@ -87,8 +88,10 @@ export function journalMeasure(journal = [], { day, closes, spx, daysBetween }) 
  */
 export function journalSummary(journal = [], { day = null } = {}) {
   const groups = {};
+  // ME-Stufen nur aus der neuesten Rechenfassung, sonst mischt die Auswertung zwei Indikatoren.
+  const meV = Math.max(1, ...journal.map((e) => e.me_v ?? 1)), current = journal.filter((e) => (e.me_v ?? 1) === meV);
   for (const h of SJ.horizons) {
-    const rows = journal.map((e) => e.m?.[`h${h}`]).filter(Boolean);
+    const rows = current.map((e) => e.m?.[`h${h}`]).filter(Boolean);
     groups[h] = {};
     for (const g of [...SJ.groups, 'rest']) {
       const pts = rows.filter((r) => r[g]?.covered > 0 && r[g].mean != null);
@@ -114,5 +117,5 @@ export function journalSummary(journal = [], { day = null } = {}) {
     }
   }
   const measured = journal.filter((e) => Object.keys(e.m ?? {}).length).length;
-  return { day, at: new Date().toISOString(), entries: journal.length, measured, first: journal.at(-1)?.day ?? null, horizons: SJ.horizons, groups, ampel };
+  return { day, at: new Date().toISOString(), entries: journal.length, measured, first: journal.at(-1)?.day ?? null, me_version: meV, me_since: current.at(-1)?.day ?? null, horizons: SJ.horizons, groups, ampel };
 }

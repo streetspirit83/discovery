@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261224c';
-import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261223e';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225a';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225a';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261224b';
 import { icons } from '../lib/icons.js?v=20261107a';
@@ -29,7 +29,7 @@ import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
 import { candidateTriggeredCount } from '../lib/alerts.js?v=20261103h';
 import { classifyCluster, tradeTarget, breakoutEntry, pivotSet, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { detectBreakoutSetup, detectBreakdownRisk, detectBottomSignal, MIN_SNAPSHOTS, MIN_SNAPSHOTS_BOTTOM, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
-import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261221a';
+import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261225a';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { lsTrend } from '../lib/ls-trend.js?v=20260807a';
 import { trendScore } from '../lib/trend-radar.js?v=20261103h';
@@ -43,7 +43,9 @@ import { smaTrendScore, smaReversal, REV } from '../lib/sma-trend-score.js?v=202
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261208c';
-import { momentumEntry, momentumEntrySort, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261221a';
+import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib/momentum-entry.js?v=20261225a';
+import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225a';
+import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225a';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -451,6 +453,8 @@ function sortValue(c, col) {
     case 'analyst_net': return c.analyst_30d?.net ?? null;
     case 'setup_mix':   return setupMixSort(c);
     case 'q_entry':     return momentumEntrySort(c);
+    case 'tw':          return trendRiskSort(c);
+    case 'trend200':    return trend200Sort(c);
     case 'crv':         return momentumEntry(c)?.crv ?? null;
     // Nähe zählt, nicht die Richtung: gebrochene Levels stehen ebenfalls oben.
     case 'range_sup':   return rangeOf(c)?.distSup != null ? Math.abs(rangeOf(c).distSup) : null;
@@ -746,7 +750,7 @@ const DETAIL_CHART_KEYS = new Set(['range_sup', 'range_pos', 'range_res']);
 const DETAIL_TAB_BY_KEY = {
   ls_price: 'performance', ls_chg: 'performance', dyn: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
-  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend',
+  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend', tw: 'trend', trend200: 'trend',
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental', pt_drift: 'forecast', odds_up: 'trade', odds_down: 'trade',
   tv_pt: 'forecast', tv_fair: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
@@ -836,7 +840,7 @@ function qEntryTd(c) {
   const tip = [`Momentum-Einstieg ${q.score}/100 · ${q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg'}`,
     ...(q.level === 'lurk' ? [`Lauert: ruhiger Rücksetzer (Q-Einstieg ${q.qe?.score}), noch nicht gedreht`] : []),
     ...(q.earn != null ? [`Earnings in ${q.earn} Tagen`] : []),
-    ...(q.regimeWeak ? [`Marktumfeld schwach: nur ${Math.round(q.breadth50)} % des Bestands über SMA50, Stufe −1`] : []),
+    ...(q.regimeWeak ? [`Marktumfeld schwach: nur ${Math.round(q.breadth50)} % des Bestands über SMA50`] : []),
     ...q.parts.map((p) => `${p.label} ${fmtNum(p.pts, 0)}/${p.max}: ${p.note}`),
     ...q.gates.filter((g) => !g.ok).map((g) => `Pflicht verfehlt: ${g.label}`)].join('\n');
   const R = 10, C = 2 * Math.PI * R, arc = (C * q.score) / 100;
@@ -846,8 +850,35 @@ function qEntryTd(c) {
     <span class="qe-ring__v">${q.score}</span></span></td>`;
 }
 
+/* Standard-Spalte „TW“ (Trendwendegefahr, lib/trend-risk.js, seit 25.12.2026): Ring wie ME, Farbe = Stufe, grau = kein Aufwärtstrend,
+   gestrichelte Schiene = unter 80 % der Daten, Punkt = in 5 Handelstagen deutlich gestiegen. */
+const TW_TONE = { ok: '--pos', tired: '--warn', raised: '--neg', strong: '--neg', off: '--muted' };
+const deltaText = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}`;
+function twTd(c) {
+  const t = trendRisk(c);
+  if (t?.score == null) return `<td class="num"><span class="muted-dash" title="${t ? `Zu wenige Daten (${t.quality} %)` : 'Nur für Aktien mit TV-Schluss und SMA200'}">—</span></td>`;
+  const tip = [`Trendwendegefahr ${t.score}/100 · ${TW_LEVEL[t.level].label}`,
+    ...(t.d5 != null ? [`Verlauf: ${deltaText(t.d5)} in 5, ${t.d20 == null ? '—' : deltaText(t.d20)} in 20 Handelstagen`] : []),
+    ...t.parts.map((p) => `${p.label} ${p.missing ? '—' : `${fmtNum(p.pts, 0)}/${p.max}`}: ${p.note}`), `Daten ${t.quality} %`].join('\n');
+  const R = 10, C = 2 * Math.PI * R, arc = (C * t.score) / 100;
+  return `<td class="num qe-td"><span class="qe-ring${t.level === 'off' ? ' qe-ring--none' : ''}${t.partial ? ' qe-ring--lurk' : ''}${t.turning && t.level !== 'off' ? ' qe-ring--earn' : ''}" style="--qe-c:var(${TW_TONE[t.level]})" title="${tip}">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="qe-ring__track" cx="13" cy="13" r="${R}"/>
+      <circle class="qe-ring__arc" cx="13" cy="13" r="${R}" stroke-dasharray="${arc.toFixed(1)} ${C.toFixed(1)}"/></svg>
+    <span class="qe-ring__v">${t.score}</span></span></td>`;
+}
+/* Standard-Spalte „200er“ (lib/trend200.js, seit 25.12.2026): Pfeil = Richtung der Linie, Text = Zustand, darunter die Änderung in 20 Tagen. */
+const T200_TONE = { pos: '--pos', warn: '--warn', neg: '--neg' };
+function trend200Cell(c) {
+  const t = trend200(c);
+  if (!t?.known) return `<span class="muted-dash" title="${t ? 'Noch keine Historie der SMA200: Titel einmal öffnen, dann laden die Tageskerzen' : 'Braucht TV-Schluss und SMA200'}">—</span>`;
+  const s = T200_STATE[t.state], ch = (v) => `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), 1)}%`;
+  const tip = [`${s.label}: ${s.text}`, `SMA200 ${ch(t.s20)} in 20 Tagen${t.s50 == null ? '' : `, ${ch(t.s50)} in 50 Tagen`} · Kurs ${ch(t.dist)} zur Linie`,
+    ...(t.fading ? ['Die Linie flacht ab'] : []), ...(t.over ? [`Mehr als ${T200.over} % über der Linie: große Ausschläge in beide Richtungen`] : [])].join('\n');
+  return `<span class="smts" style="--smts-c:var(${T200_TONE[s.tone]})" title="${tip}"><span class="smts__v">${SMA_DIR_GLYPH[t.dir]} ${s.short}</span><span class="smts__s">${ch(t.s20)}${t.fading ? ' ↘' : t.over ? ' !' : ''}</span></span>`;
+}
+
 /* Standard-Spalte „CRV“ (seit 22.12.2026, wählbar): Chance-Risiko aus dem Momentum-Einstieg = Luft bis zum nächsten Widerstand ÷
-   Abstand zum Stopp, abgerundet wie im Detail-Sheet. Grün ab 2,5 (volle Punkte im ME), rot unter 1 (Pflicht verfehlt). */
+   Abstand zum Stopp, abgerundet wie im Detail-Sheet. Grün ab 2 (volle Punkte im ME), rot unter 1 (Pflicht verfehlt). */
 function crvCell(c) {
   const q = momentumEntry(c);
   if (q?.crv == null) return '<span class="muted-dash" title="Braucht TV-Schluss, SMA200 und Kurslevels">—</span>';
@@ -1550,10 +1581,12 @@ export class CandidateList {
       odds_down: () => this.thNum('odds_down', '\u221220%', 'Risiko: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % tiefer \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose'),
       bias: () => this.thNum('bias', 'Bias', 'Markt-Bias \u2212100\u2026+100 aus drei Ebenen: Regime (SMA200 \u00b7 Golden/Death-Cross \u00b7 Weekly-EMA-Stack, 40%) \u00b7 Trend (Daily-EMA-Stack \u00b7 ADX\u00d7DI \u00b7 Aroon \u00b7 Perf.1M, 35%) \u00b7 Momentum (PerfW \u00b7 \u03941T \u00b7 MACD \u00b7 RSI, 25%) \u00b7 Volumen verst\u00e4rkt oder d\u00e4mpft, dreht aber nie \u00b7 Ring = ein Segment je Ebene, zweite Zeile = Trendalter'),
       sma200_trend: () => this.thNum('sma200_trend', SMA200_COL.label, SMA200_COL.title),
+      trend200: () => this.thNum('trend200', '200er', `Trend an der SMA200: Steht der Kurs über der Linie, und steigt sie? · ▲ steigend · ▼ fallend · → flach (±${fmtNum(T200.band, 1)} % in 20 Handelstagen) · darunter die Änderung in 20 Tagen · braucht Tageskerzen oder 10 Tage TV-Historie · sortiert: Aufwärtstrend zuerst, darin nach Steigung`),
       s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),
       setup_mix: () => this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr'),
-      q_entry: () => this.thNum('q_entry', 'ME', 'Momentum-Einstieg 0–100: frisch gedrehter Rücksetzer im Aufwärtstrend mit Luft nach oben · Gedreht 20 · Chance-Risiko bis zum Widerstand 20 · Rücksetzer 15 · Momentum 15 · relative Stärke/Sub-Sektor 15 · nicht heiß 10 · Bewertung 5 · Pflicht: über SMA200 und EMA20, nicht heiß gelaufen, Chance-Risiko ≥ 1:1, Sektor-These nicht negativ · Stufen stark ≥ 75 · gut ≥ 60 · nahe ≥ 45 · lauert = ruhiger Rücksetzer, noch nicht gedreht (gestrichelt) · Punkt = Earnings ≤ 7 Tage · schwaches Marktumfeld senkt die Stufe · sortiert: Stufen zuerst'),
-      crv: () => this.thNum('crv', 'CRV', 'Chance-Risiko-Verhältnis: Luft bis zum nächsten Widerstand ÷ Abstand zum Stopp (nächste Unterstützung, mindestens 1 ATR bzw. 2 %) · TV-Schluss · grün ab 2,5, rot unter 1 · ohne Widerstand darüber 3 ATR'),
+      q_entry: () => this.thNum('q_entry', 'ME', `Momentum-Einstieg 0–100: Rücksetzer im Aufwärtstrend, der gerade dreht und Luft nach oben hat · ${ME_PARTS.map((p) => `${p.label} ${p.max}`).join(' · ')} · Pflicht: über SMA200 und EMA20, Chance-Risiko ≥ 1:1, Sektor-These nicht negativ, keine bärische Struktur · Stufen stark ≥ ${ME.levels.strong} · gut ≥ ${ME.levels.good} · nahe ≥ ${ME.levels.near} · lauert = ruhiger Rücksetzer, noch nicht gedreht (gestrichelt) · Punkt = Earnings ≤ 7 Tage · sortiert: Stufen zuerst`),
+      tw: () => this.thNum('tw', 'TW', `Trendwendegefahr 0–100, hoch = mehr Warnzeichen im Aufwärtstrend · ${TW_PARTS.map((p) => `${p.label} ${p.max}`).join(' · ')} · ab ${TW.tired} erste Ermüdung, ab ${TW.raised} erhöht, ab ${TW.strong} stark · grau = kein Aufwärtstrend · gestrichelt = unter 80 % der Daten · Punkt = in 5 Tagen deutlich gestiegen · im Rückblick keine Vorhersagekraft über die ATRP hinaus`),
+      crv: () => this.thNum('crv', 'CRV', 'Chance-Risiko-Verhältnis: Luft bis zum nächsten Widerstand ÷ Abstand zum Stopp (nächste Unterstützung, mindestens 1 ATR bzw. 2 %) · TV-Schluss · grün ab 2, rot unter 1 · ohne Widerstand darüber 3 ATR'),
       trend_age: () => this.thNum('trend_age', 'Dauer', 'Trenddauer in Tagen · gemessen aus der zwischengespeicherten TD-Historie, wenn vorhanden (dann fett) · sonst Tages-Aroon (max. 14 Tage) bzw. „≥…" als Untergrenze aus dem Performance-Fenster · sortierbar nach Tagen'),
       analyst_net: () => this.thNum('analyst_net', 'Ana', 'Analysten, letzte 30 Tage: Hoch- plus Abstufungen und Kurszieländerungen nach oben / unten \u00b7 sortiert nach dem Saldo \u00b7 erfasst für Augen-Titel und Tages-Movers ab dem Monitor-Lauf \u00b7 sonst leer'),
       tv_pt: () => this.thNum('tv_pt', 'PTØ%', 'Analysten-Konsensziel Ø (TradingView, sonst Yahoo) als Abstand zum Kurs (LS, sonst TV-Schluss) · grün = Ziel über dem Kurs, rot = darunter · Zielpreis im Tooltip · sortiert nach Potenzial'),
@@ -1834,6 +1867,8 @@ export class CandidateList {
           s200_dist: () => `<td class="num">${S200D_COL.fmt(c)}</td>`,
           setup_mix: () => `<td class="num colf-cell">${setupMixCell(c)}</td>`,
           q_entry: () => qEntryTd(c),
+          tw: () => twTd(c),
+          trend200: () => `<td class="num">${trend200Cell(c)}</td>`,
           crv: () => `<td class="num">${crvCell(c)}</td>`,
           trend_age: () => `<td class="num">${renderTrendAge(c)}</td>`,
           analyst_net: () => `<td class="num">${analystNetCell(c)}</td>`,

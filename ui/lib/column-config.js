@@ -33,9 +33,11 @@ export const STD_COLUMNS = [
   { id: 'odds_down',        label: '−20%',    group: 'quality',   desc: 'Risiko: in 3 Wochen mindestens einmal 20 % tiefer', after: 'odds_up' },
   { id: 'bias',             label: 'Bias',    group: 'quality',   desc: 'Markt-Bias −100…+100' },
   { id: 'sma200_trend',     label: 'S200Ø',   group: 'quality',   desc: 'Ø-Wachstum der SMA200 je Monat' },
+  { id: 'trend200',         label: '200er',   group: 'quality',   desc: 'Kurs zur SMA200 und Richtung der Linie', after: 'sma200_trend' },
   { id: 's200_dist',        label: '%S200',   group: 'quality',   desc: 'Abstand zur SMA200' },
   { id: 'setup_mix',        label: 'Setup',   group: 'quality',   desc: 'Setup und SMA-Trendumkehr' },
   { id: 'q_entry',          label: 'ME',      group: 'quality',   desc: 'Momentum-Einstieg 0–100' },
+  { id: 'tw',               label: 'TW',      group: 'quality',   desc: 'Trendwendegefahr 0–100, hoch = mehr Warnzeichen', after: 'q_entry' },
   { id: 'crv',              label: 'CRV',     group: 'quality',   desc: 'Chance-Risiko: Luft bis Widerstand ÷ Abstand zum Stopp' },
   { id: 'trend_age',        label: 'Dauer',   group: 'quality',   desc: 'Trenddauer in Tagen' },
   { id: 'analyst_net',      label: 'Ana',     group: 'quality',   desc: 'Analysten-Saldo 30 Tage' },
@@ -68,8 +70,8 @@ export const COLUMN_BY_ID = new Map(STD_COLUMNS.map((c) => [c.id, c]));
 const LIVE_ONLY = ['ls_price', 'ls_chg', 'dyn', 'atrp'];
 /** Seit 22.12.2026 wählbar, ausgeliefert ausgeblendet. */
 const OPTIONAL = ['crv', 'isin_cc'];   // isin_cc seit 23.12.2026
-/** Seit 24.12.2026 im Layout „Standard“ sichtbar, in „Live“ wählbar. */
-const STD_ONLY = ['score_neu', 'substanz', 'odds_up', 'odds_down'];
+/** Seit 24./25.12.2026 im Layout „Standard“ sichtbar, in „Live“ wählbar. */
+const STD_ONLY = ['score_neu', 'substanz', 'odds_up', 'odds_down', 'trend200', 'tw'];
 const RANGE = ['range_sup', 'range_pos', 'range_res'];
 
 /** Ausgelieferte Layouts: Standard ohne LS- und S/R-Spalten, Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. */

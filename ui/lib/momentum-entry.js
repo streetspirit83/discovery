@@ -3,25 +3,26 @@
  * (`quality-entry.js`) in Spalte, Detail-Sheet und Monitor ab; der alte QE lebt als Vorstufe „lauert“ weiter.
  *
  * Frage: Hat ein Titel im intakten Aufwärtstrend nach einem Rücksetzer gerade frisch gedreht, mit kurzfristigem
- * Momentum, Rückenwind aus dem Sub-Sektor, noch nicht heiß gelaufen und mit genug Luft bis zum nächsten Widerstand?
+ * Momentum, Rückenwind aus dem Sub-Sektor, möglichst nicht heiß gelaufen und mit genug Luft bis zum nächsten Widerstand?
  *
- * Sieben Bausteine (Punkte, Summe 100):
- *   turn     20  Frisch gedreht: Kurs über EMA20 (8), MACD über Signal (6), höchstens 1 ATR über EMA20 voll, 2 ATR → 0 (6)
- *   crv      20  Chance-Risiko: Luft bis zum nächsten Widerstand ÷ Abstand zum Stopp (nächste Unterstützung,
- *                mindestens 1 ATR bzw. 2 %); 1:1 → 0, ab 2,5:1 voll
- *   pullback 15  Rücksetzer: Monatstief 6–25 % unter dem 3M-Hoch voll (10), ab 3 % steigend, bis 35 % fallend;
- *                Unterstützung höchstens 5 % unter dem Kurs (5)
- *   momentum 15  Woche 0 → +4 % (5), Tag 0 → +2 % (5), Volumen V/Ø30d 80 → 150 % (5; ohne LS-Volumen ausgelassen)
- *   rs       15  1M gegen Sub-Sektor-Median −2 → +5 Pp (7), 3M gegen Bestand-Median 0 → +10 Pp (4),
- *                Sub-Sektor-Median 1M −2 → +4 % (4); ohne Peers zählt der Sektor
- *   cool     10  RSI 40–58 voll, 35 bzw. 65 → 0 (6), Woche unter +4 % voll, +10 % → 0 (4)
+ * Fassung 2 (25.12.2026, Vorgabe David). Acht Bausteine (Punkte, Summe 100):
+ *   turn     20  Drehbestätigung: Kurs über EMA20 (8), Volumen steigt mit dem Kurs (7; 3 Tage gegen 20 davor, 0,9× → 1,3×),
+ *                höchstens 1 ATR über EMA20 voll, 2,5 ATR → 0 (5). Ohne Kerzen zählt das Volumen nicht mit.
+ *   crv      20  Chance-Risiko: Luft bis zum nächsten Widerstand oder 3M-/6M-/52W-/Allzeithoch ÷ Abstand zum Stopp (nächste
+ *                Unterstützung, mindestens 1 ATR bzw. 2 %); 1:1 → 5 Punkte, ab 2:1 voll
+ *   pullback 15  Rücksetzerqualität: wenig Volumen an Verlusttagen (7; 0,8× → voll, 1,2× → 0), Tiefe 6–25 % (5), Unterstützung ≤ 5 % (3)
+ *   rs       15  Verbesserung gegen Sub-Sektor-Median: 1M −2 → +5 Pp (8), 1W −1 → +2 Pp (7); ohne Peers zählt der Sektor
+ *   trend    10  SMA200-Steigung: 20 Tage 0 → +2 % (6), 50 Tage 0 → +5 % (4); fallend zieht bis zu 5 Punkte ab (`trend200.js`)
+ *   momentum 10  Woche 0 → +4 %, Tag 0 → +2 %, MACD über Signal, zu gleichen Teilen
+ *   cool      5  graduell statt harter Grenze: RSI 58 → 75, Abstand EMA20 1 → 3 ATR, Woche +4 → +12 %, gemittelt
  *   value     5  Mittel aus fairem Kurs und Analystenziel über dem Kurs, voll ab +10 %
  *
- * Pflichten: über SMA200 · nicht heiß gelaufen (RSI ≤ 65, ≤ 2,5 ATR über EMA20, Woche < +10 %, unter dem oberen
- *   Bollinger-Band) · Chance-Risiko ≥ 1:1 · Sub-Sektor-Hypothese nicht negativ · kein Lauf am Allzeithoch ohne Luft.
- * Stufen (nur mit allen Pflichten): stark ≥ 75 · gut ≥ 60 · nahe ≥ 45. Sonst „lauert“, wenn der alte Qualitäts-Einstieg
+ * Pflichten: über SMA200 · über EMA20 · Chance-Risiko ≥ 1:1 · Sektor-These nicht negativ · keine bestätigte bärische Struktur
+ *   (tieferes Hoch, tieferes Tief und Kurs unter der SMA50).
+ * Stufen (nur mit allen Pflichten): stark ≥ 78 · gut ≥ 65 · nahe ≥ 55. Sonst „lauert“, wenn der alte Qualitäts-Einstieg
  *   (ruhiger Rücksetzer, noch nicht gedreht) mindestens „nahe“ ist, sonst keine Stufe.
- * Marktumfeld: Liegen weniger als 40 % des Bestands über der SMA50, sinkt die Stufe um eins (stark → gut → nahe → —).
+ * Marktbreite: Liegen weniger als 40 % des Bestands über der SMA50, nur noch Warnung (`regimeWeak`), keine Abstufung.
+ * Fehlende Bausteine zählen 0 Punkte; `quality` = Anteil der Punkte mit Daten.
  * Earnings in den nächsten 7 Tagen: Hinweis `earn`, kein Ausschluss.
  *
  * Alle Preise in TV-Währung (TV-Schluss), Levels aus `computePriceClusters` wie die Spalten Sup/Res.
@@ -31,28 +32,34 @@
 import { computePriceClusters } from './price-cluster.js?v=20260807a';
 import { fairValue } from './tv-reverse-dcf.js?v=20260814o';
 import { qualityEntry, qeHit } from './quality-entry.js?v=20261204q';
+import { barFeatures, structureOf } from './trend-bars.js?v=20261225a';
+import { trend200 } from './trend200.js?v=20261225a';
 
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const ramp = (x, a, b) => clamp01((x - a) / (b - a));   // 0 bei a, 1 bei b (a > b erlaubt)
 
 export const ME = {
-  atrFresh: 1, atrStale: 2, atrHot: 2.5,
-  crvZero: 1, crvFull: 2.5, minRiskPct: 2, blueSkyAtr: 3, resMin: 0.5,
-  pbZeroLo: 3, pbFullLo: 6, pbFullHi: 25, pbZeroHi: 35, supNear: 5,
-  wkFull: 4, dayFull: 2, volLo: 80, volHi: 150,
-  rsiZeroLo: 35, rsiLo: 40, rsiHi: 58, rsiMax: 65, wkCool: 4, wkHot: 10,
-  breadthWeak: 40, earnDays: 7, athNear: 3,
-  levels: { strong: 75, good: 60, near: 45 },
+  atrFresh: 1, atrStale: 2.5, atrHot: 3,
+  crvZero: 1, crvFull: 2, crvBase: 0.25, minRiskPct: 2, blueSkyAtr: 3, resMin: 0.5,
+  pbZeroLo: 3, pbFullLo: 6, pbFullHi: 25, pbZeroHi: 35, supNear: 5, pbVolLo: 0.8, pbVolHi: 1.2,
+  wkFull: 4, dayFull: 2, volLo: 0.9, volHi: 1.3,
+  slope20: 2, slope50: 5, slopeNeg: 5,
+  rsiLo: 40, rsiHi: 58, rsiHot: 75, wkCool: 4, wkHot: 12,
+  breadthWeak: 40, earnDays: 7,
+  // So gesetzt, dass im Rückblick gleich viele Titel je Stufe landen wie in Fassung 1 (75/60/45): 1 · 7 · 7 %.
+  levels: { strong: 78, good: 65, near: 55 },
+  version: 2,
 };
 
 export const ME_PARTS = [
-  { key: 'turn',     label: 'Gedreht',        max: 20 },
+  { key: 'turn',     label: 'Drehung',        max: 20 },
   { key: 'crv',      label: 'Chance-Risiko',  max: 20 },
   { key: 'pullback', label: 'Rücksetzer',     max: 15 },
-  { key: 'momentum', label: 'Momentum',       max: 15 },
   { key: 'rs',       label: 'Rel. Stärke',    max: 15 },
-  { key: 'cool',     label: 'Nicht heiß',     max: 10 },
+  { key: 'trend',    label: 'SMA200-Trend',   max: 10 },
+  { key: 'momentum', label: 'Momentum',       max: 10 },
+  { key: 'cool',     label: 'Nicht heiß',     max: 5 },
   { key: 'value',    label: 'Bewertung',      max: 5 },
 ];
 
@@ -63,14 +70,6 @@ export const ME_LEVEL = {
   lurk:   { label: 'lauert', tone: 'info' },
   none:   { label: '—',      tone: 'muted' },
 };
-
-/** Volumen heute (letzter LS-Snapshot) ÷ Ø 30 Tage in % (wie `volRatioPct` in setup-metrics.js). */
-function volRatioPct(c) {
-  const h = c?.ls_history;
-  const v = Array.isArray(h) && h.length ? h[h.length - 1]?.volume ?? null : null;
-  const avg = c?.tv_data?.average_volume_30d_calc;
-  return v != null && avg > 0 ? (v / avg) * 100 : null;
-}
 
 /* ── Kontext: Peers (alle geladenen Buckets) und Sektor-Desk ─────────────────── */
 
@@ -91,7 +90,7 @@ export function invalidateMomentumContext() { ctxVer++; ctx = null; }
 function context() {
   if (ctx) return ctx;
   const { universe = [], desk = null } = ctxGetter?.() ?? {};
-  const seen = new Set(), sub = new Map(), sec = new Map(), all = [];
+  const seen = new Set(), sub = new Map(), sec = new Map();
   let n50 = 0, above50 = 0;
   for (const p of universe) {
     const tv = p?.tv_data;
@@ -99,8 +98,7 @@ function context() {
     const k = keyOf(p);
     if (seen.has(k)) continue;
     seen.add(k);
-    const row = { k, m1: num(tv.perf_1m), m3: num(tv.perf_3m) };
-    all.push(row);
+    const row = { k, m1: num(tv.perf_1m), w1: num(tv.perf_w) };
     (sec.get(p.sector) ?? sec.set(p.sector, []).get(p.sector)).push(row);
     if (p.sub_sector) {
       const sk = `${p.sector}\u0001${p.sub_sector}`;
@@ -112,10 +110,20 @@ function context() {
   const medOf = (rows, skip, f) => median(rows.filter((r) => r.k !== skip).map((r) => r[f]));
   ctx = {
     ver: ctxVer, desk, sub, sec, medOf,
-    m3All: median(all.map((r) => r.m3)),
     breadth50: n50 >= 20 ? (above50 / n50) * 100 : null,
   };
   return ctx;
+}
+
+/** Stand des Kontexts, für Caches anderer Module. */
+export const momentumContextVersion = () => ctxVer;
+/** Median 1M/1W der Vergleichstitel ohne den Titel selbst: Sub-Sektor ab 2 Peers, sonst Sektor. null ohne Sektor. */
+export function peerMedians(c) {
+  const cx = context(), k = keyOf(c);
+  const subRows = c.sub_sector ? cx.sub.get(`${c.sector}\u0001${c.sub_sector}`) : null;
+  const useSub = Boolean(subRows && subRows.filter((r) => r.k !== k).length >= 2);
+  const rows = useSub ? subRows : c.sector ? cx.sec.get(c.sector) : null;
+  return rows ? { useSub, m1: cx.medOf(rows, k, 'm1'), w1: cx.medOf(rows, k, 'w1') } : null;
 }
 
 /* ── Levels ───────────────────────────────────────────────────────────────── */
@@ -124,7 +132,9 @@ function context() {
 function levels(c, tv, close) {
   const cl = computePriceClusters(tv, { refPrice: close });
   const zs = cl?.clusters ?? [];
-  const res = zs.filter((z) => z.lo > close * (1 + ME.resMin / 100)).sort((a, b) => a.lo - b.lo)[0] ?? null;
+  const highs = [['3M-Hoch', tv.high_3m], ['6M-Hoch', tv.high_6m], ['52W-Hoch', tv.price_52_week_high], ['Allzeithoch', tv.high_all]]
+    .map(([label, v]) => ({ lo: num(v), members: [{ label }] }));
+  const res = [...zs, ...highs].filter((z) => z.lo > close * (1 + ME.resMin / 100)).sort((a, b) => a.lo - b.lo)[0] ?? null;
   const supsZ = zs.filter((z) => z.hi < close).map((z) => ({ level: z.hi, label: z.members.map((m) => m.label).slice(0, 2).join(' · ') }));
   const singles = [['EMA20', tv.ema20 ?? tv.sma20], ['SMA50', tv.sma50], ['SMA100', tv.sma100], ['Monatstief', tv.low_1m]]
     .map(([label, v]) => ({ label, level: num(v) })).filter((s) => s.level > 0 && s.level < close);
@@ -163,9 +173,9 @@ export function momentumEntry(c) {
   if (!tv) return null;
   const cx = context();
   const hit = cache.get(c);
-  if (hit && hit.tv === tv && hit.ver === cx.ver) return hit.r;
+  if (hit && hit.tv === tv && hit.sw === c.swing_analysis && hit.ver === cx.ver) return hit.r;
   const r = compute(c, tv, cx);
-  cache.set(c, { tv, ver: cx.ver, r });
+  cache.set(c, { tv, sw: c.swing_analysis, ver: cx.ver, r });
   return r;
 }
 
@@ -178,7 +188,11 @@ function compute(c, tv, cx) {
     const def = ME_PARTS.find((p) => p.key === key);
     parts[key] = { ...def, pts: frac == null ? 0 : Math.round(clamp01(frac) * def.max * 10) / 10, note, missing: frac == null };
   };
-  const sum = (xs) => { const v = xs.filter((x) => x != null); return v.length ? v : null; };
+  /* Gewichtetes Mittel [[Anteil 0–1 oder null, Gewicht], …] über die vorhandenen Werte. */
+  const mix = (xs) => { const v = xs.filter(([x]) => x != null), w = v.reduce((s, [, g]) => s + g, 0); return w ? v.reduce((s, [x, g]) => s + x * g, 0) / w : null; };
+  const f1 = (v) => Math.abs(v).toFixed(1).replace('.', ',');
+  const sg = (v, u = ' %') => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${f1(v)}${u}`);
+  const bars = barFeatures(c)?.now ?? null;
 
   const atr = num(tv.atr), atrPct = atr ? (atr / close) * 100 : null;
   const ema20 = num(tv.ema20) ?? num(tv.sma20);
@@ -191,10 +205,10 @@ function compute(c, tv, cx) {
   const dEmaPct = dEma != null ? (dEma / ema20) * 100 : null;
   const aboveEma = dEma != null && dEma > 0;
   const macdUp = macd != null && sig != null ? macd > sig : null;
-  const fresh = !aboveEma ? 0 : dEmaAtr == null ? (dEmaPct <= 3 ? 1 : ramp(dEmaPct, 6, 3)) : ramp(dEmaAtr, ME.atrStale, ME.atrFresh);
-  if (ema20 == null) part('turn', null, 'keine EMA20');
-  else part('turn', ((aboveEma ? 8 : 0) + (macdUp ? 6 : 0) + fresh * 6) / 20,
-    `${aboveEma ? 'über' : 'unter'} EMA20${dEmaAtr != null ? ` (${dEmaAtr >= 0 ? '+' : '−'}${Math.abs(dEmaAtr).toFixed(1)} ATR)` : ''} · MACD ${macdUp == null ? '—' : macdUp ? 'über Signal' : 'unter Signal'}`);
+  const fresh = !aboveEma ? 0 : dEmaAtr == null ? ramp(dEmaPct, 6, 3) : ramp(dEmaAtr, ME.atrStale, ME.atrFresh);
+  const tVol = bars?.turnVol ?? null, fVol = tVol == null ? null : aboveEma && bars.up3 ? ramp(tVol, ME.volLo, ME.volHi) : 0;
+  part('turn', ema20 == null ? null : mix([[aboveEma ? 1 : 0, 8], [fVol, 7], [fresh, 5]]), ema20 == null ? 'keine EMA20'
+    : `${aboveEma ? 'über' : 'unter'} EMA20${dEmaAtr != null ? ` (${sg(dEmaAtr, ' ATR')})` : ''} · Volumen ${tVol == null ? 'ohne Kerzen' : `${f1(tVol)}×${bars.up3 ? '' : ', Kurs steigt nicht'}`}`);
 
   // Chance-Risiko
   const { res, sup } = levels(c, tv, close);
@@ -204,9 +218,9 @@ function compute(c, tv, cx) {
   const supDist = sup ? (1 - sup.level / close) * 100 : null;
   const risk = Math.max(supDist ?? 0, atrPct ?? 0, ME.minRiskPct);
   const crv = room != null ? room / risk : null;
-  part('crv', crv == null ? null : ramp(crv, ME.crvZero, ME.crvFull),
+  part('crv', crv == null ? null : crv < ME.crvZero ? 0 : ME.crvBase + (1 - ME.crvBase) * ramp(crv, ME.crvZero, ME.crvFull),
     crv == null ? 'keine Levels'
-      : `${(Math.floor(crv * 10) / 10).toFixed(1)}:1 · Luft +${room.toFixed(1)} % ${res ? `bis ${res.members.map((m) => m.label).slice(0, 2).join(' · ')}` : '(kein Widerstand, 3 ATR)'} · Stopp −${risk.toFixed(1)} %`);
+      : `${f1(Math.floor(crv * 10) / 10)}:1 · Luft +${f1(room)} % ${res ? `bis ${res.members.map((m) => m.label).slice(0, 2).join(' · ')}` : '(kein Widerstand, 3 ATR)'} · Stopp −${f1(risk)} %`);
 
   // Rücksetzer (Monatstief gegen 3M-Hoch) und Unterstützung
   const h3 = Math.max(num(tv.high_3m) ?? 0, num(tv.high_1m) ?? 0) || null;
@@ -214,36 +228,32 @@ function compute(c, tv, cx) {
   const depth = h3 && low1 ? (1 - low1 / h3) * 100 : null;
   const fd = depth == null ? null : depth < ME.pbFullLo ? ramp(depth, ME.pbZeroLo, ME.pbFullLo) : depth > ME.pbFullHi ? ramp(depth, ME.pbZeroHi, ME.pbFullHi) : 1;
   const fs = supDist == null ? 0 : ramp(supDist, ME.supNear * 2, ME.supNear);
-  part('pullback', fd == null ? null : (fd * 10 + fs * 5) / 15,
-    depth == null ? 'kein Monatstief' : `Monatstief ${depth.toFixed(1)} % unter 3M-Hoch · Unterstützung ${supDist == null ? '—' : `−${supDist.toFixed(1)} %`}`);
+  const pVol = bars?.pullVol ?? null;
+  // Ohne echten Rücksetzer (Tiefe 0 Punkte) zählt auch ruhiges Volumen nicht.
+  part('pullback', fd == null ? null : mix([[pVol == null ? null : fd > 0 ? ramp(pVol, ME.pbVolHi, ME.pbVolLo) : 0, 7], [fd, 5], [fs, 3]]),
+    depth == null ? 'kein Monatstief' : `${f1(depth)} % unter 3M-Hoch · Verkaufsvolumen ${pVol == null ? '—' : `${f1(pVol)}×`} · Unterstützung ${supDist == null ? '—' : `−${f1(supDist)} %`}`);
 
   // Kurzfristiges Momentum
-  const vol = volRatioPct(c);
-  const mParts = [wk == null ? null : ramp(wk, 0, ME.wkFull), day == null ? null : ramp(day, 0, ME.dayFull), vol == null ? null : ramp(vol, ME.volLo, ME.volHi)];
-  const mOk = sum(mParts);
-  part('momentum', mOk ? mOk.reduce((s, x) => s + x, 0) / mOk.length : null,
-    `Woche ${wk == null ? '—' : `${wk >= 0 ? '+' : '−'}${Math.abs(wk).toFixed(1)} %`} · Tag ${day == null ? '—' : `${day >= 0 ? '+' : '−'}${Math.abs(day).toFixed(1)} %`}${vol == null ? '' : ` · Vol ${vol.toFixed(0)} %`}`);
+  part('momentum', mix([[wk == null ? null : ramp(wk, 0, ME.wkFull), 1], [day == null ? null : ramp(day, 0, ME.dayFull), 1], [macdUp == null ? null : macdUp ? 1 : 0, 1]]),
+    `Woche ${sg(wk)} · Tag ${sg(day)} · MACD ${macdUp == null ? '—' : macdUp ? 'über Signal' : 'unter Signal'}`);
 
-  // Relative Stärke und Sub-Sektor
-  const k = keyOf(c);
-  const subRows = c.sub_sector ? cx.sub.get(`${c.sector}\u0001${c.sub_sector}`) : null;
-  const useSub = subRows && subRows.filter((r) => r.k !== k).length >= 2;
-  const peerRows = useSub ? subRows : c.sector ? cx.sec.get(c.sector) : null;
-  const peerM1 = peerRows ? cx.medOf(peerRows, k, 'm1') : null;
-  const m1 = num(tv.perf_1m), m3 = num(tv.perf_3m);
+  // Relative Stärke: Verbesserung gegen die Vergleichstitel
+  const peer = peerMedians(c), peerM1 = peer?.m1 ?? null, useSub = peer?.useSub ?? false;
+  const m1 = num(tv.perf_1m);
   const rel1 = m1 != null && peerM1 != null ? m1 - peerM1 : null;
-  const rel3 = m3 != null && cx.m3All != null ? m3 - cx.m3All : null;
-  const rsParts = [[rel1 == null ? null : ramp(rel1, -2, 5), 7], [rel3 == null ? null : ramp(rel3, 0, 10), 4], [peerM1 == null ? null : ramp(peerM1, -2, 4), 4]]
-    .filter(([v]) => v != null);
-  part('rs', rsParts.length ? rsParts.reduce((s, [v, w]) => s + v * w, 0) / rsParts.reduce((s, [, w]) => s + w, 0) : null,
-    `${useSub ? 'Sub-Sektor' : 'Sektor'} 1M ${peerM1 == null ? '—' : `${peerM1 >= 0 ? '+' : '−'}${Math.abs(peerM1).toFixed(1)} %`} · Titel ${rel1 == null ? '—' : `${rel1 >= 0 ? '+' : '−'}${Math.abs(rel1).toFixed(1)} Pp`} · 3M vs. Bestand ${rel3 == null ? '—' : `${rel3 >= 0 ? '+' : '−'}${Math.abs(rel3).toFixed(1)} Pp`}`);
+  const relW = wk != null && peer?.w1 != null ? wk - peer.w1 : null;
+  part('rs', mix([[rel1 == null ? null : ramp(rel1, -2, 5), 8], [relW == null ? null : ramp(relW, -1, 2), 7]]),
+    `gegen ${useSub ? 'Sub-Sektor' : 'Sektor'}: 1 Monat ${sg(rel1, ' Pp')} · Woche ${sg(relW, ' Pp')}`);
 
-  // Nicht heiß gelaufen
-  const fr = rsi == null ? null : rsi < ME.rsiLo ? ramp(rsi, ME.rsiZeroLo, ME.rsiLo) : rsi > ME.rsiHi ? ramp(rsi, ME.rsiMax, ME.rsiHi) : 1;
-  const fw = wk == null ? null : ramp(wk, ME.wkHot, ME.wkCool);
-  const cParts = [[fr, 6], [fw, 4]].filter(([v]) => v != null);
-  part('cool', cParts.length ? cParts.reduce((s, [v, w]) => s + v * w, 0) / cParts.reduce((s, [, w]) => s + w, 0) : null,
-    `RSI ${rsi == null ? '—' : rsi.toFixed(0)} (Ziel ${ME.rsiLo}–${ME.rsiHi})`);
+  // Trendqualität: Steigung der SMA200, fallend zieht ab
+  const t2 = trend200(c);
+  const fT = !t2?.known ? null : t2.s20 < 0 ? -clamp01(-t2.s20 / ME.slope20) : mix([[ramp(t2.s20, 0, ME.slope20), 6], [t2.s50 == null ? null : ramp(t2.s50, 0, ME.slope50), 4]]);
+  part('trend', fT, fT == null ? 'noch keine Historie' : `SMA200 ${sg(t2.s20)} in 20 Tagen${t2.s50 == null ? '' : ` · ${sg(t2.s50)} in 50`}`);
+  if (fT < 0) parts.trend.pts = Math.round(fT * ME.slopeNeg * 10) / 10;
+
+  // Nicht heiß gelaufen: graduell, keine harte Grenze
+  part('cool', mix([[rsi == null ? null : ramp(rsi, ME.rsiHot, ME.rsiHi), 1], [dEmaAtr == null ? null : ramp(dEmaAtr, ME.atrHot, ME.atrFresh), 1], [wk == null ? null : ramp(wk, ME.wkHot, ME.wkCool), 1]]),
+    `RSI ${rsi == null ? '—' : rsi.toFixed(0)} · Woche ${sg(wk)}`);
 
   // Bewertung
   const f = fairValue(tv, { price: close });
@@ -254,32 +264,31 @@ function compute(c, tv, cx) {
     `fair ${fUp == null ? '—' : `${fUp >= 0 ? '+' : '−'}${Math.abs(fUp).toFixed(0)} %`} · Analysten ${tUp == null ? '—' : `${tUp >= 0 ? '+' : '−'}${Math.abs(tUp).toFixed(0)} %`}`);
 
   // Pflichten
-  const bbU = num(tv.bb_upper);
-  const hot = (rsi != null && rsi > ME.rsiMax) || (dEmaAtr != null && dEmaAtr > ME.atrHot) || (wk != null && wk >= ME.wkHot) || (bbU != null && close >= bbU);
+  const struct = structureOf(c, bars), s50 = num(tv.sma50);
+  const bearish = Boolean(struct?.lowerHigh && struct?.lowerLow && s50 && close < s50);
   const hypo = c.sector && cx.desk ? (hypoOf(cx.desk, c.sector, c.sub_sector)) : null;
   const gates = [
     { key: 'trend', label: 'über SMA200', ok: close > s200 },
     { key: 'turn',  label: 'über EMA20', ok: aboveEma },
-    { key: 'cool',  label: 'nicht heiß', ok: !hot },
     { key: 'crv',   label: 'Chance-Risiko ≥ 1:1', ok: crv != null && crv >= ME.crvZero },
     { key: 'sub',   label: 'Sektor-These nicht negativ', ok: hypo?.stance !== 'negativ' },
+    { key: 'struct', label: 'keine bärische Struktur', ok: !bearish },
   ];
   const pass = gates.every((g) => g.ok);
-  const score = Math.round(ME_PARTS.reduce((s, p) => s + parts[p.key].pts, 0));
+  const score = Math.max(0, Math.round(ME_PARTS.reduce((s, p) => s + parts[p.key].pts, 0)));
+  const quality = ME_PARTS.reduce((s, p) => s + (parts[p.key].missing ? 0 : p.max), 0);
   const L = ME.levels;
-  const order = ['none', 'near', 'good', 'strong'];
   let level = !pass ? 'none' : score >= L.strong ? 'strong' : score >= L.good ? 'good' : score >= L.near ? 'near' : 'none';
   const regimeWeak = cx.breadth50 != null && cx.breadth50 < ME.breadthWeak;
-  if (regimeWeak && level !== 'none') level = order[order.indexOf(level) - 1];
   const qe = qualityEntry(c);
   if (level === 'none' && qeHit(qe) && !aboveEma) level = 'lurk';
   const ed = earnDays(tv);
 
   return {
-    score, level, pass, gates, parts: ME_PARTS.map((p) => parts[p.key]),
+    score, level, pass, gates, quality, parts: ME_PARTS.map((p) => parts[p.key]),
     earn: ed != null && ed <= ME.earnDays ? Math.max(0, Math.round(ed)) : null,
     regimeWeak, breadth50: cx.breadth50, hypo: hypo?.stance ?? null,
-    close, res, sup, room, risk, crv, depth, rsi, dEmaAtr, rel1, peerM1, useSub, athDist, qe,
+    close, res, sup, room, risk, crv, depth, rsi, dEmaAtr, rel1, relW, peerM1, useSub, athDist, qe, t200: t2,
   };
 }
 

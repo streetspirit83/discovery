@@ -18,7 +18,7 @@ import { detectBreakoutSetup } from './ls-history-signals.js?v=20260807a';
 import { sma200DistPct } from './sma200-extremes.js?v=20261106b';
 import { smaReversal, smaTrendScore } from './sma-trend-score.js?v=20261127b';
 import { resBreak1d } from './res-break.js?v=20261202a';
-import { momentumEntry, meHit } from './momentum-entry.js?v=20261221a';
+import { momentumEntry, meHit } from './momentum-entry.js?v=20261225a';
 
 /* ── Setup-Spalte ─────────────────────────────────────────────────────────── */
 
@@ -108,7 +108,7 @@ export const SIGNAL_ROWS = [
   { key: 'resbrk', label: 'Res gebrochen', icon: 'arrowUp', tone: '--series-2',
     tip: 'Kurs seit dem Vortagesschluss > 0,5 % über der nächsten Resistance-Zone (wie Spalte „Res↑“)', test: (m) => m.resBrk != null },
   { key: 'qentry', label: 'M-Einstieg', icon: 'gauge', tone: '--series-6',
-    tip: 'Momentum-Einstieg ab Stufe „nahe“ (lib/momentum-entry.js, wie Spalte „ME“): frisch gedrehter Rücksetzer über SMA200 mit Chance-Risiko ≥ 1:1, nicht heiß gelaufen', test: (m) => meHit(m.qe) },
+    tip: 'Momentum-Einstieg ab Stufe „nahe“ (lib/momentum-entry.js, wie Spalte „ME“): drehender Rücksetzer über SMA200 mit Chance-Risiko ≥ 1:1', test: (m) => meHit(m.qe) },
 ];
 
 /** Spalten der Matrix. `test(m)` prüft die Kennzahlen eines Titels. */
