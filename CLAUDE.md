@@ -229,6 +229,14 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (`docs/ME_TW_BACKTEST.md`) keine Vorhersagekraft über die ATRP hinaus.
 - **200er-Trend** (`lib/trend200.js`, seit 25.12.2026): Kurslage und Richtung der SMA200 zusammen (`up` · `flat` · `recover` · `dip` · `down`), 20 und 50 Handelstage.
   Spalte `trend200` („200er“) hinter S200Ø, Baustein im ME, Bezug für die TW, Detail-Sheet › SMA200-Trend, Kontrolle. Quelle Kerzen, sonst `tv_data.sma_hist`.
+- **Handelsregel** (`lib/trade-rules.js`, seit 25.12.2026, Freigabe David): sechs Börsenregeln mit Rangfolge, die oberste nicht erfüllte bestimmt das Urteil —
+  Markt (`lib/market-regime.js`: Index unter SMA200 oder < 40 % der Aktien darüber, getrennt USA/Europa) · fallendes Messer (≥ 30 % unter 52W-Hoch und unter SMA200) ·
+  200er-Trend · Rücksetzer (Momentum ≥ 80, 3M oberes, Woche unteres Drittel der Region) · überdehnt (> 60 % über SMA200, nur Größenhinweis) · Vorgabe −15 %. Schwellen in
+  `TR`/`REGIME`. **Reine Anzeige**, zählt nirgends mit. Regeln einzeln geprüft, die Kombination nicht (auf Davids Wunsch ohne Rückblick gebaut). Marktlage: drei
+  Proxy-Runden, höchstens alle 6 h je Gerät, geladen mit offenem Trend-Tab oder Briefing (dort Block „Marktlage für neue Einstiege“ unter der Ampel).
+- **Trend-Tab kompakt** (seit 25.12.2026): Handelsregel · vier Kacheln (Score, ME, TW, 200er) · aufklappbare Zeilen Richtung (Bias) · Einstieg (ME) · Warnzeichen (TW) ·
+  Sektor · SMA-Linien · Technik und Stimmung (`trendSections`, `trendAcc`). Offene Zeilen merkt `TB_OPEN` für die Sitzung. Erklärtexte stehen hinter `explain()`. Neue Blöcke
+  als Zeile ergänzen, nicht offen darunter. Der Satz aus „Zusammenspiel“ steht in den Details der Handelsregel. Das Dossier klappt die Zeilen für das Bild auf.
 - **Kurze Historie** (`lib/short-history.js`, seit 25.12.2026, Methode und Rückblick `docs/IPO_PROXIES.md`): Titel ohne SMA200 (`isShort`, z. B. nach einem Börsengang)
   bekommen Ersatzwerte (`proxy: true`, gepunktet unterstrichen über `.is-proxy`, Grund im Tooltip, Block „Kurze Historie“ im Reiter Trend). `anchorOf` = längste SMA mit Verlauf
   (100 → 50 → 20 → 10) für 200er, ME und TW, „flach“ dort breiter (`SCALE`); Score = Momentum aus 6M/3M/seit Handelsbeginn, zur Mitte gezogen (`MOM_PROXY`, Tabellen

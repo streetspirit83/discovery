@@ -168,6 +168,8 @@ async function capture(ctx, c) {
   const shots = [];
   for (const s of SHOTS) {
     if (s.tab !== 'performance') await tab(s.tab);
+    // Trend-Tab: aufklappbare Zeilen öffnen (ohne die Erklärtexte), sonst fehlen die Einzelwerte im Bild.
+    if (s.tab === 'trend') await sheet.locator('[data-panel="trend"] [data-tb-acc]').evaluateAll((els) => els.forEach((d) => { d.open = true; }));
     const panel = sheet.locator(`.tab-panel[data-panel="${s.tab}"]`);
     const png = await panel.screenshot({ type: 'png', animations: 'disabled' });
     shots.push({ ...s, png });
