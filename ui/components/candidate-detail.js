@@ -650,7 +650,7 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
     // dieser Block wandert im Vollbild als Ganzes in den <body> (siehe
     // `enterChartFs`), damit Titel, Horizont-Umschalter und Zoom mitkommen.
     const profile = profileHTML(c);
-    parts.push(`<div class="chart-fs" id="chart-fs">
+    parts.push(`<div class="chart-fs${zoomRow ? ' chart-fs--zoom' : ''}" id="chart-fs">
         <div class="chart-head-row">
           <h4 class="pv-subhead"><span class="chart-fs__sym">${c.symbol}</span>${head}</h4>
           <div class="chart-fs__act">${toggle}${fsBtn}</div>
@@ -1129,6 +1129,7 @@ function biasSparkSVG(series, w = 320, h = 56) {
 /* Trend-Tab kompakt (seit 25.12.2026, David): oben Handelsregel und vier Kennzahlen, alles Weitere als Zeile zum Aufklappen.
    Was offen ist, bleibt offen, auch nach dem Neuzeichnen und beim Blättern zum nächsten Titel (`TB_OPEN`, nur für die Sitzung). */
 const TB_OPEN = new Set();
+const CHART_MIN = 130, CHART_MAX = 640;   // px, siehe fitPerfChart
 const TONE_CLS = { pos: 'pos', neg: 'neg', warn: 'qe-warn', wait: 'qe-wait', info: 'qe-ai', muted: '' };
 function trendAcc(key, title, value, body) {
   return `<details class="tb-acc" data-tb-acc="${key}"${TB_OPEN.has(key) ? ' open' : ''}>
@@ -2439,6 +2440,12 @@ export class CandidateDetail {
     this._chartWrap = null;   // #chart-fs (auch wenn er gerade im <body> hängt)
     this._fsAnchor = null;    // Platzhalter, an den der Block zurückwandert
     this._fsKey = null;       // Escape-Handler des Vollbilds
+    // Drehen, geteilter Bildschirm, Browserleiste: neu einpassen, aber nicht mitten im Scrollen
+    window.addEventListener('resize', () => {
+      if (!this.candidate || this.activeTab !== 'performance') return;
+      const col = this.el.querySelector('.detail-col--main');
+      if (this.el.scrollTop < 4 && (col?.scrollTop ?? 0) < 4) this.fitPerfChart();
+    });
     // Aufgeklappte Zeilen im Trend-Tab merken (toggle steigt nicht auf, deshalb in der Capture-Phase)
     sheetEl.addEventListener('toggle', (e) => { const k = e.target.dataset?.tbAcc; if (k) TB_OPEN[e.target.open ? 'add' : 'delete'](k); }, true);
     // Trade › Position: Nachkauf-Rechner (delegiert, übersteht jedes Neuzeichnen)
@@ -2470,6 +2477,21 @@ export class CandidateDetail {
     btn.innerHTML = on ? icons.minimize : icons.maximize;
     btn.title = label;
     btn.setAttribute('aria-label', label);
+  }
+
+  /* Perf.-Chart so hoch, dass Level-Leiste und Firmenprofil-Zeile beim Öffnen ohne Scrollen im Bild sind (26.12.2026, David).
+     Gemessen statt fest, weil Kopf, Kurszeile und Bildschirm je Titel und Gerät verschieden hoch sind. Zu wenig Platz: CHART_MIN. */
+  fitPerfChart() {
+    const chart = this.el.querySelector('#chart-fs .ls-chart');
+    const last = this.el.querySelector('[data-tb-acc="profile"] > summary');
+    if (!chart || !last || !chart.offsetHeight) return;   // Reiter zu oder Chart im Vollbild
+    const col = this.el.querySelector('.detail-col--main');
+    const box = col && getComputedStyle(col).display !== 'contents' ? col : this.el;   // Desktop scrollt die rechte Spalte
+    const rect = box.getBoundingClientRect();
+    const k = box.offsetHeight ? rect.height / box.offsetHeight || 1 : 1;   // Desktop öffnet mit scale(.99)
+    const bottom = (last.getBoundingClientRect().bottom - rect.top) / k + box.scrollTop;
+    const h = Math.floor(chart.offsetHeight + box.clientHeight - bottom - 4);
+    this.el.style.setProperty('--perf-chart-h', `${Math.max(CHART_MIN, Math.min(CHART_MAX, h))}px`);
   }
 
   enterChartFs() {
@@ -3231,6 +3253,7 @@ export class CandidateDetail {
     });
     // Der Forecast-Chart entsteht erst hier: vorher ist sein Panel versteckt und
     // damit 0 px breit (siehe initForecastChart).
+    if (tab === 'performance') this.fitPerfChart();
     if (tab === 'forecast') this.initForecastChart();
     if (tab === 'trend') this.maybeLoadSector();
     if (tab === 'trend' || tab === 'trade') this.maybeLoadRegime();
@@ -3323,14 +3346,16 @@ export class CandidateDetail {
         ${focusHTML(c)}
       </div>
 
+      <!-- Handy: Blättern und Aktionen in einer Zeile (.detail-bar), sonst display:contents -->
+      <div class="detail-bar">
       ${(() => {
         const list = this.getSiblings?.() ?? [];
         const idx = list.findIndex((x) => x.id === c.id);
         if (list.length < 2 || idx < 0) return '';
         return `<div class="detail-nav">
-          <button class="detail-nav__btn" id="detail-prev" ${idx <= 0 ? 'disabled' : ''} aria-label="Vorheriger Kandidat">${icons.chevronLeft} Zurück</button>
+          <button class="detail-nav__btn" id="detail-prev" ${idx <= 0 ? 'disabled' : ''} aria-label="Vorheriger Kandidat">${icons.chevronLeft} <span class="detail-nav__lbl">Zurück</span></button>
           <span class="detail-nav__pos">${idx + 1} / ${list.length}</span>
-          <button class="detail-nav__btn" id="detail-next" ${idx >= list.length - 1 ? 'disabled' : ''} aria-label="Nächster Kandidat">Weiter ${icons.chevronRight}</button>
+          <button class="detail-nav__btn" id="detail-next" ${idx >= list.length - 1 ? 'disabled' : ''} aria-label="Nächster Kandidat"><span class="detail-nav__lbl">Weiter</span> ${icons.chevronRight}</button>
         </div>`;
       })()}
 
@@ -3344,6 +3369,7 @@ export class CandidateDetail {
           : ''}
         <button class="btn btn-sm btn-secondary" id="detail-export">${icons.download} <span class="btn__label">Export</span></button>
         <button class="btn btn-sm btn-secondary detail-state__icon detail-color" id="detail-color" title="Farbmarkierung wählen" aria-label="Farbmarkierung wählen"><span class="ct-dot${colorTagOf(c) ? '' : ' ct-dot--none'}" style="${colorTagOf(c) ? `background:${colorTagOf(c).color}` : ''}"></span>${icons.chevronDown}</button>
+      </div>
       </div>
 
       <div class="detail-section detail-section--notes">
@@ -3478,6 +3504,7 @@ export class CandidateDetail {
     // Vollbild-Umschalter (das Betreten selbst passiert am Ende von `render()`,
     // wenn alle Listener im Block hängen — danach verlässt er `this.el`).
     this._chartWrap = this.el.querySelector('#chart-fs');
+    this.fitPerfChart();
     this._chartWrap?.querySelector('#chart-fs-btn')?.addEventListener('pointerup', () => {
       if (this.chartFs) this.exitChartFs(); else this.enterChartFs();
     });

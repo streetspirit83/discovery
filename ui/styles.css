@@ -2273,8 +2273,9 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 
 /* Interactive LS chart container (Lightweight Charts) */
 .ls-chart { height:240px; width:100%; }
-/* Perf.-Chart: bekommt den Platz des zugeklappten Firmenprofils (seit 26.12.2026); Desktop-Wert im Block ab 1024 px */
-.chart-fs .ls-chart { height:clamp(240px, 48vh, 376px); }
+/* Perf.-Chart: füllt den Platz bis zur Firmenprofil-Zeile (seit 26.12.2026, `fitPerfChart`) */
+.chart-fs .ls-chart { height:var(--perf-chart-h, 240px); }
+.chart-fs .chart-loading { min-height:0; }
 /* Alarm-Linien im Kerzen-Chart lassen sich ziehen (wireLevelDrag) */
 .ls-chart.can-drag-level, .ls-chart.can-drag-level * { cursor:ns-resize !important; }
 .ls-chart.is-dragging-level, .ls-chart.is-dragging-level * { cursor:grabbing !important; }
@@ -3082,7 +3083,6 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
   .detail-col--side { border-right:1px solid var(--border); }
   /* Mehr Höhe für die Charts, wenn die Fläche da ist. */
   .ls-chart { height:clamp(280px, 42vh, 520px); }
-  .chart-fs .ls-chart { height:clamp(396px, calc(42vh + 116px), 636px); }
 }
 
 /* ── Briefing-Modal ─────────────────────────────────────────────────────── */
@@ -4619,3 +4619,53 @@ td.col-flag, th.col-flag { text-align:center; }
 .thr-go { min-height:36px; max-width:100%; white-space:normal; text-align:left; }
 .thr-list > .thr-none { padding:var(--s-3); }
 @media (min-width:900px) { .thr-list { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:start; } }
+
+/* Detail-Sheet auf dem Handy (seit 26.12.2026): Leisten gestrafft, damit Chart, Level-Leiste und Firmenprofil-Zeile
+   zusammen ins Bild passen. Blättern und Aktionen teilen sich eine Zeile. */
+.detail-bar { display:contents; }
+@media (max-width:767px) {
+  .sheet--detail .sheet__header { padding:var(--s-2) var(--s-4); }
+  .detail-name { margin-top:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sheet--detail .detail-tags { margin-top:var(--s-1); }
+  .detail-bar { order:2; display:flex; align-items:center; gap:var(--s-1); padding:var(--s-1) var(--s-2); border-bottom:1px solid var(--border); }
+  .detail-bar .detail-nav, .detail-bar .detail-state { display:contents; }
+  .detail-bar .btn { flex:1 1 auto; min-width:0; min-height:36px; justify-content:center; padding:var(--s-1) var(--s-2); }
+  .detail-bar .btn svg { flex-shrink:0; }
+  .detail-bar .detail-state__icon, .detail-bar #detail-export { flex:0 0 auto; }
+  .detail-bar .detail-nav__btn { flex:0 0 auto; justify-content:center; width:40px; min-height:36px; padding:0; }
+  .detail-nav__lbl, .detail-bar #detail-export .btn__label, .detail-bar #detail-promote svg, .detail-bar #detail-dismiss svg { display:none; }
+  .detail-bar #detail-promote, .detail-bar #detail-dismiss { font-size:13px; padding-inline:2px; }
+  .detail-bar #detail-color svg { display:none; }
+  /* Löschen steht nicht neben den Blättern-Pfeilen */
+  .detail-bar #detail-prev { order:1; } .detail-bar #detail-export { order:2; }
+  .detail-bar #detail-promote { order:3; } .detail-bar #detail-dismiss { order:4; }
+  .detail-bar #detail-delete { order:5; } .detail-bar #detail-color { order:6; }
+  .detail-bar .detail-nav__pos { order:7; white-space:nowrap; } .detail-bar #detail-next { order:8; }
+  .detail-toolbar { padding-block:var(--s-1); }
+  .detail-toolbar .link-chip { height:36px; }
+  .detail-tabpanes > .tab-panel[data-panel="performance"] { padding-top:var(--s-2); }
+  .hero--pricerow { padding-block:var(--s-1); }
+  .pv-hband-wrap--hero { margin:var(--s-1) 0; }
+  /* 1J-Chart: Zoom und Horizont in einer Zeile über dem Chart, Legende im Chart */
+  .chart-fs--zoom:not(.is-fs) { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--s-1); align-items:center; }
+  .chart-fs--zoom:not(.is-fs) > * { grid-column:1 / -1; min-width:0; }
+  .chart-fs--zoom:not(.is-fs) > .chart-zoom { grid-area:1 / 1; margin:0; gap:2px; }
+  .chart-fs--zoom:not(.is-fs) > .chart-head-row { grid-area:1 / 2; }
+  .chart-fs:not(.is-fs) .pv-subhead { display:none; }   /* der Umschalter nennt den Zeitraum schon */
+  .chart-fs:not(.is-fs) .chart-head-row { justify-content:flex-end; }
+  .chart-fs--zoom:not(.is-fs) > .ls-chart { grid-row:2; }
+  .chart-fs--zoom:not(.is-fs) > .chart-smaleg { grid-row:2; align-self:start; justify-self:start; z-index:3; pointer-events:none;
+    gap:var(--s-2); padding:2px var(--s-1); font-size:11px; background:color-mix(in srgb, var(--sheet-bg) 80%, transparent); border-radius:var(--r-1); }
+  .chart-fs--zoom:not(.is-fs) > .chart-level { grid-row:3; }
+  .chart-fs:not(.is-fs) .chart-zoom .seg-btn { padding:3px 6px; }
+  .chart-fs:not(.is-fs) .chart-horizon .seg-btn { padding:3px 5px; }
+  .chart-fs:not(.is-fs) .chart-fs__act { gap:2px; }
+  .chart-fs:not(.is-fs) .chart-fs__btn { width:32px; height:32px; min-width:0; min-height:0; }
+  .chart-fs:not(.is-fs) .chart-level { margin-top:var(--s-1); padding:2px var(--s-2); gap:var(--s-1); }
+  .chart-level .btn { white-space:nowrap; min-height:32px; }
+  .tb-acc[data-tb-acc="profile"] > summary { min-height:40px; }
+}
+@media (max-width:399px) {
+  .detail-bar .detail-nav__pos, .chart-fs:not(.is-fs) .chart-level__lbl { display:none; }
+  .detail-tabs .tab-btn { padding-inline:6px; }
+}
