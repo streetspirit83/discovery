@@ -698,15 +698,18 @@ function focusHTML(c) {
   return `<div class="detail-focus">${words}${link}</div>`;
 }
 
+/* Zugeklappte Zeile direkt unter dem Chart (seit 26.12.2026, David): Der frei gewordene Platz gehört dem Chart
+   (`.chart-fs .ls-chart`). Offen steht der ganze Text; offen/zu merkt `TB_OPEN` für die Sitzung. */
 function profileHTML(c) {
+  const row = (value, body) => trendAcc('profile', 'Firmenprofil', value, `<div class="id-profile">${body}</div>`);
   if (c._profile_loading) {
-    return `<p class="id-profile id-profile--loading"><span class="ls-loading"></span> Lade Firmenprofil …</p>`;
+    return row('<span class="ls-loading"></span> lädt …', '<p class="id-profile--loading">Lade Firmenprofil …</p>');
   }
   const p = c.company_profile;
   if (!p?.description) {
     // Das Sheet lädt das Profil beim Öffnen selbst; der Knopf bleibt für den
     // Fehlerfall und ohne Backend.
-    return `<div class="id-profile"><button class="btn btn-sm btn-secondary" id="profile-load">📇 Firmenprofil laden${p?.error ? ' (erneut versuchen)' : ''}</button></div>`;
+    return row('nicht geladen', `<button class="btn btn-sm btn-secondary" id="profile-load">Firmenprofil laden${p?.error ? ' (erneut versuchen)' : ''}</button>`);
   }
   const src = String(p.source ?? '').startsWith('wikipedia') ? 'Wikipedia'
     : p.source === 'roic' ? 'ROIC.ai' : 'Quelle';
@@ -722,15 +725,13 @@ function profileHTML(c) {
   ].filter(Boolean);
   const factsLine = facts.length
     ? `<p class="id-profile__facts">${facts.map(escProfile).join(' · ')}</p>` : '';
-  return `<div class="id-profile">
-    <p class="id-profile__text" id="profile-text">${escProfile(p.description)}</p>
+  return row(escProfile(f.industry ?? ''), `
+    <p class="id-profile__text">${escProfile(p.description)}</p>
     ${factsLine}
     <div class="id-profile__foot">
-      <button class="id-profile__more" id="profile-more">mehr</button>
       <button class="id-profile__more id-profile__reload" id="profile-reload" title="Profil neu abrufen${p.fetched_at ? ` (gespeichert ${new Date(p.fetched_at).toLocaleDateString('de-DE')})` : ''}">neu laden</button>
       <span class="id-profile__src">Profil: ${src}${site}</span>
-    </div>
-  </div>`;
+    </div>`);
 }
 
 /* ── Tab: News (ROIC.ai + TradingView, on-demand beim Tab-Öffnen) ─────────────
@@ -3538,19 +3539,9 @@ export class CandidateDetail {
     // Watch-Label (nur Watch-Bucket): aktiv beobachtete Ticker markieren.
     this.el.querySelector('#detail-watch')?.addEventListener('pointerup', () => this.onAction?.('toggleWatch', c));
 
-    // Firmenprofil: manueller Abruf per Button, danach dauerhaft am Kandidaten im Blob (app.js),
-    // danach "mehr/weniger"-Toggle; Toggle verschwindet wenn nichts geklemmt ist.
+    // Firmenprofil: manueller Abruf per Button, danach dauerhaft am Kandidaten im Blob (app.js).
     this.el.querySelector('#profile-load')?.addEventListener('pointerup', () => this.onAction?.('loadProfile', c));
     this.el.querySelector('#profile-reload')?.addEventListener('pointerup', () => this.onAction?.('loadProfile', c, { force: true }));
-    const pText = this.el.querySelector('#profile-text');
-    if (pText) {
-      const moreBtn = this.el.querySelector('#profile-more');
-      if (pText.scrollHeight <= pText.clientHeight + 2) moreBtn.style.display = 'none';
-      moreBtn?.addEventListener('pointerup', () => {
-        const open = pText.classList.toggle('is-open');
-        moreBtn.textContent = open ? 'weniger' : 'mehr';
-      });
-    }
 
     // KI-Prompts: eigenes Modal (vier Bausteine + ggf. eigener Prompt).
     this.el.querySelector('#detail-prompt')?.addEventListener('pointerup', () => {

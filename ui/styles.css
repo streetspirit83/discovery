@@ -1682,13 +1682,11 @@ td.rg-r { padding-left:var(--s-1); }
 .dash-sb-h b.pos { color:var(--pos); }
 .dash-sb-h b.neg { color:var(--neg); }
 /* Firmenprofil unter dem Detail-Chart */
-.id-profile { margin:8px 0 2px; }
+.tb-acc[data-tb-acc="profile"] { margin-top:var(--s-1); border-top:1px solid var(--border); }
+.tb-acc[data-tb-acc="profile"] .tb-acc__val { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.id-profile { margin:0; }
 .id-profile--loading { font-size:var(--fs-1); color:var(--muted); display:flex; align-items:center; gap:6px; }
-.id-profile__text {
-  margin:0; font-size:var(--fs-2); line-height:var(--lh); color:var(--text);
-  display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; overflow:hidden;
-}
-.id-profile__text.is-open { display:block; -webkit-line-clamp:unset; overflow:visible; }
+.id-profile__text { margin:0; font-size:var(--fs-2); line-height:var(--lh); color:var(--text); }
 .id-profile__facts { margin:4px 0 0; font-size:var(--fs-1); color:var(--muted); }
 .id-profile__foot { display:flex; align-items:center; gap:10px; margin-top:3px; }
 .id-profile__more { background:none; border:none; padding:0; color:var(--accent); font-size:var(--fs-1); cursor:pointer; font-family:inherit; }
@@ -2275,6 +2273,8 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 
 /* Interactive LS chart container (Lightweight Charts) */
 .ls-chart { height:240px; width:100%; }
+/* Perf.-Chart: bekommt den Platz des zugeklappten Firmenprofils (seit 26.12.2026); Desktop-Wert im Block ab 1024 px */
+.chart-fs .ls-chart { height:clamp(240px, 48vh, 376px); }
 /* Alarm-Linien im Kerzen-Chart lassen sich ziehen (wireLevelDrag) */
 .ls-chart.can-drag-level, .ls-chart.can-drag-level * { cursor:ns-resize !important; }
 .ls-chart.is-dragging-level, .ls-chart.is-dragging-level * { cursor:grabbing !important; }
@@ -3082,6 +3082,7 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
   .detail-col--side { border-right:1px solid var(--border); }
   /* Mehr Höhe für die Charts, wenn die Fläche da ist. */
   .ls-chart { height:clamp(280px, 42vh, 520px); }
+  .chart-fs .ls-chart { height:clamp(396px, calc(42vh + 116px), 636px); }
 }
 
 /* ── Briefing-Modal ─────────────────────────────────────────────────────── */

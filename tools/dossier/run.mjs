@@ -137,14 +137,16 @@ async function capture(ctx, c) {
   await tab('performance');
   const oneYear = sheet.locator('.chart-horizon [data-horizon="1J"]');
   if (await oneYear.count()) { await oneYear.click(); await settle(page, 3000); }
+  // Das Firmenprofil ist seit 26.12.2026 zugeklappt: öffnen, die App merkt es sich über Neuzeichnungen.
+  const openProfile = () => sheet.locator('[data-tb-acc="profile"]').evaluateAll((els) => els.forEach((d) => { d.open = true; }));
+  await openProfile();
   const profBtn = sheet.locator('#profile-load');
   if (await profBtn.count()) {
     await profBtn.click();
     await sheet.locator('.id-profile--loading').waitFor({ state: 'detached', timeout: 30000 }).catch(() => {});
     await settle(page, 800);
   }
-  const more = sheet.locator('#profile-more');
-  if (await more.isVisible().catch(() => false)) await more.click();
+  await openProfile();
 
   // Profil als Daten: dieselbe Funktion, die der Button nutzt (Cache greift).
   const profile = await page.evaluate(async (cand) => {
@@ -162,8 +164,7 @@ async function capture(ctx, c) {
   // Tab-Panel in voller Höhe aufs Bild kommt statt im Modal abgeschnitten.
   await page.addStyleTag({ content: `
     #detail-sheet, #detail-sheet .detail-tabpanes, #detail-sheet .detail-col--main
-      { max-height: none !important; height: auto !important; overflow: visible !important; }
-    #detail-sheet .id-profile__text { -webkit-line-clamp: unset !important; max-height: none !important; }` });
+      { max-height: none !important; height: auto !important; overflow: visible !important; }` });
 
   const shots = [];
   for (const s of SHOTS) {

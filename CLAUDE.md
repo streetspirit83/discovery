@@ -740,7 +740,8 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   ist das persistierte Ergebnis), `sma-trend.js` (Ø-Wachstum und Richtung einer
   SMA-Reihe; **braucht `swing_analysis.sma`** — der Scanner-Wert `sma200` ist nur
   ein Momentwert und trägt keine Richtung).
-- Firmenprofil: `company-profile.js` (ROIC.ai → Wikipedia), steht im Perf.-Tab unter dem Chart
+- Firmenprofil: `company-profile.js` (ROIC.ai → Wikipedia), steht im Perf.-Tab unter dem Chart als zugeklappte Zeile
+  (seit 26.12.2026, `trendAcc('profile', …)`, offen/zu in `TB_OPEN`; der Platz gehört dem Chart, `.chart-fs .ls-chart`)
   und wird beim Öffnen des Sheets einmal geholt, wenn es fehlt.
   Ein Treffer wird **gekürzt am Kandidaten im Blob** gespeichert (`company_profile`,
   `compactProfile`: Text ≤ 3000 Zeichen am Satzende, fünf Fakten, Quelle, `fetched_at` —
