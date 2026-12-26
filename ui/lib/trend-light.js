@@ -24,12 +24,12 @@ export const TL_STATE = {
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
 const r5 = (v) => Number(v.toPrecision(5));
 
-/** Zustand am Tag i der Reihe [{c, s20, s50}] (älteste zuerst) oder null. */
-export function lightAt(p, i = p.length - 1) {
+/** Zustand am Tag i der Reihe [{c, s20, s50}] (älteste zuerst) oder null. `band` = Schwelle der SMA50-Steigung (Indizes ruhiger, `market-trend.js`). */
+export function lightAt(p, i = p.length - 1, band = TL.band) {
   const x = p[i], k = Math.min(TL.slope, i);
   if (!x || !num(x.c) || !num(x.s20) || !num(x.s50) || k < TL.minSlope || !num(p[i - k].s50) || !num(p[i - TL.fast].s20)) return null;
   const d50 = ((x.s50 / p[i - k].s50) ** (TL.slope / k) - 1) * 100, d20 = (x.s20 / p[i - TL.fast].s20 - 1) * 100;
-  const up = x.s20 > x.s50 && d50 > TL.band, down = x.s20 < x.s50 && d50 < -TL.band;
+  const up = x.s20 > x.s50 && d50 > band, down = x.s20 < x.s50 && d50 < -band;
   const key = up ? (x.c < x.s50 || (x.c < x.s20 && d20 < 0) ? 'up_risk' : 'up')
     : down ? (x.c > x.s50 || (x.c > x.s20 && d20 > 0) ? 'down_turn' : 'down') : 'side';
   return { key, d50, d20, above50: x.c > x.s50 };

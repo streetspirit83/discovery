@@ -3,7 +3,7 @@ import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261225o';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261225o';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261223b';
-import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261226b';
+import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261226e';
 import { icons } from '../lib/icons.js?v=20261107a';
 import { tvChartUrl } from '../lib/link-builder.js?v=20260819m';
 import { computeHealthScore } from '../lib/tv-health-score.js';
@@ -47,7 +47,7 @@ import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=202612
 import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
-import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261225o';
+import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261226e';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */

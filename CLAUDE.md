@@ -1112,17 +1112,23 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   **Spalte „Dyn“** (`dyn`, `dynCell`; Live-Layout nach LSΔ, Standard aus): Pfeil = Lage zum VWAP, Balken = Volumen; Sortierung `dynSort` = Richtung ×
   Volumen. Lädt über `scheduleDyn` nur, solange sie sichtbar ist. Spalten mit `after` in `STD_COLUMNS` setzt `resolveLayout` auch in gespeicherten
   Layouts hinter die genannte Spalte statt ans Ende.
-  **Dynamik-Karte** (`components/dynamics-map.js`, Fassung 2 seit 25.12.2026, Briefing › Heute, offen): alle Aktien aller Buckets, x = Tagesbewegung minus
-  Markt-Median ÷ ATR (`x` aus `live-dynamics.js`), y = Volumen gegen den Markt (log), Farbe = Stufe des Momentum-Einstiegs, Pfeil = Weg seit dem gewählten
-  Zeitstand. Bucket-Knöpfe, Sektor, Zoom, Rahmen oder Feldname = Auswahl → Liste und „In Tabelle öffnen“. Aufklappbar: **Fahrplan** (Wechsel zwischen fünf Stufen,
-  Zahl oder Linie antippen wählt aus) und **Trends jetzt** (Sub-Sektoren nach festen Regeln, ohne KI; Ursache nur, wenn Gretas News passen).
-  Logik und Schwellen `lib/dyn-stands.js` (`DS`, ungetestet). **Zeitstände:** STATE-Blob `dynamics` {stands}, 7 Tage, höchstens 8 je Tag, geschrieben von
-  `dynamics.yml` (`tools/dynamics/run.mjs`: nach Ampel und Monitor-Bericht, dazu 09:17/16:17/18:17/21:27 UTC) und vom Knopf ⟳. Unveränderte Werte ergeben
-  keinen neuen Stand. Test `node tools/dynamics/test.mjs`. Reine Anzeige, zählt nicht in Score oder Rotation.
+  **Dynamik** (`components/dynamics-bands.js`, Fassung 3 seit 26.12.2026, Vorgabe David; Karte und Fahrplan sind entfallen): ein Punkteband je Gruppe (Punkt = Titel nach
+  Tagesveränderung, Strich = einfacher Durchschnitt, blasser Strich = voriger Stand desselben Tages, beschriftet = Ausreisser), Umschalter **Sektoren | Themen** (gemerkt in
+  `discovery_dyn_mode`). Gruppen in `lib/dyn-groups.js`: 12 Sektorzeilen (kleine TV-Sektoren zusammengelegt, Rüstung und Immobilien einzeln, darunter Sub-Sektoren ab 5 Titeln) und
+  20 Themenfelder als Bündel der Business-Focus-Schlüssel (`THEME_FIELDS`; neues Thema dort einsortieren). Schwellen `DG`, nicht im Rückblick geprüft.
+  **Zeitstände:** STATE-Blob `dynamics` {stands}, seit 26.12.2026 mit Tagesveränderung (`chg`), Handelstag, `slot`. Automatisch **15 und 20 Uhr Berlin**: Netlify-Funktion
+  `dynamics-cron.js` → `repository_dispatch` → `dynamics.yml` (GitHub-Zeitplan nur Reserve, das Skript prüft Fenster `slotOf` und Dubletten `slotDone` selbst; verspätete Läufe tragen
+  ihre echte Uhrzeit). Die App zeigt den jüngsten Stand und holt Kurse nur über ⟳ (`loadDynamicsStand`). **Vor der US-Eröffnung** gilt für US-Titel `premarket_change` von heute
+  (`pre`, `preMarketDay`), sonst stünde um 15 Uhr der Vortag; Titel mit älterem Handelstag fallen weg (`currentOnly`). „Trends jetzt“ nutzt denselben Stand (`trendsOf`), vorbörsliche
+  Titel zählen dort mit Volumen 1. Test `node tools/dynamics/test.mjs`. Reine Anzeige, zählt nicht in Score oder Rotation.
+- **Marktregime** (seit 26.12.2026, Vorgabe David; `lib/market-trend.js` rein, Abruf `fetchTrends` in `market-day-data.js`: ein Yahoo-`spark`-Abruf für sieben Indizes, 3 h je Gerät):
+  Briefing › Heute, zugeklappt drei Felder USA · Europa · Asien, offen je Index Linie gegen SMA200, Regime (Bulle/Bär/seitwärts wie `trend200.js`) und Trend-Ampel (`lightAt` mit
+  Schwelle 0,4 % statt 0,8 %). `turn` = die Ampel zeigt gegen das Regime. **Markttag-Ampel:** Drehen S&P 500 und Nasdaq 100 beide nach unten, höchstens gelb (`turnCap`), im Lauf wie live;
+  nach oben hebt nichts an. Rückblick `node tools/backtest/market-trend.mjs`: Risikohinweis, kein Renditesignal.
 - **Briefing › Heute, Aufbau** (seit 25.12.2026, geht älteren Beschreibungen vor): Ampel kompakt mit „Mehr zur Ampel“ · **Marktlage** zugeklappt (`marketBlock`:
   eine Zeile mit farbigem Feld je Kurs), offen zwei Reihen zu vier Kursen (S&P 500, Nasdaq, S&P-/NQ-Future | DAX, Stoxx 50, Nikkei, KOSPI; blass = nicht vom
-  aktuellen Tag), VIX als Balken, darunter die News · **Rückenwind/Gegenwind** zugeklappt (`windBlock`) · **Trends jetzt** als eigener Abschnitt vor der Dynamik, über alle Titel unabhängig von den Filtern der Karte (Trend antippen =
-  Haupttabelle, Fadenkreuz = auf der Karte markieren) · „Termine, Kandidaten und mehr“. **Datum überall Pflicht:** Abschnitt, Kurs (`day` aus
+  aktuellen Tag), VIX als Balken, darunter die News · **Marktregime** zugeklappt (`trendBlock`) · **Rückenwind/Gegenwind** zugeklappt (`windBlock`) · **Trends jetzt** als eigener Abschnitt vor der Dynamik (Trend antippen =
+  Haupttabelle) · „Termine, Kandidaten und mehr“. **Datum überall Pflicht:** Abschnitt, Kurs (`day` aus
   `time_business_day`), Meldung (`n.date`, sonst Tag des Eintrags) und These. Offene Abschnitte merkt `FOLDS` für die Sitzung.
   **News und Datum (seit 26.12.2026):** Die Markt-Schlagzeilen laden eigenständig (`runNews`, Zustand `NEWS`), nicht mehr nur mit der Live-Ampel, also auch am
   Wochenende und an Feiertagen: höchstens alle 15 min, ⟳ lädt am 30-min-Zwischenspeicher vorbei (`loadLiveIndexNews({force})`, die jüngsten 8 der letzten

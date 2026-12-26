@@ -1,11 +1,13 @@
 /**
  * Zeitstände der Dynamik (seit 25.12.2026, Vorgabe David): Wohin ist ein Titel seit dem Vormittag, seit gestern oder in 5 Tagen gewandert?
- * Reine Logik, kein Netz. Genutzt von Briefing › Heute (`components/dynamics-map.js`) und dem Lauf `tools/dynamics/run.mjs`.
+ * Reine Logik, kein Netz. Genutzt von Briefing › Heute (`components/dynamics-bands.js`) und dem Lauf `tools/dynamics/run.mjs`.
  *
  * Lage je Titel: `x` = (Tagesveränderung − Median des Marktes) ÷ ATR in %, `rel` = Volumen gegen den üblichen Titel (live-dynamics.js).
  * Schwellen an 1.500 US-Aktien gesetzt (Schluss 24.12.2026, halber Handelstag): 80 % liegen zwischen −0,35 und +0,35 ATR. Nachprüfung offen.
  *
- * Speicher: STATE-Blob `dynamics` { stands: [ { at, src: 'auto'|'app', t: { "SYM:BÖRSE": "x·100,rel·100" } } ] }, neueste zuerst. Die beiden jüngsten
+ * Speicher: STATE-Blob `dynamics` { stands: [ { at, src: 'auto'|'app', day, slot?, pre?, closed?, t: { "SYM:BÖRSE": "x·100,rel·100,chg·100" } } ] }, neueste zuerst.
+ * `chg` = Tagesveränderung in % (seit 26.12.2026, ältere Stände ohne), `day` = Handelstag, `slot` = '15' | '20' beim automatischen Lauf, `pre` = Zahl der US-Titel
+ * mit Vorbörsenkurs, `closed` = weggelassene Titel, deren Börse zu war. Die beiden jüngsten
  * Tage behalten bis zu `DS.perDay` Stände, ältere nur den letzten, höchstens `DS.days` Tage. Reine Anzeige: zählt in keinem Score.
  */
 export const DS = { mid: 0.25, far: 0.5, loud: 1.5, perDay: 8, days: 7, minGapMs: 10 * 60e3, lookbackMs: 45 * 60e3 };
@@ -31,18 +33,35 @@ export const dayOf = (at) => berlin.format(new Date(at));
 export const timeLabel = (at) => clock.format(new Date(at));
 
 /** Punkte [{ key, x, rel }] → Stand. */
-export function packStand(points, at = new Date().toISOString(), src = 'app') {
+export function packStand(points, at = new Date().toISOString(), src = 'app', meta = {}) {
   const t = {};
-  for (const p of points) if (Number.isFinite(p.x) && Number.isFinite(p.rel)) t[p.key] = `${Math.round(p.x * 100)},${Math.round(p.rel * 100)}`;
-  return { at, src, t };
+  for (const p of points) if (Number.isFinite(p.x) && Number.isFinite(p.rel)) t[p.key] = `${Math.round(p.x * 100)},${Math.round(p.rel * 100)}${Number.isFinite(p.chg) ? `,${Math.round(p.chg * 100)}` : ''}`;
+  return { at, src, ...meta, t };
 }
-/** Lage eines Titels in einem Stand → { x, rel } oder null. */
+/** Lage eines Titels in einem Stand → { x, rel, chg } oder null; `chg` fehlt in Ständen vor dem 26.12.2026. */
 export function posIn(stand, key) {
   const v = stand?.t?.[key];
   if (!v) return null;
-  const [x, rel] = v.split(',').map(Number);
-  return Number.isFinite(x) && Number.isFinite(rel) ? { x: x / 100, rel: rel / 100 } : null;
+  const [x, rel, chg] = v.split(',').map(Number);
+  return Number.isFinite(x) && Number.isFinite(rel) ? { x: x / 100, rel: rel / 100, ...(Number.isFinite(chg) ? { chg: chg / 100 } : {}) } : null;
 }
+
+/** Trägt der Stand Tagesveränderungen (ab 26.12.2026)? */
+export const hasChange = (s) => { const v = Object.values(s?.t ?? {})[0]; return !!v && v.split(',').length > 2; };
+
+/** Nur Titel vom jüngsten Handelstag der Liste: { day, points, closed, pre }. Wessen Börse zu war, trüge sonst die Bewegung des Vortags ein. */
+export function currentOnly(points) {
+  const day = points.reduce((m, p) => (p.day && p.day > m ? p.day : m), '');
+  const use = points.filter((p) => !p.day || p.day === day);
+  return { day: day || null, points: use, closed: points.length - use.length, pre: use.filter((p) => p.pre).length };
+}
+
+/** Zeitfenster des automatischen Laufs in Berlin: 15:00–19:59 → '15', ab 20:00 → '20', davor null. Ein verspäteter Start holt den Stand mit seiner echten Uhrzeit nach. */
+export function slotOf(now = new Date()) {
+  const h = Number(timeLabel(now).slice(0, 2));
+  return h >= 20 ? '20' : h >= 15 ? '15' : null;
+}
+export const slotDone = (stands, slot, now = new Date()) => (stands ?? []).some((s) => s.slot === slot && dayOf(s.at) === dayOf(now));
 
 /** Hat sich seit dem Stand etwas bewegt? Ausserhalb des Handels liefert der Scanner dieselben Werte, dann lohnt kein neuer Stand. */
 export function isSame(a, b) {

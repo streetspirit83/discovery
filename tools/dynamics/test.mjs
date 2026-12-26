@@ -23,3 +23,38 @@ assert.deepEqual(trendsOf(pts, prev).map((t) => [t.label, t.dir, t.status]), [['
 assert.deepEqual(trendsOf(pts).map((t) => [t.label, t.status]), [['Soft', null]]);
 const th = [{ key: 'cy', label: 'Cyber' }]; assert.equal(trendsOf(pts.map((p) => (p.sub === 'Soft' ? { ...p, focus: th } : p))).length, 1, 'gleiche Titel zählen einmal');
 console.log('ok');
+import { hasChange, currentOnly, slotOf, slotDone } from '../../ui/lib/dyn-stands.js';
+import { dynFromRow, preMarketDay } from '../../ui/lib/live-dynamics.js';
+import { groupRows, sectorRowOf, THEME_FIELDS } from '../../ui/lib/dyn-groups.js';
+import { FOCUS_THEMES } from '../../ui/lib/business-focus.js';
+import { berlinHour } from '../../netlify-backend/netlify/functions/dynamics-cron.js';
+{
+  const st = packStand([{ key: 'A', x: 1, rel: 1, chg: -2.34 }, { key: 'B', x: 0.1, rel: 1 }], '2026-12-28T14:00:00Z', 'auto', { slot: '15' });
+  assert.deepEqual(posIn(st, 'A'), { x: 1, rel: 1, chg: -2.34 }); assert.equal(hasChange(st), true); assert.equal(hasChange(a), false);
+  // Fenster in Winter- und Sommerzeit, dazu der Netlify-Takt
+  assert.deepEqual(['2026-12-28T13:00Z', '2026-12-28T14:00Z', '2026-12-28T18:59Z', '2026-12-28T19:00Z', '2026-07-06T13:00Z', '2026-07-06T18:00Z'].map((d) => slotOf(new Date(d))), [null, '15', '15', '20', '15', '20']);
+  const fires = (d) => [13, 14, 18, 19].map((h) => berlinHour(new Date(`${d}T${h}:00:00Z`))).filter((h) => h === 15 || h === 20);
+  for (const d of ['2026-12-28', '2026-07-06', '2027-03-26', '2027-03-29', '2026-10-23', '2026-10-26']) assert.deepEqual(fires(d), [15, 20], d);
+  assert.equal(slotDone([st], '15', new Date('2026-12-28T17:00Z')), true); assert.equal(slotDone([st], '20', new Date('2026-12-28T19:05Z')), false); assert.equal(slotDone([st], '15', new Date('2026-12-29T14:05Z')), false);
+  // Börse zu: fällt weg
+  const c = currentOnly([{ day: '2026-12-24' }, { day: '2026-12-23' }, { day: '2026-12-24', pre: true }]);
+  assert.deepEqual([c.day, c.points.length, c.closed, c.pre], ['2026-12-24', 2, 1, 1]);
+  // US-Vorbörse um 15 Uhr Berlin statt der Vortagesbewegung, nur mit Kurs von heute
+  assert.equal(preMarketDay(new Date('2026-12-28T14:00Z')), '2026-12-28'); assert.equal(preMarketDay(new Date('2026-12-28T14:31Z')), null); assert.equal(preMarketDay(new Date('2026-12-26T14:00Z')), null);
+  const T0 = Date.parse('2026-12-24T00:00Z') / 1e3, row = [100, 5, 99, 2, 1.4, T0, -1, Date.parse('2026-12-28T09:00Z') / 1e3];
+  const p = dynFromRow(row, 1, 0.5, { preDay: '2026-12-28', medPre: 0 });
+  assert.deepEqual([p.chg, p.x, p.vol, p.day, p.change, p.rel], [-1, -0.5, 1, '2026-12-28', 5, 1.4]);
+  const q = dynFromRow([...row.slice(0, 7), T0 + 32400], 1, 0.5, { preDay: '2026-12-28', medPre: 0 });
+  assert.deepEqual([q.chg, q.pre, q.day], [5, false, '2026-12-24']);
+  // Gruppen
+  const keys = new Set(FOCUS_THEMES.map((t) => t.key));
+  for (const f of THEME_FIELDS) for (const k of f.themes) assert.ok(keys.has(k), `Thema ${k} fehlt im Katalog`);
+  assert.equal(sectorRowOf({ sector: 'Electronic Technology', sub: 'Aerospace & Defense' }).key, 'defense'); assert.equal(sectorRowOf({ sector: 'Miscellaneous' }), null);
+  const mk = (i, sub, chg, x = chg / 2) => ({ key: `k${i}`, sector: 'Technology Services', sub, chg, x, focus: [{ key: 'saas', label: 'S' }, { key: 'crm', label: 'C' }] });
+  const ps = [...Array.from({ length: 6 }, (_, i) => mk(i, 'Packaged Software', 1)), mk(7, 'Internet Software/Services', 9), mk(8, 'Data Processing Services', -4)];
+  const [r] = groupRows(ps, 'sector', (v) => v.chg - 1);
+  assert.equal(r.n, 8); assert.equal(r.avg, 11 / 8); assert.equal(r.prev, r.avg - 1); assert.deepEqual(r.kids.map((k) => [k.label, k.n]), [['Standardsoftware', 6], ['Übrige', 2]]);
+  assert.deepEqual([r.low.map((v) => v.key), r.high.map((v) => v.key)], [['k8'], ['k7']]);
+  const [t] = groupRows(ps, 'theme'); assert.deepEqual([t.key, t.n, t.kids.length], ['f-soft', 8, 0]);
+  console.log('ok: Zeiten, Vorbörse, Gruppen');
+}

@@ -24,12 +24,14 @@
  */
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
-import { MD_TICKERS } from '../lib/market-day-data.js?v=20261225l';
+import { MD_TICKERS } from '../lib/market-day-data.js?v=20261226e';
 import { liveSummary } from '../lib/market-summary.js?v=20261222h';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261225l';
-import { createDynamicsMap, dynamicsSlot } from './dynamics-map.js?v=20261225m';
+import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261226e';
+import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261226e';
+import { trendLightSVG } from '../lib/trend-light.js?v=20261226e';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
@@ -262,6 +264,7 @@ function stanceHtml(desk, sector, sub = null) {
 let LIVE = null;
 let NEWS = null;     // Markt-Schlagzeilen am jüngsten Tag { items, at, loading, err }, seit 26.12.2026 unabhängig von der Live-Ampel (auch Wochenende/Feiertag)
 let QUOTES = null;    // Kurse der Kacheln am jüngsten Tag { indices, world, at, session }, unabhängig von der Live-Ampel (auch ausserhalb des US-Handels)
+let TRENDS = null;    // Marktregime { idx: {Code → marketTrend}, at, loading, err }
 let MORE_OPEN = false; // „Termine, Kandidaten und mehr“
 let DYN_DAY = null;   // jüngster Tag in „Heute“: nur dort steht die Dynamik-Matrix
 const LIVE_COLOR = { green: 'grün', yellow: 'gelb', red: 'rot' };
@@ -420,6 +423,33 @@ function regimeBlock() {
   if (!list.length) return '';
   return `<div class="mt-regime"><div class="mt-card__kicker">Gesamtmarkt für neue Einstiege${list[0].at ? ` · ${esc(dm(berlinDay(list[0].at)))}` : ''}</div>${list.map((m) => `<div class="mt-regime__row"><b>${esc(m.label)}</b>
     <span class="${m.weak ? 'warn' : 'pos'}">${m.weak ? 'bremst' : 'trägt'}</span><small>${esc(regimeText(m))}</small></div>`).join('')}</div>`;
+}
+
+/* Marktregime (seit 26.12.2026, Vorgabe David): Bullenmarkt, Bärenmarkt oder seitwärts je Region (SMA200), daneben die Trend-Ampel der letzten Wochen, die zeigt, ob
+   es kippt. Zugeklappt drei Felder, offen eine Zeile je Index mit Kurs (Linie) gegen SMA200 (gestrichelt). Rechnung: lib/market-trend.js. */
+function trendSpark(t) {
+  const { c, s } = t.spark ?? {};
+  if (!c?.length) return '';
+  const all = [...c, ...s], lo = Math.min(...all), hi = Math.max(...all), pt = (a) => a.map((v, i) => `${((i / (a.length - 1)) * 96 + 2).toFixed(1)},${(22 - ((v - lo) / (hi - lo || 1)) * 20).toFixed(1)}`).join(' ');
+  return `<svg class="mt-tr__s ${REGIME_OF[t.regime].tone}" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline class="sma" points="${pt(s)}"/><polyline points="${pt(c)}"/></svg>`;
+}
+const turnCls = (v) => (v === 'up' ? 'pos' : v === 'down' ? 'neg' : 'mb-muted');
+const regimeIcon = (r) => (r === 'bull' ? icons.bull : r === 'bear' ? icons.bear : icons.arrowRight ?? '<span class="mt-tr__flat">→</span>');
+function trendBlock() {
+  const idx = TRENDS?.idx;
+  if (!idx) return TRENDS?.err ? `<p class="mt-card__meta warn">Marktregime nicht abrufbar: ${esc(TRENDS.err)}</p>` : '';
+  const regs = MT_REGIONS.map((r) => ({ ...r, t: regionTrend(r.codes.map((c) => idx[c])) })).filter((r) => r.t);
+  if (!regs.length) return '';
+  const cell = (r) => { const R = REGIME_OF[r.t.regime], name = r.t.mixed ? 'gemischt' : R.short;
+    return `<span class="mt-ind mt-ind--${R.tone} mt-rg"><small>${esc(r.label)}</small><span class="mt-rg__v">${r.t.mixed ? '' : regimeIcon(r.t.regime)}${esc(name)}</span>${r.t.turn ? `<small class="mt-rg__t">${r.t.turn === 'up' ? 'dreht nach oben' : 'dreht nach unten'}</small>` : '<small class="mt-rg__t">keine Drehung</small>'}</span>`; };
+  const line = (code) => { const t = idx[code], R = t && REGIME_OF[t.regime]; if (!t) return '';
+    return `<a class="mt-tr" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(MT_INDEX[code].tv)}&amp;interval=1D" target="_blank" rel="noopener" title="${esc(`${MT_INDEX[code].label}: ${R.label}, ${pct(t.dist)} zur SMA200, SMA200 ${pct(t.s20)} in 20 Handelstagen. Stand ${dm(t.day)}`)}">
+      <span class="mt-tr__n">${esc(MT_INDEX[code].label)}<small>${esc(pct(t.dist))} zur SMA200</small></span>${trendSpark(t)}
+      <span class="mt-tr__r"><b class="${R.tone}">${esc(R.label)}</b><small class="${turnCls(t.turn)}">${esc(trendWord(t))}</small></span>${t.light ? trendLightSVG({ key: t.light, fresh: t.fresh }) : ''}</a>`; };
+  const day = regs.flatMap((r) => r.codes.map((c) => idx[c]?.day)).filter(Boolean).sort().at(-1);
+  return fold('regime', `<span class="mt-sec__t">Marktregime <span class="mb-tag">· Schlusskurse bis ${esc(dm(day))}</span></span><span class="mt-inds">${regs.map(cell).join('')}</span>`,
+    `${TRENDS.err ? `<p class="mt-card__meta warn">Letzter Abruf fehlgeschlagen: ${esc(TRENDS.err)}</p>` : ''}${regs.map((r) => `<div><div class="mb-sub">${esc(r.label)}</div>${r.codes.map(line).join('')}</div>`).join('')}
+    <p class="bf-foot pv-muted">Regime: Kurs und Richtung der SMA200 (gestrichelt). Ampel: Trend der letzten Wochen.</p>`);
 }
 
 function agendaBlock(md, note, find, day) {
@@ -606,6 +636,7 @@ function renderToday(x, find, desk) {
     <header class="mb-head"><div class="mb-dateline">${newest && berlinDay(Date.now()) > x.day ? `${esc(longDay(berlinDay(Date.now())))} <span class="mb-tag">· Ampel und Tagesstand vom ${esc(dm(x.day))}, letzter US-Handelstag</span>` : esc(longDay(x.day))}</div></header>
     ${ampelCard(md, note, calc, newest)}
     ${marketBlock(md, live, newest, dayNews(note, find, opened, newest), x.day)}
+    ${newest ? trendBlock() : ''}
     ${wind}
     ${x.day === DYN_DAY ? dynamicsSlot() : ''}
     ${more.trim() ? `<details class="mt-fold mt-fold--more" data-mt-more${MORE_OPEN || !newest ? ' open' : ''}><summary>Termine, Kandidaten und mehr</summary><div class="mt-yday__body">${more}</div></details>` : ''}
@@ -1283,7 +1314,7 @@ export function renderMarketBriefingModal(opts = {}) {
   const ctrl = {
     hide: () => { overlay.style.display = 'none'; },
     show: () => { overlay.style.display = ''; },
-    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = QUOTES = NEWS = null; dyn.destroy(); overlay.remove(); },
+    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = QUOTES = NEWS = TRENDS = null; dyn.destroy(); overlay.remove(); },
   };
   const onKey = (e) => { if (e.key === 'Escape' && !hidden()) ctrl.close(); };
   overlay.querySelector('#mb-close').addEventListener('pointerup', ctrl.close);
@@ -1295,9 +1326,9 @@ export function renderMarketBriefingModal(opts = {}) {
   let index = { bySym: new Map(), byId: new Map() };
   let current = [];
   let liveTick = null;
-  let runLive = () => {}, runQuotes = () => {}, runNews = () => {};
-  // Dynamik: Karte, Fahrplan, Trends; lädt nach dem Öffnen, danach im Takt der Live-Ampel.
-  const dyn = createDynamicsMap({
+  let runLive = () => {}, runQuotes = () => {}, runNews = () => {}, runTrends = () => {};
+  // Dynamik: Punktebänder und Trends aus dem jüngsten gespeicherten Stand; frische Kurse nur auf Knopfdruck.
+  const dyn = createDynamics({
     load: (force) => opts.loadDynamics(force),
     onShow: (hits) => opts.onShowInList?.(hits, ctrl),
     onOpen: (hit) => opts.onOpenCandidate?.(hit, ctrl),
@@ -1333,12 +1364,10 @@ export function renderMarketBriefingModal(opts = {}) {
     onZoom: (key, box) => { if (scoutZs[key]) { scoutZs[key].zoom.push(box); remountScout(); } },
     onTap: (key, id) => { const hit = index.byId.get(id); if (hit) opts.onOpenCandidate?.(hit, ctrl); },
   });
-  body.addEventListener('change', (e) => dyn.change(e));
-  body.addEventListener('keydown', (e) => dyn.key(e));
   body.addEventListener('toggle', (e) => { if (e.target.matches?.('.mt-calc')) CALC_OPEN = e.target.open; if (e.target.matches?.('[data-mt-more]') && (Number(pick.value) || 0) === 0) MORE_OPEN = e.target.open; const fk = e.target.dataset?.mtFold; if (fk) FOLDS[e.target.open ? 'add' : 'delete'](fk); }, true);
   body.addEventListener('click', async (e) => {
     if (dyn.click(e)) return;
-    if (e.target.closest('[data-live-refresh]')) { runQuotes(true); runLive(true); runNews(true); return; }
+    if (e.target.closest('[data-live-refresh]')) { runQuotes(true); runLive(true); runNews(true); runTrends(true); return; }
     const mg = e.target.closest('[data-mt-go]');
     if (mg) { opts.onGo?.(mg.dataset.mtGo, LIVE?.res ?? null, ctrl); return; }
     if (zsClick(e, scoutZs)) { remountScout(); return; }
@@ -1454,7 +1483,7 @@ export function renderMarketBriefingModal(opts = {}) {
       if (at > 0) { pick.value = String(at); mount(at); }
     };
     pick.addEventListener('change', () => { scoutZs.map.zoom = []; mount(Number(pick.value)); runLive(); runNews(); });
-    tabs.forEach((t) => t.addEventListener('click', () => { showKind(t.dataset.kind); runLive(); runQuotes(); runNews(); if (t.dataset.kind === 'daily') dyn.refresh(); }));
+    tabs.forEach((t) => t.addEventListener('click', () => { showKind(t.dataset.kind); runLive(); runQuotes(); runNews(); runTrends(); if (t.dataset.kind === 'daily') dyn.refresh(); }));
 
     /* Live-Ampel (seit 21.12.2026, seit 22.12.2026 auch vor der US-Eröffnung und nach Schluss): nur im Reiter „Heute“ am heutigen Tag, höchstens alle
        `liveEveryMs` (die Kosten trägt die scrape-proxy). Der Minutentakt prüft nur; gerechnet wird erst nach Ablauf. */
@@ -1502,12 +1531,21 @@ export function renderMarketBriefingModal(opts = {}) {
       run.loading = false;
       if (NEWS === run) again();
     };
-    liveTick = setInterval(() => { runNews(); runLive(); runQuotes(); if (dyn.isOpen && !hidden() && document.visibilityState === 'visible') dyn.refresh(); }, 60e3);
+    /* Marktregime: ein Abruf für alle sieben Indizes, zwischengespeichert in app.js (3 h). */
+    runTrends = async (force = false) => {
+      if (!opts.loadTrends || TRENDS?.loading || activeKey !== 'daily' || hidden() || (TRENDS?.idx && !force) || (!force && TRENDS?.tried && Date.now() - TRENDS.tried < 300e3)) return;
+      const run = TRENDS = { ...(TRENDS ?? {}), loading: true, tried: Date.now(), err: null };
+      try { run.idx = await opts.loadTrends({ force }); } catch (e) { run.err = e?.message ?? String(e); }
+      run.loading = false;
+      if (TRENDS === run && overlay.isConnected && activeKey === 'daily' && current.length) mount(Number(pick.value) || 0, true);
+    };
+    liveTick = setInterval(() => { runNews(); runTrends(); runLive(); runQuotes(); if (dyn.isOpen && !hidden() && document.visibilityState === 'visible') dyn.refresh(); }, 60e3);
     opts.loadRegime?.().then((fresh) => { if (fresh && activeKey === 'daily' && current.length && overlay.isConnected) mount(Number(pick.value) || 0, true); }).catch(() => {});
     showKind(opts.kind && KINDS.some((k) => k.key === opts.kind) ? opts.kind : 'daily');
     runLive();
     runQuotes();
     runNews();
+    runTrends();
     if (activeKey === 'daily') dyn.refresh();
   })();
 

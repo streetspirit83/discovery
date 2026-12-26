@@ -123,8 +123,8 @@ async function main() {
     fetchMarketRows(proxy).catch((e) => { log(`US-Markt: ${e.message}`); return null; }),
     fetchSlopes(proxy, { log }),
   ]);
-  for (const k of ['SPX', 'NDX']) if (indices[k]) indices[k].slope50 = slopes[k] ?? null;
-  for (const [k, v] of Object.entries(indices)) console.log(`Index ${k} ${v.ticker}: Schluss ${v.close} · Δ ${v.change} · SMA20 ${v.sma20} · SMA50 ${v.sma50} · SMA200 ${v.sma200}${v.slope50 != null ? ` · SMA50-Steigung ${v.slope50} %` : ''}`);
+  for (const k of ['SPX', 'NDX']) if (indices[k]) { indices[k].slope50 = slopes[k] ?? null; indices[k].trend = slopes.trend?.[k] ?? null; }
+  for (const [k, v] of Object.entries(indices)) console.log(`Index ${k} ${v.ticker}: Schluss ${v.close} · Δ ${v.change} · SMA20 ${v.sma20} · SMA50 ${v.sma50} · SMA200 ${v.sma200}${v.slope50 != null ? ` · SMA50-Steigung ${v.slope50} %` : ''}${v.trend ? ` · Regime ${v.trend.regime}, Ampel ${v.trend.light}` : ''}`);
   const usMarket = rows?.length ? marketBreadthOf(rows) : null;
   if (usMarket) console.log(`US-Markt: ${usMarket.n} Titel · ${usMarket.above_sma50_pct} % über SMA50 · ${usMarket.advancers}/${usMarket.decliners} · Volumen auf ${usMarket.vol_up_pct} %`);
   const watchN = universe.filter((c) => watchKeys.has(`${c.symbol}:${c.exchange}`)).length;

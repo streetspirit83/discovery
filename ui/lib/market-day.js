@@ -19,6 +19,8 @@
  * Punkten an Bausteinen keine Ampel.
  * Harte Deckel: VIX ≥ 30 → rot; S&P 500 und Nasdaq 100 beide unter SMA200 → höchstens gelb; ≥ 15 Punkte fehlen → höchstens gelb.
  * Seit 24.12.2026 zusätzlich: weniger als `MD.breadth200Cap` % der US-Aktien über SMA200 → höchstens gelb (in schwachen Märkten lohnte Momentum im Rückblick kaum).
+ * Seit 26.12.2026 (Vorgabe David): Drehen S&P 500 und Nasdaq 100 nach der Trend-Ampel beide nach unten → höchstens gelb (`turnCap` in `market-trend.js`,
+ * Rückblick 25 Jahre: über der SMA200 danach doppelt so oft Rückgänge über 5 %). Eine Drehung nach oben hebt die Ampel nicht an.
  * `trend` = Score gegen die Ampel vor 5 und 20 Handelstagen (`scoreTrend`), `quality` = vorhandene Punkte von 100.
  * Rückblick: Die Ampel des Vortags gilt als getroffen, wenn der S&P 500 am Folgetag grün ≥ 0 %, rot ≤ 0 %,
  * gelb innerhalb ±1 % schloss (`checkPrev`).
@@ -37,6 +39,7 @@
  * (vorläufig wie gemessen) und US-Börse vergleichbar.
  */
 import { WORLD, WORLD_RAMP, regionMean } from './market-world.js?v=20261222b';
+import { turnCap } from './market-trend.js?v=20261226e';
 
 export const MD = {
   green: 65, yellow: 45,
@@ -356,6 +359,8 @@ export function marketDay({ universe = [], indices = {}, market = null, watchN =
   if (vix && num(vix.close) >= MD.vixCap) { light = 'red'; caps.push(`VIX über ${MD.vixCap}`); }
   if (spx?.s200 === false && ndx?.s200 === false && light === 'green') { light = 'yellow'; caps.push('S&P 500 und Nasdaq 100 unter SMA200'); }
   if (mb?.above_sma200_pct != null && mb.above_sma200_pct < MD.breadth200Cap && light === 'green') { light = 'yellow'; caps.push(`nur ${de(mb.above_sma200_pct)} % der US-Aktien über SMA200`); }
+  const turn = turnCap(indices.SPX?.trend, indices.NDX?.trend);
+  if (turn && light === 'green') { light = 'yellow'; caps.push(turn); }
   if (100 - max >= MD.missingCap && light === 'green') { light = 'yellow'; caps.push(`Daten unvollständig (${max} von 100 Punkten)`); }
   if (max < 50) { light = null; notes.push('Weniger als die Hälfte der Bausteine verfügbar – keine Ampel.'); }
 
@@ -374,6 +379,7 @@ export function marketDay({ universe = [], indices = {}, market = null, watchN =
     market: mb,
     indices: Object.fromEntries(Object.entries(indices).map(([k, v]) => [k, {
       close: num(v?.close), change: r1(num(v?.change)), slope50: num(v?.slope50),
+      ...(v?.trend ? { regime: v.trend.regime, turn: v.trend.turn } : {}),
       d200: num(v?.close) != null && num(v?.sma200) > 0 ? r1((num(v.close) / num(v.sma200) - 1) * 100) : null,
       ...(idxState(v) ?? {}),
     }])),

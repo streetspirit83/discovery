@@ -14,9 +14,9 @@
  * oben; `post` (nach US-Schluss bis Mitternacht New York) = Schlussstand, automatisch nur einmal gerechnet.
  * In jeder Phase dazu `abroad` = eigene Ampel Asien · Europa mit DAX-Schlagzeilen von heute (ein Abruf mehr), ohne Einfluss auf die US-Ampel.
  */
-import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261224b';
+import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261226e';
 import { newsMood } from './market-world.js?v=20261222b';
-import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261225l';
+import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261226e';
 import { isNyseTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
 import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261226b';
 import { normalizeExchange } from './exchange-map.js';
@@ -128,7 +128,7 @@ export async function computeLiveDay({ auth, watch = [], archive = [], setups = 
     fetchWorld(proxy, today).catch(() => null),
   ]);
   if (!Object.keys(indices).length && !live.fresh) throw new Error('Keine Live-Daten vom Scanner');
-  for (const k of ['SPX', 'NDX']) if (indices[k]) indices[k].slope50 = slopes?.[k] ?? null;
+  for (const k of ['SPX', 'NDX']) if (indices[k]) { indices[k].slope50 = slopes?.[k] ?? null; indices[k].trend = slopes?.trend?.[k] ?? null; }
   const frac = (ny.minutes - 570) / (nyseCloseMinutes(ny.day) - 570);
   const market = rows?.length ? marketBreadthOf(rows, { sessionFrac: pre ? 1 : frac }) : null;
   const watchKeys = new Set(watch.map((c) => `${c.symbol}:${c.exchange}`));

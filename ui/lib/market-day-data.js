@@ -5,11 +5,12 @@
  *
  *  - Indizes/VIX/Futures: TV-Scanner, je Markt ein Abruf.
  *  - Ganzer US-Markt: TV-Scanner `america`, Aktien ab 2 Mrd. USD, Hauptlisting, ein Abruf (~1 700 Zeilen, `MARKET_COLS`).
- *  - SMA50-Steigung von S&P 500 und Nasdaq 100: Yahoo-Tageskurse (^GSPC, ^NDX, 6 Monate), weil der Scanner keine
+ *  - SMA50-Steigung und Marktregime (`fetchTrends`) von S&P 500 und Nasdaq 100: Yahoo-Tageskurse (^GSPC, ^NDX, 2 Jahre, sonst einzeln 6 Monate), weil der Scanner keine
  *    zurückliegenden SMA-Werte liefert (`SMA50[5]` = null, gemessen 21.12.2026).
  * Fehler kosten nur den jeweiligen Baustein.
  */
-import { MARKET_COLS, smaSlope } from './market-day.js?v=20261224b';
+import { MARKET_COLS, smaSlope } from './market-day.js?v=20261226e';
+import { marketTrend, MT_INDEX } from './market-trend.js?v=20261226e';
 import { WORLD, WORLD_COLS, worldRow } from './market-world.js?v=20261222b';
 
 export const MD_TICKERS = {
@@ -79,10 +80,26 @@ export async function fetchMarketRows(proxy) {
   return rows.map((r) => r.d);
 }
 
-/** SMA50-Steigung über 20 Handelstage in % je Index → { SPX, NDX } (fehlende = null). */
+/** Marktregime und SMA50-Steigung der Indizes aus zwei Jahren Yahoo-Tagesschlüssen, ein Abruf für alle → { SPX: { …marketTrend, slope50 }, … }. */
+export async function fetchTrends(proxy, codes = Object.keys(MT_INDEX)) {
+  const syms = codes.map((c) => encodeURIComponent(MT_INDEX[c].yahoo)).join(',');
+  const r = await proxy(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${syms}&range=2y&interval=1d`, { method: 'GET', headers: YF_HEADERS });
+  if (r.status !== 200) throw new Error(`Yahoo HTTP ${r.status}`);
+  const j = JSON.parse(r.text), out = {};
+  for (const c of codes) {
+    const x = j?.[MT_INDEX[c].yahoo], rows = (x?.timestamp ?? []).map((t, i) => [t, x.close?.[i]]).filter((v) => v[1] > 0);
+    const closes = rows.map((v) => v[1]), t = marketTrend(closes, rows.map((v) => new Date(v[0] * 1000).toISOString().slice(0, 10)));
+    if (t) out[c] = { ...t, slope50: smaSlope(closes) };
+  }
+  return out;
+}
+
+/** SMA50-Steigung über 20 Handelstage in % je Index → { SPX, NDX } (fehlende = null), dazu `trend` { SPX, NDX } aus `fetchTrends`. */
 export async function fetchSlopes(proxy, { log = () => {} } = {}) {
-  const out = {};
+  const trend = await fetchTrends(proxy, Object.keys(YAHOO)).catch((e) => { log(`Marktregime: ${e.message}`); return {}; });
+  const out = { trend };
   await Promise.all(Object.entries(YAHOO).map(async ([code, sym]) => {
+    if (trend[code]?.slope50 != null) { out[code] = trend[code].slope50; return; }
     try {
       const r = await proxy(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=6mo&interval=1d`, { method: 'GET', headers: YF_HEADERS });
       if (r.status !== 200) throw new Error(`HTTP ${r.status}`);

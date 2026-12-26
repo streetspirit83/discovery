@@ -12,13 +12,13 @@ import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { TR } from './trade-rules.js?v=20261226c';
 import { FIT } from './market-fit.js?v=20261226c';
 import { REGIME } from './market-regime.js?v=20261225i';
-import { TL } from './trend-light.js?v=20261225o';
+import { TL } from './trend-light.js?v=20261226e';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
-import { DYN } from './live-dynamics.js?v=20261226b';
+import { DYN } from './live-dynamics.js?v=20261226e';
 import { SCORE_NEU } from './score-neu.js?v=20261225d';
 import { SCORE_REF } from './score-ref.js?v=20261225c';
-import { MD, MD_PARTS } from './market-day.js?v=20261224b';
+import { MD, MD_PARTS } from './market-day.js?v=20261226e';
 
 const de = (n) => String(n).replace('.', ',');
 const mePts = Object.fromEntries(ME_PARTS.map((p) => [p.key, p.max]));
@@ -259,7 +259,13 @@ export const GLOSSARY = [
     'Bewertet das Marktumfeld des Tages, regelbasiert und ohne KI. Zu finden unter Briefing › Heute.', {
       read: `Grün ab ${MD.green} „Einstiegstag“, gelb ab ${MD.yellow} „selektiv“, darunter rot „abwarten“.`,
       warn: 'Eher ein Risikofilter als ein Renditesignal: Der bisherige Teil-Backtest zeigt keinen verlässlichen Renditevorteil.',
-      calc: [mdPts, `VIX ab ${MD.vixCap} = rot. Liegen S&P 500 und Nasdaq 100 beide unter der SMA200 oder weniger als ${MD.breadth200Cap} % der US-Aktien über ihrer SMA200, höchstens gelb`], rel: ['breite', 'vix', 'me'] }),
+      calc: [mdPts, `VIX ab ${MD.vixCap} = rot. Liegen S&P 500 und Nasdaq 100 beide unter der SMA200 oder weniger als ${MD.breadth200Cap} % der US-Aktien über ihrer SMA200, höchstens gelb`,
+        'Drehen S&P 500 und Nasdaq 100 nach der Trend-Ampel beide nach unten: höchstens gelb. Eine Drehung nach oben hebt die Ampel nicht an'], rel: ['regime', 'breite', 'vix', 'me'] }),
+  e('market', 'regime', [], 'Marktregime', 'Bullenmarkt, Bärenmarkt oder seitwärts?',
+    'Der lange Trend der großen Indizes in den USA, Europa und Asien, daneben die Richtung der letzten Wochen. Zu finden unter Briefing › Heute.', {
+      read: 'Bullenmarkt = Kurs über der steigenden SMA200, Bärenmarkt = Kurs unter einer SMA200, die nicht steigt, sonst seitwärts. „Dreht“ heißt: Die Trend-Ampel zeigt gegen das Regime.',
+      warn: 'Im Rückblick über 25 Jahre ein Risikohinweis, kein Renditesignal: Nach einer Drehung nach unten waren Rückgänge über 5 % häufiger, die mittlere Rendite aber nicht schlechter.',
+      calc: ['SMA200 über 20 Handelstage, flach bis ±0,5 %', 'Trend-Ampel wie je Titel, SMA50 über 10 Handelstage ab ±0,4 %', 'Region = Mehrheit ihrer Indizes, sonst „gemischt“'], rel: ['ampel'] }),
   e('market', 'breite', [], 'Marktbreite', 'Wie viele Aktien tragen den Markt?',
     'Anteil der Aktien über der SMA50 und Verhältnis von Gewinnern zu Verlierern.', {
       read: 'Steigt der Index bei schwacher Breite, ziehen nur wenige große Titel.', rel: ['ampel'] }),

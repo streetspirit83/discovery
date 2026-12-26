@@ -3,14 +3,14 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261225o';
-import { openGlossary } from './components/glossary-modal.js?v=20261226c';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261226b';
+import { openGlossary } from './components/glossary-modal.js?v=20261226e';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261226e';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261225o';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261226c';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261226e';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -29,24 +29,23 @@ import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime } from './lib/market-regime.js?v=20261225i';
 import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261225c';
-import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261226b';
-import { usTradingDay } from './lib/market-calendar.js?v=20261218a';
+import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261226e';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261226c';
-import { fetchIndices, fetchWorld } from './lib/market-day-data.js?v=20261225l';
-import { packStand, addStand, timeLabel } from './lib/dyn-stands.js?v=20261225k';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261226e';
+import { fetchIndices, fetchWorld, fetchTrends } from './lib/market-day-data.js?v=20261226e';
+import { packStand, addStand, timeLabel, posIn, hasChange, currentOnly } from './lib/dyn-stands.js?v=20261226e';
 import { businessFocus } from './lib/business-focus.js?v=20261222c';
 import { tradeRule } from './lib/trade-rules.js?v=20261226c';
 import { regionOf } from './lib/score-neu.js?v=20261225d';
-import { loadDynamics, dynOf, dynKey, tradingNow } from './lib/live-dynamics.js?v=20261226b';
+import { loadDynamics, dynOf, dynKey } from './lib/live-dynamics.js?v=20261226e';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
 import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './lib/eur-basis.js?v=20261103h';
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261226b';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261226e';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -1930,7 +1929,8 @@ function openMarketBriefing(kind = null) {
     loadCandidates: briefingCandidates,
     onOpenCandidate: (hit, ctrl) => openBriefingHit(hit, ctrl),
     onShowInList: (hits, ctrl) => showBriefingHitsInList(hits, ctrl),
-    loadDynamics: loadDynamicsMap,
+    loadDynamics: loadDynamicsStand,
+    loadTrends: loadMarketTrends,
     onScoutAdd: openScoutImport,
     onGo: goFromBriefing,
     loadScout: () => storageClient.readBlob('scout'),
@@ -1957,58 +1957,69 @@ async function loadLiveDay(prevLight) {
   return res;
 }
 
-/* Kacheln der Marktlage: US-Indizes, VIX, US-Futures und Weltmärkte, unabhängig vom US-Handelstag. */
-async function loadMarketQuotes() {
+/* Transport über die scrape-proxy → { status, text } (market-day-data.js). */
+function briefingProxy() {
   const auth = dynAuth();
   if (!auth) throw new Error('Keine Backend-Verbindung');
-  const proxy = async (url, { method = 'GET', headers = {}, body } = {}) => {
+  return async (url, { method = 'GET', headers = {}, body } = {}) => {
     const res = await fetch(`${auth.backendUrl.replace(/\/$/, '')}/api/scrape-proxy`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-discovery-secret': auth.secret }, body: JSON.stringify({ url, method, headers, body }) });
     const w = await res.json().catch(() => null);
     if (!res.ok || !w?.ok) throw new Error(`Proxy: ${w?.error ?? res.status}`);
     return { status: w.status, text: w.body ?? '' };
   };
+}
+
+/* Kacheln der Marktlage: US-Indizes, VIX, US-Futures und Weltmärkte, unabhängig vom US-Handelstag. */
+async function loadMarketQuotes() {
+  const proxy = briefingProxy();
   const [indices, world] = await Promise.all([fetchIndices(proxy), fetchWorld(proxy, berlinDay()).catch(() => ({}))]);
   if (!Object.keys(indices).length && !Object.keys(world).length) throw new Error('TradingView antwortet nicht');
   return { indices, world };
 }
 
-/* Dynamik im Briefing: alle Aktien aus Watchlist, Archiv, Export und Inbox (je Titel einmal, Watch gewinnt), dazu die gespeicherten Zeitstände
-   (Blob `dynamics`). `force` = „Aktualisieren“: frische Kurse holen und den Stand speichern, ausserhalb des Handels ergibt das keinen neuen. */
-let dynStands = null;
-async function loadDynamicsMap(force = false) {
+/* Dynamik im Briefing: alle Aktien aus Watchlist, Archiv, Export und Inbox (je Titel einmal, Watch gewinnt). Gezeigt wird der jüngste gespeicherte Stand
+   (Blob `dynamics`, automatisch 15 und 20 Uhr). `force` = „Aktualisieren“, sonst nur, wenn noch kein Stand Tagesveränderungen trägt: Kurse holen und den Stand
+   speichern; ausserhalb des Handels ergibt das keinen neuen. */
+async function loadDynamicsStand(force = false) {
   const auth = dynAuth();
   if (!auth) throw new Error('Keine Backend-Verbindung');
   const hits = [...new Map((await briefingCandidates()).filter((h) => h.cand && !isEtf(h.cand)).reverse().map((h) => [dynKey(h.cand), h])).values()];
-  const readStands = () => storageClient.readBlob('dynamics').catch((e) => { console.warn('[dynamics]', e.message); return null; });
-  const [r, blob] = await Promise.all([loadDynamics(auth, hits.map((h) => h.cand), { force }), readStands()]);
-  if (blob?.stands) dynStands = blob.stands;
-  const points = [];
-  let at = 0;
-  for (const h of hits) {
-    const d = dynOf(h.cand), c = h.cand;
-    if (d?.rel == null || d.x == null) continue;
-    at = Math.max(at, d.at);
-    points.push({ id: h.id, key: dynKey(c), sym: h.symbol, name: h.name, sector: c.sector ?? c.tv_data?.sector ?? null, sub: c.sub_sector ?? null, bucket: h.bucket,
-      focus: businessFocus(c), change: d.change, x: d.x, rel: d.rel, me: momentumEntry(c), hit: h });
+  const base = (h) => ({ id: h.id, key: dynKey(h.cand), sym: h.symbol, name: h.name, sector: h.cand.sector ?? h.cand.tv_data?.sector ?? null, sub: h.cand.sub_sector ?? null, bucket: h.bucket, focus: businessFocus(h.cand), hit: h });
+  let stands = (await storageClient.readBlob('dynamics').catch((e) => { console.warn('[dynamics]', e.message); return null; }))?.stands ?? [];
+  let shown = !force && hasChange(stands[0]) ? stands[0] : null, points, saved = '';
+  if (shown) points = hits.map((h) => ({ ...base(h), ...posIn(shown, dynKey(h.cand)) })).filter((p) => p.chg != null);
+  else {
+    const r = await loadDynamics(auth, hits.map((h) => h.cand), { force });
+    const cur = currentOnly(hits.map((h) => { const d = dynOf(h.cand); return d?.vol == null || d.x == null || d.chg == null ? null : { ...base(h), chg: d.chg, x: d.x, rel: d.vol, day: d.day, pre: d.pre, at: d.at }; }).filter(Boolean));
+    points = cur.points;
+    if (!points.length) throw r.error ?? new Error('keine Werte vom Scanner');
+    shown = packStand(points, new Date(Math.max(...points.map((p) => p.at))).toISOString(), 'app', { day: cur.day, ...(cur.pre ? { pre: cur.pre } : {}), ...(cur.closed ? { closed: cur.closed } : {}) });
+    if (force) {
+      try {
+        const blob = await storageClient.readBlob('dynamics');
+        stands = addStand(blob?.stands, shown);
+        if (stands.includes(shown)) { await storageClient.writeBlob('dynamics', { ...blob, stands }); saved = 'gespeichert'; } else saved = 'keine neuen Kurse seit dem letzten Stand';
+      } catch (e) { saved = `Stand nicht gespeichert: ${e.message}`; }
+    }
   }
-  if (!points.length) throw r.error ?? new Error('keine Werte vom Scanner');
-  let saved = '';
-  if (force) {
-    const neu = packStand(points, new Date(at).toISOString(), 'app');
-    try {
-      const cur = await storageClient.readBlob('dynamics');
-      const stands = addStand(cur?.stands, neu);
-      if (stands.includes(neu)) { await storageClient.writeBlob('dynamics', { ...cur, stands }); saved = `Zeitstand ${timeLabel(neu.at)} gespeichert`; }
-      else saved = 'keine neuen Kurse seit dem letzten Zeitstand';
-      dynStands = stands;
-    } catch (e) { saved = `Zeitstand nicht gespeichert: ${e.message}`; }
-  }
-  const o = tradingNow();
   const dm = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.,', '');
-  const usDay = usTradingDay(new Date(at)), day = dm(o.eu && !o.us ? berlinDay() : usDay);
-  const state = o.us && o.eu ? 'USA und Europa live' : o.us ? 'USA live, Europa letzter Schluss' : o.eu ? `Europa live, USA Schluss ${dm(usDay)}` : `US-Schluss ${dm(usDay)}`;
-  const miss = hits.length - points.length;
-  return { points, stands: dynStands ?? [], saved, day, note: `${dm(new Date(at).toLocaleDateString('sv-SE'))}, ${new Date(at).toTimeString().slice(0, 5)} Uhr · ${state}${o.us || o.eu ? ', 15 min verzögert' : ''}${miss ? ` · ${miss} ohne Werte` : ''}` };
+  const made = berlinDay(shown.at), note = [`${dm(made)}, ${timeLabel(shown.at)} Uhr ${shown.src === 'auto' ? 'automatisch' : 'von Hand'}`, shown.day && shown.day !== made ? `Kurse vom ${dm(shown.day)}` : '',
+    shown.pre ? 'USA vorbörslich' : '', `${points.length} Aktien`, shown.closed ? `${shown.closed} ohne Handel weggelassen` : ''].filter(Boolean).join(' · ');
+  return { points, stands, saved, at: shown.at, standDay: shown.day ?? null, day: dm(shown.day ?? made), note };
+}
+
+/* Marktregime der sieben Indizes, ein Yahoo-Abruf über die scrape-proxy, 3 h je Gerät gemerkt. */
+const TREND_KEY = 'discovery_market_trend';
+async function loadMarketTrends({ force = false } = {}) {
+  let old = null;
+  try { old = JSON.parse(localStorage.getItem(TREND_KEY)); } catch { /* leer oder gesperrt */ }
+  if (!force && old?.idx && Date.now() - old.at < 3 * 3600e3) return old.idx;
+  try {
+    const idx = await fetchTrends(briefingProxy());
+    if (!Object.keys(idx).length) throw new Error('Yahoo liefert keine Kurse');
+    setItemSafe(TREND_KEY, JSON.stringify({ at: Date.now(), idx }));
+    return idx;
+  } catch (e) { if (old?.idx && !force && Date.now() - old.at < 4 * 864e5) return old.idx; throw e; }
 }
 function dynAuth() {
   const backendUrl = localStorage.getItem('discovery_backend_url'), secret = localStorage.getItem('discovery_secret');
