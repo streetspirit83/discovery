@@ -15,12 +15,13 @@
  * (portfolio-modal.css).
  */
 import { icons } from '../lib/icons.js?v=20261220a';
-import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
+import { portfolioRows, archiveEntries, archiveByTicker } from '../lib/portfolio-calc.js?v=20261226k';
+import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261225o';
 import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261226b';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 
-const CSS_URL = new URL('./portfolio-modal.css?v=20261220a', import.meta.url).href;
+const CSS_URL = new URL('./portfolio-modal.css?v=20261226k', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
 
 /* Formatierung wie in der Merkliste */
@@ -363,6 +364,61 @@ const ARCH_COLS = [
   { key: "avgcost", label: "Ø Einstand", val: e => e.avgCost },
   { key: "pl",      label: "P/L abs",    val: e => e.pl_abs },
 ];
+/* Umschalter Verkäufe | Je Titel (seit 26.12.2026), gemerkt auf dem Gerät. */
+const ARCH_VIEW_KEY = 'discovery_pf_archview';
+const archPills = (view) => `<span class="arch-pills">${[["sales", "Verkäufe"], ["ticker", "Je Titel"]].map(([k, l]) =>
+  `<button class="fpill${view === k ? " is-active" : ""}" data-archview="${k}" aria-pressed="${view === k}">${l}</button>`).join("")}</span>`;
+const SALDO_COLS = [
+  { key: "symbol",   label: "Titel",    val: r => r.t.stamm.symbol },
+  { key: "pl",       label: "Saldo",    val: r => r.pl_abs },
+  { key: "plp",      label: "P/L %",    val: r => r.pl_pct },
+  { key: "cost",     label: "Einsatz",  val: r => r.cost },
+  { key: "proceeds", label: "Erlös",    val: r => r.proceeds },
+  { key: "sells",    label: "Verkäufe", val: r => r.sells },
+  { key: "last",     label: "Zuletzt",  val: r => r.last || null },
+];
+function saldoSort(rows, sort) {
+  const val = (SALDO_COLS.find(c => c.key === sort.col) ?? SALDO_COLS[1]).val;
+  return [...rows].sort((a, b) => {
+    const va = val(a), vb = val(b);
+    if (va == null || vb == null) return (va == null) - (vb == null);      // ohne Wert immer ans Ende
+    return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir;
+  });
+}
+const sumPl = rows => rows.reduce((s, r) => s + (r.pl_abs || 0), 0);
+/* Saldo je Titel: geschlossene Positionen, darunter getrennt die Teilverkäufe noch offener Positionen. */
+function saldoHtml(tickers, sort) {
+  const all = archiveByTicker(tickers);
+  const closed = saldoSort(all.filter(r => r.closed), sort), open = saldoSort(all.filter(r => !r.closed), sort);
+  const win = closed.filter(r => r.pl_abs > 0).length, lose = closed.filter(r => r.pl_abs < 0).length;
+  const noCost = all.reduce((s, r) => s + r.noCost, 0);
+  const arrow = key => key === sort.col ? (sort.dir === 1 ? " ↑" : " ↓") : "";
+  const row = r => `<tr data-sym="${esc(r.t.stamm.symbol)}">
+        <td><span class="sym-strong">${esc(r.t.stamm.symbol)}</span><span class="arch-name dim">${esc(r.t.stamm.name || "")}</span></td>
+        <td class="${signCls(r.pl_abs)}"><b>${signedNum(r.pl_abs, 0, "€")}</b>${r.noCost ? '<span class="dim"> *</span>' : ""}</td>
+        <td class="${signCls(r.pl_pct)}">${signedNum(r.pl_pct, 1, "%")}</td>
+        <td>${r.cost != null ? numFmt(r.cost, 0) + "€" : "—"}</td>
+        <td>${r.proceeds != null ? numFmt(r.proceeds, 0) + "€" : "—"}</td>
+        <td class="dim">${r.sells}</td>
+        <td class="dim">${esc(r.last || "—")}</td>
+      </tr>`;
+  const group = (label, rows) => rows.length ? `<tr class="arch-group"><td>${label} (${rows.length})</td><td class="${signCls(sumPl(rows))}">${signedNum(sumPl(rows), 0, "€")}</td><td colspan="5"></td></tr>${rows.map(row).join("")}` : "";
+  return `
+    <div class="arch-summary">
+      <span>Saldo geschlossen: <span class="${signCls(sumPl(closed))}">${signedNum(sumPl(closed), 0, "€")}</span>
+        <span class="arch-sub dim">${closed.length} Titel · ${win} im Plus · ${lose} im Minus</span>
+      </span>
+      <button class="btn-text" id="btn-arch-csv" style="margin-left:auto">${icons.download}<span class="btn-text__label">CSV</span></button>
+    </div>
+    <div class="arch-scroll"><table class="arch-table arch-table--saldo">
+      <thead><tr>${SALDO_COLS.map(c => `<th data-archcol="${c.key}" style="cursor:pointer">${c.label}${arrow(c.key)}</th>`).join("")}</tr></thead>
+      <tbody>${group("Geschlossen", closed)}${group("Teilverkauft", open)}</tbody>
+    </table></div>${noCost ? `<div class="arch-note dim">* ${noCost} ${noCost === 1 ? "Verkauf" : "Verkäufe"} ohne Einstand oder Kurs, nicht im Saldo</div>` : ""}`;
+}
+function archiveView(tickers, S) {
+  if (!archiveEntries(tickers).length) return archiveHtml(tickers, S.sort);
+  return archPills(S.av) + (S.av === "ticker" ? saldoHtml(tickers, S.sortT) : archiveHtml(tickers, S.sort));
+}
 function archiveHtml(tickers, sort) {
   let entries = archiveEntries(tickers);
   if (!entries.length) return `<div class="tcard__empty">Noch keine Trades vorhanden.<br><span class="dim" style="font-size:12px">Trades werden in der Merkliste im Edit-Modal unter "Trade-Historie" erfasst.</span></div>`;
@@ -394,6 +450,15 @@ function archiveHtml(tickers, sort) {
       </tbody>
     </table></div>`;
 }
+function exportSaldoCsv(tickers, sort) {
+  const rows = saldoSort(archiveByTicker(tickers), sort);
+  if (!rows.length) return false;
+  const n = v => v != null ? String(v).replace(".", ",") : "";
+  downloadCsv([["Symbol","Name","Status","Saldo","P/L %","Einsatz","Erlös","Verkäufe","Verkäufe ohne Einstand","Letzter Verkauf"], ...rows.map(r => [
+    r.t.stamm.symbol, r.t.stamm.name || "", r.closed ? "geschlossen" : "offen", n(r.pl_abs), n(r.pl_pct), n(r.cost), n(r.proceeds), r.sells, r.noCost, r.last,
+  ])], "saldo_je_titel");
+  return true;
+}
 function exportArchiveCsv(tickers) {
   const entries = archiveEntries(tickers);
   if (!entries.length) return false;
@@ -405,13 +470,16 @@ function exportArchiveCsv(tickers) {
     avgCost    != null ? String(avgCost).replace(".", ",")    : "",
     pl_abs     != null ? String(pl_abs).replace(".", ",")     : ""
   ]);
-  const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  downloadCsv([header, ...rows], "trades");
+  return true;
+}
+function downloadCsv(lines, name) {
+  const csv = lines.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = `trades_${new Date().toISOString().slice(0,10)}.csv`;
+  a.href = url; a.download = `${name}_${new Date().toISOString().slice(0,10)}.csv`;
   a.click(); URL.revokeObjectURL(url);
-  return true;
 }
 
 /* ════ Reiter „Info“ (seit 07.12.2026): Termine · Chart-Signale · News der Portfolio-Titel ════
@@ -600,7 +668,9 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
   document.body.style.overflow = 'hidden';
   const $ = (id) => root.getElementById(id);
 
-  const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, cs: { key: 'wert', dir: -1 }, nk: {}, busy: false, err: '' };
+  const S = { tickers: [], savedAt: null, tab: 'perf', tm: 'all', sort: { col: 'date', dir: -1 }, sortT: { col: 'pl', dir: -1 }, av: 'sales', cs: { key: 'wert', dir: -1 }, nk: {}, busy: false, err: '' };
+  try { if (localStorage.getItem(ARCH_VIEW_KEY) === 'ticker') S.av = 'ticker'; } catch { /* gesperrt */ }
+  const renderArchive = () => { $('archive').innerHTML = archiveView(S.tickers, S); };
   let rows = [];
   /* Reiter Info: News je Symbol, geladen beim ersten Öffnen (Wellen von 4), danach aus dem Cache der Quellen. */
   const I = { news: new Map(), cands: new Map(), filter: '', limit: NEWS_STEP, busy: false, done: 0, total: 0, errors: 0, loaded: false };
@@ -644,7 +714,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     for (const r of rows) Object.assign(r, { an: null, fair: null, biasSvg: null, biasTip: '' }, extra?.(r) ?? {});
     $('perf').innerHTML = perfHtml(rows, S.tm, S.cs, S.nk);
     renderFs();
-    if (S.tab === 'archive') $('archive').innerHTML = archiveHtml(S.tickers, S.sort);
+    if (S.tab === 'archive') renderArchive();
     renderInfo();
     meta();
   }
@@ -674,7 +744,7 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     $('perf').hidden = tab !== 'perf';
     $('archive').hidden = tab !== 'archive';
     $('info').hidden = tab !== 'info';
-    if (tab === 'archive') $('archive').innerHTML = archiveHtml(S.tickers, S.sort);
+    if (tab === 'archive') renderArchive();
     if (tab === 'info') { renderInfo(); if (!I.loaded && rows.length) loadAllNews(false); }
   }
 
@@ -733,9 +803,16 @@ export function openPortfolioModal({ loadTickers, live = null, getFx = null, onO
     if (e.target.closest('[data-pf-fs]')) { setFs(!S.fs); return; }
     const tm = e.target.closest('[data-pf-tm]');
     if (tm) { S.tm = tm.dataset.pfTm; render(); return; }
+    const av = e.target.closest('[data-archview]');
+    if (av) { S.av = av.dataset.archview; setItemSafe(ARCH_VIEW_KEY, S.av); renderArchive(); return; }
     const th = e.target.closest('th[data-archcol]');
-    if (th) { const key = th.dataset.archcol; S.sort = { col: key, dir: S.sort.col === key ? -S.sort.dir : 1 }; $('archive').innerHTML = archiveHtml(S.tickers, S.sort); return; }
-    if (e.target.closest('#btn-arch-csv')) { if (!exportArchiveCsv(S.tickers)) toast?.('Keine realisierten Gewinne vorhanden', 'info'); return; }
+    if (th) {
+      const key = th.dataset.archcol, f = S.av === 'ticker' ? 'sortT' : 'sort';
+      const first = f === 'sortT' && key !== 'symbol' ? -1 : 1;      // Saldo-Ansicht: Zahlen zuerst absteigend
+      S[f] = { col: key, dir: S[f].col === key ? -S[f].dir : first };
+      renderArchive(); return;
+    }
+    if (e.target.closest('#btn-arch-csv')) { if (!(S.av === 'ticker' ? exportSaldoCsv(S.tickers, S.sortT) : exportArchiveCsv(S.tickers))) toast?.('Keine realisierten Gewinne vorhanden', 'info'); return; }
     if (e.target.closest('#close')) { close(); return; }
     if (e.target.closest('#reload')) { if (!S.busy) load(true); return; }
     const symEl = e.target.closest('[data-sym]');

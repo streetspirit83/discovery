@@ -355,3 +355,18 @@ svg{flex-shrink:0}
   .pf-duo>.pf-section:first-child .pf-treemap-wrap{margin-bottom:0}
   .pf-duo .pc-list{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Archiv › Je Titel (seit 26.12.2026): Saldo der Verkäufe je Titel, Titelspalte bleibt beim Querscrollen stehen */
+.arch-pills{display:flex;gap:4px;padding-bottom:var(--s-2)}
+.arch-pills .fpill{min-height:26px;padding:2px 12px}
+.arch-sub{display:block;font-size:11px}
+.arch-name{display:block;font-size:10px;font-family:var(--font-sans);max-width:92px;overflow:hidden;text-overflow:ellipsis}
+.arch-table--saldo th{white-space:nowrap}
+.arch-table--saldo th:not(:first-child),.arch-table--saldo td:not(:first-child){text-align:right}
+.arch-table--saldo td:nth-child(2){max-width:none;overflow:visible}
+.arch-table--saldo th:first-child,.arch-table--saldo td:first-child{position:sticky;left:0;background:var(--bg);padding-left:0}
+.arch-table--saldo .arch-group td{font-size:11px;font-weight:var(--fw-b);color:var(--muted);padding-top:12px}
+.arch-table--saldo .arch-group td.pos{color:var(--pos)}
+.arch-table--saldo .arch-group td.neg{color:var(--neg)}
+.arch-note{font-size:11px;padding-top:var(--s-2)}
+@media (min-width:700px){.arch-name{max-width:320px}}

@@ -68,6 +68,34 @@ export function archiveEntries(tickers) {
   return entries.sort((a, b) => (b.tr.date || '').localeCompare(a.tr.date || ''));
 }
 
+/**
+ * Saldo je Titel (seit 26.12.2026): alle Verkäufe eines Titels zusammen, Summen passen zu `archiveEntries`.
+ * `closed` = nichts mehr im Bestand: weder laut Trades noch als Portfolio-Position mit Stückzahl.
+ * Einsatz/Erlös zählen nur Verkäufe mit bekanntem Einstand (`noCost` = Verkäufe ohne), damit P/L % dazu passt.
+ */
+export function archiveByTicker(tickers) {
+  const out = [];
+  for (const t of tickers || []) {
+    const w = walkTrades(t?.user?.trades);
+    if (!w.sells.length) continue;
+    let cost = 0, proceeds = 0, noCost = 0, last = '';
+    for (const { tr, pl_abs, avgCost } of w.sells) {
+      if ((tr.date || '') > last) last = tr.date;
+      if (pl_abs == null) { noCost++; continue; }
+      cost += avgCost * tr.shares;
+      proceeds += tr.price * tr.shares;
+    }
+    const known = w.sells.length > noCost;
+    const held = t.user.bucket === 'portfolio' && t.user.entry_shares > 0;
+    out.push({
+      t, closed: !held && w.shares < 1e-6, sells: w.sells.length, noCost, last,
+      cost: known ? +cost.toFixed(2) : null, proceeds: known ? +proceeds.toFixed(2) : null,
+      pl_abs: known ? w.realized : null, pl_pct: known && cost > 0 ? +(w.realized / cost * 100).toFixed(2) : null,
+    });
+  }
+  return out;
+}
+
 /** Kurs des Merkliste-Eintrags in EUR (USD → EUR wie `flat()`); andere Währungen bleiben, wie dort. */
 function mkPriceEur(t, fx) {
   const q = t.quotes ?? {};

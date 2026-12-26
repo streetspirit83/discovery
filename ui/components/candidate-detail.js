@@ -52,7 +52,7 @@ import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrum
 import { chatUrl } from '../lib/quick-take-prompt.js?v=20261204a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 import { CLAUDE_LOGO, PERPLEXITY_LOGO, CHATGPT_LOGO } from '../lib/ai-logos.js?v=20261125b';
-import { walkTrades, sortedTrades } from '../lib/portfolio-calc.js?v=20261201a';
+import { walkTrades, sortedTrades } from '../lib/portfolio-calc.js?v=20261226k';
 
 const TV_LOGO  = new URL('../icons/tradingview.svg', import.meta.url).href; // lokal seit 13.12.2026 (die TV-Adresse liefert 403)
 const ST_LOGO  = 'https://avatars.githubusercontent.com/u/30304?s=200&v=4';
