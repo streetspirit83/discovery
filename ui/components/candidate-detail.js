@@ -36,7 +36,7 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
-import { tradeRule, TR } from '../lib/trade-rules.js?v=20261226c';
+import { tradeRule, TR } from '../lib/trade-rules.js?v=20261226f';
 import { FIT_WORD } from '../lib/market-fit.js?v=20261226c';
 import { entryZones } from '../lib/entry-zones.js?v=20261225l';
 import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225n';

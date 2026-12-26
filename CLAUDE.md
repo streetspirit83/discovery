@@ -245,7 +245,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   Sub-Sektor ab 10 Titeln, sonst Sektor; < 40 % Gegenwind, ab 50 % Rückenwind; Thema (`theme_signal`) und These (Sektor-Desk) verschieben zusammen um höchstens eine Stufe; schwacher
   Gesamtmarkt (`lib/market-regime.js`) begrenzt auf „gemischt“. Schwellen in `TR`/`FIT`/`REGIME`. **Auf der Karte keine Hinweis- und Rechentexte** (Vorgabe David), die Berechnung steht im
   Glossar (Eintrag `regel`, i-Knopf auf der Karte), dort mitziehen. **Reine Anzeige**, zählt nirgends mit. Regeln einzeln geprüft, die Kombination nicht. Marktlage: drei Proxy-Runden,
-  höchstens alle 6 h je Gerät, geladen mit offenem Trend-Tab oder Briefing. Test `node tools/trade-rules/test.mjs`.
+  höchstens alle 6 h je Gerät, geladen mit offenem Trend-Tab, Briefing oder sichtbarer Spalte „Regel“ (`scheduleRegime`). Test `node tools/trade-rules/test.mjs`.
+  **Spalte „Regel“** (`trade_rule`, hinter „Ampel“, in Standard und Live ausgeliefert sichtbar): Kurzform `RULE_SHORT` plus vier Punkte je Kriterium, Sortierung `ruleSort`; Rechnung
+  gemeinsam mit dem Monitor über `ruleOfCandidate` in `app.js`. Der Momentum-Rang heisst auf der Karte **„Stärke 6–12M“** (Verwechslung mit dem ME). Rückblick zur Strenge:
+  `node tools/backtest/trade-rules.mjs`.
 - **Trend-Tab kompakt** (seit 25.12.2026): Handelsregel · vier Kacheln (Score, ME, TW, 200er) · aufklappbare Zeilen Richtung (Bias) · Einstieg (ME) · Warnzeichen (TW) ·
   Sektor · SMA-Linien · Technik und Stimmung (`trendSections`, `trendAcc`). Offene Zeilen merkt `TB_OPEN` für die Sitzung. Erklärtexte stehen hinter `explain()`. Neue Blöcke
   als Zeile ergänzen, nicht offen darunter. Trend-Ampel-Text und „Zusammenspiel“ stehen in den Details unten auf der Handelsregel-Karte. Das Dossier klappt die Zeilen für das Bild auf.

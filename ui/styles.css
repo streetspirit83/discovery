@@ -2891,7 +2891,12 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 .tb-rulecard { position:relative; } .tb-rulecard__tl { position:absolute; top:var(--s-2); right:var(--s-2); line-height:0; }
 .tb-rulecard__tl .tl { width:36px; height:36px; } .tb-rulecard.has-tl .tb-rulecard__kick, .tb-rulecard.has-tl .tb-rulecard__title { padding-right:44px; }
 /* Trend-Ampel (lib/trend-light.js): lila Rand = frisch gewechselt */
-.tl { width:26px; height:26px; overflow:visible; stroke-linejoin:round; } .tl-cell { display:inline-flex; vertical-align:middle; } td.tl-td { text-align:center; }
+.tl { width:26px; height:26px; overflow:visible; stroke-linejoin:round; } .tl-cell { display:inline-flex; vertical-align:middle; } td.tl-td, td.rl-td { text-align:center; }
+/* Spalte „Regel“: Urteil in Kurzform, darunter ein Punkt je Einstiegskriterium */
+.rl-cell { --rc:var(--muted); display:inline-flex; flex-direction:column; align-items:center; gap:3px; vertical-align:middle; font-family:var(--font-ui); font-size:var(--fs-1); line-height:1.15; white-space:nowrap; }
+.rl-cell b { color:var(--rc); font-weight:var(--fw-bold); } .rl-cell--pos { --rc:var(--pos); } .rl-cell--neg { --rc:var(--neg); } .rl-cell--warn { --rc:var(--warn); } .rl-cell--wait { --rc:var(--wait); }
+.rl-cell__dots { display:flex; gap:3px; } .rl-cell__dots i { width:7px; height:7px; border-radius:50%; background:var(--border); }
+.rl-cell__dots .is-ok { background:var(--pos); } .rl-cell__dots .is-warn { background:var(--warn); } .rl-cell__dots .is-stop { background:var(--neg); }
 .tl__fill { fill:var(--tl-c); stroke:var(--tl-c); stroke-width:1; } .tl__ring { fill:var(--ai); stroke:var(--ai); stroke-width:8; } .tl__gap { fill:var(--surface); stroke:var(--surface); stroke-width:3.5; }
 .tb-rulecard__more > summary { cursor:pointer; list-style:revert; font-size:var(--fs-1); color:var(--muted); min-height:32px; line-height:32px; }
 .tb-rulecard__kick { display:flex; align-items:center; gap:var(--s-1); }

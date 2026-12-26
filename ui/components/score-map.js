@@ -54,7 +54,7 @@ export const RULES = [
   ['go', 'Einstieg günstig', 'pos', 'alle Einstiegskriterien erfüllt'],
   ['early', 'Einstieg noch zu früh', 'wait', 'kurzfristige Schwäche fehlt'],
   ['mid', 'Mittelfristig zu schwach', 'wait', '3-Monats-Entwicklung reicht nicht aus'],
-  ['mom', 'Momentum zu schwach', 'wait', 'relative Stärke fehlt'],
+  ['mom', 'Langfristig zu schwach', 'wait', 'Stärke über 6 bis 12 Monate fehlt'],
   ['wait', 'Trend unbestätigt', 'warn', 'Kurs und Trendlinie passen noch nicht zusammen'],
   ['market', 'Umfeld bremst', 'neg', 'Branche oder Thema schwach'],
   ['trend', 'Kein Aufwärtstrend', 'neg', 'langfristiger Trend fehlt'],
