@@ -240,7 +240,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 - **Handelsregel, Fassung 2** (`lib/trade-rules.js`, seit 26.12.2026, Vorgabe David): Einstieg und Risiko getrennt. Vier Einstiegskriterien mit eigener Bewertung —
   Marktumfeld (Rückenwind · gemischt · Gegenwind) · Kursstabilität (kritisch: ≥ 30 % unter 52W-Hoch und unter SMA200) · Trendrichtung (200er-Trend) · Einstiegschance (Momentum ≥ 80,
   3M oberes, Woche unteres Drittel der Region) — und die Risikosteuerung (Überdehnung > 60 % über SMA200, Größe nach ATRP, Vorgabe −15 %), die das Urteil nie ändert. Urteile in
-  Rangfolge: `market` · `knife` · `trend` · `na` · `wait` · `mom` · `mid` · `early` · `go`; der Text nennt, worauf man wartet. `block` (Messer, kein Aufwärtstrend) sperrt die Kaufzonen im
+  Rangfolge: `market` · `knife` · `trend` · `na` · `wait` · `mom` · `mid` · `early` · `maybe` · `go`; der Text nennt, worauf man wartet. `block` (Messer, kein Aufwärtstrend) sperrt die Kaufzonen im
   Reiter Entry, nicht der Ton. **Marktumfeld weist Sektor, Sub-Sektor, jedes Thema, These und Gesamtmarkt einzeln aus** (`parts` aus `lib/market-fit.js`, `lead` = maßgebliche Breite):
   Sub-Sektor ab 10 Titeln, sonst Sektor; < 40 % Gegenwind, ab 50 % Rückenwind; Thema (`theme_signal`) und These (Sektor-Desk) verschieben zusammen um höchstens eine Stufe; schwacher
   Gesamtmarkt (`lib/market-regime.js`) begrenzt auf „gemischt“. Schwellen in `TR`/`FIT`/`REGIME`. **Auf der Karte keine Hinweis- und Rechentexte** (Vorgabe David), die Berechnung steht im
@@ -248,7 +248,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   höchstens alle 6 h je Gerät, geladen mit offenem Trend-Tab, Briefing oder sichtbarer Spalte „Regel“ (`scheduleRegime`). Test `node tools/trade-rules/test.mjs`.
   **Spalte „Regel“** (`trade_rule`, hinter „Ampel“, in Standard und Live ausgeliefert sichtbar): Kurzform `RULE_SHORT` plus vier Punkte je Kriterium, Sortierung `ruleSort`; Rechnung
   gemeinsam mit dem Monitor über `ruleOfCandidate` in `app.js`. Der Momentum-Rang heisst auf der Karte **„Stärke 6–12M“** (Verwechslung mit dem ME). Rückblick zur Strenge:
-  `node tools/backtest/trade-rules.mjs`.
+  `node tools/backtest/trade-rules.mjs`. **Zwei Stufen** (26.12.2026, David): „günstig“ unverändert, dazu „möglich“ (`maybe`: Stärke 6–12M ab `TR.momentumMin` = 67, 3M obere
+  Hälfte = `p3mid` der Marktlage, Woche weiter unteres Drittel; Zustand `near` = grüner Umriss). `mom`/`mid` messen seitdem gegen die lockere Schwelle. Karte ab „Einstiegskriterien“
+  zugeklappt (`crit` in `TB_OPEN`).
 - **Trend-Tab kompakt** (seit 25.12.2026): Handelsregel · vier Kacheln (Score, ME, TW, 200er) · aufklappbare Zeilen Richtung (Bias) · Einstieg (ME) · Warnzeichen (TW) ·
   Sektor · SMA-Linien · Technik und Stimmung (`trendSections`, `trendAcc`). Offene Zeilen merkt `TB_OPEN` für die Sitzung. Erklärtexte stehen hinter `explain()`. Neue Blöcke
   als Zeile ergänzen, nicht offen darunter. Trend-Ampel-Text und „Zusammenspiel“ stehen in den Details unten auf der Handelsregel-Karte. Das Dossier klappt die Zeilen für das Bild auf.

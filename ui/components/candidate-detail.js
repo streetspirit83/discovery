@@ -36,11 +36,11 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
-import { tradeRule, TR } from '../lib/trade-rules.js?v=20261226f';
-import { FIT_WORD } from '../lib/market-fit.js?v=20261226c';
+import { tradeRule, TR } from '../lib/trade-rules.js?v=20261226h';
+import { FIT_WORD } from '../lib/market-fit.js?v=20261226h';
 import { entryZones } from '../lib/entry-zones.js?v=20261225l';
 import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225n';
-import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261225i';
+import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261226e';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
@@ -1025,7 +1025,7 @@ function renderEntryBlock(c, disp, pc, tl, archived = false) {
     const { state: st, thr } = levelAlarm(c, side, rg.v[side], rg.v.p, { archived });
     return { side, price: rg.v[side] * rg.k, alarm: st === 'armed' || st === 'fired' ? st : '', alarmAt: st === 'moved' ? thr * rg.k : null };
   }) : [];
-  const off = !!rule?.block, wait = rule && !off && rule.key !== 'go';
+  const off = !!rule?.block, wait = rule && !off && rule.key !== 'go' && rule.key !== 'maybe';
   const p1 = (v) => `${fmtN(Math.abs(v), 1)} %`, b1 = z.buys[0];
   const where = z.state === 'buy' ? 'Kurs steht in Kaufzone 1' : z.state === 'sell' ? 'Kurs steht in Verkaufszone 1'
     : `${b1 ? `${p1(z.distBuy)} über Kaufzone 1, ` : 'Keine Kaufzone in Reichweite, '}${p1(z.distSell)} bis Verkaufszone 1`;
@@ -1377,11 +1377,11 @@ function trendTiles(c) {
   </div>`;
 }
 
-/* Handelsregel, Fassung 2 (lib/trade-rules.js, seit 26.12.2026, David): Urteil · vier Einstiegskriterien · Risikosteuerung. Keine Rechenwege auf der Karte,
+/* Handelsregel, Fassung 2 (lib/trade-rules.js, seit 26.12.2026, David): Urteil · vier Einstiegskriterien · Risikosteuerung. Keine Rechenwege auf der Karte, ab den Einstiegskriterien zugeklappt (`crit`),
    die stehen im Glossar (i-Knopf). Marktumfeld weist Sektor, Sub-Sektor, jedes Thema, These und Gesamtmarkt einzeln aus. */
 // Lucide „triangle-alert“, lokal wie STANCE_FLAT.
 const WARN_TRI = STANCE_FLAT.replace('<path d="M5 12h14"/>', '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>');
-const RULE_ICON = { ok: () => icons.check, stop: () => icons.xMark, warn: () => WARN_TRI, na: () => STANCE_FLAT };
+const RULE_ICON = { ok: () => icons.check, near: () => icons.check, stop: () => icons.xMark, warn: () => WARN_TRI, na: () => STANCE_FLAT };
 const VOTE_CLS = (v) => (v == null ? 'na' : v > 0 ? 'ok' : v < 0 ? 'stop' : 'warn');
 let ruleCtx = () => ({});   // { desk, themes } für Regel 1, gesetzt im Konstruktor
 const pctD = (v, d = 0) => `${v < 0 ? '−' : '+'}${fmtN(Math.abs(v), d)} %`;
@@ -1397,7 +1397,7 @@ function renderRuleBlock(c) {
   const x = tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
   if (!x) return '';
   const k = comboOf(newScores(c).score?.total ?? null, momentumEntry(c), trendRisk(c));
-  const cond = (q) => `<span class="tb-cond tb-cond--${q.ok == null ? 'na' : q.ok ? 'ok' : 'off'}"><small>${q.label}</small><b>${q.val ?? '—'}</b><small>${q.goal}</small></span>`;
+  const cond = (q) => `<span class="tb-cond tb-cond--${q.ok == null ? 'na' : q.ok === 'near' ? 'near' : q.ok ? 'ok' : 'off'}"><small>${q.label}</small><b>${q.val ?? '—'}</b><small>${q.goal}</small></span>`;
   const row = (r) => `<li class="tb-rule tb-rule--${r.state}"><div class="tb-rule__top"><span class="tb-rule__ic" aria-hidden="true">${RULE_ICON[r.state]()}</span><b>${r.label}</b><span class="tb-rule__tag">${r.rating}</span></div>
       ${r.note ? `<p>${escProfile(r.note)}</p>` : ''}
       ${r.parts ? `<ul class="tb-envs">${r.parts.map(rulePart).join('')}</ul>` : ''}
@@ -1409,7 +1409,7 @@ function renderRuleBlock(c) {
     <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}<button type="button" class="tb-rulecard__info" data-rule-info aria-label="Berechnung im Glossar" title="Berechnung im Glossar">${icons.info}</button></div>
     <div class="tb-rulecard__title ${TONE_CLS[x.tone]}">${x.title}</div>
     <p>${escProfile(x.text)}</p>
-    <h5 class="tb-rulecard__h">Einstiegskriterien</h5>
+    <details class="tb-rulecard__crit" data-tb-acc="crit"${TB_OPEN.has('crit') ? ' open' : ''}><summary><span>Einstiegskriterien</span><span class="rl-cell__dots" role="img" aria-label="${x.rules.map((r) => `${r.label} ${r.rating}`).join(', ')}">${x.rules.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span>${icons.chevronDown}</summary>
     <ol class="tb-rules">${x.rules.map(row).join('')}</ol>
     <h5 class="tb-rulecard__h">Risikosteuerung</h5>
     <div class="tb-tiles tb-tiles--risk">
@@ -1420,7 +1420,8 @@ function renderRuleBlock(c) {
     ${tl || k ? `<details class="tb-rulecard__more" data-tb-acc="rules"${TB_OPEN.has('rules') ? ' open' : ''}><summary>${[tl ? 'Trend-Ampel' : null, k ? 'Zusammenspiel' : null].filter(Boolean).join(' und ')}</summary>
       ${tl ? `<p class="tb-hint"><b>Trend-Ampel: ${tlTxt[0]}.</b> ${tlTxt.slice(1).join(' ')}</p>` : ''}
       ${k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''}
-    </details>` : ''}</section>`;
+    </details>` : ''}
+    </details></section>`;
 }
 
 /* Trendwendegefahr (lib/trend-risk.js, seit 25.12.2026), wie Spalte „TW“. */

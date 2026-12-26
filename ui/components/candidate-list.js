@@ -48,7 +48,7 @@ import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib
 import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
 import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261226e';
-import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261226f';
+import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261226h';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
@@ -887,7 +887,7 @@ function ruleCell(c) {
   const x = ruleOf(c);
   if (!x) return '<span class="muted-dash">—</span>';
   const tip = [x.title, x.text, ...x.rules.map((r) => `${r.label}: ${r.rating}`)].join('\n').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
-  return `<span class="rl-cell rl-cell--${x.tone}" title="${tip}"><b>${RULE_SHORT[x.key][0]}</b><span class="rl-cell__dots" role="img" aria-label="${x.rules.map((r) => `${r.label} ${r.rating}`).join(', ')}">${x.rules.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span></span>`;
+  return `<span class="rl-cell rl-cell--${x.tone} is-${x.key}" title="${tip}"><b>${RULE_SHORT[x.key][0]}</b><span class="rl-cell__dots" role="img" aria-label="${x.rules.map((r) => `${r.label} ${r.rating}`).join(', ')}">${x.rules.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span></span>`;
 }
 /* Standard-Spalte „200er“ (lib/trend200.js, seit 25.12.2026): Pfeil = Richtung der Linie, Text = Zustand, darunter die Änderung in 20 Tagen. */
 const T200_TONE = { pos: '--pos', warn: '--warn', neg: '--neg' };

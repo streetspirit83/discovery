@@ -5,7 +5,7 @@ import { glossaryByKey, glossaryById } from '../../ui/lib/glossary.js';
 import { RULES } from '../../ui/components/score-map.js';
 
 const SUB = 'Electronic Technology\u0001Semiconductors';
-export const market = (o = {}) => ({ region: 'US', label: 'USA', name: 'S&P 500', dist: 6, breadth: 58, weak: false, p3hi: 10, pwlo: -1,
+export const market = (o = {}) => ({ region: 'US', label: 'USA', name: 'S&P 500', dist: 6, breadth: 58, weak: false, p3hi: 10, p3mid: 4, pwlo: -1,
   sectors: { 'Electronic Technology': [210, 55] }, subs: { [SUB]: [80, 62] }, ...o });
 const hist = (step) => Array.from({ length: 21 }, (_, i) => { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), v = 100 * (1 - step) ** i; return [d, v, v, v, v, v]; });
 /** Titel mit starkem Momentum, steigender SMA200 und schwacher Woche. */
@@ -22,9 +22,14 @@ assert.equal(go.rules.length, 4); assert.equal(go.risk.stop, 15); assert.ok(go.r
 
 // Fehlende Bedingung wird benannt, mit Ziel und Istwert.
 const early = of({ perf_w: 4 }); assert.equal(early.key, 'early'); assert.match(early.text, /höchstens −1,0 %, jetzt \+4,0 %/); assert.equal(early.rules[3].note, 'Kurzfristig noch zu stark');
-const mid = of({ perf_3m: 2 }); assert.equal(mid.key, 'mid'); assert.match(mid.text, /\+10,0 % erreicht, jetzt \+2,0 %/); assert.equal(mid.rules[3].note, 'Mittelfristige Stärke fehlt');
+const mid = of({ perf_3m: 2 }); assert.equal(mid.key, 'mid'); assert.match(mid.text, /\+4,0 % erreicht, jetzt \+2,0 %/); assert.equal(mid.rules[3].note, 'Mittelfristige Stärke fehlt');
 const both = of({ perf_3m: 2, perf_w: 4 }); assert.equal(both.key, 'mid'); assert.equal(both.rules[3].note, 'Einstieg noch nicht günstig'); assert.match(both.text, /Auch offen: Woche/);
 const mom = of({ perf_y: 6, perf_6m: 6 }); assert.equal(mom.key, 'mom'); assert.equal(mom.rules[3].rating, 'ungeeignet');
+// Stufe „möglich“: 3M in der oberen Hälfte reicht, die Woche bleibt Pflicht; ohne `p3mid` (alter Stand) gilt nur „günstig“.
+const maybe = of({ perf_3m: 6 }); assert.deepEqual([maybe.key, maybe.tone, maybe.rules[3].rating, maybe.rules[3].state], ['maybe', 'pos', 'möglich', 'near']); assert.match(maybe.text, /Stärke 3M ab \+10,0 %/);
+assert.equal(of({ perf_3m: 6, perf_w: 4 }).key, 'early'); assert.equal(of({ perf_3m: 6 }, market({ p3mid: undefined })).key, 'mid');
+let mm = null; for (let y = 6; y < 160 && !mm; y++) { const x = of({ perf_y: y, perf_6m: y / 2 }), v = parseInt(x.rules[3].conds[0].val, 10); if (v >= 67 && v < 80) mm = x; }
+assert.equal(mm.key, 'maybe'); assert.match(mm.text, /Stärke 6–12M ab 80/);
 // Schwach gegen die Region, aber kein Kursrückgang.
 assert.match(of({ perf_w: 1 }, market({ pwlo: 2 })).text, /ohne Kursrückgang/);
 
@@ -41,7 +46,7 @@ for (const x of [of({ perf_w: null }), of({}, null), of({ sma_hist: null })]) { 
 assert.equal(tradeRule({ ...title(), asset_type: 'etf' }), null);
 
 // Überdehnung ändert nur den Risikoteil.
-const over = of({ close: 170, price_52_week_high: 175 }); assert.deepEqual([over.key, over.risk.over], ['go', true]);
+const over = of({ close: 170, price_52_week_high: 175 }); assert.deepEqual([over.key, over.risk.over], ['go', true]); assert.match(over.text, /kleiner einsteigen/);
 
 // Marktumfeld: jede Ebene einzeln, der Sub-Sektor ist maßgeblich, sonst der Sektor.
 const kinds = (x) => x.rules[0].parts.map((p) => p.kind), part = (x, k) => x.rules[0].parts.find((p) => p.kind === k);
@@ -56,6 +61,6 @@ assert.deepEqual([part(of({}, market(), { desk }), 'These').vote, part(of({}, ma
 assert.equal(of({}, market({ weak: true, breadth: 35 })).rules[0].rating, 'gemischt');
 
 // Monitor-Filter kennt jedes Urteil, das Glossar öffnet über den i-Knopf.
-for (const x of [go, early, mid, mom, brake, knife]) assert.ok(RULES.some(([k, t]) => k === x.key && t === x.title));
+for (const x of [go, maybe, early, mid, mom, brake, knife]) assert.ok(RULES.some(([k, t]) => k === x.key && t === x.title));
 const g = glossaryByKey('handelsregel'); assert.equal(g.id, 'regel'); assert.ok(!g.warn); assert.ok(g.rel.every(glossaryById));
 console.log('trade-rules: ok');

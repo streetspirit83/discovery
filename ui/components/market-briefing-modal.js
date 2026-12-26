@@ -35,8 +35,8 @@ import { trendLightSVG } from '../lib/trend-light.js?v=20261226e';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
-import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261225i';
-import { regimeText } from '../lib/trade-rules.js?v=20261226f';
+import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
+import { regimeText } from '../lib/trade-rules.js?v=20261226h';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });

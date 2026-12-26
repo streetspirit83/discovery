@@ -3,7 +3,7 @@
  *
  * Schwach = Index unter seiner SMA200 oder weniger als `breadth` % der Aktien über ihrer SMA200. USA: S&P 500, Aktien ab 2 Mrd. USD (wie die
  * Markttag-Ampel). Europa: STOXX Europe 600, Aktien ab 1 Mrd. aus 15 Ländern. Dazu die Drittel-Grenzen der Region für „3 Monate stark,
- * Woche schwach“ (`p3hi`, `pwlo`). Ein Rang gegen die Region, keine festen Prozente, wie im Rückblick (Projekt-Doc „Trading-Hypothesen, Fassung 2“).
+ * Woche schwach“ (`p3hi`, `pwlo`; `p3mid` = Mitte, für „Einstieg möglich“). Ein Rang gegen die Region, keine festen Prozente, wie im Rückblick (Projekt-Doc „Trading-Hypothesen, Fassung 2“).
  *
  * Aus denselben Zeilen kommt die Breite je Sektor und Sub-Sektor (`sectors`, `subs`: [Titel, % über SMA200], ab `minGroup` Titeln) für die
  * Bewertung je Titel (`market-fit.js`).
@@ -40,7 +40,7 @@ export function regimeOf(region, rows, idx) {
   if (breadth == null && dist == null) return null;
   const at = (i, q) => { const v = (rows ?? []).map((d) => num(d[i])).filter((x) => x != null).sort((a, b) => a - b); return v.length >= REGIME.minRows ? v[Math.floor(v.length * q)] : null; };
   const below = dist != null && dist < 0, thin = breadth != null && breadth < REGIME.breadth;
-  return { region, label: r.label, name: r.name, dist, breadth, below, thin, weak: below || thin, partial: breadth == null || dist == null, p3hi: at(2, 2 / 3), pwlo: at(3, 1 / 3),
+  return { region, label: r.label, name: r.name, dist, breadth, below, thin, weak: below || thin, partial: breadth == null || dist == null, p3hi: at(2, 2 / 3), p3mid: at(2, 1 / 2), pwlo: at(3, 1 / 3),
     sectors: groupsOf(both, (d) => d[4]), subs: groupsOf(both, (d) => (d[4] && d[5] ? `${d[4]}${GROUP_SEP}${d[5]}` : null)) };
 }
 
@@ -55,8 +55,8 @@ export function marketRegime(region) {
   const s = stored(), r = s?.regions?.[region];
   return r && Date.now() - s.at <= REGIME.maxAgeMs ? { ...r, at: s.at } : null;
 }
-/** Stand von vor den Branchenwerten (25.12.2026) gilt als veraltet. */
-const hasGroups = () => Object.values(stored()?.regions ?? {}).every((r) => r.subs);
+/** Stand von vor den Branchenwerten (25.12.2026) oder ohne `p3mid` (26.12.2026) gilt als veraltet. */
+const hasGroups = () => Object.values(stored()?.regions ?? {}).every((r) => r.subs && r.p3mid !== undefined);
 /** Neu holen? Nach einem Fehler erst nach `retryMs` wieder. */
 export const regimeStale = () => !loading && Date.now() - failAt > REGIME.retryMs && !(Date.now() - (stored()?.at ?? 0) < REGIME.ttlMs && hasGroups());
 

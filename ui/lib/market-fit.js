@@ -11,7 +11,7 @@
  * `parts` weist jede Ebene einzeln aus (Vorgabe David, 26.12.2026): Sektor · Sub-Sektor · jedes Thema · These · Gesamtmarkt; `lead` = diese Breite entscheidet.
  * Schwellen gesetzt, nicht im Rückblick geprüft.
  */
-import { REGIME, GROUP_SEP } from './market-regime.js?v=20261225i';
+import { REGIME, GROUP_SEP } from './market-regime.js?v=20261226h';
 import { businessFocus } from './business-focus.js?v=20261222c';
 
 export const FIT = { weak: REGIME.breadth, ok: 50, themeMaxDays: 21 };

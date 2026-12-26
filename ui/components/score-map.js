@@ -52,6 +52,7 @@ export function scoreMapHtml(cands, st) {
 /* ── Handelsregel ─────────────────────────────────────────────────────────── */
 export const RULES = [
   ['go', 'Einstieg günstig', 'pos', 'alle Einstiegskriterien erfüllt'],
+  ['maybe', 'Einstieg möglich', 'pos', 'solide Stärke, schwache Woche'],
   ['early', 'Einstieg noch zu früh', 'wait', 'kurzfristige Schwäche fehlt'],
   ['mid', 'Mittelfristig zu schwach', 'wait', '3-Monats-Entwicklung reicht nicht aus'],
   ['mom', 'Langfristig zu schwach', 'wait', 'Stärke über 6 bis 12 Monate fehlt'],

@@ -9,9 +9,9 @@
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
-import { TR } from './trade-rules.js?v=20261226f';
-import { FIT } from './market-fit.js?v=20261226c';
-import { REGIME } from './market-regime.js?v=20261225i';
+import { TR } from './trade-rules.js?v=20261226h';
+import { FIT } from './market-fit.js?v=20261226h';
+import { REGIME } from './market-regime.js?v=20261226h';
 import { TL } from './trend-light.js?v=20261226e';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
@@ -57,7 +57,7 @@ export const GLOSSARY = [
       rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
   e('entry', 'regel', ['handelsregel', 'trade_rule'], 'Handelsregel', 'Vier Einstiegskriterien, zwei Risikoregeln',
     'Fasst im Detail › Trend zusammen, ob jetzt ein guter Zeitpunkt für einen neuen Einstieg ist, worauf man sonst wartet und wie groß die Position sein darf.', {
-      read: 'Das oberste zutreffende Urteil gilt: Umfeld bremst · Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die vier Punkte darunter stehen für Marktumfeld, Kursstabilität, Trendrichtung und Einstiegschance.',
+      read: 'Das oberste zutreffende Urteil gilt: Umfeld bremst · Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die vier Punkte darunter stehen für Marktumfeld, Kursstabilität, Trendrichtung und Einstiegschance.',
       calc: [`1 Marktumfeld, Sektor und Sub-Sektor: Anteil der Aktien der Region über ihrer SMA200 (USA ab 2 Mrd. USD, Europa ab 1 Mrd.). Unter ${FIT.weak} % Gegenwind, bis unter ${FIT.ok} % gemischt, ab ${FIT.ok} % Rückenwind`,
         `Maßgeblich ist der Sub-Sektor, unter ${REGIME.minGroup} Titeln der Sektor, sonst der Gesamtmarkt`,
         `Themen: Business Focus des Titels gegen den Themen-Radar, höchstens ${FIT.themeMaxDays} Tage alt. These: Investmenthypothese des Sub-Sektors, sonst des Sektors; widerlegte oder vom Trend widersprochene zählen nicht`,
@@ -65,7 +65,8 @@ export const GLOSSARY = [
         `Gesamtmarkt schwach = Index (S&P 500, STOXX 600) unter der SMA200 oder unter ${REGIME.breadth} % der Aktien darüber. Das Umfeld ist dann höchstens gemischt`,
         `2 Kursstabilität: kritisch ab ${TR.knife} % unter dem 52-Wochen-Hoch, wenn der Kurs zugleich unter der SMA200 liegt`,
         `3 Trendrichtung: Kurs gegen SMA200 und Änderung der SMA200 über ${T200.fast} Handelstage, bis ±${de(T200.band)} % seitwärts. Bestätigt = darüber und steigend, negativ = darunter und nicht steigend. Bei kurzer Historie zählt eine kürzere Linie`,
-        `4 Einstiegschance, alle drei nötig: Stärke 6–12M ab ${TR.momentum}, 3 Monate im besten Drittel, Woche im schwächsten Drittel der Region`,
+        `4 Einstiegschance „günstig“, alle drei nötig: Stärke 6–12M ab ${TR.momentum}, 3 Monate im besten Drittel, Woche im schwächsten Drittel der Region`,
+        `Stufe „möglich“: Stärke 6–12M ab ${TR.momentumMin} und 3 Monate in der oberen Hälfte, die schwache Woche bleibt Pflicht`,
         'Stärke 6–12M = Kursplus über 12 und 6 Monate ohne den letzten Monat ÷ ATRP, als Rang in der Region. Derselbe Wert macht 75 % der Spalte „Score“ aus. Der ME ist etwas anderes: Er bewertet, ob ein Rücksetzer gerade dreht',
         `Überdehnung: erhöht ab mehr als ${TR.over} % über der SMA200. Ändert das Urteil nicht, nur die Größe`,
         'Position = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach',
