@@ -3,9 +3,8 @@
  * (meist der rechtliche Sitz, z. B. KY = Kaimaninseln bei vielen chinesischen Titeln, IE = Irland bei Accenture).
  * Reine Logik, kein Netz.
  *
- * Anzeige als Flagge (Unicode-Regionalzeichen). Benannte Ausnahme von „keine Emoji“ im Styleguide: die Flagge ist
- * ein Datenwert, kein Icon. Systeme ohne Flaggen-Glyphen (Windows) zeigen stattdessen den Ländercode als Pille
- * (`flagSupported`).
+ * Anzeige als runde Flagge aus `ui/vendor/circle-flags/` (circle-flags 2.8.3, MIT; seit 26.12.2026 statt der
+ * Emoji-Flaggen, die je System anders aussahen und unter Windows fehlten). Die Flagge ist ein Datenwert, kein Icon.
  */
 
 const NOT_COUNTRY = new Set(['XS', 'EU', 'QS', 'QT', 'XA', 'XB', 'XC', 'XD', 'XF']);   // international, keine Länderangabe
@@ -23,38 +22,19 @@ export function countryName(cc) {
   try { names ??= new Intl.DisplayNames(['de'], { type: 'region' }); return names.of(cc) ?? cc; } catch { return cc; }
 }
 
-/** 'DE' → '🇩🇪' (zwei Regionalzeichen). */
-export const flagEmoji = (cc) => (cc ? String.fromCodePoint(...[...cc].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '');
+const FLAG_DIR = new URL('../vendor/circle-flags/', import.meta.url).href;
+/** 'DE' → runde Flagge als <img>; fehlt die Datei, steht dort der Ländercode. */
+export const flagImg = (cc) => (cc ? `<img class="flag__img" src="${FLAG_DIR}${cc.toLowerCase()}.svg" alt="" width="16" height="16" decoding="async" onerror="this.outerHTML='<span class=flag__cc>${cc}</span>'">` : '');
 
 /** Sortierschlüssel: deutscher Ländername ohne Akzente, klein (Österreich unter O). */
 export const countrySortKey = (cc) => (cc ? String(countryName(cc)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : null);
 
-let supported = null;
-/** Zeichnet das System Flaggen als Bild? Windows zeigt nur zwei Buchstaben – dann Pille mit Code. */
-export function flagSupported() {
-  if (supported != null) return supported;
-  try {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 16;
-    const g = cv.getContext('2d', { willReadFrequently: true });
-    g.textBaseline = 'top';
-    g.font = '14px sans-serif';
-    g.fillText(flagEmoji('DE'), 0, 0);
-    const d = g.getImageData(0, 0, 16, 16).data;
-    supported = false;
-    for (let i = 0; i < d.length; i += 4) if (d[i + 3] && (Math.abs(d[i] - d[i + 1]) > 40 || Math.abs(d[i + 1] - d[i + 2]) > 40)) { supported = true; break; }
-  } catch { supported = false; }
-  return supported;
-}
-
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
-/** Kleine Flagge als HTML (oder Code-Pille ohne Flaggen-Glyphen); '' ohne Land. */
+/** Kleine Flagge als HTML, mit `code` samt Ländercode; '' ohne Land. */
 export function flagHtml(isin, { code = false } = {}) {
   const cc = isinCountry(isin);
   if (!cc) return '';
   const name = countryName(cc);
-  const glyph = flagSupported() ? `<span class="flag__img" aria-hidden="true">${flagEmoji(cc)}</span>` : '';
-  const txt = code || !glyph ? `<span class="flag__cc">${cc}</span>` : '';
-  return `<span class="flag${glyph ? '' : ' flag--text'}" title="${esc(`${name} (Sitz laut ISIN)`)}" aria-label="${esc(name)}">${glyph}${txt}</span>`;
+  return `<span class="flag" role="img" title="${esc(`${name} (Sitz laut ISIN)`)}" aria-label="${esc(name)}">${flagImg(cc)}${code ? `<span class="flag__cc">${cc}</span>` : ''}</span>`;
 }

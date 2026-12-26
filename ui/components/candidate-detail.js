@@ -1,6 +1,6 @@
 import { enrichCandidate } from '../lib/claude-api.js';
 import { loadCharts } from '../lib/lwc-loader.js?v=20261107b';
-import { flagHtml } from '../lib/isin-country.js?v=20261223b';
+import { flagHtml } from '../lib/isin-country.js?v=20261226n';
 import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
@@ -692,14 +692,15 @@ const escProfile = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&am
 /* Business Focus: bis zu drei Schlagwörter aus dem Firmenprofil (regelbasiert, `lib/business-focus.js`), klein unter
    Sektor/Sub-Sektor, Tooltip = Fundstellen im Text. Am Ende der Pfeil zur Hypothese der Branche (Monitor › Sektor-Map). */
 const ARROW_RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+// Lucide „ban“: Ablehnen, damit es sich vom ✕ zum Schließen in derselben Zeile unterscheidet
+const BAN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>';
 function focusHTML(c) {
   const f = businessFocus(c);
   if (!f.length && !c.sector) return '';
-  const words = f.map((t) => `<span data-focus="${t.key}" title="Business Focus aus dem Firmenprofil: ${escProfile(t.hits.slice(0, 5).join(', '))}">${escProfile(t.label)}</span>`);
-  const link = c.sector ? `<button type="button" class="detail-focus__go" id="detail-hypo" title="Zur Hypothese: ${escProfile(c.sub_sector || c.sector)}" aria-label="Zur Investmenthypothese ${escProfile(c.sub_sector || c.sector)}">${f.length ? '' : 'Hypothese'}${ARROW_RIGHT}</button>` : '';
-  // Der Pfeil klebt am letzten Schlagwort, sonst rutscht er allein in eine neue Zeile
-  const last = words.pop() ?? '';
-  return `<div class="detail-focus">${words.map((w) => `${w} · `).join('')}<span class="detail-focus__last">${last}${link}</span></div>`;
+  // Themen im Format der Sektor-Pills, aber neutral (nicht antippbar); am Ende der Pfeil zur Hypothese
+  const words = f.map((t) => `<span class="tag tag--focus" data-focus="${t.key}" title="Business Focus aus dem Firmenprofil: ${escProfile(t.hits.slice(0, 5).join(', '))}">${escProfile(t.label)}</span>`).join('');
+  const link = c.sector ? `<button type="button" class="detail-focus__go" id="detail-hypo" title="Zur Hypothese: ${escProfile(c.sub_sector || c.sector)}" aria-label="Zur Investmenthypothese ${escProfile(c.sub_sector || c.sector)}">${f.length ? '' : 'Hypothese '}${ARROW_RIGHT}</button>` : '';
+  return words + link;
 }
 
 /* Zugeklappte Zeile direkt unter dem Chart (seit 26.12.2026, David): Der frei gewordene Platz gehört dem Chart
@@ -2494,6 +2495,7 @@ export class CandidateDetail {
   destroyChart() {
     try { this._chart?.remove(); } catch { /* already gone */ }
     this._chart = null;
+    this._chartLate = null;
     try { this._fcChart?.remove(); } catch { /* already gone */ }
     this._fcChart = null;
   }
@@ -3278,6 +3280,8 @@ export class CandidateDetail {
   }
 
   setTab(tab) {
+    // Versteckt würde autoSize den Perf.-Chart auf 0 px schrumpfen, danach klebten die Kerzen am rechten Rand
+    if (this.activeTab === 'performance' && tab !== 'performance') this._chart?.applyOptions({ autoSize: false });
     this.activeTab = tab;
     this.el.querySelectorAll('.detail-tabs .tab-btn').forEach((b) => {
       const on = b.dataset.tab === tab;
@@ -3291,7 +3295,12 @@ export class CandidateDetail {
     // damit 0 px breit (siehe initForecastChart).
     const ring = this.el.querySelector('#detail-tabscore');
     if (ring && this.candidate) ring.innerHTML = tabScoreHtml(this.candidate, tab, this._fi);
-    if (tab === 'performance') this.fitPerfChart();
+    if (tab === 'performance') {
+      this.fitPerfChart();
+      const late = this._chartLate;
+      this._chartLate = null;
+      if (late) late(); else this._chart?.applyOptions({ autoSize: true });
+    }
     if (tab === 'forecast') this.initForecastChart();
     if (tab === 'trend') this.maybeLoadSector();
     if (tab === 'trend' || tab === 'trade') this.maybeLoadRegime();
@@ -3354,31 +3363,22 @@ export class CandidateDetail {
             ${c.mk_entry != null
               ? `<span class="detail-star is-active" title="Im Portfolio (Merkliste) · Einstand ${fmtNum(c.mk_entry)} €${c.mk_shares ? ` · ${c.mk_shares} Stk` : ''}">${icons.starFilled}</span>`
               : `<button class="detail-star${c.in_portfolio ? ' is-active' : ''}" id="detail-star" title="${c.in_portfolio ? 'Portfolio-Marker entfernen' : 'Als Portfolio-Ticker markieren'}">${c.in_portfolio ? icons.starFilled : icons.starEmpty}</button>`}
-            <span class="exchange-tag">${c.exchange}</span>
-            ${(() => {
-              // Gleiches ETF/Aktie-Label wie in der Tabelle — der Typ soll auch
-              // hier ohne Umweg über den Namen ablesbar sein.
-              const t = instrumentType(c);
-              const guess = instrumentTypeSource(c) === 'name';
-              return `<span class="type-tag type-tag--${t}${guess ? ' type-tag--guess' : ''}" title="${
-                guess ? `Instrumententyp aus dem Namen abgeleitet: ${TYPE_LABEL[t]}`
-                      : `Instrumententyp laut TradingView: ${TYPE_LABEL[t]}`}">${TYPE_LABEL[t]}</span>`;
-            })()}</h2>
-          <p class="detail-name" title="${escProfile(c.tv_data?.description ?? c.name)}">${c.tv_data?.description ?? c.name}</p>
-          ${c.isin ? `<small class="isin isin--copy" id="detail-isin" role="button" tabindex="0" title="ISIN kopieren">${flagHtml(c.isin)} ISIN: ${c.isin} ${icons.clipboard}</small>` : ''}
-        </div>
-        <div class="detail-header-right">
-          <div class="detail-score-stack">
-            <button type="button" class="detail-tabscore" id="detail-tabscore" title="Erklärung im Glossar">${tabScoreHtml(c, this.activeTab, fi)}</button>
             ${this.bucket === 'watch' || (this.bucket === 'all' && c._bucket === 'watch')
               ? `<button class="detail-watch${c.watch_flag ? ' is-active' : ''}" id="detail-watch"
-                  aria-pressed="${c.watch_flag ? 'true' : 'false'}"
-                  title="${c.watch_flag ? 'Watch-Label entfernen' : 'Als aktiv beobachtet markieren'}">
-                  ${icons.eye}<span class="detail-watch__lbl">Watch</span></button>`
-              : ''}
-          </div>
-          <button class="icon-btn" id="detail-close" aria-label="Schließen">${icons.xMark}</button>
+                  aria-pressed="${c.watch_flag ? 'true' : 'false'}" aria-label="Watch"
+                  title="${c.watch_flag ? 'Watch-Label entfernen' : 'Als aktiv beobachtet markieren'}">${icons.eye}</button>`
+              : ''}</h2>
+          <p class="detail-name" title="${escProfile(c.tv_data?.description ?? c.name)}">${flagHtml(c.isin)}<span class="detail-name__txt">${escProfile(c.tv_data?.description ?? c.name)}</span></p>
+          <p class="detail-meta">${(() => {
+              // Börse · Typ · ISIN als eine ruhige Zeile; ob der Typ aus dem Namen geraten ist, sagt der Tooltip.
+              const t = instrumentType(c);
+              const guess = instrumentTypeSource(c) === 'name';
+              return `${c.exchange} · <span title="${
+                guess ? `Instrumententyp aus dem Namen abgeleitet: ${TYPE_LABEL[t]}`
+                      : `Instrumententyp laut TradingView: ${TYPE_LABEL[t]}`}">${TYPE_LABEL[t]}</span>`;
+            })()}${c.isin ? ` · <span class="isin isin--copy" id="detail-isin" role="button" tabindex="0" title="ISIN kopieren">${c.isin} ${icons.clipboard}</span>` : ''}</p>
         </div>
+        <button type="button" class="detail-tabscore" id="detail-tabscore" title="Erklärung im Glossar">${tabScoreHtml(c, this.activeTab, fi)}</button>
         <div class="detail-tags">
             ${[['sector', 'Sektor'], ['sub_sector', 'Sub-Sektor']].map(([f, l]) => {
               if (!c[f]) return '';
@@ -3389,9 +3389,8 @@ export class CandidateDetail {
               const hint = d ? `\nThese ${d.stance} · Sicherheit ${d.confidence} · ${d.horizon}${d.trend ? ` · Trend ${d.trend}${d.contra ? ' (widerspricht)' : ''}` : ''}\n${d.thesis}` : '';
               return `<button type="button" class="tag tag--group${d ? ` tag--stance tag--stance-${tone}${d.contra ? ' is-contra' : ''}` : ''}" data-group-field="${f}" data-group-value="${escProfile(c[f])}"
                   title="Alle Titel im ${l} „${escProfile(c[f])}“ in der Tabelle zeigen (aktiver Bucket)${escProfile(hint)}">${d ? `<span class="tag-stance" aria-label="These ${d.stance}">${ic}</span>` : ''}${escProfile(c[f])}</button>`;
-            }).join('')}
+            }).join('')}${focusHTML(c)}
         </div>
-        ${focusHTML(c)}
       </div>
 
       <!-- Handy: Blättern und Aktionen in einer Zeile (.detail-bar), sonst display:contents -->
@@ -3413,10 +3412,11 @@ export class CandidateDetail {
           ? `<button class="btn btn-sm btn-success" id="detail-promote" title="Promoten" aria-label="Promoten">${icons.check} <span class="btn__label">Promoten</span></button>`
           : ''}
         ${c.workspace_state !== 'dismissed'
-          ? `<button class="btn btn-sm btn-danger" id="detail-dismiss" title="Ablehnen" aria-label="Ablehnen">${icons.xMark} <span class="btn__label">Ablehnen</span></button>`
+          ? `<button class="btn btn-sm btn-danger" id="detail-dismiss" title="Ablehnen" aria-label="Ablehnen">${BAN} <span class="btn__label">Ablehnen</span></button>`
           : ''}
         <button class="btn btn-sm btn-secondary detail-state__icon detail-color" id="detail-color" title="Farbmarkierung wählen" aria-label="Farbmarkierung wählen"><span class="ct-dot${colorTagOf(c) ? '' : ' ct-dot--none'}" style="${colorTagOf(c) ? `background:${colorTagOf(c).color}` : ''}"></span>${icons.chevronDown}</button>
       </div>
+      <button class="icon-btn" id="detail-close" aria-label="Schließen" title="Schließen">${icons.xMark}</button>
       </div>
 
       <div class="detail-section detail-section--notes">
@@ -3528,7 +3528,9 @@ export class CandidateDetail {
     });
 
     // Interactive price chart — LS-intraday (10T) or TD candles (1J) per horizon.
-    this.initChart(c, disp, pc, tl);
+    // In einem anderen Reiter wäre er 0 px breit und die Kerzen klebten rechts: dann erst in setTab zeichnen.
+    if (this.activeTab === 'performance') this.initChart(c, disp, pc, tl);
+    else this._chartLate = () => this.initChart(c, disp, pc, tl);
 
     // Forecast-Chart: Kontext merken, aber nur zeichnen, wenn sein Tab offen ist.
     this._fcCtx = { c, disp, fi };

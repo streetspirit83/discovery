@@ -104,9 +104,8 @@ einziges Icon-System" gilt unverändert. **Diese Ausnahme ist auf semantische
 Marktsymbole begrenzt**, sie ist kein Freibrief für gefüllte Icons allgemein.
 
 ### Benannte Ausnahme: Länderflaggen als Datenwert
-Die Flagge des Landes laut ISIN (`lib/isin-country.js`, `flagHtml`) ist ein **Datenwert**, kein Icon: Unicode-Flagge,
-Ländername in `title`/`aria-label`. Systeme ohne Flaggen-Glyphen (Windows) bekommen den Ländercode als Pille. Kein
-Freibrief für Emoji als Icons.
+Die Flagge des Landes laut ISIN (`lib/isin-country.js`, `flagHtml`) ist ein **Datenwert**, kein Icon: runde SVG-Flagge aus
+`ui/vendor/circle-flags/` (`flagImg`), Ländername in `title`/`aria-label`. Keine Emoji-Flaggen.
 
 > **Altlast/Tech-Debt:** Einige Modal-Header nutzen noch Emoji-Titel
 > (`<h2>📈 Intra-Day</h2>`) und `✕`-Close-Buttons. Das ist **nicht** Vorbild –

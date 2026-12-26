@@ -7,7 +7,7 @@
  * Auswertung und Zustand (`filters.setup`, `filters.land`) liegen in candidate-list.js, die Pillen in app.js.
  */
 import { priceSituation } from '../lib/setup-metrics.js?v=20261225o';
-import { isinCountry, countryName, countrySortKey, flagEmoji, flagSupported } from '../lib/isin-country.js?v=20261223b';
+import { isinCountry, countryName, countrySortKey, flagImg } from '../lib/isin-country.js?v=20261226n';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const NONE = 'none';
@@ -26,7 +26,7 @@ export const COLUMN_FILTERS = {
   land: {
     label: 'Land',
     valueOf: (c) => isinCountry(c.isin) ?? NONE,
-    describe: (v) => (v === NONE ? { icon: '', label: 'Ohne ISIN' } : { icon: flagSupported() ? flagEmoji(v) : v, label: countryName(v) }),
+    describe: (v) => (v === NONE ? { icon: '', label: 'Ohne ISIN' } : { icon: '', html: flagImg(v), label: countryName(v) }),
     sort: (a, b) => (a.value === NONE) - (b.value === NONE) || b.n - a.n || (countrySortKey(a.value) < countrySortKey(b.value) ? -1 : 1),
   },
 };
@@ -67,7 +67,7 @@ export function openColumnFilter({ key, x, y, selected, options, onChange }) {
   pop.setAttribute('aria-label', `Nach ${label} filtern`);
   pop.innerHTML = `<div class="colf-head"><b>${label}</b><button type="button" class="btn btn-sm btn-secondary" data-colf-clear>Alle</button></div>
     ${options().map((o) => `<label class="fms-opt"><input type="checkbox" value="${esc(o.value)}"${values.has(o.value) ? ' checked' : ''}>
-      <span class="colf-ic" aria-hidden="true">${esc(o.icon)}</span><span class="colf-lbl">${esc(o.label)}</span><span class="colf-n">${o.n}</span></label>`).join('')}`;
+      <span class="colf-ic" aria-hidden="true">${o.html ?? esc(o.icon)}</span><span class="colf-lbl">${esc(o.label)}</span><span class="colf-n">${o.n}</span></label>`).join('')}`;
   const clear = pop.querySelector('[data-colf-clear]');
   const sync = () => { clear.disabled = !values.size; };
   sync();
