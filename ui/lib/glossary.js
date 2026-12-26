@@ -1,0 +1,361 @@
+/**
+ * Glossar (seit 23.12.2026, David/Mira) — reine Inhalte und Suche, kein DOM. Anzeige: components/glossary-modal.js.
+ *
+ * Ein Eintrag: { id, keys[], term, name, group, short, read?, warn?, calc?, rel[] }.
+ *   keys = Sortierschlüssel der Spaltenköpfe (`data-sort`), über die langes Drücken den Eintrag findet.
+ * Gewichte und Schwellen kommen, wo exportiert, direkt aus dem rechnenden Modul (ME, SMA_TS, REV, DYN, MD). Von Hand gepflegt
+ * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
+ * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
+ */
+import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
+import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
+import { TR } from './trade-rules.js?v=20261226h';
+import { FIT } from './market-fit.js?v=20261226h';
+import { REGIME } from './market-regime.js?v=20261226h';
+import { TL } from './trend-light.js?v=20261226e';
+import { T200 } from './trend200.js?v=20261225c';
+import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
+import { DYN } from './live-dynamics.js?v=20261226e';
+import { SCORE_NEU } from './score-neu.js?v=20261225d';
+import { SCORE_REF } from './score-ref.js?v=20261225c';
+import { MD, MD_PARTS } from './market-day.js?v=20261226e';
+
+const de = (n) => String(n).replace('.', ',');
+const mePts = Object.fromEntries(ME_PARTS.map((p) => [p.key, p.max]));
+const mdPts = MD_PARTS.filter((p) => !p.extra && p.key !== 'session').map((p) => `${p.key === 'futures' ? 'Vorbörse bzw. Indextag' : p.label} ${p.max}`).join(' · ');
+
+export const GLOSSARY_GROUPS = [
+  { key: 'entry',  label: 'Einstieg' },
+  { key: 'trend',  label: 'Trend' },
+  { key: 'value',  label: 'Qualität' },
+  { key: 'market', label: 'Markt' },
+  { key: 'price',  label: 'Kurs' },
+  { key: 'signs',  label: 'Zeichen' },
+  { key: 'more',   label: 'Weitere' },
+];
+
+const e = (group, id, keys, term, name, short, o = {}) => ({ group, id, keys, term, name, short, rel: [], ...o });
+
+export const GLOSSARY = [
+  /* ── Einstieg ── */
+  e('entry', 'me', ['q_entry'], 'ME', 'Momentum-Einstieg',
+'Zeigt, ob ein Titel im Aufwärtstrend nach einem Rücksetzer gerade dreht und noch Luft nach oben ist.', {
+      read: `Ab ${ME.levels.strong} stark, ab ${ME.levels.good} gut, ab ${ME.levels.near} nahe. „Lauert“ heißt: ruhiger Rücksetzer, aber noch nicht gedreht.`,
+      warn: 'Im Rückblick 2018 bis 2026 entwickelten sich „stark“ und „gut“ nicht besser als der Durchschnitt. Der Wert hilft beim Zeitpunkt, nicht bei der Auswahl.',
+      calc: [`Punkte: Drehung ${mePts.turn} · Chance-Risiko ${mePts.crv} · Rücksetzer ${mePts.pullback} · Relative Stärke ${mePts.rs} · SMA200-Trend ${mePts.trend} · Momentum ${mePts.momentum} · Nicht heiß ${mePts.cool} · Bewertung ${mePts.value}`,
+        `Pflicht: Kurs über SMA200 und EMA20, Chance-Risiko mindestens ${ME.crvZero}:1, Sektor-These nicht negativ, keine bärische Struktur (tieferes Hoch und Tief unter der SMA50)`,
+        `Eine fallende SMA200 zieht bis zu ${ME.slopeNeg} Punkte ab`,
+        `Liegen weniger als ${ME.breadthWeak} % des Bestands über der SMA50, erscheint eine Warnung`],
+      rel: ['tw', 'crv', 'trend200', 'setup'] }),
+  e('entry', 'tw', ['tw'], 'TW', 'Trendwendegefahr',
+    'Zählt Warnzeichen dafür, dass ein Aufwärtstrend an Qualität verliert.', {
+      read: `Von 0 bis 100, hoch = mehr Warnzeichen. Ab ${TW.tired} erste Ermüdung, ab ${TW.raised} erhöht, ab ${TW.strong} stark. Grau = kein Aufwärtstrend. Punkt = in 5 Tagen deutlich gestiegen.`,
+      warn: 'Kein Verkaufssignal: Im Rückblick folgten auf hohe Werte nicht mehr Einbrüche, als die ATRP ohnehin erwarten lässt.',
+      calc: [TW_PARTS.map((p) => `${p.label} ${p.max}`).join(' · '),
+        `Struktur, Momentum und Trendbruch zählen zusammen höchstens ${TW.capUnconfirmed}, wenn Volumen und Sektorvergleich sie nicht bestätigen`,
+        `Fehlende Daten werden herausgerechnet, unter ${TW.minQuality} % gibt es keinen Wert`],
+      rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
+  e('entry', 'regel', ['handelsregel', 'trade_rule'], 'Handelsregel', 'Vier Einstiegskriterien, zwei Risikoregeln',
+    'Fasst im Detail › Trend zusammen, ob jetzt ein guter Zeitpunkt für einen neuen Einstieg ist, worauf man sonst wartet und wie groß die Position sein darf.', {
+      read: 'Das oberste zutreffende Urteil gilt: Umfeld bremst · Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die vier Punkte darunter stehen für Marktumfeld, Kursstabilität, Trendrichtung und Einstiegschance.',
+      calc: [`1 Marktumfeld, Sektor und Sub-Sektor: Anteil der Aktien der Region über ihrer SMA200 (USA ab 2 Mrd. USD, Europa ab 1 Mrd.). Unter ${FIT.weak} % Gegenwind, bis unter ${FIT.ok} % gemischt, ab ${FIT.ok} % Rückenwind`,
+        `Maßgeblich ist der Sub-Sektor, unter ${REGIME.minGroup} Titeln der Sektor, sonst der Gesamtmarkt`,
+        `Themen: Business Focus des Titels gegen den Themen-Radar, höchstens ${FIT.themeMaxDays} Tage alt. These: Investmenthypothese des Sub-Sektors, sonst des Sektors; widerlegte oder vom Trend widersprochene zählen nicht`,
+        'Themen und These verschieben das Umfeld zusammen um höchstens eine Stufe',
+        `Gesamtmarkt schwach = Index (S&P 500, STOXX 600) unter der SMA200 oder unter ${REGIME.breadth} % der Aktien darüber. Das Umfeld ist dann höchstens gemischt`,
+        `2 Kursstabilität: kritisch ab ${TR.knife} % unter dem 52-Wochen-Hoch, wenn der Kurs zugleich unter der SMA200 liegt`,
+        `3 Trendrichtung: Kurs gegen SMA200 und Änderung der SMA200 über ${T200.fast} Handelstage, bis ±${de(T200.band)} % seitwärts. Bestätigt = darüber und steigend, negativ = darunter und nicht steigend. Bei kurzer Historie zählt eine kürzere Linie`,
+        `4 Einstiegschance „günstig“, alle drei nötig: Stärke 6–12M ab ${TR.momentum}, 3 Monate im besten Drittel, Woche im schwächsten Drittel der Region`,
+        `Stufe „möglich“: Stärke 6–12M ab ${TR.momentumMin} und 3 Monate in der oberen Hälfte, die schwache Woche bleibt Pflicht`,
+        'Stärke 6–12M = Kursplus über 12 und 6 Monate ohne den letzten Monat ÷ ATRP, als Rang in der Region. Derselbe Wert macht 75 % der Spalte „Score“ aus. Der ME ist etwas anderes: Er bewertet, ob ein Rücksetzer gerade dreht',
+        `Überdehnung: erhöht ab mehr als ${TR.over} % über der SMA200. Ändert das Urteil nicht, nur die Größe`,
+        'Position = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach',
+        `Verlustgrenze: feste Vorgabe −${TR.stop} % unter dem Einstieg`],
+      rel: ['me', 'tw', 'trend200', 'atrp'] }),
+  e('entry', 'crv', ['crv'], 'CRV', 'Chance-Risiko-Verhältnis',
+    'Vergleicht die Luft bis zum nächsten Widerstand mit dem Abstand zum Stopp.', {
+      read: `Ab ${de(ME.crvFull)} grün: Die Chance ist mindestens ${de(ME.crvFull)}-mal so groß wie das Risiko. Unter ${ME.crvZero} rot.`,
+      warn: 'Rechnet mit dem TradingView-Schluss, nicht mit dem Live-Kurs. Ein Widerstand ist kein Kursziel.',
+      calc: [`Stopp = nächste Unterstützung, mindestens 1 ATR bzw. ${ME.minRiskPct} % unter dem Kurs`, `Ohne Widerstand darüber zählen ${ME.blueSkyAtr} ATR als Luft`],
+      rel: ['me', 'supres', 'atrp'] }),
+  e('entry', 'setup', ['setup_mix', 'setup'], 'Setup', 'Preis-Situation und Trendwechsel',
+    'Ordnet ein, wo der Kurs gerade steht: am Hoch, im Rücksetzer oder unter dem Trend.', {
+      read: '🚀 über dem 52-Wochen-Hoch · 🎯 höchstens 2 % unter dem 1- bzw. 3-Monats-Hoch · 🔄 unter SMA20, aber über SMA50 · 📉 unter SMA50 · ➖ kein klares Setup · ⚠ Quartalszahlen in den nächsten 31 Tagen',
+      warn: 'Langes Drücken auf diese Spalte öffnet den Filter, nicht das Glossar.',
+      calc: ['Daneben die Umkehr: ↗ oder ↘ mit Wert, blass = früh', 'Zweite Zeile = Auslöser: GC/DC Golden oder Death Cross · 20↑50 SMA20 kreuzt SMA50 · S20↑ SMA20 dreht · Res↑ Widerstand gebrochen'],
+      rel: ['umkehr', 'me', 'cross'] }),
+  e('entry', 'umkehr', ['sma_rev'], 'Umkehr', 'SMA-Trendumkehr',
+    'Misst, ob ein Trend gerade dreht. Bewertet wird der Wechsel, nicht der Zustand.', {
+      read: `Von −100 bis +100. Ab ±${REV.EARLY} früh, ab ±${REV.CONFIRMED} bestätigt.`,
+      warn: `Braucht mindestens ${REV.MIN} Handelstage SMA-Historie, sonst bleibt das Feld leer.`,
+      calc: [`Kreuzung SMA20/50 ±${REV.CROSS_FAST} · Golden/Death Cross ±${REV.CROSS_SLOW} · SMA20 dreht ±${REV.FLIP} · Beschleunigung SMA50 ±${REV.ACC} · Kurs über oder unter SMA20 und SMA50 ±${REV.PRICE}`],
+      rel: ['setup', 'cross', 'sma'] }),
+  e('entry', 'supres', ['range_sup', 'range_pos', 'range_res', 'trade_sup_cl', 'trade_res_cl'], 'Sup · Range · Res', 'Unterstützung und Widerstand',
+    'Sup ist die nächste Unterstützung unter dem Kurs, Res der nächste Widerstand darüber. Range zeigt, wo der Kurs dazwischen steht.', {
+      read: 'Unter dem Preis steht der Abstand zum Kurs. Die Glocke zeigt einen Alarm am Level, ↑ oder ↓ ein gebrochenes Level.',
+      warn: 'Das sind Zonen, keine exakten Marken. Ein Bruch zählt erst ab 0,5 % jenseits des Levels.',
+      calc: ['Zonen entstehen, wo mehrere Marken nah beieinanderliegen: Hochs und Tiefs, SMA, Pivots, Bollinger, Donchian'],
+      rel: ['crv', 'resbreak'] }),
+  e('entry', 'resbreak', ['res_brk'], 'Res↑', 'Widerstand gebrochen',
+    'Der Kurs ist seit gestern über einen Widerstand gestiegen.', {
+      read: 'Der Wert ist der Abstand über dem höchsten gebrochenen Widerstand. Er gilt einen Handelstag.',
+      calc: ['Zählt erst ab 0,5 % über dem Widerstand von gestern'], rel: ['supres', 'setup'] }),
+  e('entry', 'brk', ['trade_breakout', 'trade_breakdown'], 'Brk↑% · Brk↓%', 'Ausbruch oder Abbruch',
+    'Schätzt, wie wahrscheinlich in den nächsten etwa zehn Tagen ein Ausbruch nach oben oder ein Abrutschen ist.', {
+      read: 'Je höher, desto mehr Anzeichen sprechen dafür. Ab 50 % gilt Brk↑% im Monitor als auffällig.',
+      warn: 'Eine Faustregel aus der Kurshistorie von Lang & Schwarz, keine gemessene Wahrscheinlichkeit.',
+      calc: ['Brk↑%: enge Spanne, Volumenbestätigung, Geldfluss am Tag, Flaggenmuster', 'Brk↓%: Volumenspitze ohne Anschluss, Verkaufstage, Nähe zum Hoch'], rel: ['vol', 'setup'] }),
+  e('entry', 'entry', ['tv_entry_score'], 'Entry', 'Entry Timing Score',
+    'Älterer Score für den kurzfristigen Zeitpunkt. Er belohnt überverkaufte Titel, die sich fangen.', {
+      read: 'Ab 80 sehr günstig, ab 40 neutral, darunter ungünstig.',
+      warn: 'Nicht mit dem ME verwechseln: Dieser Score verlangt keinen Aufwärtstrend. In der Portfolio-Ansicht heißt „Entry“ dagegen dein Einstandskurs.',
+      calc: ['RSI 25 · MACD 20 · Stochastik 20 · Kurs zur EMA20 20 · Bollinger-Bänder 15'], rel: ['me', 'rsi', 'position'] }),
+
+  /* ── Trend und Momentum ── */
+  e('trend', 'bias', ['bias'], 'Bias', 'Richtung des Titels',
+    'Misst, in welche Richtung und wie einheitlich ein Titel läuft.', {
+      read: 'Von −100 (bearish) bis +100 (bullish). Unter ±10 neutral, ab ±30 deutlich, ab ±60 stark. Der Ring zeigt Regime, Trend und Momentum einzeln.',
+      warn: 'Kein Einstiegssignal: Überhitzung zählt positiv, und frische Trends sehen ähnlich aus wie überdehnte.',
+      calc: ['Regime 40 %: Kurs zur SMA200, SMA50 zur SMA200, Wochentrend', 'Trend 35 %: Tagestrend, ADX mit Richtung, Aroon, 1-Monats-Performance', 'Momentum 25 %: Woche, Tag, MACD, RSI', 'Hohes Volumen verstärkt um 10 %, dünnes dämpft um 10 %'],
+      rel: ['me', 'dauer', 'sma', 'adx'] }),
+  e('trend', 'dauer', ['trend_age'], 'Dauer', 'Trenddauer',
+    'Wie lange die aktuelle Richtung schon anhält, in Tagen.', {
+      read: 'Fett = aus der Kurshistorie gemessen. „≥“ = mindestens so lange.', warn: 'Ohne Historie nur eine Näherung.',
+      calc: ['Ersatzweise das längste Zeitfenster, dessen Bewegung zum Bias passt, bei jungen Trends Aroon (höchstens 14 Tage)'], rel: ['bias', 'aroon'] }),
+  e('trend', 'sma', ['tv_sma20', 'tv_sma50', 'tv_sma100', 'tv_sma200'], 'SMA · EMA', 'Gleitende Durchschnitte',
+    'Durchschnittskurs der letzten Tage. SMA gewichtet alle Tage gleich, EMA die jüngsten stärker.', {
+      read: 'SMA20 kurzfristig, SMA50 mittelfristig, SMA200 langfristig. Kurs über der Linie = Aufwärtstrend in diesem Zeitraum. Grün in der Tabelle: Kurs liegt darüber.',
+      warn: 'Durchschnitte laufen dem Kurs hinterher.', rel: ['s200', 's200dist', 'smat', 'cross'] }),
+  e('trend', 's200', ['sma200_trend'], 'S200Ø', 'Wachstum der SMA200',
+    'Wie stark die 200-Tage-Linie im Schnitt pro Monat steigt oder fällt.', {
+      read: '▲ steigend · ▼ fallend · → seitwärts, bezogen auf die letzten rund 21 Handelstage.', warn: 'Braucht geladene Tageskerzen, sonst leer.', rel: ['sma', 's200dist'] }),
+  e('trend', 'kurz', [], 'Ersatzwert', 'Kurze Kurshistorie, z. B. nach einem Börsengang',
+    'Zahlen mit gepunkteter Linie stammen aus Ersatzrechnungen, weil der Titel noch keine SMA200 oder kein volles Jahr hat.', {
+      read: 'SMA100, 50, 20 oder 10 ersetzt die SMA200. Score nutzt den längsten vorhandenen Zeitraum und zieht ihn zur Mitte. Substanz nimmt das letzte Geschäftsjahr.',
+      warn: 'Im Rückblick sagten diese Werte die nächsten 3 Monate nach einem Börsengang nicht voraus. Vorsicht bleibt sinnvoll, weil es nur wenige Kurstage gibt.',
+      rel: ['me', 'tw', 'trend200'] }),
+  e('trend', 'ampel', ['trend_light'], 'Ampel', 'Trend-Ampel',
+    'Zeigt auf einen Blick, wohin ein Titel über einige Wochen läuft und ob der Trend zu drehen droht.', {
+      read: `Grüner Kreis = Aufwärtstrend, grau = seitwärts, roter Kreis = Abwärtstrend. Grünes Dreieck nach unten = Trend noch positiv, droht zu kippen. Rotes Dreieck nach oben = Trend noch negativ, könnte nach oben drehen. Lila Rand = Einstufung in den letzten ${TL.fresh} Handelstagen gewechselt.`,
+      warn: 'Kein Kauf- oder Verkaufssignal. Im Rückblick wechselten Dreiecke meist die Farbe, sagten aber keine bessere oder schlechtere Rendite voraus. Knapp ein Viertel der Wechsel war nach höchstens 3 Tagen wieder zurückgenommen.',
+      calc: [`Richtung: SMA20 über oder unter SMA50, dazu die SMA50 mindestens ${de(TL.band)} % in ${TL.slope} Handelstagen steigend oder fallend`, 'Dreieck grün: Kurs unter der SMA50 oder unter der fallenden SMA20', 'Dreieck rot: Kurs über der SMA50 oder über der steigenden SMA20'],
+      rel: ['trend200', 'tw', 'me', 'sma'] }),
+  e('trend', 'trend200', ['trend200'], '200er', 'Trend an der SMA200',
+    'Verbindet zwei Fragen: Steht der Kurs über der 200-Tage-Linie, und steigt die Linie selbst?', {
+      read: `Pfeil = Richtung der Linie, „über“ oder „unter“ = Lage des Kurses. ▲ über ist ein Aufwärtstrend, → über ein Übergang, ▼ über eine Erholung, ▲ unter ein möglicher Bruch, sonst kein Aufwärtstrend. Darunter die Änderung in ${T200.fast} Handelstagen, ↘ = Linie flacht ab, ! = Kurs über ${T200.over} % darüber.`,
+      warn: 'Braucht Tageskerzen oder 10 Tage Historie. Unter der Linie waren Einbrüche im Rückblick etwas häufiger, auch bei gleicher ATRP.',
+      calc: [`Flach bis ±${de(T200.band)} % in ${T200.fast} Handelstagen`], rel: ['s200', 's200dist', 'me', 'tw'] }),
+  e('trend', 's200dist', ['tv_sma200_dist'], '%S200', 'Abstand zur SMA200',
+    'Wie weit der Kurs über oder unter der 200-Tage-Linie liegt.', {
+      read: 'Positiv = darüber. Der Monitor wertet ab +30 % und ab −20 % als extrem.', warn: 'Ein sehr großer Abstand nach oben ist eher ein Zeichen für Überdehnung.', rel: ['sma', 's200', 'ath'] }),
+  e('trend', 'smat', ['sma_ts'], 'SMA-T', 'SMA Trend Strength',
+    'Wie sauber und stabil der Aufwärtstrend aus SMA20, 50, 100 und 200 aufgebaut ist.', {
+      read: `Von 0 bis 100. Grün ab ${SMA_TS.STRONG} bei steigender SMA50, rot unter ${SMA_TS.WEAK} oder bei fallender SMA50. „~“ = kürzere Historie.`,
+      calc: [`Reihenfolge der Linien ${SMA_TS.W.align} · Steigung ${SMA_TS.W.slope} · Abstand SMA20 zu SMA200 ${SMA_TS.W.sep} · Stabilität ${SMA_TS.W.stab}`], rel: ['sma', 'umkehr', 'staerke'] }),
+  e('trend', 'cross', [], 'Golden Cross · Death Cross', 'Kreuzung SMA50 und SMA200',
+    'Golden Cross: Die SMA50 steigt über die SMA200. Death Cross: Sie fällt darunter.', {
+      read: 'In der App abgekürzt als GC und DC.', warn: 'Ein spätes Signal, weil beide Linien träge sind.', rel: ['sma', 'umkehr', 'setup'] }),
+  e('trend', 'rsi', ['tv_rsi'], 'RSI', 'Relative Strength Index',
+    'Misst, wie einseitig der Kurs zuletzt gestiegen oder gefallen ist.', {
+      read: `Von 0 bis 100. Unter 30 überverkauft, über 70 überkauft. Für den ME sind ${ME.rsiLo} bis ${ME.rsiHi} ideal.`,
+      warn: 'In starken Trends kann der RSI lange über 70 bleiben.', rel: ['me', 'macd'] }),
+  e('trend', 'macd', ['tv_macd', 'tv_macdsig'], 'MACD', 'Moving Average Convergence Divergence',
+    'Vergleicht einen schnellen mit einem langsamen Durchschnitt und zeigt so, ob Schwung aufkommt.', {
+      read: 'MACD über der Signallinie = Schwung nach oben, darunter = nach unten.', warn: 'Liefert in Seitwärtsphasen viele Fehlsignale.', rel: ['rsi', 'me'] }),
+  e('trend', 'adx', ['tv_adx'], 'ADX', 'Average Directional Index',
+    'Misst, wie stark ein Trend ist, aber nicht seine Richtung.', {
+      read: 'Unter 20 kaum Trend, über 25 klarer Trend. Die Richtung liefern DI+ und DI−.', rel: ['bias', 'aroon'] }),
+  e('trend', 'aroon', ['tv_aroonup120', 'tv_aroondn120', 'tv_aroonup1m', 'tv_aroondn1m'], 'Aroon', 'Aroon Up und Down',
+    'Zeigt, wie lange das letzte Hoch (Up) und das letzte Tief (Down) zurückliegen.', {
+      read: 'Nahe 100 = gerade erst erreicht. Up deutlich über Down spricht für einen Aufwärtstrend.', rel: ['adx', 'dauer'] }),
+  e('trend', 'mom', ['momentum'], 'Mom', 'Momentum-Punkte',
+    'Fasst Wachstum, Beschleunigung und Trendstärke zu einer Ampel zusammen.', {
+      read: 'Ab 65 grün, ab 40 gelb, darunter rot. Quartalszahlen im nächsten Monat deckeln Grün auf Gelb.',
+      calc: ['Monatswachstum 25 · ADX 20 · Beschleunigung 15 · RSI 15 · Aroon 15 · Volumen 10'], rel: ['bias', 'me'] }),
+  e('trend', 'staerke', ['tv_trend_strength_score'], 'Stärke', 'Trend Strength Score',
+    'Prüft, ob ein Aufwärtstrend intakt und gut gestützt ist.', {
+      read: 'Ab 85 sehr stark, ab 55 mittel, darunter schwach.', calc: ['ADX 25 · Aroon 20 · SMA50 über SMA200 20 · Kurs über SMA50 15 · EMA10 über EMA20 10 · Volumen 10'], rel: ['smat', 'adx'] }),
+  e('trend', 'trdr', ['trade_trendscore'], 'TrdR', 'Trend-Radar',
+    'Kurzfristiger Trend über höchstens einen Monat.', {
+      read: 'Von 0 bis 100. ⚡ = heute frisch gedreht.',
+      calc: ['Steigung der LS-Kurse 30 % · Richtung Tag/Woche/Monat 20 % · Kurs über SMA20 und SMA50 15 % · Beschleunigung 15 % · Volumen 10 % · frische Kreuzung 10 %'], rel: ['mom', 'bias'] }),
+  e('trend', 'mtfa', ['tv_mtfa'], 'MTFA', 'Multi-Timeframe-Alignment',
+    'Zeigt, ob Tages-, Wochen- und Monatsbild in dieselbe Richtung zeigen.', {
+      read: 'Drei Punkte: grün bullish, rot bearish, hohl neutral. Drei gleiche = einheitlich.', rel: ['bias'] }),
+  e('trend', 'rating1d', ['tv_rating'], 'TV·1T', 'TradingView-Technik (Tag)',
+    'Technisches Tagesurteil von TradingView aus gleitenden Durchschnitten und Indikatoren wie RSI und MACD.', {
+      read: 'Von −1 bis +1. Über 0,1 Buy, über 0,5 Strong Buy, darunter gespiegelt Sell und Strong Sell.',
+      warn: 'Keine Analystenmeinung. Kann „Buy“ zeigen, obwohl die Substanz schwach ist: Hier zählt nur der Kursverlauf.', rel: ['rating', 'substanz', 'bias'] }),
+  e('trend', 'rating', ['tv_rating1m'], 'Trend · Rat1M', 'TradingView-Empfehlung 1 Monat',
+    'Gesamturteil von TradingView aus vielen technischen Indikatoren.', {
+      read: 'Von −1 bis +1. Ab etwa 0,6 gilt es im Monitor als „Strong Buy“.', warn: 'Rein technisch, keine Analystenmeinung.', rel: ['ana'] }),
+
+  /* ── Qualität und Bewertung ── */
+  e('value', 'score', ['tv_overall_score'], 'Score alt', 'Bisheriger Score',
+    'Gesamtnote aus Performance, Wachstum, Trend und Finanzlage.', {
+      read: 'Ab 70 stark, ab 55 gut, ab 40 gemischt, darunter schwach.',
+      warn: 'Junge Performance wiegt schwer. Ein hoher Score sagt deshalb nicht, dass der Einstieg gerade günstig ist.',
+      calc: ['Woche 15 · Monat 15 · EBITDA-Wachstum 15 · Stärke 12 · Trend 10 · Entry 10 · Health 10 · PCHS 8 · Tag 5', 'Fehlende Werte werden herausgerechnet, unter 40 % Datenbasis kein Score'],
+      rel: ['health', 'staerke', 'entry', 'pchs'] }),
+  e('value', 'score_neu', ['score_neu'], 'Score', 'Score für Trades bis 3 Monate',
+    'Zeigt, wie stark ein Titel für die nächsten Wochen bis etwa 3 Monate dasteht.', {
+      read: `Ab ${SCORE_NEU.strong} stark, ab ${SCORE_NEU.weak} mittel, darunter schwach. Gelber Rahmen: Score ab ${SCORE_NEU.warnScore}, aber Substanz höchstens ${SCORE_NEU.warnSub}.`,
+      warn: 'Im Rückblick in Europa klar besser als der Zufall, in den USA nicht gesichert. Er sagt nicht, ob der Einstieg gerade günstig ist. Titel ohne volles Börsenjahr haben keinen Wert.',
+      calc: [`Momentum ${SCORE_NEU.momentum} %: Kursplus über 12 und 6 Monate ohne den letzten Monat, geteilt durch die ATRP. Rang gegen Aktien aus derselben Region`,
+        `Zahlen ${SCORE_NEU.zahlen} %: Gewinn- und Umsatzwachstum im Quartal und ob sich der Umsatz beschleunigt. Fehlen sie, zählt nur Momentum`,
+        `Vergleichswerte vom ${SCORE_REF.date.split('-').reverse().join('.')}`],
+      rel: ['substanz', 'score', 'atrp'] }),
+  e('value', 'substanz', ['substanz'], 'Substanz', 'Spalte „Subst“: Firma und Preis für 2 bis 3 Jahre',
+    'Zeigt, wie gut die Firma verdient und wie teuer die Aktie dafür ist.', {
+      read: `Ab ${SCORE_NEU.strong} stark, ab ${SCORE_NEU.weak} mittel, darunter schwach. Schwache Titel brachen im Rückblick deutlich öfter ein.`,
+      warn: 'Finanzwerte haben keinen Wert, weil die Kennzahlen dort nicht passen. Verglichen wird immer mit US-Firmen.',
+      calc: ['Firma: ROIC · freier Cashflow zur Bilanzsumme · Aktienrückkäufe (neue Aktien zählen negativ)', 'Preis: Cashflow-, Gewinn- und Umsatzrendite', 'Beide Teile zählen gleich viel'],
+      rel: ['score_neu', 'roic', 'health', 'fair'] }),
+  e('value', 'odds', ['odds_up', 'odds_down'], '+20% · −20%', 'Chance und Risiko in 3 Wochen',
+    'Wie oft Aktien mit ähnlicher Schwankung in 15 Handelstagen mindestens einmal 20 % höher bzw. tiefer schlossen.', {
+      read: 'Beide Werte zusammen lesen: Wer schnell steigen kann, kann auch schnell fallen.',
+      warn: 'Gemessene Häufigkeit, keine Prognose. Quartalszahlen und Nachrichten sind nicht eingerechnet. Das Risiko ist eher zu niedrig, weil verschwundene Firmen in den Daten fehlen.',
+      calc: ['Häufigkeit nach ATRP und Region, EU und USA 2000 bis 2026', 'Momentum und Score verbesserten die Schätzung nicht'], rel: ['atrp', 'score_neu', 'crv'] }),
+  e('value', 'health', ['tv_health_score'], 'Health', 'Financial Health Score',
+    'Bewertet Größe, Wachstum, Cashflow und Verschuldung.', {
+      read: 'Von 0 bis 100. Ab 75 solide.', calc: ['Größe 15 · Umsatz- und EBITDA-Wachstum 35 · Cashflow und Marge 25 · Verschuldung 25'], rel: ['roic', 'ebitda'] }),
+  e('value', 'pchs', ['tv_cycle_score'], 'PCHS', 'Lage im Kurszyklus',
+    'Zeigt, wo der Kurs zwischen historischem Tief und Hoch steht.', {
+      read: 'Hoch = nahe am Allzeithoch, niedrig = nahe am Tief.', warn: 'Misst nur die Lage, nicht die Qualität.',
+      calc: ['Lage seit Beginn 40 · Abstand zum Allzeithoch 30 · 52 Wochen 20 · 6 Monate 10'], rel: ['ath', 'range52'] }),
+  e('value', 'fair', ['tv_fair'], 'Fair%', 'Fairer Kurs',
+    'Schätzt aus dem freien Cashflow, was die Aktie wert wäre, und zeigt den Abstand zum Kurs.', {
+      read: 'Grün = fairer Kurs liegt über dem Kurs, rot = darunter. In der Trade-Ansicht steht der Kurs selbst.',
+      warn: 'Hängt stark am Cashflow der letzten zwölf Monate. Bei Banken, hoher Verschuldung oder Ausreißerjahren wenig aussagekräftig.',
+      calc: ['Discounted Cashflow über 10 Jahre, danach 2 % Wachstum', 'Das beobachtete Wachstum ist auf 15 % gedeckelt, ohne Angabe 8 %'], rel: ['pt', 'kgv'] }),
+  e('value', 'pt', ['tv_pt', 'tv_analysts'], 'PTØ%', 'Analystenziel',
+    'Abstand des durchschnittlichen Kursziels der Analysten zum Kurs.', {
+      read: 'Grün = Ziel über dem Kurs, rot = darunter.', warn: 'Kursziele laufen dem Kurs oft hinterher.', calc: ['Quelle TradingView, ersatzweise Yahoo'], rel: ['ana', 'fair'] }),
+  e('value', 'ptdrift', ['pt_drift'], 'ZielΔ', 'Zieländerung gegen Kurs',
+    'Zeigt, ob Analysten ihre Ziele schneller anheben, als der Kurs steigt.', {
+      read: 'Positiv = die Ziele laufen dem Kurs voraus. Negativ = der Kurs ist schneller.', warn: 'Nur Zusatzinfo, zählt in keinem Score. Die App zeichnet erst seit dem 24.12.2026 auf, vor Ende Januar bleibt das Feld leer.',
+      calc: ['Änderung des Ø-Kursziels minus Kursänderung in Prozentpunkten, über 4 bis 14 Wochen'], rel: ['pt', 'ana'] }),
+  e('value', 'ana', ['analyst_net'], 'Ana', 'Analysten-Saldo',
+    'Hochstufungen und angehobene Kursziele gegen Abstufungen und gesenkte Ziele der letzten 30 Tage.', {
+      read: 'Erst die positiven, dann die negativen Meldungen.', warn: 'Wird nur für Augen-Titel und auffällige Tagesbewegungen erfasst. Leer heißt also nicht „keine Meldung“.', rel: ['pt'] }),
+  e('value', 'roic', ['tv_roic'], 'ROIC', 'Rendite auf das investierte Kapital',
+    'Wie viel Gewinn ein Unternehmen aus dem eingesetzten Kapital macht.', {
+      read: 'Grün ab 10 %, voll ab 25 %. Rot unter 0 %.', warn: 'Zwischen Branchen nur bedingt vergleichbar.', rel: ['health'] }),
+  e('value', 'kgv', ['tv_pe', 'tv_eps'], 'KGV · EPS', 'Kurs-Gewinn-Verhältnis',
+    'KGV: Kurs geteilt durch den Gewinn je Aktie der letzten zwölf Monate. EPS ist dieser Gewinn je Aktie.', {
+      read: 'Niedriger = günstiger bewertet.', warn: 'Ohne Gewinn nicht aussagekräftig, bei schnell wachsenden Firmen meist hoch.', rel: ['fair'] }),
+  e('value', 'ebitda', ['tv_ebitda', 'tv_ebitdagrowth'], 'EBITDA', 'Operatives Ergebnis',
+    'Gewinn vor Zinsen, Steuern und Abschreibungen.', {
+      read: 'Die Tönung zeigt das Wachstum zum Vorjahr, voll bei ±25 %. Rot auch bei negativem EBITDA.', rel: ['health'] }),
+  e('value', 'div', ['tv_div'], 'Div%', 'Dividendenrendite',
+    'Jährliche Dividende im Verhältnis zum Kurs.', { read: 'Volle Tönung ab 5 %.', warn: 'Eine sehr hohe Rendite kann an einem gefallenen Kurs liegen.' }),
+  e('value', 'mcap', ['tv_mcap'], 'MCap', 'Börsenwert', 'Alle Aktien mal Kurs, in der Währung der Börse.', { rel: ['cluster'] }),
+  e('value', 'cluster', ['trade_cluster'], 'Cluster', 'Trade-Cluster',
+    'Teilt Titel nach Schwankung und Größe ein.', {
+      read: 'Stable · Moderate · Momentum · Hyper, von ruhig und groß bis stark schwankend und klein.',
+      calc: ['Legt Gewinnziel und Stopp-Abstand fest: Ziel +5 %, +10 %, +18 % oder +30 %'], rel: ['atrp', 'mcap'] }),
+
+  /* ── Markt und Sektor ── */
+  e('market', 'ampel', [], 'Markttag-Ampel', 'Ist heute ein guter Einstiegstag?',
+    'Bewertet das Marktumfeld des Tages, regelbasiert und ohne KI. Zu finden unter Briefing › Heute.', {
+      read: `Grün ab ${MD.green} „Einstiegstag“, gelb ab ${MD.yellow} „selektiv“, darunter rot „abwarten“.`,
+      warn: 'Eher ein Risikofilter als ein Renditesignal: Der bisherige Teil-Backtest zeigt keinen verlässlichen Renditevorteil.',
+      calc: [mdPts, `VIX ab ${MD.vixCap} = rot. Liegen S&P 500 und Nasdaq 100 beide unter der SMA200 oder weniger als ${MD.breadth200Cap} % der US-Aktien über ihrer SMA200, höchstens gelb`,
+        'Drehen S&P 500 und Nasdaq 100 nach der Trend-Ampel beide nach unten: höchstens gelb. Eine Drehung nach oben hebt die Ampel nicht an'], rel: ['regime', 'breite', 'vix', 'me'] }),
+  e('market', 'regime', [], 'Marktregime', 'Bullenmarkt, Bärenmarkt oder seitwärts?',
+    'Der lange Trend der großen Indizes in den USA, Europa und Asien, daneben die Richtung der letzten Wochen. Zu finden unter Briefing › Heute.', {
+      read: 'Bullenmarkt = Kurs über der steigenden SMA200, Bärenmarkt = Kurs unter einer SMA200, die nicht steigt, sonst seitwärts. „Dreht“ heißt: Die Trend-Ampel zeigt gegen das Regime.',
+      warn: 'Im Rückblick über 25 Jahre ein Risikohinweis, kein Renditesignal: Nach einer Drehung nach unten waren Rückgänge über 5 % häufiger, die mittlere Rendite aber nicht schlechter.',
+      calc: ['SMA200 über 20 Handelstage, flach bis ±0,5 %', 'Trend-Ampel wie je Titel, SMA50 über 10 Handelstage ab ±0,4 %', 'Region = Mehrheit ihrer Indizes, sonst „gemischt“'], rel: ['ampel'] }),
+  e('market', 'breite', [], 'Marktbreite', 'Wie viele Aktien tragen den Markt?',
+    'Anteil der Aktien über der SMA50 und Verhältnis von Gewinnern zu Verlierern.', {
+      read: 'Steigt der Index bei schwacher Breite, ziehen nur wenige große Titel.', rel: ['ampel'] }),
+  e('market', 'vix', [], 'VIX', 'Erwartete Schwankung am US-Markt',
+    'Zeigt, wie starke Schwankungen der Optionsmarkt für den S&P 500 erwartet.', {
+      read: `Bis ${MD.vix[0]} ruhig, ab ${MD.vix[1]} angespannt, ab ${MD.vixCap} setzt er die Ampel auf Rot.`, rel: ['ampel'] }),
+  e('market', 'dyn', ['dyn'], 'Dyn', 'Live-Dynamik',
+    'Zeigt, wer heute die Oberhand hat und ob viel gehandelt wird.', {
+      read: `Pfeil nach oben = Kurs über dem Tagesdurchschnitt (VWAP). Balken = Volumen gegen den Markt, auffällig ab ${de(DYN.loud)}×.`,
+      warn: 'Meist 15 Minuten verzögert. Fließt bewusst nicht in den ME ein.',
+      calc: ['Richtung = (Kurs − VWAP) ÷ ATR', 'Volumen = Menge zur gleichen Uhrzeit, geteilt durch den mittleren Titel des Marktes'], rel: ['vwap', 'vol', 'atrp'] }),
+  e('market', 'vwap', [], 'VWAP', 'Volumengewichteter Durchschnittskurs',
+    'Der Durchschnittspreis des Tages, gewichtet nach gehandelter Menge.', { read: 'Kurs darüber: Käufer des Tages liegen im Schnitt vorn.', rel: ['dyn'] }),
+  e('market', 'sekr', ['sec_corr', 'sec_rs'], 'Sek-r', 'Bindung an den Sektor',
+    'Wie eng ein Titel mit seinem Branchen-ETF läuft.', {
+      read: 'Ab 0,6 eng, ab 0,3 mittel, darunter lose. Zweite Zeile: ETF und relative Stärke über 3 Monate.',
+      warn: 'Für Titel außerhalb der USA nur eine Näherung. Braucht geladene Tageskerzen.',
+      calc: ['Korrelation der Tagesrenditen über 60 Handelstage', 'Antippen wechselt: eng · lose · Leader · Nachzügler'], rel: ['relstark'] }),
+  e('market', 'relstark', [], 'Relative Stärke', 'Besser als die Vergleichsgruppe?',
+    'Performance eines Titels minus Performance von Sektor, ETF oder Bestand.', { read: 'Positiv = läuft besser als der Vergleich.', warn: 'Nicht mit dem RSI verwechseln.', rel: ['sekr', 'me', 'rsi'] }),
+  e('market', 'these', [], 'Sektor-These', 'Gretas Investmenthypothese',
+    'Begründete Erwartung für einen Sektor oder Sub-Sektor, zu finden unter Monitor › Sektor-Map.', {
+      read: 'Positiv, neutral oder negativ. Der Zustand zeigt, ob sie intakt, schwächer oder widerlegt ist.', warn: 'Eine negative These schließt einen Einstieg im ME aus.', rel: ['me'] }),
+
+  /* ── Kurs und Schwankung ── */
+  e('price', 'ls', ['ls_price', 'ls_chg'], 'LS · LSΔ', 'Kurs von Lang & Schwarz',
+    'Aktueller Kurs in Euro am Handelsplatz von Trade Republic, LSΔ ist die Veränderung zum Vortag.', {
+      read: 'Lädt automatisch nur mit eingeschaltetem Live-Schalter.', rel: ['perf'] }),
+  e('price', 'perf', ['tv_chg1d', 'tv_chg1w', 'tv_chg1m', 'tv_perfw', 'tv_perf1m', 'tv_perf3m', 'tv_perf6m'], 'Δ1T · PerfW · Perf1M', 'Kursentwicklung',
+    'Veränderung über einen Tag, eine Woche oder mehrere Monate laut TradingView.', {
+      read: 'PerfW umfasst rund 5 Handelstage, Perf1M rund 21.', rel: ['ls', 'grm'] }),
+  e('price', 'grm', ['tv_growth6m'], 'ØGr/M', 'Monatswachstum',
+    'Durchschnittliches Kurswachstum pro Monat in den letzten sechs Monaten.', { warn: 'Ein einzelner Kurssprung kann den Wert prägen.', rel: ['perf'] }),
+  e('price', 'atrp', ['atrp', 'tv_atrp'], 'ATR · ATRP', 'Typische Tagesschwankung',
+    'ATR ist die durchschnittliche Tagesspanne, ATRP dieselbe Spanne in Prozent des Kurses.', {
+      read: 'Der Balken zeigt, wie viel davon die heutige Bewegung schon ausmacht. Je höher die ATRP, desto öfter kamen starke Einbrüche vor. Im Detail-Sheet unter Trade steht deshalb die passende Größe gegen eine übliche Position.',
+      calc: ['Größe = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach'], rel: ['crv', 'cluster'] }),
+  e('price', 'range52', ['range52', 'tv_h52hi', 'tv_h52lo'], '52W', 'Lage in der 52-Wochen-Spanne',
+    'Wo der Kurs zwischen dem Tief und dem Hoch der letzten 52 Wochen steht.', { rel: ['ath'] }),
+  e('price', 'ath', ['ath_dist', 'tv_hall', 'tv_lall'], 'ΔATH', 'Abstand zum Allzeithoch',
+    'Wie weit der Kurs unter seinem höchsten Stand liegt.', { read: '0 % = am Hoch. Grün ab −5 %, rot ab −40 %.', rel: ['range52', 'pchs'] }),
+  e('price', 'vol', ['trade_volr10', 'trade_volr30', 'tv_vol10d', 'tv_vol30d'], 'V/Ø30d · V/Ø10d', 'Volumen gegen Durchschnitt',
+    'Aktuelles Handelsvolumen im Verhältnis zum Schnitt der letzten 30 oder 10 Tage.', { read: 'Über 100 % = mehr als üblich, ab 150 % auffällig.', rel: ['dyn', 'me'] }),
+  e('price', 'pot', ['tv_upside', 'tv_downside'], '▲POT1M · ▼POT1M', 'Spanne für einen Monat',
+    'Rechnerische Spanne nach oben und unten für die nächsten rund 21 Handelstage.', { warn: 'Eine Schätzung aus Schwankung und Trend, keine Prognose.', calc: ['Begrenzt durch den nächsten Widerstand bzw. die nächste Unterstützung'], rel: ['supres', 'atrp'] }),
+  e('price', 'earnings', ['tv_earnings'], 'Earnings', 'Quartalszahlen', 'Termin der nächsten Quartalszahlen.', { warn: 'Rund um den Termin sind große Kurssprünge möglich.', rel: ['me', 'setup'] }),
+  e('price', 'position', ['mk_entry', 'mk_pl', 'mk_pl_abs'], 'Entry · P/L', 'Deine Position',
+    'Entry ist dein Einstandskurs aus der Merkliste, P/L der Gewinn oder Verlust in Prozent und absolut.', { read: 'Nur bei aktivem Stern-Filter sichtbar.', rel: ['stern'] }),
+
+  /* ── Zeichen und Farben ── */
+  e('signs', 'stern', ['star'], 'Stern', 'Im Portfolio', 'Markiert Titel aus deinem Portfolio. In der Zeile erscheint links ein goldener Streifen.', { rel: ['auge', 'position'] }),
+  e('signs', 'auge', ['watch'], 'Auge', 'Aktiv beobachtet', 'Markiert Titel, die du im Blick behalten willst, mit einem blauen Streifen links.', { read: 'Augen-Titel sind vor der Auto-Rotation geschützt, ebenso Titel mit Stern oder aktivem Alarm.', rel: ['stern', 'buckets'] }),
+  e('signs', 'farbe', ['symbol'], 'Symbol und Farbstreifen', 'Kürzel und eigene Markierung', 'Kürzel der Aktie mit Börse. Der Streifen links zeigt deine eigene Farbe, Stern, Auge oder den Bucket.', { read: 'Langes Drücken auf ein Symbol in der Zeile öffnet die Farbwahl. Getönte Zeilen hast du noch nie geöffnet.', rel: ['stern', 'auge'] }),
+  e('signs', 'buckets', [], 'Inbox · Watchlist · Archiv', 'Buckets', 'Neue Titel landen in der Inbox. Die besten wandern in die Watchlist, der Rest ins Archiv.', { read: 'Das erledigt die Auto-Rotation an Werktagen. Die Watchlist hat 50 Plätze plus alle geschützten Titel.', rel: ['auge', 'stern'] }),
+  e('signs', 'handelbar', ['broker', 'tr_check'], 'TR · ✓', 'Handelbarkeit', 'TR zeigt, ob ein Titel bei Lang & Schwarz gelistet und damit sehr wahrscheinlich bei Trade Republic handelbar ist.', { read: '✓ gelistet · ✗ nicht gelistet · ? ungeprüft', rel: ['ls'] }),
+  e('signs', 'land', ['isin_cc'], 'Land', 'Land laut ISIN', 'Flagge des Landes, in dem der Herausgeber der Aktie sitzt.', { warn: 'Kann vom Geschäftssitz abweichen, etwa Kaiman-Inseln bei chinesischen Firmen. Langes Drücken auf diese Spalte öffnet den Filter.' }),
+];
+
+/* Seit 24.12.2026 ohne eigene Spalte (im Rückblick ohne Vorhersagekraft). Die Einträge bleiben, weil alter Score, Rotation oder Monitor die Werte noch nutzen. */
+const NO_COLUMN = { smat: 'Trend-Karte im Monitor und Detail-Sheet', mom: 'Monitor', staerke: 'alter Score', trdr: 'Rotation und Monitor', entry: 'alter Score', pchs: 'alter Score und Monitor', health: 'alter Score und Rotation', mtfa: null };
+for (const x of GLOSSARY) {
+  if (!(x.id in NO_COLUMN)) continue;
+  x.calc = [...(x.calc ?? []), `Seit 24.12.2026 ohne eigene Spalte${NO_COLUMN[x.id] ? `, wird noch genutzt von: ${NO_COLUMN[x.id]}` : ''}`];
+}
+
+const BY_ID = new Map(GLOSSARY.map((x) => [x.id, x]));
+const BY_KEY = new Map(GLOSSARY.flatMap((x) => x.keys.map((k) => [k, x])));
+export const glossaryById = (id) => BY_ID.get(id) ?? null;
+export const glossaryByKey = (key) => BY_KEY.get(key) ?? null;
+
+/** Spalten ohne eigenen Eintrag: { key, label, title, view } → Kurzeinträge der Gruppe „Weitere“, je Schlüssel einmal. */
+export function columnEntries(columns) {
+  const seen = new Set();
+  return columns.filter((c) => c.key && !BY_KEY.has(c.key) && !seen.has(c.key) && seen.add(c.key))
+    .map((c) => ({ id: `col:${c.key}`, keys: [c.key], group: 'more', term: c.label, name: c.view ? `Ansicht ${c.view}` : 'Spalte', short: c.title || c.label, rel: [] }));
+}
+
+const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Suche: jedes Wort muss vorkommen; Treffer im Begriff vor Treffern im Namen vor solchen im Text. Ohne Suchwort alles in Reihenfolge. */
+export function searchGlossary(entries, query, group = null) {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  const pool = group ? entries.filter((x) => x.group === group) : entries;
+  if (!words.length) return pool;
+  const rank = (x) => {
+    const term = norm(x.term), name = norm(x.name);
+    if (!words.every((w) => `${term} ${name} ${norm([x.short, x.read, x.warn, ...(x.calc ?? [])].join(' '))}`.includes(w))) return -1;
+    if (term.split(/[\s·]+/).some((t) => t === words[0])) return 0;
+    return term.includes(words[0]) ? 1 : name.includes(words[0]) ? 2 : 3;
+  };
+  return pool.map((x, i) => ({ x, i, r: rank(x) })).filter((o) => o.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).map((o) => o.x);
+}

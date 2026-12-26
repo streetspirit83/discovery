@@ -3,33 +3,46 @@
  *
  * Replaces openinsider.com scraping (blocked on cloud IPs).
  * Fetches P-Purchase Form 4 filings directly from SEC EDGAR.
- * Filters: value ≥ $1M, last 30 days.
+ * Filters: value ≥ $500K, Form 4 of the last 4 business days (EDGAR daily index, since 26.12.2026).
  */
 
 import { v4 as uuidv4 } from 'uuid';
 import { buildLinks } from './_shared/link-builder.js';
+import { parseFormIndex, indexDays, indexUrl } from './_shared/edgar-index.js';
 
 const log = (level, msg, data = {}) =>
   process.stdout.write(
     JSON.stringify({ level, msg, ts: new Date().toISOString(), ...data }) + '\n',
   );
 
-// SEC requires identifying User-Agent per their automated-access policy
+// SEC requires identifying User-Agent per their automated-access policy: Repo-Variable SEC_USER_AGENT (wie tools/monitor-report/sec.mjs)
 const SEC_HEADERS = {
-  'User-Agent': 'DiscoveryWorkspace/1.0 david.krehan@gmail.com',
+  'User-Agent': process.env.SEC_USER_AGENT || 'DiscoveryWorkspace/1.0',
   Accept: 'application/json, text/plain, */*',
 };
 
 const MIN_VALUE_USD = 500_000;  // lowered from $1M to surface more meaningful buys
-const DAYS_BACK = 7;    // match weekly adapter window; dedup prevents re-adding
-const MAX_FILINGS = 600;
-const DELAY_MS = 150; // stay under SEC's 10 req/sec limit
+// Seit 26.12.2026 EDGAR-Tagesindex statt EFTS-Volltextsuche (EFTS antwortete am 23. und 25.12. mit 500).
+// Der Lauf ist Mo/Mi/Fr: 4 Handelstage zurück decken die Lücke übers Wochenende; ältere sind schon importiert (append dedupliziert).
+const INDEX_DAYS = 4;
+const MAX_FILINGS = 2500;   // ≈ 450 Form 4 je Handelstag
+const DELAY_MS = 120;       // SEC: höchstens 10 Abrufe je Sekunde
+const RETRIES = 3;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// The filer CIK is the numeric prefix of the accession number
-function reporterCikFromAccession(accessionNo) {
-  return String(parseInt(accessionNo.split('-')[0], 10));
+/* Abruf mit Wiederholung bei Netzfehlern, 429 und 5xx (Pausen 2 s, 6 s). 404 kommt sofort zurück. */
+async function secFetch(url, headers = SEC_HEADERS) {
+  let last;
+  for (let i = 0; i < RETRIES; i++) {
+    try {
+      const res = await fetch(url, { headers });
+      if (res.ok || res.status === 404 || (res.status < 500 && res.status !== 429)) return res;
+      last = new Error(`HTTP ${res.status}`);
+    } catch (e) { last = e; }
+    if (i < RETRIES - 1) await sleep(2000 * (i * 2 + 1));
+  }
+  throw last;
 }
 
 // Matches content between XML tags, including multi-line values
@@ -42,58 +55,40 @@ function xmlValue(xml, tag) {
   return (xml.match(new RegExp(`<${tag}>[\\s\\S]*?<value>([\\s\\S]*?)<\\/value>`)) ?? [])[1]?.trim();
 }
 
-/**
- * Search EDGAR full-text search for recent Form 4 filings.
- * The _id in results has format "{accessionNo}:{primaryDocumentName}".
- */
+/** Form-4-Meldungen der letzten INDEX_DAYS Börsentage aus dem EDGAR-Tagesindex (`_shared/edgar-index.js`), neueste zuerst. */
 async function searchForm4s() {
-  const startDate = new Date(Date.now() - DAYS_BACK * 24 * 60 * 60 * 1000)
-    .toISOString().slice(0, 10);
-
-  log('info', 'edgar: searching Form 4 filings', { startDate });
-
   const all = [];
-  let from = 0;
-  let total = null;
-
-  // Paginate via the `from` offset until we hit MAX_FILINGS or run out
-  while (all.length < MAX_FILINGS) {
-    const url = `https://efts.sec.gov/LATEST/search-index?forms=4&dateRange=custom&startdt=${startDate}&from=${from}`;
-    const res = await fetch(url, { headers: SEC_HEADERS });
-    if (!res.ok) throw new Error(`EDGAR EFTS search failed: ${res.status}`);
-
-    const data = await res.json();
-    const hits = data.hits?.hits ?? [];
-    total = data.hits?.total?.value ?? total;
-    if (hits.length === 0) break;
-
-    all.push(...hits);
-    from += hits.length;
-
-    if (total !== null && from >= total) break;
+  let found = 0;
+  for (const day of indexDays(INDEX_DAYS)) {
+    if (found >= INDEX_DAYS || all.length >= MAX_FILINGS) break;
+    const res = await secFetch(indexUrl(day), { ...SEC_HEADERS, Accept: 'text/plain, */*' });
     await sleep(DELAY_MS);
+    const text = await res.text();
+    // Fehlender Index (Feiertag, noch nicht erschienen): 404 oder S3-„AccessDenied“ (gemessen 26.12.2026 für den 24. und 25.12.).
+    // Ein 403 ohne diese Kennung ist eine Sperre (fehlender User-Agent) und bricht ab.
+    if (res.status === 404 || (res.status === 403 && text.includes('<Code>AccessDenied</Code>'))) { log('info', 'edgar: no daily index', { day }); continue; }
+    if (!res.ok) throw new Error(`EDGAR daily index ${day}: HTTP ${res.status}`);
+    const rows = parseFormIndex(text);
+    log('info', 'edgar: daily index', { day, form4: rows.length });
+    all.push(...rows);
+    found++;
   }
-
-  log('info', 'edgar: search results', { total, fetched: all.length, using: Math.min(all.length, MAX_FILINGS) });
+  if (!found) throw new Error('EDGAR daily index: kein Tagesindex gefunden');
+  log('info', 'edgar: filings', { days: found, total: all.length, using: Math.min(all.length, MAX_FILINGS) });
   return all.slice(0, MAX_FILINGS);
 }
 
 /**
- * Fetch Form 4 XML and extract purchase transactions.
+ * Fetch a Form 4 submission (full .txt, contains the ownershipDocument XML) and extract purchase transactions.
  */
-async function parseForm4(reporterCik, accessionNo, docName) {
-  const acc = accessionNo.replace(/-/g, '');
-  const cikInt = parseInt(reporterCik, 10);
-
-  const res = await fetch(
-    `https://www.sec.gov/Archives/edgar/data/${cikInt}/${acc}/${docName}`,
-    { headers: { ...SEC_HEADERS, Accept: 'text/xml, */*' } },
-  );
+async function parseForm4(path) {
+  const res = await secFetch(`https://www.sec.gov/Archives/${path}`, { ...SEC_HEADERS, Accept: 'text/plain, text/xml, */*' });
   if (!res.ok) return null;
   const xml = await res.text();
 
   const issuerTicker = xmlTag(xml, 'issuerTradingSymbol');
-  if (!issuerTicker) return null;
+  // Fonds ohne Börsennotiz melden „NONE“ oder „N/A“ (gemessen 26.12.2026: Blackstone-, Brookfield-Kreditfonds)
+  if (!issuerTicker || !/^[A-Za-z][A-Za-z0-9.-]{0,9}$/.test(issuerTicker.trim()) || /^(NONE|NA)$/i.test(issuerTicker.trim())) return null;
 
   const issuerName = xmlTag(xml, 'issuerName');
   const issuerCik = xmlTag(xml, 'issuerCik');
@@ -125,7 +120,7 @@ const exchangeCache = new Map();
 async function resolveExchange(issuerCik) {
   if (exchangeCache.has(issuerCik)) return exchangeCache.get(issuerCik);
   const cik10 = String(parseInt(issuerCik, 10)).padStart(10, '0');
-  const res = await fetch(`https://data.sec.gov/submissions/CIK${cik10}.json`, { headers: SEC_HEADERS });
+  const res = await secFetch(`https://data.sec.gov/submissions/CIK${cik10}.json`);
   const exchange = res.ok ? ((await res.json()).exchanges?.[0] ?? 'NASDAQ') : 'NASDAQ';
   exchangeCache.set(issuerCik, exchange);
   return exchange;
@@ -137,21 +132,13 @@ export async function fetchCandidates() {
   const byTicker = new Map();
 
   for (const hit of hits) {
-    const src = hit._source ?? {};
-
-    // EDGAR EFTS _id format: "{accessionNo}:{primaryDocumentName}"
-    const colonIdx = (hit._id ?? '').indexOf(':');
-    if (colonIdx === -1) continue;
-    const accessionNo = hit._id.slice(0, colonIdx);
-    const docName = hit._id.slice(colonIdx + 1);
-    if (!accessionNo || !docName) continue;
-
-    const reporterCik = reporterCikFromAccession(accessionNo);
+    const { accessionNo, path, fileDate } = hit;
+    const src = { file_date: fileDate };
 
     await sleep(DELAY_MS);
     let form4;
     try {
-      form4 = await parseForm4(reporterCik, accessionNo, docName);
+      form4 = await parseForm4(path);
     } catch (e) {
       log('debug', 'edgar: parse failed', { accessionNo, error: e.message });
       continue;

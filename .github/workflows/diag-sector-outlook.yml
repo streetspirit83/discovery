@@ -1,0 +1,14 @@
+name: Diag Sektor-Outlook
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: views-Blob lesen (Sektor-Outlook-Läufe)
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+        run: |
+          curl -s -X POST "$DISCOVERY_BACKEND_URL/api/storage" -H 'Content-Type: application/json' \
+            -H "x-discovery-secret: $DISCOVERY_SECRET" -d '{"op":"read","blob_type":"views"}' > views.json
+          jq '{keys:(.data|keys), views:(.data.views|length), updated:.data.updated_at, runs:[.data.sector_outlook.runs[]? | {id,at,date,horizon,scope,n:(.codes|length)}]}' views.json

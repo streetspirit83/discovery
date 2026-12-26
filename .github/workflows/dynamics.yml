@@ -1,0 +1,45 @@
+name: Dynamik-Zeitstand (15 und 20 Uhr)
+
+# Speichert zweimal je Handelstag, wo jeder Titel steht (tools/dynamics/run.mjs); die App zeichnet daraus Briefing › Heute › Dynamik.
+# Takt: Netlify-Funktion dynamics-cron.js → repository_dispatch, pünktlich um 15:00 und 20:00 Uhr Berlin, auch über die Zeitumstellung.
+# Der Zeitplan hier ist nur Reserve (GitHub startet ihn oft Stunden zu spät). Das Skript prüft selbst die Berliner Uhrzeit und ob der Stand schon
+# vorliegt: zu frühe und doppelte Läufe enden sofort, verspätete holen den Stand nach.
+on:
+  repository_dispatch:
+    types: [dynamics]
+  schedule:
+    - cron: '12 13,14 * * 1-5'
+    - cron: '12 18,19 * * 1-5'
+    - cron: '42 14,19 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Nur rechnen und ins Log schreiben, nichts speichern'
+        type: boolean
+        default: false
+      force:
+        description: 'Uhrzeit ignorieren und einen zusätzlichen Stand speichern'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dynamics
+  cancel-in-progress: false
+
+jobs:
+  stand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/dynamics/run.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && '1' || '' }}

@@ -1,0 +1,2 @@
+Eine Änderung an dieser Datei auf main baut die APK neu (android-app.yml), z. B. wenn nur ui/ geändert wurde.
+Letzter Anstoss: 26.12.2026, UI-Fassung 20261226b (Briefing-News auch ohne US-Handel, Datumszeile, DAX-Index)

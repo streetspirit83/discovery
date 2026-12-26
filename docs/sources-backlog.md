@@ -20,11 +20,11 @@ Liste der Quellen, die wir als Adapter erschließen wollen. **Kein Quellen-Manag
 | Quelle | Typ | Parse | Region | Signal | Auth | Status | Notiz |
 |---|---|---|---|---|---|---|---|
 | openinsider.com | HTML | HTML | US | `insider_buy` | – | ✅ | Pionier-Adapter |
-| SEC EDGAR Form 4 | RSS/Atom + XML | RSS/Atom | US | `insider_buy` | – (Fair-Access UA-Header) | 🔜 | Strukturiertes XML, Ticker/CIK direkt. Kein AI nötig. Primärquelle, openinsider ist nur Aggregator |
+| SEC EDGAR Form 4 | Tagesindex + TXT/XML | Index | US | `insider_buy` | – (Fair-Access UA-Header) | ✅ | Seit 26.12.2026 im Adapter `openinsider`: `daily-index/…/form.JJJJMMTT.idx` statt EFTS (500er am 23./25.12.). Fehlender Index = 404 oder S3 AccessDenied |
 | Capitol Trades | API/HTML | API | US | `congress_trade` | – | 🗓️ | Kongress-Käufe/Verkäufe |
 | QuiverQuant | API | API | US | `congress_trade`, `gov_contract` | API-Key | 💡 | Mehrere Alt-Daten-Feeds gebündelt |
 | insiderscreener.com | HTML | HTML | EU | `insider_buy` | – | 💡 | EU-Insider-Käufe (DE/FR/etc.) |
-| BaFin Directors' Dealings | API/HTML | API | DE | `insider_buy` | – | 💡 | Offizielle DE-Meldungen |
+| BaFin Directors' Dealings | API/HTML | API | DE | `insider_buy` | – | 💡 | Offizielle DE-Meldungen. Geprüft 26.12.2026: Datenbank genannt, aber keine dokumentierte Schnittstelle oder Export gefunden |
 
 ## 2. Trend / Momentum / Screener
 
@@ -32,9 +32,10 @@ Liste der Quellen, die wir als Adapter erschließen wollen. **Kein Quellen-Manag
 |---|---|---|---|---|---|---|---|
 | Börse Frankfurt Trend-Listen | API | API | DE | `trend_breakout` | – | ✅ | Pionier-Adapter (inoffizieller Endpoint) |
 | Finviz Screener | HTML | HTML | US | `trend_breakout` | – (Elite für Export) | 🔜 | Sehr flexible Filter, robustes HTML |
-| Yahoo Trending Tickers | API | API | global | `trend_breakout` | – | 🗓️ | `query1.finance.yahoo.com/v1/finance/trending` |
+| Yahoo Trending Tickers | API | API | global | `trend_breakout` | – | ✅ | `query1.finance.yahoo.com/v1/finance/trending` |
 | StockTwits Trending | API | API + Cashtag | US | `social_trend` | – (Rate-Limit) | 🗓️ | Trending-Symbole, deterministisch |
-| TradingView Screener | API | API | global | `trend_breakout` | – (inoffiziell) | 💡 | Scanner-Endpoint, viele Märkte |
+| TradingView Screener | API | API | global | `custom_screen` | – (inoffiziell) | ✅ | Alle Studio-Presets mit Auto-Schalter |
+| Sektor-Rotation (TV) | API | API | US/EU | `sector_rotation` | – | ✅ | Stärkste Branchen → Leader |
 | Börse Stuttgart / Euronext / LSE Movers | API/HTML | API/HTML | EU | `trend_breakout` | – | 💡 | EU-Abdeckung erweitern |
 
 ## 3. ETF / Fonds / Institutionelle Flüsse
@@ -42,7 +43,7 @@ Liste der Quellen, die wir als Adapter erschließen wollen. **Kein Quellen-Manag
 | Quelle | Typ | Parse | Region | Signal | Auth | Status | Notiz |
 |---|---|---|---|---|---|---|---|
 | iShares ICLN Holdings | CSV | CSV | global | `etf_addition`, `etf_weight_increase` | – | ✅ | Pionier-Adapter, Weekly-Diff |
-| ARK Daily Holdings | CSV | CSV | US | `etf_addition`, `etf_weight_increase` | – | 🔜 | Tägliche CSV, sehr sauber. Diff = aktiver Kauf |
+| ARK Daily Holdings | CSV | CSV | US | `etf_addition`, `etf_weight_increase` | – | ✅ | `adapters/ark-holdings.js`, Diff per Actions-Cache |
 | iShares – weitere ETFs | CSV | CSV | global | `etf_*` | – | 🗓️ | Generischer iShares-Holdings-Parser, mehrere Fonds konfigurierbar |
 | SEC 13F Filings | RSS/Atom + XML | RSS/Atom + Dict | US | `institutional_buy` | – | 💡 | Quartalsweise, Lag, aber starkes Cluster-Signal |
 | WhaleWisdom | API/HTML | API | US | `institutional_buy` | API-Key | 💡 | 13F aufbereitet |
@@ -53,10 +54,10 @@ Liste der Quellen, die wir als Adapter erschließen wollen. **Kein Quellen-Manag
 
 | Quelle | Typ | Parse | Region | Signal | Auth | Status | Notiz |
 |---|---|---|---|---|---|---|---|
-| SEC EDGAR Filing-RSS | RSS/Atom | RSS/Atom | US | `filing_8k`, `s1_ipo` | – | 🗓️ | CIK→Ticker-Mapping, strukturiert |
+| SEC EDGAR Submissions-API (8-K/6-K) | API | API | US | `filing_8k` | – (User-Agent mit Kontakt) | ✅ | Seit 19.12.2026 im Monitor-Lauf (`tools/monitor-report/sec.mjs`, Logik `ui/lib/sec-filings.js`): US-Titel aus Watchlist und Depot, `sec_filings` im Bericht, News-Tab der App. Kein CORS, deshalb nur in der Action. S-1/IPO weiterhin offen |
 | Businesswire / GlobeNewswire / PR Newswire | RSS | RSS + Regex/Dict | global | `pr_news` | – | 💡 | Ticker oft in `(NASDAQ: XXX)`-Muster |
 | Finnhub Company News | API | API | global | `news` | API-Key (free) | 💡 | Liefert `related`-Ticker-Feld direkt |
-| DGAP / EQS Ad-hoc (DE) | RSS | RSS + Dict | DE | `adhoc_news` | – | 💡 | Pflichtmeldungen, Firmenname→Symbol |
+| DGAP / EQS Ad-hoc (DE) | RSS | RSS + Dict | DE | `adhoc_news` | – | 💡 | Pflichtmeldungen, Firmenname→Symbol. 19.12.2026: eqs.com/ir-services/eqsnews leitet auf legacy.eqs.com um, Feed nicht belegt, nicht getestet |
 | Seeking Alpha RSS | RSS | RSS + Cashtag | US | `analysis` | – | 💡 | Cashtag im Feed |
 
 ## 5. Social / Sentiment (Cashtag-parsebar)
@@ -64,6 +65,7 @@ Liste der Quellen, die wir als Adapter erschließen wollen. **Kein Quellen-Manag
 | Quelle | Typ | Parse | Region | Signal | Auth | Status | Notiz |
 |---|---|---|---|---|---|---|---|
 | Reddit (wallstreetbets, stocks, etc.) | API/JSON | Cashtag + Dict | US | `social_trend` | OAuth (free) | 💡 | `$TICKER`-Regex + Erwähnungs-Zählung. **Kein AI nötig** |
+| ApeWisdom (Reddit-Erwähnungen, 24 h) | API | API | US | `social_trend` | – | ✅ | Seit 18.12.2026 im Monitor-Lauf (`tools/ai-scout/social.mjs`) → `social` in „Discovery Rankings.json“ → Gretas Scout. Ersetzt für Zählungen die Reddit-OAuth-Idee; Tonlage holt Greta per Websuche |
 | StockTwits Symbol-Streams | API | Cashtag | US | `social_trend` | – | 💡 | Native Cashtags |
 | X / Twitter Cashtags | API | Cashtag | global | `social_trend` | API-Key (teuer) | 💡 | Nur wenn Budget; sonst skip |
 
