@@ -1120,10 +1120,18 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   aktuellen Tag), VIX als Balken, darunter die News · **Rückenwind/Gegenwind** zugeklappt (`windBlock`) · **Trends jetzt** als eigener Abschnitt vor der Dynamik, über alle Titel unabhängig von den Filtern der Karte (Trend antippen =
   Haupttabelle, Fadenkreuz = auf der Karte markieren) · „Termine, Kandidaten und mehr“. **Datum überall Pflicht:** Abschnitt, Kurs (`day` aus
   `time_business_day`), Meldung (`n.date`, sonst Tag des Eintrags) und These. Offene Abschnitte merkt `FOLDS` für die Sitzung.
+  **News und Datum (seit 26.12.2026):** Die Markt-Schlagzeilen laden eigenständig (`runNews`, Zustand `NEWS`), nicht mehr nur mit der Live-Ampel, also auch am
+  Wochenende und an Feiertagen: höchstens alle 15 min, ⟳ lädt am 30-min-Zwischenspeicher vorbei (`loadLiveIndexNews({force})`, die jüngsten 8 der letzten
+  3 Tage statt „heute nach UTC“). Kopf „News · geladen …“. Liegt der jüngste Eintrag vor heute, nennt die Datumszeile den heutigen Tag und dahinter den Stand.
 - **Detail-Sheet › Entry** (seit 25.12.2026, vorher „Trade“, Schlüssel bleibt `trade`): oben Handelsregel, schematischer Chart (`components/entry-chart.js`) und Kacheln
   ME · CRV · Stopp −15 % · Größe, Rest als aufklappbare Zeilen. Kauf- und Verkaufszonen aus `lib/entry-zones.js` (`EZ`, Preiszonen von `price-cluster.js`). Sagt die
   Handelsregel „kein Einstieg“, sind die Kaufzonen gesperrt (Umriss). Zonen haben im Rückblick keine Prellwirkung, nur Abstand, CRV und Stopp. Reine Anzeige.
   Der Chart zeigt auch die aktiven Sup-/Res-Levels (`chartRange`, wie Liste und 1J-Chart; kräftig gestrichelt = Range-Alarm scharf, weit entfernte nur als Marke mit Pfeil am Rand).
+- **Börsenfeiertage im Monitor-Bericht** (seit 26.12.2026): `tv_data.bar_day` (Scanner-Spalte 151 `time_business_day`, Handelstag des letzten Kurses). Liegt er vor
+  dem Handelstag, war die Heimatbörse zu: `chg_1d` zählt als 0, der Titel fehlt unter den Tages- und Volumen-Movers (`closed` in `buildReport`), `breadth.exchange_closed`
+  zählt sie, `stocks[].exchange_closed` markiert sie. Anlass: 24.12.2026, 89 Europa-Titel trugen die Bewegung vom 23.12. doppelt.
+- **Index-Auflösung** (`tv-indices.js`, seit 26.12.2026): Alt-Präfix-Treffer der Art fund/stock/dr zählen für Index-Einträge nicht (`NOT_INDEX`, Spalte `type`); am
+  Xetra-Feiertag traf NASDAQ:DAX sonst einen US-ETF (DAX 44,07). Nur die ETF-Stufe (`etfCandidatesFor`) nimmt Fonds.
 - **Monitor auf neue Indikatoren** (seit 25.12.2026, geht älteren Beschreibungen vor): Reiter Dynamik startet mit der **Landkarte** (`components/score-map.js`:
   Score × Substanz, Farbe TW, stark ab 67, ohne Tabelle), direkt darunter der Filter **Nach Handelsregel** (`tradeRule` je Titel, Feld antippen filtert alles). Signal-Spalten: Score, Subst, ME, 200er,
   TW, MACD, SMA×, RSI, S200. Rankings (`lib/monitor-rankings.js`): beide stark · Score · Substanz · Einstieg, 10 je Liste, 3 je Sektor. Score alt, PCHS, Trend-Radar,

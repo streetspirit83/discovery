@@ -13,7 +13,7 @@
  * Im Browser wird nichts gespeichert: Werte liegen nur im Speicher (`dynOf`), geteilt von Spalte „Dyn“ und Matrix im Briefing.
  * Kosten: je Markt ein Abruf je 400 Titel plus einer für den Marktvergleich, höchstens alle 15 min (`ttlMs`).
  */
-import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261225o';
+import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261226b';
 import { normalizeExchange } from './exchange-map.js';
 import { isNyseTradingDay, isXetraTradingDay, isWeekend, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
 

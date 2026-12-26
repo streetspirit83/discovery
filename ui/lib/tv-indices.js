@@ -341,14 +341,21 @@ async function searchTickers(backendUrl, secret, text, code) {
  * gesetzten Märkte) und liefert Map ticker → Markt für alles, was Daten hatte.
  * Bereits gefundene Ticker fallen aus den Folgemärkten raus.
  */
-async function findMarkets(backendUrl, secret, tickers, markets = RESOLVE_MARKETS, report = null) {
+/* Treffer dieser Arten sind kein Index: Am Xetra-Feiertag 24.12.2026 fehlte XETR:DAX im Scanner, und der Alt-Präfix NASDAQ:DAX
+   traf einen US-ETF auf den DAX (44,07 statt rund 26.300 Punkte). Für Index-Einträge zählen sie deshalb nicht als Treffer. */
+const NOT_INDEX = new Set(['fund', 'stock', 'dr', 'structured']);
+
+async function findMarkets(backendUrl, secret, tickers, markets = RESOLVE_MARKETS, report = null, { funds = false } = {}) {
   const hit = new Map();
   let openTickers = [...new Set(tickers)];
   for (const market of markets) {
     if (!openTickers.length) break;
-    const found = await scan(backendUrl, secret, market, openTickers, ['description'], report);
+    const found = await scan(backendUrl, secret, market, openTickers, ['description', 'type'], report);
     if (report) report.marketScans.push({ market, sent: openTickers.length, hits: found.size });
-    for (const t of found.keys()) hit.set(t, market);
+    for (const [t, d] of found) {
+      if (!funds && NOT_INDEX.has(String(d?.[1] ?? '').toLowerCase())) { if (report) (report.rejected ??= []).push({ t, type: d[1] }); continue; }
+      hit.set(t, market);
+    }
     openTickers = openTickers.filter((t) => !hit.has(t));
   }
   return hit;
@@ -458,7 +465,7 @@ export async function resolveTickers({ backendUrl, secret, entries = allIndexEnt
   const etfOpen = entries.filter((e) => !cache.tickers[e.code] && e.etf);
   if (etfOpen.length) {
     const etfCand = new Map(etfOpen.map((e) => [e.code, etfCandidatesFor(e)]));
-    const etfFound = await findMarkets(backendUrl, secret, [...etfCand.values()].flat(), RESOLVE_MARKETS, report);
+    const etfFound = await findMarkets(backendUrl, secret, [...etfCand.values()].flat(), RESOLVE_MARKETS, report, { funds: true });
     for (const e of etfOpen) {
       const hit = etfCand.get(e.code).find((t) => etfFound.has(t));
       if (hit) {

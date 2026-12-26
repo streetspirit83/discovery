@@ -14,8 +14,8 @@
 
 import { icons } from '../lib/icons.js?v=20261103f';
 import { renderSectorHeatmap } from './sector-heatmap.js?v=20260807a';
-import { renderIndicesPanel } from './indices-panel.js?v=20261222g';
-import { createMarketDashboard } from './market-dashboard.js?v=20261225k';
+import { renderIndicesPanel } from './indices-panel.js?v=20261226b';
+import { createMarketDashboard } from './market-dashboard.js?v=20261226b';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
 import { createTvMarketMap } from './market-tv-map.js?v=20261221h';
 import { mountIndexNews } from './index-news.js?v=20261222g';

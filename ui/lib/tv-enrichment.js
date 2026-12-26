@@ -299,6 +299,8 @@ const TV_COLUMNS = [
   'free_cash_flow_fy',                         // 148
   'total_revenue_fy',                          // 149
   'net_income_fy',                             // 150
+  // Handelstag des letzten Kurses (Epoch s, 00:00 UTC): erkennt Börsenfeiertage, an denen `change` der Vortageswert bleibt (seit 26.12.2026)
+  'time_business_day',                         // 151
 ];
 
 const COL = {
@@ -463,6 +465,7 @@ recommendMA1M: 53,
   fcfFy:                 148,
   revenueFy:             149,
   netIncomeFy:           150,
+  barDay:                151,
 };
 
 /* Faktor für die Kursziele, damit sie in der Einheit des Kurses stehen.
@@ -734,6 +737,7 @@ recommend_ma_1m: d[COL.recommendMA1M] ?? null,
       // Rohwerte des Typs mitschreiben, damit sich die Einordnung später
       // nachvollziehen (und ohne neuen Abruf verfeinern) lässt.
       tv_currency:          d[COL.tvCurrency]          ?? null,
+      bar_day:              Number.isFinite(d[COL.barDay]) ? new Date(d[COL.barDay] * 1000).toISOString().slice(0, 10) : null,
       pt_unit_factor:       ptF === 1 ? undefined : ptF,
       instrument_type:      tvType,
       typespecs:            Array.isArray(tvSpecs) ? tvSpecs : tvSpecs ? [tvSpecs] : null,

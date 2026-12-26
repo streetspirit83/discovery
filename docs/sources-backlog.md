@@ -20,11 +20,11 @@ Liste der Quellen, die wir als Adapter erschließen wollen. **Kein Quellen-Manag
 | Quelle | Typ | Parse | Region | Signal | Auth | Status | Notiz |
 |---|---|---|---|---|---|---|---|
 | openinsider.com | HTML | HTML | US | `insider_buy` | – | ✅ | Pionier-Adapter |
-| SEC EDGAR Form 4 | RSS/Atom + XML | RSS/Atom | US | `insider_buy` | – (Fair-Access UA-Header) | 🔜 | Strukturiertes XML, Ticker/CIK direkt. Kein AI nötig. Primärquelle, openinsider ist nur Aggregator |
+| SEC EDGAR Form 4 | Tagesindex + TXT/XML | Index | US | `insider_buy` | – (Fair-Access UA-Header) | ✅ | Seit 26.12.2026 im Adapter `openinsider`: `daily-index/…/form.JJJJMMTT.idx` statt EFTS (500er am 23./25.12.). Fehlender Index = 404 oder S3 AccessDenied |
 | Capitol Trades | API/HTML | API | US | `congress_trade` | – | 🗓️ | Kongress-Käufe/Verkäufe |
 | QuiverQuant | API | API | US | `congress_trade`, `gov_contract` | API-Key | 💡 | Mehrere Alt-Daten-Feeds gebündelt |
 | insiderscreener.com | HTML | HTML | EU | `insider_buy` | – | 💡 | EU-Insider-Käufe (DE/FR/etc.) |
-| BaFin Directors' Dealings | API/HTML | API | DE | `insider_buy` | – | 💡 | Offizielle DE-Meldungen |
+| BaFin Directors' Dealings | API/HTML | API | DE | `insider_buy` | – | 💡 | Offizielle DE-Meldungen. Geprüft 26.12.2026: Datenbank genannt, aber keine dokumentierte Schnittstelle oder Export gefunden |
 
 ## 2. Trend / Momentum / Screener
 

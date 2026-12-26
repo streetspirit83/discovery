@@ -260,6 +260,7 @@ function stanceHtml(desk, sector, sub = null) {
 /* Live-Ampel (seit 21.12.2026): Zustand für den heutigen Tag, gesetzt vom Modal (`LIVE.day`, `res`, `err`, `loading`, `news`).
    Sie steht neben der Morgen-Ampel, ersetzt sie nie und wird nicht gespeichert. */
 let LIVE = null;
+let NEWS = null;     // Markt-Schlagzeilen am jüngsten Tag { items, at, loading, err }, seit 26.12.2026 unabhängig von der Live-Ampel (auch Wochenende/Feiertag)
 let QUOTES = null;    // Kurse der Kacheln am jüngsten Tag { indices, world, at, session }, unabhängig von der Live-Ampel (auch ausserhalb des US-Handels)
 let MORE_OPEN = false; // „Termine, Kandidaten und mehr“
 let DYN_DAY = null;   // jüngster Tag in „Heute“: nur dort steht die Dynamik-Matrix
@@ -292,7 +293,7 @@ function phaseStrip(md) {
   </div>`;
 }
 
-const refreshBtn = () => `<button type="button" class="icon-btn mt-live__btn${LIVE?.loading || QUOTES?.loading ? ' is-busy' : ''}" data-live-refresh aria-label="Marktdaten neu laden" title="Neu laden">${icons.refreshCw}</button>`;
+const refreshBtn = () => `<button type="button" class="icon-btn mt-live__btn${LIVE?.loading || QUOTES?.loading || NEWS?.loading ? ' is-busy' : ''}" data-live-refresh aria-label="Marktdaten neu laden" title="Neu laden">${icons.refreshCw}</button>`;
 
 /* Index-Kachel als Link in den TradingView-Chart (seit 22.12.2026), erkennbar am Extern-Symbol. */
 const tileLink = (ticker, tip, inner, cls = '') => `<a class="bf-tile mb-idx mt-go mt-ext${cls}" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(ticker)}&amp;interval=1D" target="_blank" rel="noopener" title="${esc(tip)}">${inner}<span class="mt-go__i" aria-hidden="true">${icons.externalLink}</span></a>`;
@@ -333,7 +334,7 @@ function dataBlock(live) {
 }
 
 function liveNewsRows() {
-  const ns = LIVE?.news ?? [];
+  const ns = NEWS?.items ?? [];
   const item = (n) => `<li class="mt-news">
       <span class="mt-news__tag"><span class="mt-chip">${esc(n.index)}</span></span>
       <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.title, source: n.source, date: n.date, index: n.index }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.title)}</a> <span class="mb-tag">· ${esc(dmShort(berlinDay(n.date)))} ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
@@ -516,8 +517,8 @@ function newsRefRows(note, find) {
 
 /* News in der aufgeklappten Marktlage: ab der US-Eröffnung zuerst Markt-Schlagzeilen, sonst Gretas Meldungen zu Titeln und Thesen. Gretas Meldungen
    tragen den Tag ihres Eintrags, solange sie selbst kein `date` mitbringen. */
-function dayNews(note, find, opened) {
-  const ref = newsRefRows(note, find), live = liveNewsRows();
+function dayNews(note, find, opened, newest) {
+  const ref = newsRefRows(note, find), live = newest ? liveNewsRows() : [];
   return opened ? [...live.slice(0, 2), ...ref, ...live.slice(2)] : [...ref, ...live];
 }
 
@@ -551,8 +552,9 @@ function marketBlock(md, live, newest, news, day) {
     cell('VIX', v != null ? nf(0).format(v) : wait, v == null ? '' : v < 18 ? 'pos' : v < 25 ? 'warn' : 'neg', false, `VIX ${v != null ? nf(1).format(v) : ''}${vday ? `, ${dm(vday)}` : ''}`)}</span>`;
   const tile = (t) => tileLink(t.ticker, `${t.label}: Chart in TradingView`, `<span class="bf-tile__label">${esc(t.label)}</span><span class="mb-idx__day ${tone(t.x?.change)}">${esc(chg(t))}</span>
     <span class="mb-idx__abs">${esc(absVal(t.x?.close))}</span><span class="mb-idx__abs mt-state">${esc(t.day ? dmShort(t.day) : '–')}</span>`, t.old ? ' mt-old' : '');
-  const at = q?.at ? `${dm(berlinDay(q.at))}, ${timeOf(new Date(q.at).toISOString())}` : !newest && md?.at ? `${dm(berlinDay(md.at))}, ${timeOf(md.at)}` : dm(day);
-  const newsHtml = news.length ? `<h3 class="bf-h">News</h3><ul class="mb-list">${news.slice(0, 5).join('')}</ul>${news.length > 5 ? `<details class="mt-fold"><summary>${news.length - 5} weitere</summary><ul class="mb-list">${news.slice(5).join('')}</ul></details>` : ''}` : '<p class="pv-muted">Noch keine News für diesen Tag.</p>';
+  const at = q?.at ? `${dm(berlinDay(q.at))}, ${timeOf(new Date(q.at).toISOString())}` : newest && NEWS?.at ? `${dm(berlinDay(NEWS.at))}, ${timeOf(new Date(NEWS.at).toISOString())}` : !newest && md?.at ? `${dm(berlinDay(md.at))}, ${timeOf(md.at)}` : dm(day);
+  const newsHead = `<h3 class="bf-h">News${newest && NEWS?.at ? ` <span class="mb-tag">· geladen ${esc(dm(berlinDay(NEWS.at)))}, ${esc(timeOf(new Date(NEWS.at).toISOString()))}</span>` : ''}</h3>${newest && NEWS?.err ? `<p class="mt-card__meta warn">Schlagzeilen nicht abrufbar: ${esc(NEWS.err)}</p>` : ''}`;
+  const newsHtml = news.length ? `${newsHead}<ul class="mb-list">${news.slice(0, 5).join('')}</ul>${news.length > 5 ? `<details class="mt-fold"><summary>${news.length - 5} weitere</summary><ul class="mb-list">${news.slice(5).join('')}</ul></details>` : ''}` : `${newsHead}<p class="pv-muted">${newest && NEWS?.loading ? 'Schlagzeilen werden geladen …' : 'Noch keine News für diesen Tag.'}</p>`;
   return fold('market', `<span class="mt-sec__t">Marktlage <span class="mb-tag">· ${esc(at)}${news.length ? ` · ${news.length} News` : ''}</span></span>${strip}`,
     `${q?.err ? `<p class="mt-card__meta warn">Kurse nicht abrufbar: ${esc(q.err)}</p>` : ''}
     ${rows.map((r) => `<div class="bf-tiles mt-data">${r.map(tile).join('')}</div>`).join('')}
@@ -601,9 +603,9 @@ function renderToday(x, find, desk) {
   const more = [agendaBlock(base, note, find, x.day), setupsBlock(opened ? live.res ?? base : base, find, desk, opened, prev), picksBlock(picks, find),
     yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find, prev)].join('');
   const html = `
-    <header class="mb-head"><div class="mb-dateline">${esc(longDay(x.day))}</div></header>
+    <header class="mb-head"><div class="mb-dateline">${newest && berlinDay(Date.now()) > x.day ? `${esc(longDay(berlinDay(Date.now())))} <span class="mb-tag">· Ampel und Tagesstand vom ${esc(dm(x.day))}, letzter US-Handelstag</span>` : esc(longDay(x.day))}</div></header>
     ${ampelCard(md, note, calc, newest)}
-    ${marketBlock(md, live, newest, dayNews(note, find, opened), x.day)}
+    ${marketBlock(md, live, newest, dayNews(note, find, opened, newest), x.day)}
     ${wind}
     ${x.day === DYN_DAY ? dynamicsSlot() : ''}
     ${more.trim() ? `<details class="mt-fold mt-fold--more" data-mt-more${MORE_OPEN || !newest ? ' open' : ''}><summary>Termine, Kandidaten und mehr</summary><div class="mt-yday__body">${more}</div></details>` : ''}
@@ -1281,7 +1283,7 @@ export function renderMarketBriefingModal(opts = {}) {
   const ctrl = {
     hide: () => { overlay.style.display = 'none'; },
     show: () => { overlay.style.display = ''; },
-    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = QUOTES = null; dyn.destroy(); overlay.remove(); },
+    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = QUOTES = NEWS = null; dyn.destroy(); overlay.remove(); },
   };
   const onKey = (e) => { if (e.key === 'Escape' && !hidden()) ctrl.close(); };
   overlay.querySelector('#mb-close').addEventListener('pointerup', ctrl.close);
@@ -1293,7 +1295,7 @@ export function renderMarketBriefingModal(opts = {}) {
   let index = { bySym: new Map(), byId: new Map() };
   let current = [];
   let liveTick = null;
-  let runLive = () => {}, runQuotes = () => {};
+  let runLive = () => {}, runQuotes = () => {}, runNews = () => {};
   // Dynamik: Karte, Fahrplan, Trends; lädt nach dem Öffnen, danach im Takt der Live-Ampel.
   const dyn = createDynamicsMap({
     load: (force) => opts.loadDynamics(force),
@@ -1336,7 +1338,7 @@ export function renderMarketBriefingModal(opts = {}) {
   body.addEventListener('toggle', (e) => { if (e.target.matches?.('.mt-calc')) CALC_OPEN = e.target.open; if (e.target.matches?.('[data-mt-more]') && (Number(pick.value) || 0) === 0) MORE_OPEN = e.target.open; const fk = e.target.dataset?.mtFold; if (fk) FOLDS[e.target.open ? 'add' : 'delete'](fk); }, true);
   body.addEventListener('click', async (e) => {
     if (dyn.click(e)) return;
-    if (e.target.closest('[data-live-refresh]')) { runQuotes(true); runLive(true); return; }
+    if (e.target.closest('[data-live-refresh]')) { runQuotes(true); runLive(true); runNews(true); return; }
     const mg = e.target.closest('[data-mt-go]');
     if (mg) { opts.onGo?.(mg.dataset.mtGo, LIVE?.res ?? null, ctrl); return; }
     if (zsClick(e, scoutZs)) { remountScout(); return; }
@@ -1451,8 +1453,8 @@ export function renderMarketBriefingModal(opts = {}) {
       const at = current.indexOf(e.ref);
       if (at > 0) { pick.value = String(at); mount(at); }
     };
-    pick.addEventListener('change', () => { scoutZs.map.zoom = []; mount(Number(pick.value)); runLive(); });
-    tabs.forEach((t) => t.addEventListener('click', () => { showKind(t.dataset.kind); runLive(); runQuotes(); if (t.dataset.kind === 'daily') dyn.refresh(); }));
+    pick.addEventListener('change', () => { scoutZs.map.zoom = []; mount(Number(pick.value)); runLive(); runNews(); });
+    tabs.forEach((t) => t.addEventListener('click', () => { showKind(t.dataset.kind); runLive(); runQuotes(); runNews(); if (t.dataset.kind === 'daily') dyn.refresh(); }));
 
     /* Live-Ampel (seit 21.12.2026, seit 22.12.2026 auch vor der US-Eröffnung und nach Schluss): nur im Reiter „Heute“ am heutigen Tag, höchstens alle
        `liveEveryMs` (die Kosten trägt die scrape-proxy). Der Minutentakt prüft nur; gerechnet wird erst nach Ablauf. */
@@ -1462,7 +1464,7 @@ export function renderMarketBriefingModal(opts = {}) {
       const sess = opts.liveSession?.();
       if (!sess?.phase || !opts.loadLive || shownDay() !== sess.day) return;
       if (hidden() || document.visibilityState !== 'visible') return;
-      if (LIVE?.day !== sess.day || LIVE.phase !== sess.phase) LIVE = { day: sess.day, phase: sess.phase, res: null, err: null, loading: false, news: [], at: 0 };
+      if (LIVE?.day !== sess.day || LIVE.phase !== sess.phase) LIVE = { day: sess.day, phase: sess.phase, res: null, err: null, loading: false, at: 0 };
       if (LIVE.loading) return;
       if (!force && sess.phase === 'post' && LIVE.res) return;   // Schlusskurse ändern sich nicht mehr
       if (!force && LIVE.at && Date.now() - LIVE.at < (opts.liveEveryMs ?? 900e3) - 30e3) return;
@@ -1471,10 +1473,9 @@ export function renderMarketBriefingModal(opts = {}) {
       LIVE.at = Date.now();
       remountLive();
       const morning = current[Number(pick.value) || 0]?.md?.light ?? null;
-      const [res, news] = await Promise.allSettled([opts.loadLive(LIVE.res?.light ?? morning), opts.loadLiveNews?.() ?? Promise.resolve([])]);
+      const [res] = await Promise.allSettled([opts.loadLive(LIVE.res?.light ?? morning)]);
       if (LIVE !== run) return;                // Modal geschlossen oder Phase gewechselt
       if (res.status === 'fulfilled') { LIVE.res = res.value; LIVE.err = null; } else LIVE.err = res.reason?.message ?? String(res.reason);
-      if (news.status === 'fulfilled') LIVE.news = news.value ?? [];
       LIVE.loading = false;
       remountLive();
     };
@@ -1489,11 +1490,24 @@ export function renderMarketBriefingModal(opts = {}) {
       run.loading = false;
       if (QUOTES === run) again();
     };
-    liveTick = setInterval(() => { runLive(); runQuotes(); if (dyn.isOpen && !hidden() && document.visibilityState === 'visible') dyn.refresh(); }, 60e3);
+    /* Markt-Schlagzeilen am jüngsten Tag (seit 26.12.2026 eigener Abruf): an jedem Tag, auch ohne US-Handel, höchstens alle 15 min;
+       der Knopf ⟳ lädt am Zwischenspeicher vorbei frisch. */
+    runNews = async (force = false) => {
+      if (!opts.loadLiveNews || NEWS?.loading || activeKey !== 'daily' || (Number(pick.value) || 0) !== 0 || hidden() || document.visibilityState !== 'visible') return;
+      if (!force && NEWS?.tried && Date.now() - NEWS.tried < (opts.liveEveryMs ?? 900e3) - 30e3) return;
+      const run = NEWS = { ...(NEWS ?? {}), loading: true, tried: Date.now(), err: null };
+      const again = () => { if (overlay.isConnected && activeKey === 'daily' && current.length && (Number(pick.value) || 0) === 0) mount(0, true); };
+      if (force) again();
+      try { run.items = (await opts.loadLiveNews({ force })) ?? []; run.at = Date.now(); } catch (e) { run.err = e?.message ?? String(e); }
+      run.loading = false;
+      if (NEWS === run) again();
+    };
+    liveTick = setInterval(() => { runNews(); runLive(); runQuotes(); if (dyn.isOpen && !hidden() && document.visibilityState === 'visible') dyn.refresh(); }, 60e3);
     opts.loadRegime?.().then((fresh) => { if (fresh && activeKey === 'daily' && current.length && overlay.isConnected) mount(Number(pick.value) || 0, true); }).catch(() => {});
     showKind(opts.kind && KINDS.some((k) => k.key === opts.kind) ? opts.kind : 'daily');
     runLive();
     runQuotes();
+    runNews();
     if (activeKey === 'daily') dyn.refresh();
   })();
 

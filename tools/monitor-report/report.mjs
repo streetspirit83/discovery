@@ -83,7 +83,7 @@ const sma200Dist = (t) => r1(sma200DistPct(t));
 export const FIELD_GUIDE = {
   'trading_day': 'Handelstag der Schlusskurse (US-Börsentag nach New Yorker Zeit, ohne NYSE-Feiertage; europäische Werte vom selben Tag).',
   'price_timing': 'Stammen die Kurse sauber vom trading_day? us = "close" oder "intraday" (Lauf während des US-Handels), eu = "close" oder "next_day" (Europa handelte schon den Folgetag). ok == false: Tagesveränderungen und Schlusskurse sind für die betroffene Region nicht verlässlich.',
-  'universe': 'Beobachtete Einzelaktien aus Watchlist (watch) und Archiv (archive), ohne ETFs. stale = Titel ohne frische Kurse (Vortageswerte).',
+  'universe': 'Beobachtete Einzelaktien aus Watchlist (watch) und Archiv (archive), ohne ETFs. stale = Titel ohne frische Kurse (Vortageswerte). breadth.exchange_closed / stocks[].exchange_closed = Heimatbörse am Handelstag geschlossen (Feiertag): chg_1d = 0, nicht unter den Movers.',
   'eye': 'In allen Titel-Einträgen: eye == true heisst, der Titel ist in der App mit dem Augen-Knopf als aktiv beobachtet markiert („Watch“ im engeren Sinn). bucket "watch" allein heisst nur: liegt im Watch-Bucket.',
   'breadth': 'Marktbreite der beobachteten Titel: Anzahl steigender/fallender Werte, Mediane der Kursveränderung, Anteil über SMA50/SMA200, Ø Qualitäts-Score 0–100.',
   'earnings_next_7d': 'Angekündigte Quartalszahlen in den nächsten 7 Tagen (Datum laut TradingView; Uhrzeit vor/nach Börse ist nicht bekannt).',
@@ -116,7 +116,12 @@ export function buildIndices(benchRows = [], sectorRows = []) {
 
 export function buildReport(cands, stale, now = new Date(), indices = null) {
   const tvd = cands.filter((c) => c.tv_data);
-  const tv = (c, k) => c.tv_data?.[k] ?? null;
+  /* Börsenfeiertag (seit 26.12.2026): Liegt der letzte Kurs eines Titels vor dem Handelstag (`bar_day` aus `time_business_day`), war seine Börse
+     zu. TradingView meldet dann weiter die Tagesveränderung des Vortags; sie zählt hier als 0 und der Titel nicht als Mover. Am 24.12.2026 trugen
+     so 89 Europa-Titel die Bewegung vom 23.12. doppelt in Breite und Tagesgewinnern. */
+  const td = tradingDay(now);
+  const closed = (c) => !!c.tv_data?.bar_day && c.tv_data.bar_day < td;
+  const tv = (c, k) => (k === 'change_1d' && closed(c) && c.tv_data?.change_1d != null ? 0 : c.tv_data?.[k] ?? null);
 
   /* Marktbreite */
   const chg = tvd.map((c) => tv(c, 'change_1d')).filter((v) => v != null);
@@ -129,6 +134,7 @@ export function buildReport(cands, stale, now = new Date(), indices = null) {
     advancers: chg.filter((v) => v > 0).length,
     decliners: chg.filter((v) => v < 0).length,
     unchanged: chg.filter((v) => v === 0).length,
+    exchange_closed: tvd.filter(closed).length,
     median_chg_1d: r2(median(chg)),
     median_perf_1w: r2(median(tvd.map((c) => tv(c, 'perf_w')))),
     median_perf_1m: r2(median(tvd.map((c) => tv(c, 'perf_1m')))),
@@ -142,11 +148,11 @@ export function buildReport(cands, stale, now = new Date(), indices = null) {
   };
 
   /* Movers */
-  const byChg = tvd.filter((c) => tv(c, 'change_1d') != null);
+  const byChg = tvd.filter((c) => tv(c, 'change_1d') != null && !closed(c));
   const mv = (c) => ({ ...ref(c), chg_1d: r2(tv(c, 'change_1d')), perf_1w: r2(tv(c, 'perf_w')), close: r2(tv(c, 'close')), currency: c.currency ?? null });
   const movers_1d = {
-    top: byChg.filter((c) => c.tv_data.change_1d > 0).sort((a, b) => b.tv_data.change_1d - a.tv_data.change_1d).slice(0, MOVERS).map(mv),
-    flop: byChg.filter((c) => c.tv_data.change_1d < 0).sort((a, b) => a.tv_data.change_1d - b.tv_data.change_1d).slice(0, MOVERS).map(mv),
+    top: byChg.filter((c) => tv(c, 'change_1d') > 0).sort((a, b) => tv(b, 'change_1d') - tv(a, 'change_1d')).slice(0, MOVERS).map(mv),
+    flop: byChg.filter((c) => tv(c, 'change_1d') < 0).sort((a, b) => tv(a, 'change_1d') - tv(b, 'change_1d')).slice(0, MOVERS).map(mv),
   };
   /* Volumen: Vielfaches des 10-Tage-Schnitts statt absoluter Stückzahl, sonst stünden
      dort immer dieselben Grosswerte. `earnings`: Zahlen am Tag oder Vortag erklären es meist. */
@@ -154,7 +160,7 @@ export function buildReport(cands, stale, now = new Date(), indices = null) {
     const v = tv(c, 'volume'), avg = tv(c, 'avg_vol_10d'), px = tv(c, 'close');
     return v > 0 && avg > 0 && px > 0 && avg * px >= MIN_TURNOVER ? v / avg : null;
   };
-  const movers_volume = tvd.map((c) => ({ c, rel: volOf(c) }))
+  const movers_volume = tvd.filter((c) => !closed(c)).map((c) => ({ c, rel: volOf(c) }))
     .filter((x) => x.rel >= MIN_REL_VOL)
     .sort((a, b) => b.rel - a.rel).slice(0, MOVERS)
     .map(({ c, rel }) => {
@@ -235,6 +241,7 @@ export function buildReport(cands, stale, now = new Date(), indices = null) {
       market_cap: tv(c, 'market_cap'),
       earnings_next: e > 0 ? isoDay(new Date(e * 1000)) : null,
       stale: stale.includes(c),
+      ...(closed(c) ? { exchange_closed: true } : {}),
     };
   }).sort((a, b) => (b.chg_1d ?? -Infinity) - (a.chg_1d ?? -Infinity));
 
@@ -255,7 +262,7 @@ export function buildReport(cands, stale, now = new Date(), indices = null) {
     const dist = (lvl) => (lvl > 0 && p > 0 ? r1((lvl / p - 1) * 100) : null);
     return {
       symbol: c.symbol, exchange: c.exchange ?? null, name: nameOf(c), sector: c.sector ?? null, currency: c.currency ?? null,
-      close: r2(p), chg_1d: r2(t.change_1d), perf_1w: r2(t.perf_w), perf_1m: r2(t.perf_1m), perf_3m: r2(t.perf_3m),
+      close: r2(p), chg_1d: r2(tv(c, 'change_1d')), perf_1w: r2(t.perf_w), perf_1m: r2(t.perf_1m), perf_3m: r2(t.perf_3m),
       rsi: r1(t.rsi), score: liveOverallScore(t)?.total ?? null, d_score: dScore.get(c) ?? null, bias: biasOf.get(c) ?? null,
       trend: ts?.score ?? null, trend_fresh: ts?.fresh ?? false,
       above_sma50: p != null && t.sma50 != null ? p > t.sma50 : null,

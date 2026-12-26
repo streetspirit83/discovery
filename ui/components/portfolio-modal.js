@@ -17,7 +17,7 @@
 import { icons } from '../lib/icons.js?v=20261220a';
 import { portfolioRows, archiveEntries } from '../lib/portfolio-calc.js?v=20261202e';
 import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261225o';
-import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261225o';
+import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261226b';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
 
 const CSS_URL = new URL('./portfolio-modal.css?v=20261220a', import.meta.url).href;

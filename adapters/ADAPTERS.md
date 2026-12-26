@@ -68,14 +68,14 @@ Consequence for delete: deleting from inbox must move the candidate to **archive
 
 ### Data Source
 
-SEC EDGAR full-text search (EFTS) for Form 4 filings.  
+SEC EDGAR daily index (`/Archives/edgar/daily-index/<Jahr>/QTR<n>/form.<JJJJMMTT>.idx`) for Form 4 filings — since 26.12.2026, replacing the EFTS full-text search, which failed with HTTP 500 on 23 and 25 Dec. Parser in `_shared/edgar-index.js`; a missing index (holiday) answers 404 or S3 `AccessDenied` (403) and is skipped. User-Agent from the repo variable `SEC_USER_AGENT`.  
 URL: `https://efts.sec.gov/LATEST/search-index?forms=4&dateRange=custom&startdt=…`
 
 > ⚠️ openinsider.com itself blocks cloud IPs (Azure/GitHub Actions). EDGAR is the official source and allows automated access with a `User-Agent` header.
 
 ### Method
 
-1. **Search** EDGAR EFTS for all Form 4 filings within the last `DAYS_BACK` days, paginated in batches up to `MAX_FILINGS`.
+1. **Index** the Form 4 rows of the last `INDEX_DAYS` business days from the daily index (one row per party, deduplicated by accession number; ≈ 420–670 per day), up to `MAX_FILINGS`. Each filing is read as the full `.txt` submission (contains the XML); every SEC call retries 3× on network errors, 429 and 5xx.
 2. **Parse** each filing XML: extract issuer ticker, issuer CIK, insider name/title, and all `nonDerivativeTransaction` blocks with `transactionCode = P` (open-market purchase) and `acquiredDisposedCode = A`.
 3. **Filter** by trade value: only purchases where `shares × pricePerShare ≥ MIN_VALUE_USD`.
 4. **Resolve exchange** via `data.sec.gov/submissions/CIK{n}.json` (cached per issuer CIK).
@@ -86,8 +86,8 @@ URL: `https://efts.sec.gov/LATEST/search-index?forms=4&dateRange=custom&startdt=
 | Parameter       | Value     | Rationale                                              |
 |-----------------|-----------|--------------------------------------------------------|
 | `MIN_VALUE_USD` | $500,000  | Filters noise; surfaces meaningful conviction buys     |
-| `DAYS_BACK`     | 7         | Matches weekly dedup window; avoids duplicate signals  |
-| `MAX_FILINGS`   | 600       | Caps run time; covers all meaningful Form 4 volume     |
+| `INDEX_DAYS`    | 4         | Business days with an index; covers Mo/Mi/Fr gaps incl. weekend |
+| `MAX_FILINGS`   | 2500      | ≈ 4 days of Form 4; run ≈ 7 min (measured 26.12.2026: 2,340 filings, 38 tickers) |
 | `DELAY_MS`      | 150 ms    | Stays under SEC's 10 req/sec fair-use limit            |
 
 ### Required Env Vars
