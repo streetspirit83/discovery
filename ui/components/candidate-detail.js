@@ -3400,8 +3400,8 @@ export class CandidateDetail {
         const idx = list.findIndex((x) => x.id === c.id);
         if (list.length < 2 || idx < 0) return '';
         return `<div class="detail-nav">
+          <span class="detail-nav__pos" title="Titel ${idx + 1} von ${list.length}">${idx + 1}/${list.length}</span>
           <button class="detail-nav__btn" id="detail-prev" ${idx <= 0 ? 'disabled' : ''} aria-label="Vorheriger Kandidat">${icons.chevronLeft} <span class="detail-nav__lbl">Zurück</span></button>
-          <span class="detail-nav__pos">${idx + 1} / ${list.length}</span>
           <button class="detail-nav__btn" id="detail-next" ${idx >= list.length - 1 ? 'disabled' : ''} aria-label="Nächster Kandidat"><span class="detail-nav__lbl">Weiter</span> ${icons.chevronRight}</button>
         </div>`;
       })()}

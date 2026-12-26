@@ -2008,18 +2008,18 @@ a.md-ix__chip:hover { outline:2px solid var(--accent); outline-offset:-2px; }
 .sheet--detail { touch-action:pan-y pinch-zoom; }
 /* Detail prev/next navigation strip */
 .detail-nav {
-  display:flex; align-items:center; justify-content:space-between; gap:8px;
-  padding:6px 4px 2px;
+  display:flex; align-items:center; gap:8px;
+  padding:6px var(--s-4) 2px;
 }
 .detail-nav__btn {
   display:inline-flex; align-items:center; gap:4px; padding:5px 12px;
   background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-pill);
-  color:var(--text); font:inherit; font-size:var(--fs-1); font-weight:var(--fw-bold); cursor:pointer; min-height:40px; min-width:128px; justify-content:center;
+  color:var(--text); font:inherit; font-size:var(--fs-1); font-weight:var(--fw-bold); cursor:pointer; min-height:40px; flex:1 1 0; min-width:0; justify-content:center;
 }
 .detail-nav__btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
 .detail-nav__btn:disabled { opacity:.4; cursor:default; }
 .detail-nav__btn svg { display:block; }
-.detail-nav__pos { font-size:var(--fs-1); color:var(--muted); font-variant-numeric:tabular-nums; }
+.detail-nav__pos { flex:0 0 auto; font-size:var(--fs-1); color:var(--muted); font-variant-numeric:tabular-nums; }
 
 /* Ladder row: chart + colour legend to the right */
 .pv-ladder-row { display:flex; gap:8px; align-items:flex-start; }
@@ -4644,7 +4644,8 @@ td.col-flag, th.col-flag { text-align:center; }
   .sheet--detail .sheet__header { padding:var(--s-2) var(--s-4); }
   .detail-name { margin-top:0; }
   .sheet--detail .detail-tags { margin-top:6px; }
-  .detail-bar { order:2; display:flex; align-items:center; gap:var(--s-1); padding:var(--s-1) var(--s-2); border-bottom:1px solid var(--border); }
+  .detail-bar { order:3; position:sticky; top:0; z-index:3; box-sizing:border-box; height:45px; background:var(--sheet-bg);
+    display:flex; align-items:center; gap:var(--s-1); padding:var(--s-1) var(--s-2); border-bottom:1px solid var(--border); }
   .detail-bar .detail-nav, .detail-bar .detail-state { display:contents; }
   .detail-bar .btn { flex:1 1 auto; min-width:0; min-height:36px; justify-content:center; padding:var(--s-1) var(--s-2); }
   .detail-bar .btn svg { flex-shrink:0; }
@@ -4655,12 +4656,15 @@ td.col-flag, th.col-flag { text-align:center; }
   .detail-bar .btn#detail-color { flex:0 0 40px; }
   .detail-nav__lbl, .detail-bar #detail-promote .btn__label, .detail-bar #detail-dismiss .btn__label { display:none; }
   .detail-bar #detail-color svg { display:none; }
-  /* Neben den Blättern-Pfeilen stehen nur Farbe und Zähler, nicht Ablehnen oder Löschen */
-  .detail-bar #detail-prev { order:1; } .detail-bar #detail-color { order:2; }
-  .detail-bar #detail-promote { order:3; } .detail-bar #detail-dismiss { order:4; }
-  .detail-bar #detail-delete { order:5; }
-  .detail-bar .detail-nav__pos { order:7; white-space:nowrap; } .detail-bar #detail-next { order:8; }
-  .detail-bar #detail-close { order:9; flex:0 0 36px; width:36px; height:36px; }
+  /* Reihenfolge (26.12.2026, David): Zähler ganz links, Zurück direkt neben Weiter. Farbe trennt Löschen/Ablehnen von den Pfeilen */
+  .detail-bar .detail-nav__pos { order:1; white-space:nowrap; padding-inline:var(--s-1); }
+  .detail-bar #detail-delete { order:2; } .detail-bar #detail-promote { order:3; } .detail-bar #detail-dismiss { order:4; }
+  .detail-bar #detail-color { order:5; } .detail-bar #detail-prev { order:6; } .detail-bar #detail-next { order:7; }
+  .detail-bar #detail-close { order:8; flex:0 0 36px; width:36px; height:36px; }
+  /* Link-Leiste über der Navi-Zeile; sie scrollt weg, Navi-Zeile und Reiter kleben oben */
+  .sheet--detail .detail-sticky { display:contents; }
+  .sheet--detail .detail-toolbar { order:2; }
+  .sheet--detail .detail-tabs { order:4; position:sticky; top:45px; z-index:3; border-top:0; }
   .detail-toolbar { padding-block:var(--s-1); }
   .detail-toolbar .link-chip { height:36px; }
   .detail-tabpanes > .tab-panel[data-panel="performance"] { padding-top:var(--s-2); }
@@ -4686,7 +4690,8 @@ td.col-flag, th.col-flag { text-align:center; }
   .tb-acc[data-tb-acc="profile"] > summary { min-height:40px; }
 }
 @media (max-width:399px) {
-  .detail-bar .detail-nav__pos, .chart-fs:not(.is-fs) .chart-level__lbl { display:none; }
+  .chart-fs:not(.is-fs) .chart-level__lbl { display:none; }
+  .detail-bar .btn#detail-color { flex-basis:32px; } .detail-bar #detail-close { flex-basis:32px; width:32px; }
   .chart-fs:not(.is-fs) .chart-zoom .seg-btn { padding-inline:4px; }
   .chart-fs:not(.is-fs) .chart-horizon .seg-btn { padding-inline:3px; }
 }
