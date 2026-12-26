@@ -961,7 +961,7 @@ td.rg-r { padding-left:var(--s-1); }
 }
 .sheet__title h2 { font-size:var(--fs-6); }
 .exch-label, .exchange-label { font-size:var(--fs-3); color:var(--muted); font-weight:var(--fw-reg); }
-.detail-name { color:var(--muted); margin-top:var(--s-1); font-size:var(--fs-3); }
+.detail-name { color:var(--muted); margin-top:var(--s-1); font-size:var(--fs-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .isin { color:var(--muted); font-size:var(--fs-1); }
 
 /* Nav sheet items */
@@ -983,7 +983,7 @@ td.rg-r { padding-left:var(--s-1); }
   padding:var(--s-3) var(--s-4); border-bottom:1px solid var(--border);
   display:flex; align-items:center; gap:var(--s-2); flex-wrap:wrap; font-size:var(--fs-3);
 }
-/* Action row (Promoten/Ablehnen/Export): always one line (STYLEGUIDE.md §5) — on
+/* Action row (Promoten/Ablehnen/Löschen/Farbe): always one line (STYLEGUIDE.md §5) — on
    narrow phones the buttons shrink via .btn-sm rather than wrap. */
 .detail-state {
   padding:var(--s-3) var(--s-4); border-bottom:1px solid var(--border);
@@ -995,13 +995,14 @@ td.rg-r { padding-left:var(--s-1); }
 .detail-state .btn svg { flex-shrink:0; }
 /* Papierkorb und Farbwahl: schmale Icon-Knöpfe an den Enden der Zeile. */
 .detail-state .btn.detail-state__icon { flex:0 0 auto; padding:var(--s-1) var(--s-2); }
+.detail-state .btn#detail-delete { flex:0 0 72px; }
+.detail-state #detail-promote .btn__label, .detail-state #detail-dismiss .btn__label { font-size:var(--fs-1); }
+@media (min-width:768px) { .detail-state #detail-promote svg, .detail-state #detail-dismiss svg { display:none; } }
 .detail-color { gap:4px; }
 .ct-dot { display:inline-block; width:14px; height:14px; border-radius:50%; flex:none; }
 .ct-dot--none { border:1.5px dashed var(--muted); }
 @media (max-width:480px){
   .detail-state { gap:6px; padding-left:var(--s-3); padding-right:var(--s-3); }
-  #detail-export .btn__label { display:none; }   /* Export als Icon, damit Promoten/Ablehnen ausgeschrieben bleiben */
-  #detail-export { flex:0 0 auto; }
 }
 /* Label truncates with … instead of spilling out of a shrunken button. */
 .detail-state .btn .btn__label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -1683,7 +1684,8 @@ td.rg-r { padding-left:var(--s-1); }
 .dash-sb-h b.neg { color:var(--neg); }
 /* Firmenprofil unter dem Detail-Chart */
 .tb-acc[data-tb-acc="profile"] { margin-top:var(--s-1); border-top:1px solid var(--border); }
-.tb-acc[data-tb-acc="profile"] .tb-acc__val { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tb-acc[data-tb-acc="profile"] .tb-acc__name { flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.25; }
+.tb-acc[data-tb-acc="profile"] .tb-acc__val { flex:0 0 auto; white-space:nowrap; }
 .id-profile { margin:0; }
 .id-profile--loading { font-size:var(--fs-1); color:var(--muted); display:flex; align-items:center; gap:6px; }
 .id-profile__text { margin:0; font-size:var(--fs-2); line-height:var(--lh); color:var(--text); }
@@ -1748,7 +1750,7 @@ span.detail-star { cursor:default; }
 /* Watch-Label toggle under the score donut (Watch-Bucket only) */
 .detail-score-stack { display:flex; flex-direction:column; align-items:center; gap:var(--s-1); }
 .detail-tabscore { display:flex; flex-direction:column; align-items:center; gap:1px; min-width:56px; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; }
-.detail-tabscore__lbl { font-size:11px; line-height:1.15; font-weight:var(--fw-bold); color:var(--muted); }
+.detail-tabscore__lbl { font-size:var(--fs-1); line-height:1.15; font-weight:var(--fw-bold); color:var(--muted); }
 .detail-watch { display:inline-flex; align-items:center; gap:4px; padding:2px 9px; cursor:pointer;
   border:1px solid var(--border); border-radius:var(--r-pill); background:var(--surface);
   color:var(--muted); font-size:var(--fs-1); font-weight:var(--fw-bold); font-family:var(--font-ui); }
@@ -1757,8 +1759,11 @@ span.detail-star { cursor:default; }
 .detail-watch.is-active { background:var(--accent-weak); border-color:var(--accent); color:var(--accent); }
 .ticket__row--mk .ticket__lbl { color:#9333ea; font-weight:var(--fw-bold); }
 [data-theme="dark"] .ticket__row--mk .ticket__lbl { color:#c084fc; }
-/* Detail-Tabs: 5 Tabs müssen ohne Overflow auf 390px passen */
-.detail-tabs .tab-btn { padding:8px 9px; font-size:var(--fs-2); }
+/* Detail-Reiter (seit 26.12.2026): sechs Felder über die volle Breite, durch Linien getrennt, der aktive gefüllt */
+.detail-tabs { gap:0; border-top:1px solid var(--border); }
+.detail-tabs .tab-btn { flex:1 1 auto; min-width:0; min-height:42px; padding:var(--s-1) 2px; font-size:var(--fs-2); text-align:center; white-space:nowrap; color:var(--text); background:var(--surface-2); border-bottom-width:3px; }
+.detail-tabs .tab-btn + .tab-btn { border-left:1px solid var(--border); }
+.detail-tabs .tab-btn.active { color:var(--accent); background:var(--accent-weak); border-bottom-color:var(--accent); }
 /* Fundamental-Tab: Health-Kopf, Meter-Zeilen, Stat-Kacheln */
 .fund-head { display:flex; gap:12px; align-items:center; margin-bottom:10px; }
 .fund-head__info { min-width:0; }
@@ -2012,7 +2017,7 @@ a.md-ix__chip:hover { outline:2px solid var(--accent); outline-offset:-2px; }
 .detail-nav__btn {
   display:inline-flex; align-items:center; gap:4px; padding:5px 12px;
   background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-pill);
-  color:var(--text); font:inherit; font-size:var(--fs-1); font-weight:var(--fw-bold); cursor:pointer; min-height:40px;
+  color:var(--text); font:inherit; font-size:var(--fs-1); font-weight:var(--fw-bold); cursor:pointer; min-height:40px; min-width:128px; justify-content:center;
 }
 .detail-nav__btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
 .detail-nav__btn:disabled { opacity:.4; cursor:default; }
@@ -2087,7 +2092,7 @@ a.md-ix__chip:hover { outline:2px solid var(--accent); outline-offset:-2px; }
   border:none; background:transparent; color:var(--muted); cursor:pointer;
   font-size:var(--fs-1); font-weight:var(--fw-bold); padding:3px 9px; border-radius:calc(var(--r-1) - 1px);
 }
-.chart-horizon .seg-btn.active { background:var(--sheet-bg); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.12); }
+.chart-horizon .seg-btn.active, .chart-zoom .seg-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
 
 /* Chart-Vollbild (Perf-Tab, LS wie TD). Der Block `#chart-fs` wird dafür per JS
    in den <body> verschoben – die Detail-Sheet trägt ein `transform`, ein
@@ -2182,7 +2187,11 @@ body.has-chart-fs { overflow:hidden; }
 /* ════════════════════════════════════════════════════════════════
    DETAIL SHEET REWORK — header tags · toolbar · tabs · trade mockup
    ════════════════════════════════════════════════════════════════ */
-.detail-title { min-width:0; }
+/* flex-basis 0: Ein langer Name (ETF) kürzt mit …, statt den Score-Ring in die nächste Zeile zu drücken. */
+.detail-title { flex:1 1 0; min-width:0; }
+.detail-title h2 { display:flex; align-items:center; gap:var(--s-1); min-width:0; white-space:nowrap; }
+.detail-title h2 > * { flex:0 0 auto; }
+.detail-sym { flex:0 1 auto !important; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 /* Cluster/Sector tags: one line, no wrap (STYLEGUIDE.md §5). If too narrow the
    row pans horizontally, but without a visible scrollbar/frame. */
 .sheet--detail .sheet__header { flex-wrap:wrap; }
@@ -2193,8 +2202,9 @@ body.has-chart-fs { overflow:hidden; }
 .detail-tags .tag--group:last-child { flex-shrink:1; min-width:0; }
 .detail-tags::-webkit-scrollbar { display:none; }
 .detail-tags .tag { flex-shrink:0; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
-/* Business Focus (seit 22.12.2026): kleine Textzeile unter den Sektor-Badges, am Ende der Pfeil zur Hypothese (Tippfläche 32 px) */
-.detail-focus { flex-basis:100%; min-width:0; margin-top:var(--s-1); font-size:12px; line-height:1.4; color:var(--muted); }
+/* Business Focus (seit 22.12.2026): Textzeile unter den Sektor-Badges, am Ende der Pfeil zur Hypothese (Tippfläche 32 px) */
+.detail-focus { flex-basis:100%; min-width:0; margin-top:var(--s-1); font-size:var(--fs-2); line-height:1.35; color:var(--text); }
+.detail-focus__last { white-space:nowrap; }
 .detail-focus__go { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:32px; height:32px; margin:-8px 0; padding:0; border:0; background:none; color:var(--accent); font:inherit; vertical-align:middle; cursor:pointer; }
 .detail-focus__go svg { width:14px; height:14px; }
 .tag--ph { background:var(--surface-3); border:1px dashed var(--border); color:var(--muted); }
@@ -2237,7 +2247,7 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 .hero__cur { margin-left:auto; }
 
 /* Tab bar + panels inside the sheet */
-.detail-tabs { padding:0 var(--s-4); margin-bottom:0; background:var(--sheet-bg); }
+.detail-tabs { padding:0; margin-bottom:0; background:var(--sheet-bg); }
 .detail-tabpanes > .tab-panel { padding:var(--s-4); border-bottom:1px solid var(--border); }
 .detail-tabpanes .pv-subhead:first-child { margin-top:0; }
 
@@ -3796,7 +3806,7 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .pv-hb__cur { top:7px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:var(--accent);
   box-shadow:0 0 0 2px var(--surface); }
 .pv-hb__hl { top:0; bottom:0; width:1px; margin-left:-.5px; background:var(--text); opacity:.35; }
-.pv-hb__axis { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.pv-hb__axis { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
 @media (hover:hover) { .pv-hb:hover .pv-hb__tick:not(.is-hot) { opacity:.75; } }
 
 /* Trend-Band unter der Kurszeile im Perf.-Tab (seit 09.12.2026) */
@@ -4636,21 +4646,23 @@ td.col-flag, th.col-flag { text-align:center; }
 .detail-bar { display:contents; }
 @media (max-width:767px) {
   .sheet--detail .sheet__header { padding:var(--s-2) var(--s-4); }
-  .detail-name { margin-top:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .detail-name { margin-top:0; }
   .sheet--detail .detail-tags { margin-top:var(--s-1); }
   .detail-bar { order:2; display:flex; align-items:center; gap:var(--s-1); padding:var(--s-1) var(--s-2); border-bottom:1px solid var(--border); }
   .detail-bar .detail-nav, .detail-bar .detail-state { display:contents; }
   .detail-bar .btn { flex:1 1 auto; min-width:0; min-height:36px; justify-content:center; padding:var(--s-1) var(--s-2); }
   .detail-bar .btn svg { flex-shrink:0; }
-  .detail-bar .detail-state__icon, .detail-bar #detail-export { flex:0 0 auto; }
-  .detail-bar .detail-nav__btn { flex:0 0 auto; justify-content:center; width:40px; min-height:36px; padding:0; }
-  .detail-nav__lbl, .detail-bar #detail-export .btn__label, .detail-bar #detail-promote svg, .detail-bar #detail-dismiss svg { display:none; }
-  .detail-bar #detail-promote, .detail-bar #detail-dismiss { font-size:13px; padding-inline:2px; }
+  .detail-bar .detail-nav__btn { flex:1.7 1 0; min-width:0; min-height:36px; padding:0; }
+  .detail-bar .btn { padding-inline:0; }
+  .detail-bar #detail-promote, .detail-bar #detail-dismiss { flex:1 1 0; }
+  .detail-bar .btn#detail-delete { flex:1.5 1 0; }
+  .detail-bar .btn#detail-color { flex:0 0 40px; }
+  .detail-nav__lbl, .detail-bar #detail-promote .btn__label, .detail-bar #detail-dismiss .btn__label { display:none; }
   .detail-bar #detail-color svg { display:none; }
-  /* Löschen steht nicht neben den Blättern-Pfeilen */
-  .detail-bar #detail-prev { order:1; } .detail-bar #detail-export { order:2; }
+  /* Neben den Blättern-Pfeilen stehen nur Farbe und Zähler, nicht Ablehnen oder Löschen */
+  .detail-bar #detail-prev { order:1; } .detail-bar #detail-color { order:2; }
   .detail-bar #detail-promote { order:3; } .detail-bar #detail-dismiss { order:4; }
-  .detail-bar #detail-delete { order:5; } .detail-bar #detail-color { order:6; }
+  .detail-bar #detail-delete { order:5; }
   .detail-bar .detail-nav__pos { order:7; white-space:nowrap; } .detail-bar #detail-next { order:8; }
   .detail-toolbar { padding-block:var(--s-1); }
   .detail-toolbar .link-chip { height:36px; }
@@ -4666,7 +4678,7 @@ td.col-flag, th.col-flag { text-align:center; }
   .chart-fs:not(.is-fs) .chart-head-row { justify-content:flex-end; }
   .chart-fs--zoom:not(.is-fs) > .ls-chart { grid-row:2; }
   .chart-fs--zoom:not(.is-fs) > .chart-smaleg { grid-row:2; align-self:start; justify-self:start; z-index:3; pointer-events:none;
-    gap:var(--s-2); padding:2px var(--s-1); font-size:11px; background:color-mix(in srgb, var(--sheet-bg) 80%, transparent); border-radius:var(--r-1); }
+    gap:var(--s-2); padding:2px var(--s-1); font-size:12px; background:color-mix(in srgb, var(--sheet-bg) 80%, transparent); border-radius:var(--r-1); }
   .chart-fs--zoom:not(.is-fs) > .chart-level { grid-row:3; }
   .chart-fs:not(.is-fs) .chart-zoom .seg-btn { padding:3px 6px; }
   .chart-fs:not(.is-fs) .chart-horizon .seg-btn { padding:3px 5px; }
@@ -4677,6 +4689,7 @@ td.col-flag, th.col-flag { text-align:center; }
   .tb-acc[data-tb-acc="profile"] > summary { min-height:40px; }
 }
 @media (max-width:399px) {
-  .detail-bar .detail-nav__pos, .chart-fs:not(.is-fs) .chart-level__lbl { display:none; }
-  .detail-tabs .tab-btn { padding-inline:6px; }
+  .chart-fs:not(.is-fs) .chart-level__lbl { display:none; }
+  .chart-fs:not(.is-fs) .chart-zoom .seg-btn { padding-inline:4px; }
+  .chart-fs:not(.is-fs) .chart-horizon .seg-btn { padding-inline:3px; }
 }

@@ -695,15 +695,18 @@ const ARROW_RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 function focusHTML(c) {
   const f = businessFocus(c);
   if (!f.length && !c.sector) return '';
-  const words = f.map((t) => `<span data-focus="${t.key}" title="Business Focus aus dem Firmenprofil: ${escProfile(t.hits.slice(0, 5).join(', '))}">${escProfile(t.label)}</span>`).join(' · ');
+  const words = f.map((t) => `<span data-focus="${t.key}" title="Business Focus aus dem Firmenprofil: ${escProfile(t.hits.slice(0, 5).join(', '))}">${escProfile(t.label)}</span>`);
   const link = c.sector ? `<button type="button" class="detail-focus__go" id="detail-hypo" title="Zur Hypothese: ${escProfile(c.sub_sector || c.sector)}" aria-label="Zur Investmenthypothese ${escProfile(c.sub_sector || c.sector)}">${f.length ? '' : 'Hypothese'}${ARROW_RIGHT}</button>` : '';
-  return `<div class="detail-focus">${words}${link}</div>`;
+  // Der Pfeil klebt am letzten Schlagwort, sonst rutscht er allein in eine neue Zeile
+  const last = words.pop() ?? '';
+  return `<div class="detail-focus">${words.map((w) => `${w} · `).join('')}<span class="detail-focus__last">${last}${link}</span></div>`;
 }
 
 /* Zugeklappte Zeile direkt unter dem Chart (seit 26.12.2026, David): Der frei gewordene Platz gehört dem Chart
    (`.chart-fs .ls-chart`). Offen steht der ganze Text; offen/zu merkt `TB_OPEN` für die Sitzung. */
 function profileHTML(c) {
-  const row = (value, body) => trendAcc('profile', 'Firmenprofil', value, `<div class="id-profile">${body}</div>`);
+  // Statt „Firmenprofil“ steht hier der volle Firmenname (26.12.2026, David); im Kopf wird er gekürzt.
+  const row = (value, body) => trendAcc('profile', escProfile(c.tv_data?.description || c.name || 'Firmenprofil'), value, `<div class="id-profile">${body}</div>`);
   if (c._profile_loading) {
     return row('<span class="ls-loading"></span> lädt …', '<p class="id-profile--loading">Lade Firmenprofil …</p>');
   }
@@ -727,7 +730,7 @@ function profileHTML(c) {
   ].filter(Boolean);
   const factsLine = facts.length
     ? `<p class="id-profile__facts">${facts.map(escProfile).join(' · ')}</p>` : '';
-  return row(escProfile(f.industry ?? ''), `
+  return row('', `
     <p class="id-profile__text">${escProfile(p.description)}</p>
     ${factsLine}
     <div class="id-profile__foot">
@@ -3347,7 +3350,7 @@ export class CandidateDetail {
       <div class="detail-col detail-col--side">
       <div class="sheet__header">
         <div class="detail-title">
-          <h2>${c.symbol}
+          <h2><span class="detail-sym">${c.symbol}</span>
             ${c.mk_entry != null
               ? `<span class="detail-star is-active" title="Im Portfolio (Merkliste) · Einstand ${fmtNum(c.mk_entry)} €${c.mk_shares ? ` · ${c.mk_shares} Stk` : ''}">${icons.starFilled}</span>`
               : `<button class="detail-star${c.in_portfolio ? ' is-active' : ''}" id="detail-star" title="${c.in_portfolio ? 'Portfolio-Marker entfernen' : 'Als Portfolio-Ticker markieren'}">${c.in_portfolio ? icons.starFilled : icons.starEmpty}</button>`}
@@ -3361,7 +3364,7 @@ export class CandidateDetail {
                 guess ? `Instrumententyp aus dem Namen abgeleitet: ${TYPE_LABEL[t]}`
                       : `Instrumententyp laut TradingView: ${TYPE_LABEL[t]}`}">${TYPE_LABEL[t]}</span>`;
             })()}</h2>
-          <p class="detail-name">${c.tv_data?.description ?? c.name}</p>
+          <p class="detail-name" title="${escProfile(c.tv_data?.description ?? c.name)}">${c.tv_data?.description ?? c.name}</p>
           ${c.isin ? `<small class="isin isin--copy" id="detail-isin" role="button" tabindex="0" title="ISIN kopieren">${flagHtml(c.isin)} ISIN: ${c.isin} ${icons.clipboard}</small>` : ''}
         </div>
         <div class="detail-header-right">
@@ -3407,12 +3410,11 @@ export class CandidateDetail {
       <div class="detail-state">
         <button class="btn btn-sm btn-secondary detail-state__icon" id="detail-delete" title="Titel endgültig löschen" aria-label="${c.symbol} löschen">${icons.trash}</button>
         ${c.workspace_state !== 'promoted' && c.workspace_state !== 'imported'
-          ? `<button class="btn btn-sm btn-success" id="detail-promote">${icons.check} <span class="btn__label">Promoten</span></button>`
+          ? `<button class="btn btn-sm btn-success" id="detail-promote" title="Promoten" aria-label="Promoten">${icons.check} <span class="btn__label">Promoten</span></button>`
           : ''}
         ${c.workspace_state !== 'dismissed'
-          ? `<button class="btn btn-sm btn-danger" id="detail-dismiss">${icons.xMark} <span class="btn__label">Ablehnen</span></button>`
+          ? `<button class="btn btn-sm btn-danger" id="detail-dismiss" title="Ablehnen" aria-label="Ablehnen">${icons.xMark} <span class="btn__label">Ablehnen</span></button>`
           : ''}
-        <button class="btn btn-sm btn-secondary" id="detail-export">${icons.download} <span class="btn__label">Export</span></button>
         <button class="btn btn-sm btn-secondary detail-state__icon detail-color" id="detail-color" title="Farbmarkierung wählen" aria-label="Farbmarkierung wählen"><span class="ct-dot${colorTagOf(c) ? '' : ' ct-dot--none'}" style="${colorTagOf(c) ? `background:${colorTagOf(c).color}` : ''}"></span>${icons.chevronDown}</button>
       </div>
       </div>
@@ -3484,10 +3486,6 @@ export class CandidateDetail {
       this.onAction?.('dismiss', c);
       c.workspace_state = 'dismissed';
       this.render();
-    });
-
-    this.el.querySelector('#detail-export')?.addEventListener('pointerup', () => {
-      this.onAction?.('export', c);
     });
 
     // Löschen (Papierkorb) und Farbmarkierung (seit 07.12.2026) — beide über die Aktionen der Tabelle.
