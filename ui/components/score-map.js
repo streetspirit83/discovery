@@ -51,22 +51,23 @@ export function scoreMapHtml(cands, st) {
 
 /* ── Handelsregel ─────────────────────────────────────────────────────────── */
 export const RULES = [
-  ['dip', 'Rücksetzer im Trend', 'pos', 'am besten belegte Einstiegslage'],
-  ['strong', 'Stark, kein Rücksetzer', 'accent', 'auf eine schwächere Woche warten'],
-  ['weak', 'Trend ja, Momentum zu schwach', 'muted', 'nicht im stärksten Fünftel'],
-  ['wait', 'Trend nicht bestätigt', 'warn', 'abwarten'],
-  ['market', 'Umfeld bremst', 'warn', 'Branche oder Thema schwach'],
-  ['trend', 'Kein Aufwärtstrend', 'neg', 'kein Einstieg'],
-  ['knife', 'Fallendes Messer', 'neg', 'kein Einstieg'],
-  ['na', 'Daten fehlen', 'muted', 'Trend oder Rücksetzer nicht prüfbar'],
+  ['go', 'Einstieg günstig', 'pos', 'alle Einstiegskriterien erfüllt'],
+  ['early', 'Einstieg noch zu früh', 'wait', 'kurzfristige Schwäche fehlt'],
+  ['mid', 'Mittelfristig zu schwach', 'wait', '3-Monats-Entwicklung reicht nicht aus'],
+  ['mom', 'Momentum zu schwach', 'wait', 'relative Stärke fehlt'],
+  ['wait', 'Trend unbestätigt', 'warn', 'Kurs und Trendlinie passen noch nicht zusammen'],
+  ['market', 'Umfeld bremst', 'neg', 'Branche oder Thema schwach'],
+  ['trend', 'Kein Aufwärtstrend', 'neg', 'langfristiger Trend fehlt'],
+  ['knife', 'Fallendes Messer', 'neg', 'starker Kursverlust ohne Trendwende'],
+  ['na', 'Daten fehlen', 'muted', 'keine Bewertung möglich'],
 ];
 /** @param groups Map Urteil → Titel · @param sel gewähltes Urteil · @param known Marktlage geladen? */
 export function ruleListHtml(groups, sel, known = true) {
   const n = (k) => groups.get(k)?.length ?? 0, max = Math.max(1, ...RULES.map(([k]) => n(k)));
   if (!RULES.some(([k]) => n(k))) return '';
-  const mixed = (groups.get('dip') ?? []).filter((x) => x.rules[0].state === 'warn').length;
+  const mixed = (groups.get('go') ?? []).filter((x) => x.rules[0].state === 'warn').length;
   return `<section class="mrl" aria-label="Nach Handelsregel"><header class="mrl-head"><b>Nach Handelsregel</b><span>${sel ? 'filtert alle Grafiken, nochmal tippen hebt auf' : `antippen filtert${known ? '' : ' · Marktlage lädt noch'}`}</span></header>
-    <div class="mrl-list">${RULES.map(([k, label, tone, text]) => `<button type="button" class="mrl-row${sel === k ? ' is-sel' : ''}" data-rule="${k}" aria-pressed="${sel === k}" title="${k === 'dip' && mixed ? `${text}, davon ${mixed} mit gemischtem Umfeld` : text}"${n(k) || sel === k ? '' : ' disabled'}>
+    <div class="mrl-list">${RULES.map(([k, label, tone, text]) => `<button type="button" class="mrl-row${sel === k ? ' is-sel' : ''}" data-rule="${k}" aria-pressed="${sel === k}" title="${k === 'go' && mixed ? `${text}, davon ${mixed} mit gemischtem Umfeld` : text}"${n(k) || sel === k ? '' : ' disabled'}>
       <span class="mrl-name">${label}</span><b class="${tone}">${n(k)}</b>
       <span class="mrl-bar"><i style="width:${n(k) ? Math.max(2, (n(k) / max) * 100).toFixed(0) : 0}%;background:var(--${tone})"></i></span></button>`).join('')}</div></section>`;
 }

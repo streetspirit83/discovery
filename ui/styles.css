@@ -10,7 +10,7 @@
   --accent:#00A8E8; --accent-weak:#e2f4fc;
   --pos:#348535; --pos-weak:#dcfce7;
   --neg:#EF4242; --neg-weak:#fee2e2;
-  --warn:#b45309; --ai:#7c3aed; --ai-weak:#ede9fe;
+  --warn:#b45309; --wait:#8a6d00; --ai:#7c3aed; --ai-weak:#ede9fe;
   /* Instrumententyp: ETF (Korb) vs. Aktie. Teal statt Amber, damit sich die
      ETF-Zeilentönung nicht mit dem Dubletten-Marker (row-dup) verwechseln
      lässt; --etf-tint ist die Flächentönung der Zeile, --etf-tint-2 der
@@ -70,7 +70,7 @@
   --accent:#38bdf8; --accent-weak:#16243f;
   --pos:#4ade80; --pos-weak:#0f2a1a;
   --neg:#f87171; --neg-weak:#3a1414;
-  --warn:#fbbf24; --ai:#a78bfa; --ai-weak:#241a3d;
+  --warn:#fbbf24; --wait:#fde68a; --ai:#a78bfa; --ai-weak:#241a3d;
   --etf:#5eead4; --etf-weak:#123c38; --etf-tint:#2dd4bf14; --etf-tint-2:#2dd4bf29;
   /* Dieselben acht Hues, für die dunkle Fläche neu gestuft (kein Auto-Flip). */
   --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70; --series-4:#c98500;
@@ -2883,7 +2883,7 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 /* Handelsregel: Urteil oben, Regeln zum Aufklappen */
 .tb-rulecard { border:1px solid var(--border); border-left:4px solid var(--muted); border-radius:var(--r-2); background:var(--surface-2); padding:var(--s-2) var(--s-3); margin-bottom:var(--s-3); }
 .tb-rulecard--pos { border-left-color:var(--pos); } .tb-rulecard--neg { border-left-color:var(--neg); }
-.tb-rulecard--warn { border-left-color:var(--warn); } .tb-rulecard--info { border-left-color:var(--ai); }
+.tb-rulecard--warn { border-left-color:var(--warn); } .tb-rulecard--wait { border-left-color:var(--wait); } .tb-rulecard--info { border-left-color:var(--ai); }
 .tb-rulecard__kick { font-size:var(--fs-1); color:var(--muted); }
 .tb-rulecard__title { font-size:var(--fs-5); font-weight:var(--fw-bold); line-height:1.25; }
 .tb-rulecard__title.pos { color:var(--pos); } .tb-rulecard__title.neg { color:var(--neg); }
@@ -2894,11 +2894,32 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 .tl { width:26px; height:26px; overflow:visible; stroke-linejoin:round; } .tl-cell { display:inline-flex; vertical-align:middle; } td.tl-td { text-align:center; }
 .tl__fill { fill:var(--tl-c); stroke:var(--tl-c); stroke-width:1; } .tl__ring { fill:var(--ai); stroke:var(--ai); stroke-width:8; } .tl__gap { fill:var(--surface); stroke:var(--surface); stroke-width:3.5; }
 .tb-rulecard__more > summary { cursor:pointer; list-style:revert; font-size:var(--fs-1); color:var(--muted); min-height:32px; line-height:32px; }
-.tb-rules { list-style:none; margin:0 0 var(--s-2); padding:0; display:flex; flex-direction:column; gap:var(--s-2); }
-.tb-rule { display:flex; gap:var(--s-2); font-size:var(--fs-2); line-height:1.3; }
-.tb-rule small { display:block; font-size:var(--fs-1); color:var(--muted); }
-.tb-rule__ic { flex:0 0 auto; color:var(--muted); } .tb-rule__ic svg { width:16px; height:16px; }
-.tb-rule--ok .tb-rule__ic { color:var(--pos); } .tb-rule--stop .tb-rule__ic { color:var(--neg); } .tb-rule--warn .tb-rule__ic { color:var(--warn); }
+.tb-rulecard__kick { display:flex; align-items:center; gap:var(--s-1); }
+.tb-rulecard__info { display:inline-grid; place-items:center; width:36px; height:36px; margin:calc(-1 * var(--s-2)) 0; padding:0; border:0; background:none; color:var(--muted); cursor:pointer; }
+.tb-rulecard__info svg { width:16px; height:16px; }
+.tb-rulecard__h { font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--muted); margin:var(--s-3) 0 var(--s-1); }
+.tb-rules, .tb-envs { list-style:none; margin:0; padding:0; }
+.tb-rule { --st:var(--muted); padding:var(--s-2) 0; border-top:1px solid var(--border); font-size:var(--fs-2); line-height:1.3; }
+.tb-rule.tb-rule--ok, .tb-env.tb-env--ok { --st:var(--pos); } .tb-rule.tb-rule--stop, .tb-env.tb-env--stop { --st:var(--neg); } .tb-rule.tb-rule--warn, .tb-env.tb-env--warn { --st:var(--warn); }
+.tb-rule__top { display:flex; align-items:center; gap:var(--s-2); }
+.tb-rule__top > b { flex:1 1 auto; font-size:var(--fs-3); }
+.tb-rule__ic { flex:0 0 auto; color:var(--st); line-height:0; } .tb-rule__ic svg { width:18px; height:18px; }
+.tb-rule__tag { flex:0 0 auto; padding:2px var(--s-2); border-radius:var(--r-pill); font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--st); background:color-mix(in srgb, var(--st) 14%, transparent); }
+.tb-rule > p { margin:2px 0 0 26px; font-size:var(--fs-1); color:var(--muted); }
+/* Marktumfeld: Sektor, Sub-Sektor, Themen, These, Gesamtmarkt einzeln */
+.tb-envs { margin-top:var(--s-1); }
+.tb-env { --st:var(--muted); display:grid; grid-template-columns:92px minmax(0,1fr) auto; align-items:center; gap:var(--s-2); padding:var(--s-1) 0; font-size:var(--fs-1); line-height:1.25; }
+.tb-env__kind { color:var(--muted); } .tb-env__name { overflow-wrap:anywhere; } .tb-env.is-lead .tb-env__name { font-weight:var(--fw-bold); }
+.tb-env__name small { display:block; font-size:var(--fs-1); font-weight:var(--fw-reg); color:var(--muted); }
+.tb-env__tag { max-width:128px; text-align:right; font-weight:var(--fw-med); color:var(--st); }
+.tb-env__val { display:flex; align-items:center; gap:var(--s-2); color:var(--st); font-variant-numeric:tabular-nums; }
+.tb-env__bar { display:block; width:52px; height:6px; border-radius:var(--r-pill); background:var(--surface-3); overflow:hidden; } .tb-env__bar > i { display:block; height:100%; background:var(--st); }
+/* Einstiegschance: drei Bedingungen, Ist oben, Soll darunter */
+.tb-conds { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s-1); margin-top:var(--s-2); }
+.tb-cond { display:flex; flex-direction:column; padding:var(--s-1); text-align:center; border-radius:var(--r-1); background:var(--surface); border-bottom:3px solid var(--border); line-height:1.25; font-variant-numeric:tabular-nums; }
+.tb-cond small { font-size:var(--fs-1); color:var(--muted); } .tb-cond b { font-size:var(--fs-3); }
+.tb-cond--ok { border-bottom-color:var(--pos); } .tb-cond--ok b { color:var(--pos); } .tb-cond--off { border-bottom-color:var(--warn); } .tb-cond--off b { color:var(--warn); }
+.tb-tiles--risk { margin-bottom:var(--s-1); } .tb-tiles--risk .tb-tile { background:var(--surface); }
 /* Vier Kennzahlen, immer eine Zeile */
 .tb-tiles { display:flex; gap:var(--s-1); margin-bottom:var(--s-3); }
 .tb-tile { flex:1 1 0; min-width:0; display:flex; flex-direction:column; padding:var(--s-1); text-align:center; border-radius:var(--r-1); background:var(--surface-2); line-height:1.2; }
@@ -3636,7 +3657,7 @@ button.tag--stance:hover .tag-stance, button.tag--stance:focus-visible .tag-stan
 .sc-key::before { content:''; display:inline-block; width:14px; height:0; border-top:2px solid var(--accent); vertical-align:middle; margin-right:var(--s-1); }
 .sc-key--etf::before { border-top:2px dashed var(--text-muted); }
 .smts.qe--off .smts__v { opacity:.6; }
-.qe-warn { color:var(--warn); }
+.qe-warn { color:var(--warn); } .qe-wait { color:var(--wait); }
 .qe-ai { color:var(--ai); }
 .qe-gates { display:flex; flex-wrap:wrap; gap:var(--s-1); margin:var(--s-2) 0 0; }
 .qe-gate { font-size:var(--fs-1); padding:calc(var(--s-1) / 2) var(--s-2); border-radius:var(--r-pill); background:var(--surface-2); white-space:nowrap; }
@@ -4464,7 +4485,7 @@ a.mt-ext { text-decoration:none; }
 .mrl-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px var(--s-1); min-height:48px; padding:6px var(--s-2); border:1px solid var(--border); border-radius:var(--r-1); background:var(--surface); color:var(--text); font:inherit; font-size:var(--fs-1); line-height:1.2; text-align:left; cursor:pointer; }
 .mrl-row:disabled { opacity:.45; cursor:default; } .mrl-row.is-sel { border-color:var(--accent); background:var(--accent-weak); }
 .mrl-row > b { font-size:var(--fs-3); font-variant-numeric:tabular-nums; }
-.mrl-row > b.pos { color:var(--pos); } .mrl-row > b.neg { color:var(--neg); } .mrl-row > b.warn { color:var(--warn); } .mrl-row > b.accent { color:var(--accent); }
+.mrl-row > b.pos { color:var(--pos); } .mrl-row > b.neg { color:var(--neg); } .mrl-row > b.warn { color:var(--warn); } .mrl-row > b.wait { color:var(--wait); } .mrl-row > b.accent { color:var(--accent); }
 .mrl-bar { grid-column:1 / -1; align-self:end; height:3px; border-radius:2px; background:var(--surface-3); } .mrl-bar i { display:block; height:100%; border-radius:2px; }
 .zs-body.zs-body--solo { display:flex; } .zs-body--solo .zs-plot { max-width:760px; margin-inline:auto; }
 /* Briefing › Heute: aufklappbare Abschnitte, Kursfelder, VIX-Balken (25.12.2026) */

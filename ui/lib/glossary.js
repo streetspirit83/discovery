@@ -9,8 +9,8 @@
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
-import { TR } from './trade-rules.js?v=20261225i';
-import { FIT } from './market-fit.js?v=20261225i';
+import { TR } from './trade-rules.js?v=20261226c';
+import { FIT } from './market-fit.js?v=20261226c';
 import { REGIME } from './market-regime.js?v=20261225i';
 import { TL } from './trend-light.js?v=20261225o';
 import { T200 } from './trend200.js?v=20261225c';
@@ -55,16 +55,21 @@ export const GLOSSARY = [
         `Struktur, Momentum und Trendbruch zählen zusammen höchstens ${TW.capUnconfirmed}, wenn Volumen und Sektorvergleich sie nicht bestätigen`,
         `Fehlende Daten werden herausgerechnet, unter ${TW.minQuality} % gibt es keinen Wert`],
       rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
-  e('entry', 'regel', [], 'Handelsregel', 'Sechs Börsenregeln mit Rangfolge',
-    'Fasst im Detail › Trend zusammen, ob Branche und Thema, Trend und Zeitpunkt für einen neuen Einstieg zusammenpassen.', {
-      read: 'Die oberste nicht erfüllte Regel bestimmt das Urteil. „Rücksetzer im Trend“ heißt: Branche und Thema tragen, Aufwärtstrend intakt, starker Titel nach einer schwachen Woche.',
-      warn: 'Die Regeln sind einzeln im Rückblick geprüft, in dieser Kombination nicht. Sie zählen in keinem Score und lösen keinen Alarm aus.',
-      calc: [`1 Markt trägt, je Titel: Anteil der Aktien über SMA200 im Sub-Sektor der Region, sonst im Sektor (unter ${FIT.weak} % bremst, ab ${FIT.ok} % trägt)`,
-        'Thema (Themen-Radar) und These (Sektor-Map) verschieben das Ergebnis zusammen um höchstens eine Stufe',
-        `Ein schwacher Gesamtmarkt begrenzt auf „gemischt“: Index unter der SMA200 oder unter ${REGIME.breadth} % der Aktien darüber`,
-        `2 Kein fallendes Messer: nicht zugleich ${TR.knife} % unter dem 52-Wochen-Hoch und unter der SMA200`, '3 Aufwärtstrend laut 200er',
-        `4 Rücksetzer: Momentum ab ${TR.momentum}, 3 Monate im oberen und Woche im unteren Drittel der Region`,
-        `5 Nicht überdehnt: höchstens ${TR.over} % über der SMA200, sonst kleiner einsteigen`, `6 Verlust begrenzen: Vorgabe −${TR.stop} %`],
+  e('entry', 'regel', ['handelsregel'], 'Handelsregel', 'Vier Einstiegskriterien, zwei Risikoregeln',
+    'Fasst im Detail › Trend zusammen, ob jetzt ein guter Zeitpunkt für einen neuen Einstieg ist, worauf man sonst wartet und wie groß die Position sein darf.', {
+      read: 'Das oberste zutreffende Urteil gilt: Umfeld bremst · Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Momentum zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang.',
+      calc: [`1 Marktumfeld, Sektor und Sub-Sektor: Anteil der Aktien der Region über ihrer SMA200 (USA ab 2 Mrd. USD, Europa ab 1 Mrd.). Unter ${FIT.weak} % Gegenwind, bis unter ${FIT.ok} % gemischt, ab ${FIT.ok} % Rückenwind`,
+        `Maßgeblich ist der Sub-Sektor, unter ${REGIME.minGroup} Titeln der Sektor, sonst der Gesamtmarkt`,
+        `Themen: Business Focus des Titels gegen den Themen-Radar, höchstens ${FIT.themeMaxDays} Tage alt. These: Investmenthypothese des Sub-Sektors, sonst des Sektors; widerlegte oder vom Trend widersprochene zählen nicht`,
+        'Themen und These verschieben das Umfeld zusammen um höchstens eine Stufe',
+        `Gesamtmarkt schwach = Index (S&P 500, STOXX 600) unter der SMA200 oder unter ${REGIME.breadth} % der Aktien darüber. Das Umfeld ist dann höchstens gemischt`,
+        `2 Kursstabilität: kritisch ab ${TR.knife} % unter dem 52-Wochen-Hoch, wenn der Kurs zugleich unter der SMA200 liegt`,
+        `3 Trendrichtung: Kurs gegen SMA200 und Änderung der SMA200 über ${T200.fast} Handelstage, bis ±${de(T200.band)} % seitwärts. Bestätigt = darüber und steigend, negativ = darunter und nicht steigend. Bei kurzer Historie zählt eine kürzere Linie`,
+        `4 Einstiegschance, alle drei nötig: Momentum ab ${TR.momentum}, 3 Monate im besten Drittel, Woche im schwächsten Drittel der Region`,
+        'Momentum = Kursplus über 12 und 6 Monate ohne den letzten Monat ÷ ATRP, als Rang in der Region',
+        `Überdehnung: erhöht ab mehr als ${TR.over} % über der SMA200. Ändert das Urteil nicht, nur die Größe`,
+        'Position = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach',
+        `Verlustgrenze: feste Vorgabe −${TR.stop} % unter dem Einstieg`],
       rel: ['me', 'tw', 'trend200', 'atrp'] }),
   e('entry', 'crv', ['crv'], 'CRV', 'Chance-Risiko-Verhältnis',
     'Vergleicht die Luft bis zum nächsten Widerstand mit dem Abstand zum Stopp.', {

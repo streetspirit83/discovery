@@ -34,7 +34,7 @@ import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/te
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261225i';
-import { regimeText } from '../lib/trade-rules.js?v=20261225i';
+import { regimeText } from '../lib/trade-rules.js?v=20261226c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });

@@ -237,14 +237,18 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   letzten 4 Handelstagen gewechselt. Spalte `trend_light` („Ampel“) hinter Subst, in Standard **und** Live ausgeliefert sichtbar; im Detail-Sheet oben rechts auf der Handelsregel-Karte, Text
   in deren Details. Quelle Kerzen, ab dem letzten Kerzentag `tv_data.sma_hist` (seitdem mit Schlusskurs als 6. Wert, ältere Zeilen über `snapshot`). Kann dem 200er-Trend widersprechen.
   **Reine Anzeige**, zählt nirgends mit: kündigt im Rückblick (`tools/backtest/trend-light.mjs`) Farbwechsel an, keine Renditen. Test `node tools/trend-light/test.mjs`.
-- **Handelsregel** (`lib/trade-rules.js`, seit 25.12.2026, Freigabe David): sechs Börsenregeln mit Rangfolge, die oberste nicht erfüllte bestimmt das Urteil —
-  Markt trägt je Titel (`lib/market-fit.js`: Breite über SMA200 im Sub-Sektor der Region, ab 10 Titeln, sonst Sektor; < 40 % bremst, ab 50 % trägt; Thema aus `theme_signal` und These aus dem Sektor-Desk verschieben zusammen um höchstens eine Stufe; schwacher Gesamtmarkt aus `lib/market-regime.js` begrenzt auf „gemischt“) · fallendes Messer (≥ 30 % unter 52W-Hoch und unter SMA200) ·
-  200er-Trend · Rücksetzer (Momentum ≥ 80, 3M oberes, Woche unteres Drittel der Region) · überdehnt (> 60 % über SMA200, nur Größenhinweis) · Vorgabe −15 %. Schwellen in
-  `TR`/`REGIME`. **Reine Anzeige**, zählt nirgends mit. Regeln einzeln geprüft, die Kombination nicht (auf Davids Wunsch ohne Rückblick gebaut). Marktlage: drei
-  Proxy-Runden, höchstens alle 6 h je Gerät, geladen mit offenem Trend-Tab oder Briefing (dort Block „Marktlage für neue Einstiege“ unter der Ampel).
+- **Handelsregel, Fassung 2** (`lib/trade-rules.js`, seit 26.12.2026, Vorgabe David): Einstieg und Risiko getrennt. Vier Einstiegskriterien mit eigener Bewertung —
+  Marktumfeld (Rückenwind · gemischt · Gegenwind) · Kursstabilität (kritisch: ≥ 30 % unter 52W-Hoch und unter SMA200) · Trendrichtung (200er-Trend) · Einstiegschance (Momentum ≥ 80,
+  3M oberes, Woche unteres Drittel der Region) — und die Risikosteuerung (Überdehnung > 60 % über SMA200, Größe nach ATRP, Vorgabe −15 %), die das Urteil nie ändert. Urteile in
+  Rangfolge: `market` · `knife` · `trend` · `na` · `wait` · `mom` · `mid` · `early` · `go`; der Text nennt, worauf man wartet. `block` (Messer, kein Aufwärtstrend) sperrt die Kaufzonen im
+  Reiter Entry, nicht der Ton. **Marktumfeld weist Sektor, Sub-Sektor, jedes Thema, These und Gesamtmarkt einzeln aus** (`parts` aus `lib/market-fit.js`, `lead` = maßgebliche Breite):
+  Sub-Sektor ab 10 Titeln, sonst Sektor; < 40 % Gegenwind, ab 50 % Rückenwind; Thema (`theme_signal`) und These (Sektor-Desk) verschieben zusammen um höchstens eine Stufe; schwacher
+  Gesamtmarkt (`lib/market-regime.js`) begrenzt auf „gemischt“. Schwellen in `TR`/`FIT`/`REGIME`. **Auf der Karte keine Hinweis- und Rechentexte** (Vorgabe David), die Berechnung steht im
+  Glossar (Eintrag `regel`, i-Knopf auf der Karte), dort mitziehen. **Reine Anzeige**, zählt nirgends mit. Regeln einzeln geprüft, die Kombination nicht. Marktlage: drei Proxy-Runden,
+  höchstens alle 6 h je Gerät, geladen mit offenem Trend-Tab oder Briefing. Test `node tools/trade-rules/test.mjs`.
 - **Trend-Tab kompakt** (seit 25.12.2026): Handelsregel · vier Kacheln (Score, ME, TW, 200er) · aufklappbare Zeilen Richtung (Bias) · Einstieg (ME) · Warnzeichen (TW) ·
   Sektor · SMA-Linien · Technik und Stimmung (`trendSections`, `trendAcc`). Offene Zeilen merkt `TB_OPEN` für die Sitzung. Erklärtexte stehen hinter `explain()`. Neue Blöcke
-  als Zeile ergänzen, nicht offen darunter. Der Satz aus „Zusammenspiel“ steht in den Details der Handelsregel. Das Dossier klappt die Zeilen für das Bild auf.
+  als Zeile ergänzen, nicht offen darunter. Trend-Ampel-Text und „Zusammenspiel“ stehen in den Details unten auf der Handelsregel-Karte. Das Dossier klappt die Zeilen für das Bild auf.
 - **Kurze Historie** (`lib/short-history.js`, seit 25.12.2026, Methode und Rückblick `docs/IPO_PROXIES.md`): Titel ohne SMA200 (`isShort`, z. B. nach einem Börsengang)
   bekommen Ersatzwerte (`proxy: true`, gepunktet unterstrichen über `.is-proxy`, Grund im Tooltip, Block „Kurze Historie“ im Reiter Trend). `anchorOf` = längste SMA mit Verlauf
   (100 → 50 → 20 → 10) für 200er, ME und TW, „flach“ dort breiter (`SCALE`); Score = Momentum aus 6M/3M/seit Handelsbeginn, zur Mitte gezogen (`MOM_PROXY`, Tabellen

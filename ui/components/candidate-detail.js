@@ -36,7 +36,8 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
-import { tradeRule, TR } from '../lib/trade-rules.js?v=20261225i';
+import { tradeRule, TR } from '../lib/trade-rules.js?v=20261226c';
+import { FIT_WORD } from '../lib/market-fit.js?v=20261226c';
 import { entryZones } from '../lib/entry-zones.js?v=20261225l';
 import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225n';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261225i';
@@ -1024,11 +1025,11 @@ function renderEntryBlock(c, disp, pc, tl, archived = false) {
     const { state: st, thr } = levelAlarm(c, side, rg.v[side], rg.v.p, { archived });
     return { side, price: rg.v[side] * rg.k, alarm: st === 'armed' || st === 'fired' ? st : '', alarmAt: st === 'moved' ? thr * rg.k : null };
   }) : [];
-  const off = rule?.tone === 'neg', wait = rule && !off && rule.key !== 'dip';
+  const off = !!rule?.block, wait = rule && !off && rule.key !== 'go';
   const p1 = (v) => `${fmtN(Math.abs(v), 1)} %`, b1 = z.buys[0];
   const where = z.state === 'buy' ? 'Kurs steht in Kaufzone 1' : z.state === 'sell' ? 'Kurs steht in Verkaufszone 1'
     : `${b1 ? `${p1(z.distBuy)} über Kaufzone 1, ` : 'Keine Kaufzone in Reichweite, '}${p1(z.distSell)} bis Verkaufszone 1`;
-  const hint = !rule ? '' : off ? `Handelsregel: ${rule.title}. Kaufzonen nur zur Orientierung.` : wait ? `Handelsregel: ${rule.title}.` : `Handelsregel: ${rule.title}, Umfeld ${rule.rules[0].state === 'ok' ? 'trägt' : 'gemischt'}.`;
+  const hint = !rule ? '' : off ? `Handelsregel: ${rule.title}. Kaufzonen nur zur Orientierung.` : wait ? `Handelsregel: ${rule.title}.` : `Handelsregel: ${rule.title}. Marktumfeld: ${rule.rules[0].state === 'na' ? 'noch nicht geladen' : rule.rules[0].rating}.`;
   const me = momentumEntry(c), size = sizeFactor(c);
   const tile = (label, val, sub, cls = '', tip = '') => `<div class="tb-tile"${tip ? ` title="${tip}"` : ''}><span class="tb-tile__lbl">${label}</span><span class="tb-tile__val ${cls}">${val}</span><span class="tb-tile__sub">${sub}</span></div>`;
   const crv = z.crv == null ? null : Math.floor(Math.min(z.crv, 99) * 10) / 10;
@@ -1041,7 +1042,7 @@ function renderEntryBlock(c, disp, pc, tl, archived = false) {
     ${tile('ME', me?.score ?? '—', !me ? 'kein Wert' : me.level !== 'none' ? ME_LEVEL[me.level].label : 'kein Einstieg', me ? { strong: 'pos', good: 'pos', near: 'qe-warn', lurk: 'qe-ai', none: '' }[me.level] : '')}
     ${tile('CRV', crv == null ? '—' : fmtN(crv, 1), z.state === 'buy' ? 'ab Kurs' : 'ab Kauf 1', crv == null ? '' : crv >= 2 ? 'pos' : crv < 1 ? 'neg' : '', 'Weg bis Verkaufszone 1 geteilt durch den Weg zum Stopp unter der Kaufzone. Die Spalte CRV rechnet ab dem aktuellen Kurs mit eigenem Mindest-Stopp.')}
     ${tile(`Stopp −${TR.stop} %`, zonePrice(z.stopRule), z.state === 'buy' ? 'ab Kurs' : b1 ? 'ab Kauf 1' : 'ab Kurs')}
-    ${tile('Größe', size ? `${fmtN(size.factor, 1)}×` : '—', size ? `ATRP ${fmtN(size.atrp, 1)} %` : 'kein Wert', '', 'Faktor auf eine übliche Position nach der Schwankung des Titels')}
+    ${tile('Größe', size ? `${fmtN(size.factor, 2)}×` : '—', size ? `ATRP ${fmtN(size.atrp, 1)} %` : 'kein Wert', '', 'Faktor auf eine übliche Position nach der Schwankung des Titels')}
   </div>
   ${trendAcc('zones', 'Zonen im Einzelnen', `${z.buys.length} Kauf · ${z.sells.length} Verkauf`, `<ul class="ez-list">${[...z.sells].reverse().map((x) => row(`Verkauf ${z.sells.indexOf(x) + 1}`, x, 'neg')).join('')}${z.buys.map((x, i) => row(`Kauf ${i + 1}`, x, 'pos')).join('')}</ul>
     <p class="tb-hint">Sup und Res sind die aktiven Levels aus Watch Ranges, wie in Liste und 1J-Chart; kräftig gestrichelt = Alarm scharf. Eine Zone entsteht, wo mehrere Marken dicht beieinander liegen (Hochs und Tiefs, SMA, Pivots).${z.breakout ? ` Ausbruch: Schlusskurs über dem 52-Wochen-Hoch ${zonePrice(z.breakout)}, nur bei starkem Momentum gezeigt.` : ''} Im Rückblick mit US-Titeln drehte der Kurs an solchen Zonen nicht öfter als an zufälligen Marken. Sie helfen bei Abstand, Chance-Risiko und Stopp, sind aber keine Prognose und keine Kaufempfehlung.</p>`)}`;
@@ -1127,7 +1128,7 @@ function biasSparkSVG(series, w = 320, h = 56) {
 /* Trend-Tab kompakt (seit 25.12.2026, David): oben Handelsregel und vier Kennzahlen, alles Weitere als Zeile zum Aufklappen.
    Was offen ist, bleibt offen, auch nach dem Neuzeichnen und beim Blättern zum nächsten Titel (`TB_OPEN`, nur für die Sitzung). */
 const TB_OPEN = new Set();
-const TONE_CLS = { pos: 'pos', neg: 'neg', warn: 'qe-warn', info: 'qe-ai', muted: '' };
+const TONE_CLS = { pos: 'pos', neg: 'neg', warn: 'qe-warn', wait: 'qe-wait', info: 'qe-ai', muted: '' };
 function trendAcc(key, title, value, body) {
   return `<details class="tb-acc" data-tb-acc="${key}"${TB_OPEN.has(key) ? ' open' : ''}>
     <summary><span class="tb-acc__name">${title}</span><span class="tb-acc__val">${value}</span>${icons.chevronDown}</summary>
@@ -1376,32 +1377,50 @@ function trendTiles(c) {
   </div>`;
 }
 
-/* Handelsregel (lib/trade-rules.js): Urteil oben, die sechs Regeln zum Aufklappen. Ersetzt den Block „Zusammenspiel“, dessen Satz unten steht. */
+/* Handelsregel, Fassung 2 (lib/trade-rules.js, seit 26.12.2026, David): Urteil · vier Einstiegskriterien · Risikosteuerung. Keine Rechenwege auf der Karte,
+   die stehen im Glossar (i-Knopf). Marktumfeld weist Sektor, Sub-Sektor, jedes Thema, These und Gesamtmarkt einzeln aus. */
 // Lucide „triangle-alert“, lokal wie STANCE_FLAT.
 const WARN_TRI = STANCE_FLAT.replace('<path d="M5 12h14"/>', '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>');
-const RULE_ICON = { ok: () => icons.check, stop: () => icons.xMark, warn: () => WARN_TRI, na: () => STANCE_FLAT, info: () => STANCE_FLAT };
-const RULE_TXT = { ok: 'erfüllt', stop: 'nicht erfüllt', warn: 'eingeschränkt', na: 'keine Daten', info: 'Vorgabe' };
+const RULE_ICON = { ok: () => icons.check, stop: () => icons.xMark, warn: () => WARN_TRI, na: () => STANCE_FLAT };
+const VOTE_CLS = (v) => (v == null ? 'na' : v > 0 ? 'ok' : v < 0 ? 'stop' : 'warn');
 let ruleCtx = () => ({});   // { desk, themes } für Regel 1, gesetzt im Konstruktor
+const pctD = (v, d = 0) => `${v < 0 ? '−' : '+'}${fmtN(Math.abs(v), d)} %`;
+function rulePart(p) {
+  const st = VOTE_CLS(p.vote), val = p.breadth != null ? `${fmtN(p.breadth, 0)} %` : '';
+  const tag = p.text ?? (p.vote == null ? '' : FIT_WORD[p.vote]);
+  const sub = p.kind === 'Gesamtmarkt' && p.dist != null ? `${p.index} ${pctD(p.dist, 1)} zur SMA200` : p.lead ? 'maßgeblich' : '';
+  return `<li class="tb-env tb-env--${st}${p.lead ? ' is-lead' : ''}"><span class="tb-env__kind">${p.kind}</span>
+      <span class="tb-env__name">${escProfile(p.name)}${sub ? `<small>${escProfile(sub)}</small>` : ''}</span>
+      ${p.breadth != null ? `<span class="tb-env__val" title="Anteil der Aktien über SMA200"><b>${val}</b><i class="tb-env__bar"><i style="width:${Math.max(0, Math.min(100, p.breadth)).toFixed(0)}%"></i></i></span>` : `<span class="tb-env__tag">${escProfile(tag)}</span>`}</li>`;
+}
 function renderRuleBlock(c) {
   const x = tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
   if (!x) return '';
   const k = comboOf(newScores(c).score?.total ?? null, momentumEntry(c), trendRisk(c));
-  const rows = x.rules.map((r) => `<li class="tb-rule tb-rule--${r.state}"><span class="tb-rule__ic" title="${RULE_TXT[r.state]}" aria-label="${RULE_TXT[r.state]}">${RULE_ICON[r.state]()}</span>
-      <span><b>${r.label}</b>${[r.note].flat().map((t) => `<small>${escProfile(t)}</small>`).join('')}</span></li>`).join('');
-  const size = x.over ? 'Stark überdehnt: kleiner einsteigen, kein Verkaufssignal.' : x.size ? `Größe nach Schwankung ${fmtN(x.size.factor, 1)}-fach.` : '';
-  const open = x.rules.filter((r) => r.state === 'ok').length;
+  const cond = (q) => `<span class="tb-cond tb-cond--${q.ok == null ? 'na' : q.ok ? 'ok' : 'off'}"><small>${q.label}</small><b>${q.val ?? '—'}</b><small>${q.goal}</small></span>`;
+  const row = (r) => `<li class="tb-rule tb-rule--${r.state}"><div class="tb-rule__top"><span class="tb-rule__ic" aria-hidden="true">${RULE_ICON[r.state]()}</span><b>${r.label}</b><span class="tb-rule__tag">${r.rating}</span></div>
+      ${r.note ? `<p>${escProfile(r.note)}</p>` : ''}
+      ${r.parts ? `<ul class="tb-envs">${r.parts.map(rulePart).join('')}</ul>` : ''}
+      ${r.conds ? `<div class="tb-conds">${r.conds.map(cond).join('')}</div>` : ''}</li>`;
+  const q = x.risk, tile = (label, val, sub, cls = '') => `<div class="tb-tile"><span class="tb-tile__lbl">${label}</span><span class="tb-tile__val ${cls}">${val}</span><span class="tb-tile__sub">${sub}</span></div>`;
   const tl = trendLight(c), tlTxt = tl ? trendLightText(tl) : null;
   return `<section class="tb-rulecard tb-rulecard--${x.tone}${tl ? ' has-tl' : ''}">
     ${tl ? `<span class="tb-rulecard__tl" role="img" aria-label="Trend-Ampel: ${tlTxt.join(' ')}" title="${tlTxt.join('\n')}">${trendLightSVG(tl)}</span>` : ''}
-    <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}</div>
+    <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}<button type="button" class="tb-rulecard__info" data-rule-info aria-label="Berechnung im Glossar" title="Berechnung im Glossar">${icons.info}</button></div>
     <div class="tb-rulecard__title ${TONE_CLS[x.tone]}">${x.title}</div>
-    <p>${escProfile(x.text)}${size && (x.over || x.key === 'dip' || x.key === 'strong') && x.tone !== 'neg' ? ` ${size}` : ''}</p>
-    <details class="tb-rulecard__more" data-tb-acc="rules"${TB_OPEN.has('rules') ? ' open' : ''}><summary>${open} von 5 Regeln erfüllt</summary>
-      <ul class="tb-rules">${rows}</ul>
-      ${tl ? `<p class="tb-hint"><b>Trend-Ampel: ${tlTxt[0]}.</b> ${tlTxt.slice(1).join(' ')} Sie blickt auf einige Wochen, die Regel „Aufwärtstrend“ auf die lange Linie. Beides kann sich widersprechen.</p>` : ''}
+    <p>${escProfile(x.text)}</p>
+    <h5 class="tb-rulecard__h">Einstiegskriterien</h5>
+    <ol class="tb-rules">${x.rules.map(row).join('')}</ol>
+    <h5 class="tb-rulecard__h">Risikosteuerung</h5>
+    <div class="tb-tiles tb-tiles--risk">
+      ${tile('Überdehnung', !q.known ? '—' : q.over ? 'erhöht' : 'normal', q.dist == null ? 'kein Wert' : `${pctD(q.dist)} zur ${q.line}`, q.over ? 'qe-warn' : '')}
+      ${tile('Position', q.size == null ? '—' : `${fmtN(q.size, 2)}-fach`, q.over ? 'kleiner einsteigen' : q.size == null ? 'kein Wert' : 'nach Schwankung')}
+      ${tile('Verlustgrenze', `−${q.stop} %`, 'unter Einstieg')}
+    </div>
+    ${tl || k ? `<details class="tb-rulecard__more" data-tb-acc="rules"${TB_OPEN.has('rules') ? ' open' : ''}><summary>${[tl ? 'Trend-Ampel' : null, k ? 'Zusammenspiel' : null].filter(Boolean).join(' und ')}</summary>
+      ${tl ? `<p class="tb-hint"><b>Trend-Ampel: ${tlTxt[0]}.</b> ${tlTxt.slice(1).join(' ')}</p>` : ''}
       ${k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''}
-      <p class="tb-hint">Die oberste nicht erfüllte Regel hat Vorrang. Regel 1 bewertet Branche und Thema des Titels wie in der Sektor-Map, diese Fassung ist nicht im Rückblick geprüft. Die übrigen Regeln sind einzeln geprüft, nicht in Kombination. Keine Kaufempfehlung.</p>
-    </details></section>`;
+    </details>` : ''}</section>`;
 }
 
 /* Trendwendegefahr (lib/trend-risk.js, seit 25.12.2026), wie Spalte „TW“. */
@@ -2422,6 +2441,7 @@ export class CandidateDetail {
     sheetEl.addEventListener('toggle', (e) => { const k = e.target.dataset?.tbAcc; if (k) TB_OPEN[e.target.open ? 'add' : 'delete'](k); }, true);
     // Trade › Position: Nachkauf-Rechner (delegiert, übersteht jedes Neuzeichnen)
     sheetEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-rule-info]')) this.onAction?.('glossary', { key: 'handelsregel' });
       if (e.target.closest('[data-nachkauf]') && this.candidate) this.onAction?.('openNachkauf', this.candidate);
     });
   }

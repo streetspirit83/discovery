@@ -1,20 +1,21 @@
 /**
- * Handelsregeln (seit 25.12.2026, Freigabe David, Greta) — reine Logik. Sechs Börsenweisheiten als messbare Regeln für Trades bis etwa 3 Monate.
- * Die Reihenfolge ist der Vorrang: Die erste Regel, die nicht passt, bestimmt das Ergebnis.
+ * Handelsregeln, Fassung 2 (seit 26.12.2026, Vorgabe David; Fassung 1 vom 25.12.2026) — reine Logik für Trades bis etwa 3 Monate.
+ * Einstieg und Risiko sind getrennt: vier Einstiegskriterien bestimmen das Urteil, zwei Risikoregeln nur Größe und Verlustgrenze.
  *
- *   1 market  Don't fight the tape       Branche und Thema des Titels schwach (`market-fit.js`) → neue Einstiege zurückstellen
- *   2 knife   Never catch a falling knife mindestens 30 % unter dem 52W-Hoch und unter der SMA200 → kein Einstieg, auch nicht bei Erholung
- *   3 trend   The trend is your friend    200er-Trend: „Kein Aufwärtstrend“ → kein Einstieg, Zwischenzustände → abwarten
- *   4 dip     Buy the dip                 Momentum im besten Fünftel, 3 Monate im oberen, Woche im unteren Drittel der Region
- *   5 heat    Märkte übertreiben          mehr als 60 % über der SMA200 → kleinere Position, kein Verkaufssignal
- *   6 stop    Cut your losses short       Vorgabe −15 % unter dem Einstieg
+ *   1 market  Marktumfeld       Rückenwind · gemischt · Gegenwind    Branche, Thema und These des Titels (`market-fit.js`)
+ *   2 knife   Kursstabilität    unkritisch · kritisch                mindestens 30 % unter dem 52W-Hoch und unter der SMA200 = kritisch
+ *   3 trend   Trendrichtung     bestätigt · unbestätigt · negativ    200er-Trend
+ *   4 entry   Einstiegschance   günstig · abwarten · ungeeignet      Momentum ab 80, 3 Monate im oberen, Woche im unteren Drittel der Region
+ *   Risiko    Überdehnung (mehr als 60 % über der SMA200) · Positionsgröße nach Schwankung · Verlustgrenze −15 %
  *
- * Einzeln im Rückblick geprüft, in dieser Rangfolge NICHT (Entscheidung David: ohne Test einbauen). Reine Anzeige: zählt nicht in Score, ME,
- * Rotation, Ampel oder Alarmen. Zustand je Regel: ok · warn · stop · na (Daten fehlen) · info.
+ * Urteil (`key`), das oberste zutreffende gilt: market · knife · trend · na · wait · mom · mid · early · go. Fehlende Daten sind kein negatives Signal.
+ * Die Bedingungen sind dieselben wie in Fassung 1 (dip → go, weak → mom, strong → mid/early). `block` = der Titel selbst spricht gegen den Einstieg (sperrt Kaufzonen).
+ * Einzeln im Rückblick geprüft, in dieser Rangfolge NICHT. Reine Anzeige: zählt nicht in Score, ME, Rotation, Ampel oder Alarmen.
+ * Zustand je Kriterium: ok · warn · stop · na (Daten fehlen). Berechnung für den Leser: Glossar › Handelsregel.
  */
 import { trend200, T200, T200_STATE } from './trend200.js?v=20261225c';
 import { newScores, sizeFactor } from './new-scores.js?v=20261225d';
-import { marketFit } from './market-fit.js?v=20261225i';
+import { marketFit } from './market-fit.js?v=20261226c';
 import { regionOf } from './score-neu.js?v=20261225d';
 
 export const TR = { knife: 30, momentum: 80, over: T200.over, stop: 15 };
@@ -25,7 +26,35 @@ const pct = (v, d = 0) => `${v < 0 ? '−' : '+'}${n1(v, d)} %`;
 /** „S&P 500 +4 % zur SMA200 · 62 % der Aktien darüber“ */
 export const regimeText = (m) => [m.dist == null ? null : `${m.name} ${pct(m.dist, 1)} zur SMA200`, m.breadth == null ? null : `${n1(m.breadth)} % der Aktien über SMA200`].filter(Boolean).join(' · ');
 
-/** @param m Marktlage der Region (`marketRegime`) oder null. @param ctx { desk, themes } für `marketFit`. @returns { key, tone, title, text, rules[], size, over, region } oder null (Fonds, ohne Kurs). */
+const RATING = {
+  market: { ok: 'Rückenwind', warn: 'gemischt', stop: 'Gegenwind' },
+  knife: { ok: 'unkritisch', stop: 'kritisch' },
+  trend: { ok: 'bestätigt', warn: 'unbestätigt', stop: 'negativ' },
+};
+/** Worauf man bei unbestätigtem Trend wartet, je Zustand aus trend200.js. */
+const WAIT = { flat: 'Warten, bis die Linie steigt.', recover: 'Warten, bis die Linie steigt.', dip: 'Warten, bis der Kurs wieder über der Linie steht.' };
+
+/** Regel 4: drei Bedingungen einzeln, dazu das Teilurteil. `ok` null = Daten fehlen. */
+function entryOf(c, m, s) {
+  const tv = c.tv_data, mom = s?.proxy ? null : s?.momentum ?? null, p3 = num(tv.perf_3m), pw = num(tv.perf_w), hi = m?.p3hi ?? null, lo = m?.pwlo ?? null;
+  const cond = (key, label, val, goal, limit, ok) => ({ key, label, val, goal, limit, ok: val == null || limit == null ? null : ok });
+  const conds = [
+    cond('mom', 'Momentum', mom == null ? null : `${mom}/100`, `ab ${TR.momentum}`, TR.momentum, mom >= TR.momentum),
+    cond('mid', '3M-Stärke', p3 == null ? null : pct(p3, 1), hi == null ? '—' : `ab ${pct(hi, 1)}`, hi, p3 >= hi),
+    cond('early', 'Woche', pw == null ? null : pct(pw, 1), lo == null ? '—' : `bis ${pct(lo, 1)}`, lo, pw <= lo),
+  ];
+  const off = conds.filter((x) => x.ok === false), gaps = conds.filter((x) => x.ok == null);
+  // Zu schwaches Momentum steht auch ohne die übrigen Werte fest, sonst gilt bei Lücken „nicht bewertbar“.
+  const key = conds[0].ok === false ? 'mom' : gaps.length ? 'na' : off[0]?.key ?? 'go';
+  const verdict = key === 'na' ? 'Einstieg nicht bewertbar' : key === 'go' ? 'Einstieg günstig' : off.length > 1 ? 'Einstieg noch nicht günstig'
+    : { mom: 'Momentum zu schwach', mid: 'Mittelfristige Stärke fehlt', early: 'Kurzfristig noch zu stark' }[key];
+  return { key, conds, off, gaps, verdict, pw, state: key === 'na' ? 'na' : key === 'go' ? 'ok' : 'warn', rating: { na: 'keine Daten', go: 'günstig', mom: 'ungeeignet' }[key] ?? 'abwarten' };
+}
+
+/**
+ * @param m Marktlage der Region (`marketRegime`) oder null. @param ctx { desk, themes } für `marketFit`.
+ * @returns { key, tone, title, text, block, rules[4]: { key, label, state, rating, note, parts?, conds? }, risk, region, marketKnown } oder null (Fonds, ohne Kurs).
+ */
 export function tradeRule(c, m = null, ctx = {}) {
   const tv = c?.tv_data;
   if (!tv || tv.instrument_type === 'fund' || c.asset_type === 'etf') return null;
@@ -33,43 +62,39 @@ export function tradeRule(c, m = null, ctx = {}) {
   if (!(close > 0)) return null;
   const hi = num(tv.price_52_week_high) ?? num(tv.high_52w), down = hi > 0 ? Math.max(0, (1 - close / hi) * 100) : null;
   const line = t?.proxy ? `SMA${t.n}` : 'SMA200', where = m?.label ?? (regionOf(c.exchange) === 'US' ? 'USA' : 'Europa');
-  const rules = [], add = (key, label, state, note) => rules.push({ key, label, state, note });
+  const rules = [], add = (key, label, state, note, o = {}) => rules.push({ key, label, state, rating: RATING[key]?.[state] ?? 'keine Daten', note, ...o });
 
   const fit = marketFit(c, m, ctx);
-  add('market', 'Markt trägt', fit.state, [...fit.lines, m ? `Gesamtmarkt ${m.label}${m.weak ? ' schwach' : ''}: ${regimeText(m)}` : `${where}: Marktlage noch nicht geladen`]);
+  add('market', 'Marktumfeld', fit.state, 'Balken = Anteil der Aktien über SMA200', { parts: fit.parts });
 
   const knife = down != null && t?.dist != null && down >= TR.knife && t.dist < 0;
-  add('knife', 'Kein fallendes Messer', down == null || t?.dist == null ? 'na' : knife ? 'stop' : 'ok',
+  add('knife', 'Kursstabilität', down == null || t?.dist == null ? 'na' : knife ? 'stop' : 'ok',
     down == null ? 'kein 52-Wochen-Hoch' : `${n1(down)} % unter 52W-Hoch${t?.dist == null ? '' : `, ${t.dist < 0 ? 'unter' : 'über'} ${line}`}`);
 
   const st = t?.state ?? null, trendState = !st ? 'na' : st === 'up' ? 'ok' : st === 'down' ? 'stop' : 'warn';
-  add('trend', 'Aufwärtstrend', trendState, st ? `${!t.known ? `Kurs unter der ${line}` : T200_STATE[st].text.replace('SMA200', line).replace(/\.$/, '')}${t.fading ? ', Linie flacht ab' : ''}` : 'Richtung der SMA200 noch unbekannt');
+  const lage = !st ? null : !t.known ? `Kurs unter der ${line}` : T200_STATE[st].text.replace('SMA200', line).replace(/\.$/, '');
+  add('trend', 'Trendrichtung', trendState, lage ? `${lage}${t.fading ? ', flacht ab' : ''}` : `Richtung der ${line} noch unbekannt`);
 
-  const mom = s?.proxy ? null : s?.momentum ?? null, p3 = num(tv.perf_3m), pw = num(tv.perf_w);
-  const strong = mom == null ? null : mom >= TR.momentum;
-  const known = strong != null && p3 != null && pw != null && m?.p3hi != null && m?.pwlo != null;
-  const dip = known && strong && p3 >= m.p3hi && pw <= m.pwlo;
-  add('dip', 'Rücksetzer', strong === false ? 'warn' : !known ? 'na' : dip ? 'ok' : 'warn',
-    mom == null ? 'kein voller Momentum-Wert' : `Momentum ${mom} (ab ${TR.momentum})${p3 == null || pw == null ? '' : ` · 3M ${pct(p3)}${m?.p3hi != null ? ` (ab ${pct(m.p3hi)})` : ''} · Woche ${pct(pw, 1)}${m?.pwlo != null ? ` (bis ${pct(m.pwlo, 1)})` : ''}`}`);
+  const en = entryOf(c, m, s);
+  add('entry', 'Einstiegschance', en.state, en.key === 'go' ? null : en.verdict, { rating: en.rating, conds: en.conds });
 
-  const over = !!t?.over, size = sizeFactor(c);
-  const sizeTxt = size ? `Größe nach Schwankung ${n1(size.factor, 1)}-fach` : null;
-  add('heat', 'Nicht überdehnt', t?.dist == null || t.proxy ? 'na' : over ? 'warn' : 'ok',
-    [t?.dist == null ? 'kein Abstand zur SMA200' : `${pct(t.dist)} zur ${line}`, over ? 'kleiner einsteigen, kein Verkaufssignal' : null, sizeTxt].filter(Boolean).join(' · '));
-  add('stop', 'Verlust begrenzen', 'info', `Vorgabe −${TR.stop} % unter dem Einstieg`);
+  const size = sizeFactor(c), over = !!t?.over;
+  const risk = { over, known: t?.dist != null && !t.proxy, dist: t?.dist ?? null, line, size: size?.factor ?? null, stop: TR.stop };
 
-  const own = knife ? ['knife', 'neg', 'Fallendes Messer', 'Tief gefallen und unter der langen Linie. Kein Einstieg, auch nicht bei einer ersten Erholung.']
-    : trendState === 'stop' ? ['trend', 'neg', 'Kein Aufwärtstrend', `Kurs unter der ${line}${t.known ? ', die Linie steigt nicht' : ''}. Kein Einstieg.`]
-    : trendState === 'na' ? ['na', 'muted', 'Zu wenige Daten', 'Mit geladenen Tageskerzen wird der Trend bestimmt.']
-    : trendState === 'warn' ? ['wait', 'warn', 'Trend nicht bestätigt', `${T200_STATE[st].text.replace('SMA200', line)} Abwarten, bis Kurs und Linie zusammenpassen.`]
-    : dip ? ['dip', 'pos', 'Rücksetzer im Trend', 'Starker Titel nach einer schwachen Woche: die am besten belegte Einstiegslage, in Europa deutlicher als in den USA.']
-    : strong === false ? ['weak', 'muted', 'Trend ja, Momentum zu schwach', 'Der Titel steigt, gehört aber nicht zum stärksten Fünftel seiner Region.']
-    : !known ? ['na', 'muted', 'Trend intakt, Einstieg offen', 'Für die Rücksetzer-Regel fehlen noch Daten.']
-    : ['strong', 'info', 'Starker Titel, kein Rücksetzer', p3 < m.p3hi ? 'Das lange Momentum ist stark, die letzten 3 Monate sind es nicht.' : 'Auf eine schwächere Woche warten.'];
-  const mixed = fit.capped ? 'Die Branche trägt, der Gesamtmarkt ist aber schwach.' : `Umfeld gemischt (${fit.head}).`;
-  const [key, tone, title, text] = fit.state === 'stop'
-    ? ['market', own[1] === 'neg' ? 'neg' : 'warn', 'Umfeld bremst', `${fit.head}. Neue Einstiege zurückstellen. Der Titel selbst: ${own[2]}.`]
-    : fit.state === 'warn' && own[1] !== 'neg' ? [own[0], own[1] === 'pos' ? 'warn' : own[1], own[2], `${own[3]} ${mixed}`]
+  const rest = en.off.slice(1).map((x) => x.label), also = rest.length ? ` Auch offen: ${rest.join(', ')}.` : '';
+  const [cm, c3, cw] = en.conds;
+  const own = knife ? ['knife', 'neg', 'Fallendes Messer', `Starker Kursverlust ohne Trendwende. Warten, bis der Kurs wieder über der ${line} steht.`]
+    : trendState === 'stop' ? ['trend', 'neg', 'Kein Aufwärtstrend', `Warten, bis der Kurs über der ${line} steht und die Linie steigt.`]
+    : trendState === 'na' ? ['na', 'muted', 'Daten fehlen', 'Mit geladenen Tageskerzen wird der Trend bestimmt.']
+    : trendState === 'warn' ? ['wait', 'warn', 'Trend unbestätigt', `${lage}. ${WAIT[st]}`]
+    : en.key === 'na' ? ['na', 'muted', 'Daten fehlen', `Trend bestätigt. Für die Einstiegschance fehlt: ${en.gaps.map((x) => x.label).join(', ')}.`]
+    : en.key === 'mom' ? ['mom', 'wait', 'Momentum zu schwach', `Warten, bis das Momentum ${TR.momentum} erreicht, jetzt ${cm.val.replace('/100', '')}.${also}`]
+    : en.key === 'mid' ? ['mid', 'wait', 'Mittelfristig zu schwach', `Warten, bis die 3-Monats-Stärke ${pct(m.p3hi, 1)} erreicht, jetzt ${c3.val}.${also}`]
+    : en.key === 'early' ? ['early', 'wait', 'Einstieg noch zu früh', `Warten auf eine schwächere Woche: höchstens ${pct(m.pwlo, 1)}, jetzt ${cw.val}.`]
+    : ['go', 'pos', 'Einstieg günstig', `Langfristig und über 3 Monate stark, diese Woche schwächer als die Region${en.pw >= 0 ? ', ohne Kursrückgang' : ''}.`];
+  const block = own[1] === 'neg';
+  const [key, tone, title, text] = fit.state === 'stop' ? ['market', 'neg', 'Umfeld bremst', `${fit.head}. Warten, bis Branche oder Thema drehen. Der Titel selbst: ${own[2]}.`]
+    : fit.state === 'warn' && !block ? [own[0], own[1] === 'pos' ? 'warn' : own[1], own[2], `${own[3]} ${fit.capped ? 'Die Branche trägt, der Gesamtmarkt ist schwach.' : 'Das Umfeld ist gemischt.'}`]
     : own;
-  return { key, tone, title, text, rules, size, over, region: where, marketKnown: !!m };
+  return { key, tone, title, text, block, rules, risk, region: where, marketKnown: !!m };
 }
