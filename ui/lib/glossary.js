@@ -16,6 +16,8 @@ import { TL } from './trend-light.js?v=20261226e';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
 import { DYN } from './live-dynamics.js?v=20261226e';
+import { FS } from './forecast-score.js?v=20261226k';
+import { NT } from './news-tone.js?v=20261226k';
 import { SCORE_NEU } from './score-neu.js?v=20261225d';
 import { SCORE_REF } from './score-ref.js?v=20261225c';
 import { MD, MD_PARTS } from './market-day.js?v=20261226e';
@@ -211,6 +213,20 @@ export const GLOSSARY = [
       warn: 'Finanzwerte haben keinen Wert, weil die Kennzahlen dort nicht passen. Verglichen wird immer mit US-Firmen.',
       calc: ['Firma: ROIC · freier Cashflow zur Bilanzsumme · Aktienrückkäufe (neue Aktien zählen negativ)', 'Preis: Cashflow-, Gewinn- und Umsatzrendite', 'Beide Teile zählen gleich viel'],
       rel: ['score_neu', 'roic', 'health', 'fair'] }),
+  e('value', 'prog', ['prog_score'], 'Prognose', 'Score im Detail › Prog.',
+    'Fasst zusammen, wie viel Luft nach oben Modell, Analysten und fairer Kurs sehen.', {
+      read: `Ab ${FS.strong} viel Luft, unter ${FS.weak} wenig. Die drei Teilwerte stehen oben im Reiter.`,
+      warn: 'Die Gewichte sind gesetzt und nicht im Rückblick geprüft. Analystenziele allein sagten dort nichts Verlässliches voraus.',
+      calc: [FS.parts.map((p) => `${p.label} ${p.w}`).join(' · '),
+        `Modell: Wahrscheinlichkeit, in 6 Monaten über dem heutigen Kurs zu liegen (${FS.parts[0].lo} bis ${FS.parts[0].hi} %)`,
+        `Analysten: Abstand des Konsensziels (${de(FS.parts[1].lo)} bis +${FS.parts[1].hi} %) · Fairer Kurs: Abstand (±${FS.parts[2].hi} %)`,
+        'Fehlende Teile werden herausgerechnet'], rel: ['fair', 'score_neu', 'news'] }),
+  e('signs', 'news', ['news_tone'], 'Tonalität', 'Score im Detail › News',
+    'Zeigt, ob die Schlagzeilen der letzten 30 Tage eher gut oder schlecht klingen.', {
+      read: `50 = ausgeglichen, ab ${NT.strong} freundlich, unter ${NT.weak} belastet. Grüne und rote Punkte zeigen, wie die einzelne Schlagzeile zählt.`,
+      warn: 'Feste Wortregeln ohne KI, nur nach dem Wortlaut. Ironie und Zusammenhänge erkennt der Wert nicht, einzelne Meldungen können falsch eingestuft sein. Keine Vorhersage.',
+      calc: ['Es zählen nur Schlagzeilen, die die Firma nennen, ohne Pflichtmitteilungen; gleiche Meldungen einmal', `Neue zählen mehr: Nach ${NT.halfDays} Tagen halbes Gewicht`,
+        `Hoch- und Abstufungen ${de(NT.analyst.upgrade)}-fach, Kursziele ${de(NT.analyst.target_up)}-fach, neutrale ${de(NT.neutral)}-fach`, `Ab ${NT.minItems} gewerteten Meldungen`], rel: ['prog'] }),
   e('value', 'odds', ['odds_up', 'odds_down'], '+20% · −20%', 'Chance und Risiko in 3 Wochen',
     'Wie oft Aktien mit ähnlicher Schwankung in 15 Handelstagen mindestens einmal 20 % höher bzw. tiefer schlossen.', {
       read: 'Beide Werte zusammen lesen: Wer schnell steigen kann, kann auch schnell fallen.',

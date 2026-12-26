@@ -29,6 +29,8 @@ import { candidateQuoteEur } from '../lib/alerts.js?v=20261103h';
 import { eurBasisFactor, barsUnitAdj } from '../lib/eur-basis.js?v=20261103h';
 import { reverseDcf, growthLadder, impliedGrowthForValue, fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
 import { buildForecast, futureBusinessDays, probAtOrAbove, SIGMA_FROM_ATRP, DRIFT_DAMPING } from '../lib/tv-forecast.js?v=20260819a';
+import { forecastScore } from '../lib/forecast-score.js?v=20261226k';
+import { newsTone } from '../lib/news-tone.js?v=20261226k';
 import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.js?v=20260819g';
 import { fmpErrorText } from '../lib/fmp-valuation.js?v=20260818a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
@@ -751,7 +753,7 @@ function newsDay(iso) {
     : day;
 }
 
-function renderNewsItem(it, c) {
+function renderNewsItem(it, c, tone = null) {
   const action = it.analyst ? ANALYST_ACTIONS[it.analyst.action] : null;
   const href = it.origin === 'tv' ? headlineUrl({ title: it.title, source: it.source, date: it.date, c }) : it.url;
   const tag = action
@@ -761,9 +763,10 @@ function renderNewsItem(it, c) {
     ? `<a class="link-chip news-item__src" href="${escProfile(it.source_url)}" target="_blank" rel="noopener"
          title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>`
     : '';
+  const mark = tone ? `<i class="news-tone news-tone--${tone > 0 ? 'pos' : 'neg'}" title="${tone > 0 ? 'positiv' : 'negativ'} gewertet" role="img" aria-label="${tone > 0 ? 'positiv' : 'negativ'} gewertet"></i>` : '';
   return `<article class="news-item${it.analyst?.action === 'reiterate' ? ' news-item--quiet' : ''}">
     <div class="news-item__meta news-item__meta--row">
-      <span>${newsDay(it.date)}${it.source ? ` · ${escProfile(it.source)}` : ''}${tag}</span>${sourceLink}
+      <span>${mark}${newsDay(it.date)}${it.source ? ` · ${escProfile(it.source)}` : ''}${tag}</span>${sourceLink}
     </div>
     <div class="news-item__title">${href
       ? `<a href="${escProfile(href)}" target="_blank" rel="noopener"${it.origin === 'tv' ? ` title="${HEADLINE_TIP}"` : ''}>${escProfile(it.title)}</a>`
@@ -823,7 +826,9 @@ function renderNewsList(c) {
     ...failed.map(([name]) => `${name} nicht verfügbar`),
     ...(loading ? ['lädt …'] : []),
   ];
-  return `${items.map((it) => renderNewsItem(it, c)).join('')}
+  const tone = newsToneOf(c);
+  const count = tone.n ? `<p class="news-tonebar"><b class="pos">${tone.up}</b> positiv · <b class="neg">${tone.down}</b> negativ · <b>${tone.flat}</b> neutral · 30 Tage${tone.score == null ? ' · zu wenige für einen Score' : ''}</p>` : '';
+  return `${count}${items.map((it) => renderNewsItem(it, c, tone.toneOf(it))).join('')}
     <div class="news-foot">
       <span class="pv-muted">Quelle: ${names}${when ? ` · Stand ${when}` : ''}${notes.length ? ` · ${notes.join(' · ')}` : ''}</span>
       <button class="btn btn-sm btn-secondary" id="news-load" data-force="1">Aktualisieren</button>
@@ -1128,6 +1133,29 @@ function biasSparkSVG(series, w = 320, h = 56) {
 
 /* Trend-Tab kompakt (seit 25.12.2026, David): oben Handelsregel und vier Kennzahlen, alles Weitere als Zeile zum Aufklappen.
    Was offen ist, bleibt offen, auch nach dem Neuzeichnen und beim Blättern zum nächsten Titel (`TB_OPEN`, nur für die Sitzung). */
+/* Score des offenen Reiters oben rechts im Kopf (seit 26.12.2026, David). `key` = Glossar-Eintrag, den Antippen öffnet. */
+const LVL3 = { strong: 'STRONG', mid: 'MIXED', weak: 'WEAK' };
+const newsToneOf = (c) => newsTone(mergeNews(c.company_news?.items, c.tv_news?.items, 120), {
+  symbol: c.symbol, name: c.tv_data?.description ?? c.name,
+  filings: (c.sec_filings ?? []).map((f) => ({ date: f.date, tone: filingTone(f) })),
+});
+const TAB_SCORES = {
+  performance: { label: 'Score', key: 'score_neu', of: (c) => { const s = newScores(c).score; return { v: s.total, cls: NEW_SCORE_CLASS[s.level], note: s.total == null ? s.why : s.note }; } },
+  trend: { label: 'Trend', key: 'sma_ts', of: (c) => { const s = smaTrendScore(c); return { v: s?.score ?? null, cls: { strong: 'STRONG', dev: 'MIXED', weak: 'WEAK' }[s?.status], note: s ? TREND_STATUS[s.status]?.label : 'SMA20, SMA50 oder SMA200 fehlt' }; } },
+  forecast: { label: 'Prognose', key: 'prog_score', of: (c, fi) => { const s = forecastScore(fi); return { v: s.score, cls: LVL3[s.level], note: s.why }; } },
+  trade: { label: 'Einstieg', key: 'q_entry', of: (c) => { const m = momentumEntry(c); return { v: m?.score ?? null, cls: { strong: 'STRONG', good: 'GOOD', near: 'MIXED' }[m?.level] ?? 'OFF', note: m ? `ME ${m.pass ? ME_LEVEL[m.level].label : 'Pflicht nicht erfüllt'}` : 'zu wenig TV-Daten' }; } },
+  fundamental: { label: 'Substanz', key: 'substanz', of: (c) => { const s = newScores(c).sub; return { v: s.total, cls: NEW_SCORE_CLASS[s.level], note: s.total == null ? s.why : s.note }; } },
+  news: { label: 'Tonalität', key: 'news_tone', of: (c) => {
+    if (!c.company_news?.items && !c.tv_news?.items) return { v: null, note: c._news_loading || c._tv_news_loading ? 'News laden …' : 'keine News geladen' };
+    const s = newsToneOf(c); return { v: s.score, cls: LVL3[s.level], note: s.score == null ? s.why : `${s.up} positiv, ${s.down} negativ, ${s.flat} neutral` };
+  } },
+};
+function tabScoreHtml(c, tab, fi) {
+  const t = TAB_SCORES[tab] ?? TAB_SCORES.performance;
+  const { v, cls, note } = t.of(c, fi);
+  return `${scoreRingSVG(v, cls ?? null, t.label, note ?? '')}<span class="detail-tabscore__lbl">${t.label}</span>`;
+}
+
 const TB_OPEN = new Set();
 const CHART_MIN = 130, CHART_MAX = 640;   // px, siehe fitPerfChart
 const TONE_CLS = { pos: 'pos', neg: 'neg', warn: 'qe-warn', wait: 'qe-wait', info: 'qe-ai', muted: '' };
@@ -1904,6 +1932,12 @@ function renderForecastTab(c, disp, fi) {
     ${curToggle(disp, 'trade-head__cur')}
   </div>`);
 
+  const ps = forecastScore(fi);
+  if (ps.parts.length) {
+    const shown = { model: (p) => `${Math.round(p.raw)} % Chance`, analyst: (p) => fmtPct(p.raw), fair: (p) => fmtPct(p.raw) };
+    parts.push(`<div class="fc-score" title="Teile des Prognose-Scores. Modell: Wahrscheinlichkeit, in 6 Monaten über dem heutigen Kurs zu liegen">${ps.parts.map((p) => `<div class="fc-score__it"><small>${p.label}</small><b>${p.pts}</b><small>${shown[p.key](p)}</small></div>`).join('')}</div>`);
+  }
+
   // Chart: 3 Monate echte Kerzen + 6 Monate gestrichelte Szenarien. Braucht die
   // Tageskerzen — ohne sie derselbe Ladeweg wie im Perf-Tab (ein Abruf versorgt
   // beide Tabs, `swing_analysis` wird persistiert).
@@ -2275,9 +2309,8 @@ function renderFundamentalTab(c, disp) {
 
   return `
     <div class="fund-head">
-      ${scoreRingSVG(su.total, NEW_SCORE_CLASS[su.level] ?? null, 'Substanz', su.total == null ? su.why : su.note)}
       <div class="fund-head__info">
-        <div class="fund-head__title">Substanz${su.level ? ` · <span class="fund-head__label">${su.level}</span>` : ''}</div>
+        <div class="fund-head__title">Substanz${su.total != null ? ` ${su.total}` : ''}${su.level ? ` · <span class="fund-head__label">${su.level}</span>` : ''}</div>
         <div class="fund-head__sub">${su.total == null ? su.why : `2 bis 3 Jahre · Firma ${su.firma} · Preis ${su.preis}${su.proxy ? ' · Zahlen des letzten Geschäftsjahres' : ''}`}</div>
         ${tv.earnings_next_date ? `<div class="fund-head__meta"><span class="fund-earn" title="Nächste Earnings">📅 ${formatDate(new Date(tv.earnings_next_date * 1000).toISOString())}</span></div>` : ''}
         <div class="fund-head__sub">MCap ${formatMarketCap(tv.market_cap)} · Beta ${tv.beta != null ? tv.beta.toFixed(2) : '—'} · Stand ${formatDate(tv.fetched_at) || '—'}</div>
@@ -3253,6 +3286,8 @@ export class CandidateDetail {
     });
     // Der Forecast-Chart entsteht erst hier: vorher ist sein Panel versteckt und
     // damit 0 px breit (siehe initForecastChart).
+    const ring = this.el.querySelector('#detail-tabscore');
+    if (ring && this.candidate) ring.innerHTML = tabScoreHtml(this.candidate, tab, this._fi);
     if (tab === 'performance') this.fitPerfChart();
     if (tab === 'forecast') this.initForecastChart();
     if (tab === 'trend') this.maybeLoadSector();
@@ -3270,6 +3305,16 @@ export class CandidateDetail {
     if (stale) this.onAction?.('sectorContext', c);
   }
 
+  /* News für den offenen Reiter News bzw. Prog.: auch nach dem Blättern, sonst bliebe der Tonalitäts-Score leer. Ein Fehlversuch
+     steht als {error} am Titel und löst keinen neuen Abruf aus. */
+  maybeLoadNews() {
+    const c = this.candidate;
+    if (!c) return;
+    const tv = !c.tv_news && !c._tv_news_loading;
+    if (this.activeTab === 'forecast' && tv) this.onAction?.('loadNews', c, { tvOnly: true });
+    if (this.activeTab === 'news' && (tv || (!c.company_news && !c._news_loading))) this.onAction?.('loadNews', c);
+  }
+
   /* Marktlage für die Handelsregel (lib/market-regime.js): höchstens alle 6 h, erst mit offenem Trend-Tab. */
   maybeLoadRegime() {
     if (this.candidate && (this.activeTab === 'trend' || this.activeTab === 'trade') && regimeStale()) this.onAction?.('marketRegime', this.candidate);
@@ -3284,7 +3329,7 @@ export class CandidateDetail {
     const disp = this.displayInfo(c);
     const pc = priceClustersDisp(c, disp);
     const tl = tradeLevels(c, disp);
-    const fi = forecastInput(c, disp);
+    const fi = this._fi = forecastInput(c, disp);
     const tabPanels = {
       performance: renderPerformanceTab(c, disp, pc, tl, this.chartHorizon, { horizonPicked: this.horizonPicked, zoom: this.chartZoom, showInd: this.showInd }),
       trend:       renderTrendTab(c),
@@ -3321,7 +3366,7 @@ export class CandidateDetail {
         </div>
         <div class="detail-header-right">
           <div class="detail-score-stack">
-            ${(() => { const s = newScores(c).score; return scoreRingSVG(s.total, NEW_SCORE_CLASS[s.level] ?? null, 'Score', s.total == null ? s.why : s.note); })()}
+            <button type="button" class="detail-tabscore" id="detail-tabscore" title="Erklärung im Glossar">${tabScoreHtml(c, this.activeTab, fi)}</button>
             ${this.bucket === 'watch' || (this.bucket === 'all' && c._bucket === 'watch')
               ? `<button class="detail-watch${c.watch_flag ? ' is-active' : ''}" id="detail-watch"
                   aria-pressed="${c.watch_flag ? 'true' : 'false'}"
@@ -3411,6 +3456,7 @@ export class CandidateDetail {
     `;
 
     this.el.querySelector('#detail-close').addEventListener('pointerup', () => this.hide());
+    this.el.querySelector('#detail-tabscore').addEventListener('click', () => this.onAction?.('glossary', { key: (TAB_SCORES[this.activeTab] ?? TAB_SCORES.performance).key }));
 
     // Sektor-/Sub-Sektor-Badge: gefilterte Liste des aktiven Buckets in der Tabelle (app.js `showGroup`).
     this.el.querySelector('#detail-hypo')?.addEventListener('click', () => this.onAction?.('openHypothesis', this.candidate));
@@ -3463,13 +3509,7 @@ export class CandidateDetail {
     this.el.querySelectorAll('.detail-tabs .tab-btn').forEach((btn) => {
       btn.addEventListener('pointerup', () => {
         this.setTab(btn.dataset.tab);
-        if (btn.dataset.tab === 'forecast' && !c.tv_news && !c._tv_news_loading) {
-          this.onAction?.('loadNews', c, { tvOnly: true });
-        }
-        if (btn.dataset.tab === 'news'
-            && ((!c.company_news && !c._news_loading) || (!c.tv_news && !c._tv_news_loading))) {
-          this.onAction?.('loadNews', c);
-        }
+        this.maybeLoadNews();
       });
     });
     this.el.querySelector('#analyst-load')?.addEventListener('pointerup', () => {
@@ -3536,7 +3576,7 @@ export class CandidateDetail {
       this.onAction?.('stSentiment', c);
     });
     // Sektor-Block: nachladen, sobald der Trend-Tab offen ist (auch nach dem Blättern und wenn Kerzen eintreffen).
-    queueMicrotask(() => { this.maybeLoadSector(); this.maybeLoadRegime(); });
+    queueMicrotask(() => { this.maybeLoadSector(); this.maybeLoadRegime(); this.maybeLoadNews(); });
 
     // FMP-Zweitmeinung (nur US-Titel, 250 Anfragen/Tag) — ebenfalls on demand.
     this.el.querySelector('#fmp-load')?.addEventListener('pointerup', () => {

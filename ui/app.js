@@ -3,7 +3,7 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261225o';
-import { openGlossary } from './components/glossary-modal.js?v=20261226h';
+import { openGlossary } from './components/glossary-modal.js?v=20261226k';
 import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261226h';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
