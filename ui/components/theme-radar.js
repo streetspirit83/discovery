@@ -5,7 +5,8 @@
  * Ab `GROUP_MIN` Themen mit demselben Sub-Sektor in einer Liste stehen sie in einer Sammelzeile (Mediane).
  */
 import { icons } from '../lib/icons.js?v=20261220a';
-import { stanceTag } from './sector-hypothesis.js?v=20261221c';
+import { stanceTag } from './sector-hypothesis.js?v=20261227k';
+import { aiFlag } from '../lib/ai-flag.js?v=20261227k';
 
 const LS_KEY = 'discovery_theme_radar';
 const GROUP_MIN = 3;
@@ -31,7 +32,7 @@ const median = (list) => {
 export function defaultThemeState() {
   let open = false, tab = 'check';
   try { const s = JSON.parse(localStorage.getItem(LS_KEY) ?? '{}'); open = !!s.open; if (LISTS.some(([k]) => k === s.tab)) tab = s.tab; } catch { /* privat */ }
-  return { open, tab, row: null, data: null };
+  return { open, tab, row: null, data: null, greta: null };
 }
 const save = (st) => { try { localStorage.setItem(LS_KEY, JSON.stringify({ open: st.open, tab: st.tab })); } catch { /* privat */ } };
 
@@ -56,14 +57,24 @@ function bar(v) {
   return `<span class="thr-bar"><i class="${v < 0 ? 'is-neg' : 'is-pos'}" style="width:${(Math.min(BAR_MAX, Math.abs(v)) / BAR_MAX * 50).toFixed(1)}%"></i></span>`;
 }
 
-function detailHtml(x, { desk, has }) {
+/* Gretas Einordnung (Feld `themes` ihres Sonntagseintrags, seit 27.12.2026): Pille in der Zeile, Begründung im aufgeklappten Teil. */
+const DM = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
+const verdictPill = (g, day) => (g ? `<span class="thr-verdict" title="${esc(`Gretas Einordnung vom ${DM(day)}`)}">${esc(g.verdict)}</span>` : '');
+function gretaHtml(g, day) {
+  return g ? `<p class="thr-greta">${aiFlag('Greta')} <b>${esc(g.verdict)}</b> · ${esc(g.text)} <small class="md-note">${esc(DM(day))}</small></p>` : '';
+}
+
+function detailHtml(x, { desk, has }, greta = null) {
+  const gOf = (k) => greta?.by?.get(k) ?? null;
   const facts = x.group
-    ? `<ul class="thr-sub">${x.items.map((i) => `<li><span>${esc(i.label)}</span>${val(i.p6)}${val(i.growth, ' %')}</li>`).join('')}</ul>
+    ? `<ul class="thr-sub">${x.items.map((i) => `<li><span>${esc(i.label)} ${verdictPill(gOf(i.key), greta?.day)}</span>${val(i.p6)}${val(i.growth, ' %')}</li>`).join('')}</ul>
+      ${x.items.map((i) => gretaHtml(gOf(i.key), greta?.day)).join('')}
       <p class="md-note">Kurs 6M und Umsatz je Thema; die Sammelzeile zeigt den Median.</p>`
     : `<p>Kurs zum Markt: 1M ${val(x.p1)} · 3M ${val(x.p3)}</p>
       <p>Umsatz zur Schätzung: ${val(x.surprise, ' %')}</p>
       <p>Größte Titel: ${x.titles.map(esc).join(' · ')}</p>
-      <p class="md-note">${x.n} Titel im Korb · Einstufung stabil in ${x.stab} % der Stichproben</p>`;
+      <p class="md-note">${x.n} Titel im Korb · Einstufung stabil in ${x.stab} % der Stichproben</p>
+      ${gretaHtml(gOf(x.key), greta?.day)}`;
   const thesis = desk?.hypo?.[x.node]?.length;
   const go = has?.(x.node) ? `<button type="button" class="btn btn-sm btn-secondary thr-go" data-th-go="${esc(x.node)}">${thesis ? 'These' : 'Sub-Sektor'}: ${esc(x.sub_sector)} ${icons.chevronRight}</button>${stanceTag(desk, x.node).replace(/^ · /, '')}` : '';
   return `<div class="thr-detail">${facts}${go ? `<div class="thr-act">${go}</div>` : ''}</div>`;
@@ -86,10 +97,10 @@ export function themeRadarHtml(st, opts = {}) {
     <p class="md-note thr-note">${note} Kein Kaufsignal. Kurs = Abstand zum Markt in Punkten, Umsatz = Wachstum 12 Monate.</p>
     <ul class="thr-list">${rows.map((x) => { const on = st.row === x.key; return `<li>
       <button type="button" class="thr-row" data-th-row="${esc(x.key)}" aria-expanded="${on}">
-        <span class="thr-name">${esc(x.label)}${x.group ? ` <small>${x.items.length} Themen</small>` : ''}</span><span class="crad-chev">${on ? icons.chevronDown : icons.chevronRight}</span>
+        <span class="thr-name">${esc(x.label)}${x.group ? ` <small>${x.items.length} Themen</small>` : ''}${x.group ? '' : verdictPill(st.greta?.by?.get(x.key), st.greta?.day)}</span><span class="crad-chev">${on ? icons.chevronDown : icons.chevronRight}</span>
         <span class="thr-k">Kurs 6M</span>${bar(x.p6)}${val(x.p6)}
         <span class="thr-k">Umsatz</span>${bar(x.growth)}${val(x.growth, ' %')}
-      </button>${on ? detailHtml(x, opts) : ''}</li>`; }).join('') || '<li class="thr-none md-note">Derzeit kein stabiles Thema.</li>'}</ul>
+      </button>${on ? detailHtml(x, opts, st.greta) : ''}</li>`; }).join('') || '<li class="thr-none md-note">Derzeit kein stabiles Thema.</li>'}</ul>
   </section>`;
 }
 

@@ -24,7 +24,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261226b';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261226h';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261227k';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -32,7 +32,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261226e';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261226h';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261227k';
 import { fetchIndices, fetchWorld, fetchTrends } from './lib/market-day-data.js?v=20261226e';
 import { packStand, addStand, timeLabel, posIn, hasChange, currentOnly } from './lib/dyn-stands.js?v=20261226e';
 import { businessFocus } from './lib/business-focus.js?v=20261222c';
@@ -74,6 +74,8 @@ import { buildLinks } from './lib/link-builder.js';
 import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
 import { icons } from './lib/icons.js?v=20261204b';
+import { marketStatus } from './lib/market-open.js?v=20261227k';
+import { aiStamps, aiIsNew, BRIEFING_SLOTS } from './lib/ai-flag.js?v=20261227k';
 import { initFullscreen } from './lib/fullscreen.js?v=20261223a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { newScores } from './lib/new-scores.js?v=20261225d';
@@ -693,6 +695,23 @@ function setBriefingDot(md) {
   btn.title = `Markttag: ${({ green: 'Einstiegstag', yellow: 'selektiv', red: 'abwarten' })[light]}`;
 }
 
+/* Punkt in KI-Farbe an Briefing und Monitor (seit 27.12.2026): ein neuer KI-Eintrag, dessen Reiter noch nicht geöffnet wurde (lib/ai-flag.js). */
+let aiStampsNow = null;
+function setAiDots(briefings) {
+  if (briefings) aiStampsNow = aiStamps(briefings);
+  if (!aiStampsNow) return;
+  const put = (id, iconId, on) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    let dot = btn.querySelector('.nav-ai');
+    if (!on) { dot?.remove(); return; }
+    if (!dot) { dot = document.createElement('span'); dot.className = 'nav-ai'; dot.title = 'Neue KI-Inhalte'; btn.querySelector(`#${iconId}`)?.after(dot); }
+  };
+  put('nav-briefing', 'nav-briefing-icon', BRIEFING_SLOTS.some((k) => aiIsNew(aiStampsNow, k)));
+  put('nav-monitor', 'nav-monitor-icon', aiIsNew(aiStampsNow, 'smap'));
+}
+window.addEventListener('discovery:ai-seen', () => setAiDots());
+
 async function loadDailyPicks(force = false) {
   if (useMock || !storageClient) return;
   if (force || !dailyPickMap) {
@@ -700,6 +719,7 @@ async function loadDailyPicks(force = false) {
       const market = await shared('market', () => storageClient.readBlob('market'), force);
       const briefings = market?.briefings ?? [];
       setBriefingDot(market?.market_day?.days?.[0]);
+      setAiDots(market?.briefings);
       dailyPickMap = latestPickKeys(briefings);
       sectorDesk = deskOf(briefings, market?.desk_review ?? null);
       themeSignal = market?.theme_signal ?? null;
@@ -1935,12 +1955,20 @@ function openMarketBriefing(kind = null) {
     loadMarket: async () => {
       const m = await storageClient.readBlob('market');
       setBriefingDot(m?.market_day?.days?.[0]);
+      setAiDots(m?.briefings);
       return m;
     },
     getDesk: () => sectorDesk,
     // Live-Ampel (seit 21.12.2026): nur im Browser, nur während des US-Handels, nichts wird gespeichert.
     liveEveryMs: LIVE_EVERY_MS,
-    liveSession: () => (useMock ? { open: false, phase: null } : usSession()),
+    // Seit 27.12.2026: An US-Feiertagen mit offenen Börsen in Asien oder Europa rechnet die Ampel nur mit diesen (Phase `abroad`).
+    liveSession: () => {
+      if (useMock) return { open: false, phase: null };
+      const s = usSession();
+      if (s.phase) return s;
+      const st = marketStatus();
+      return !st.paused && st.regions.some((r) => r.key !== 'us' && r.trading) ? { open: false, day: st.day, phase: 'abroad' } : s;
+    },
     loadLive: (prevLight) => loadLiveDay(prevLight),
     loadQuotes: useMock ? null : loadMarketQuotes,
     loadLiveNews: (o) => loadLiveIndexNews(o),
@@ -3754,6 +3782,7 @@ function openMonitor({ tab = 'dynamics', focusOf = null, map = null, unfiltered 
     const shown = candidateList && !focusOf && !unfiltered ? candidateList.getFiltered() : universe;
     const candidates = shown.length && shown.length < universe.length ? shown : universe;
     renderDashboardModal({
+      aiStampsOf: () => aiStampsNow,
       candidates,
       universe,
       tab,

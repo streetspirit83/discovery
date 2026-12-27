@@ -48,6 +48,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261123a';
+import { aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261227k';
 import { isMarketWeekend } from '../lib/market-hours.js?v=20261201a';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { pulse } from '../lib/dashboard-metrics.js?v=20261103h';
@@ -63,7 +64,7 @@ import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-hea
 import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261225o';
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261225o';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261225l';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261223t';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261227k';
 import { deskOf } from '../lib/sector-desk.js?v=20261221c';
 import { loadBest, knownFinder } from '../lib/sector-best.js?v=20261222e';
 import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261220g';
@@ -117,7 +118,14 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics', smapFocus = null, loadKnown = null, onImportTitles = null, map = null, ruleOf = null, loadRegime = null } = {}) {
+/* Gretas Einordnung der Prüfliste (seit 27.12.2026): Feld `themes` ihres jüngsten Sonntagseintrags (kind hypo) → { day, by: key → {verdict, text} }. */
+function gretaThemes(briefings) {
+  const b = (briefings ?? []).filter((x) => x?.kind === 'hypo' && Array.isArray(x.themes) && x.themes.length)
+    .sort((a, c) => (a.day < c.day ? 1 : a.day > c.day ? -1 : String(c.saved_at ?? '').localeCompare(String(a.saved_at ?? ''))))[0];
+  return b ? { day: b.day, by: new Map(b.themes.filter((t) => t?.key).map((t) => [t.key, t])) } : null;
+}
+
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics', smapFocus = null, loadKnown = null, onImportTitles = null, map = null, ruleOf = null, loadRegime = null, aiStampsOf = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -541,6 +549,9 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const bodyEl = overlay.querySelector('.dash-body');
   const modalEl = overlay.querySelector('.dash-modal');
   const selBar = overlay.querySelector('.dash-selbar');
+  // Neue Hypothesen/Trend-Checks: Punkt am Reiter Sektor-Map, bis er geöffnet wird (lib/ai-flag.js).
+  const smapStamps = () => aiStampsOf?.() ?? aiStamps(rk.data?.briefings);
+  if (aiIsNew(aiStampsOf?.(), 'smap')) overlay.querySelector('[data-dash-tab="smap"]')?.insertAdjacentHTML('beforeend', aiDot());
 
   /* Reiter Sektor-Map: breit Baum links + Detail rechts, schmal Detail unter der Zeile (WIDE_MQ). */
   const wideMq = window.matchMedia(WIDE_MQ);
@@ -589,6 +600,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   }
   function renderSmap() {
     if (rk.tab !== 'smap') return;
+    overlay.querySelector('[data-dash-tab="smap"] .ai-dot')?.remove();
+    aiMarkSeen(smapStamps(), 'smap');
     ensureBest();
     const first = !smapSynced;
     if (first) {
@@ -599,6 +612,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     state.smap.deskErr = outlookClient ? rk.err : null;
     if (!state.smap.desk && (rk.data || !loadRankings || !outlookClient)) state.smap.desk = deskOf(rk.data?.briefings, rk.data?.deskReview);
     state.smap.themes.data = rk.data?.themes ?? null;
+    state.smap.themes.greta = gretaThemes(rk.data?.briefings);
     const top = bodyEl.scrollTop, sideKey = state.smap._sideKey, sideTop = bodyEl.querySelector('.smap-side')?.scrollTop ?? 0;
     state.smap._sideKey = state.smap.panel;
     bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all, extra: clusterRadialHtml(base, state.crad) });

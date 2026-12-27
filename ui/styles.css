@@ -4693,3 +4693,16 @@ td.col-flag, th.col-flag { text-align:center; }
   .chart-fs:not(.is-fs) .chart-zoom .seg-btn { padding-inline:4px; }
   .chart-fs:not(.is-fs) .chart-horizon .seg-btn { padding-inline:3px; }
 }
+
+/* KI-Kennzeichnung, Markt-Status und kurze Briefing-Titel (seit 27.12.2026, Vorgabe David; lib/ai-flag.js, lib/market-open.js) */
+.ai-flag { display:inline-flex; align-items:center; gap:2px; padding:0 5px; border-radius:999px; vertical-align:middle;
+  font-size:10px; font-weight:var(--fw-bold); letter-spacing:0.02em; text-transform:none; line-height:16px;
+  color:var(--ai); background:var(--ai-weak); white-space:nowrap; }
+.ai-flag svg { width:10px; height:10px; }
+.ai-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ai); margin-left:5px; vertical-align:super; }
+.nav-ai { position:absolute; width:8px; height:8px; border-radius:50%; margin:-14px 0 0 -18px; background:var(--ai); border:1.5px solid var(--surface-2); }
+.mb-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer; }
+.mb-title.is-full { display:block; -webkit-line-clamp:unset; }
+.mb-status { font-size:var(--fs-1); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.thr-verdict { margin-left:6px; padding:0 6px; border-radius:999px; font-size:10px; font-weight:var(--fw-reg); color:var(--ai); background:var(--ai-weak); white-space:nowrap; }
+.thr-greta { margin:var(--s-2) 0 0; line-height:1.4; }

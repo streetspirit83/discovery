@@ -1159,6 +1159,17 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Score × Substanz, Farbe TW, stark ab 67, ohne Tabelle), direkt darunter der Filter **Nach Handelsregel** (`tradeRule` je Titel, Feld antippen filtert alles). Signal-Spalten: Score, Subst, ME, 200er,
   TW, MACD, SMA×, RSI, S200. Rankings (`lib/monitor-rankings.js`): beide stark · Score · Substanz · Einstieg, 10 je Liste, 3 je Sektor. Score alt, PCHS, Trend-Radar,
   Bias und Health zeigt der Monitor nicht mehr. CSS-Klassen der Regelliste heissen `mrl-*` (`rl-*` gehört dem Detail-Sheet und den Rankings).
+- **KI-Kennzeichnung und Börsenstatus** (seit 27.12.2026, Vorgabe David): Inhalte der KI-Rollen tragen das Label „KI“ (`aiFlag` in `lib/ai-flag.js`, Lucide sparkles,
+  Farbe `--ai`): Kopf von Woche/Watch/Scout-Woche/alten Tagesbriefings, Gretas Termine, Lead und News in Heute, Tagessieger, Team-Karten, Hypothese und Trend-Check in der
+  Sektor-Map, Gretas Einordnung im Themen-Radar. Regelbasiertes (Ampel, Analysten-Scout, Themen-Signal) trägt keins. Neuer, noch nicht geöffneter KI-Eintrag = Punkt am
+  Reiter (`aiDot`, Fächer `AI_SLOTS`: daily · preview · watch · scout · team · smap) und an Briefing/Monitor der unteren Leiste (`setAiDots` in `app.js`); gesehen je Gerät in
+  localStorage `discovery_ai_seen` (Stempel Art · Tag · `saved_at`, ein neuer Lauf am selben Tag zählt neu). Neue KI-Art: Fach in `AI_SLOTS`, Label im Render.
+  **Börsenstatus** (`lib/market-open.js`): `marketStatus` je Region USA (NYSE) · Europa (Xetra) · Asien (Tokio, ohne Feiertagskalender außer 31.12.–3.1.). Briefing › Heute zeigt
+  im Kopf das heutige Datum und darunter eine Statuszeile (`statusLine`). **Ampel pausiert** (keine Karte) am Wochenende und wenn alle drei Regionen geschlossen sind
+  (`paused`). Ist nur die NYSE zu, liefert `liveSession` in `app.js` die Phase `abroad`: Die Karte zeigt dann die Ampel Asien/Europa (`abroadCard`, `res.abroad`).
+  Titel im Marktbriefing höchstens zwei Zeilen (`.mb-title` line-clamp, Tippen zeigt alles, voller Titel im Tooltip).
+  **Themen-Radar › Gretas Einordnung:** Gretas Sonntagseintrag (kind hypo) trägt optional `themes[{key, label, verdict, text}]` zur Prüfliste; `gretaThemes` in
+  `dashboard-modal.js` nimmt den jüngsten, die Zeile zeigt das Urteil als Pille, aufgeklappt die Begründung.
 - **Briefing › Team** (seit 18.12.2026, fünfter Reiter, `#briefing=team`; Logik `ui/lib/team.js`, Anzeige `renderTeam` in
   `market-briefing-modal.js`): ein Verlauf über alle Ergebnisse der Rollen aus `docs/TEAM.md` (Greta, Viktor, Jonas, Mira), neueste
   zuerst, Filter je Rolle, oben „Offene Vorschläge“ der letzten 14 Tage, unten die Teamaufstellung mit Zeitplan (`TEAM`, bei neuen

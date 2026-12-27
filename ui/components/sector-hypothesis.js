@@ -6,6 +6,7 @@
  * Zustand intakt/schwächer/widerlegt aus dem Monitor-Lauf (`desk.health`, market-Blob `desk_review`).
  */
 import { icons } from '../lib/icons.js?v=20261220a';
+import { aiFlag } from '../lib/ai-flag.js?v=20261227k';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const DE = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
@@ -46,7 +47,7 @@ export const stanceTag = (desk, key) => {
 function trendHtml(t, withHypo) {
   if (!t) return '';
   const vs = withHypo && t.vs_hypo !== 'keine' ? pill({ 'stützt': 'stützt die These', widerspricht: 'widerspricht der These', neutral: 'neutral zur These' }[t.vs_hypo], VS_TONE[t.vs_hypo]) : '';
-  return `<div class="shy-trend"><div class="shy-head"><b>Trend-Check</b>${pill(t.phase, PHASE_TONE[t.phase])}${vs}<small>Viktor · ${DE(t.day)}</small></div>
+  return `<div class="shy-trend"><div class="shy-head"><b>Trend-Check</b>${pill(t.phase, PHASE_TONE[t.phase])}${vs}<small>Viktor · ${DE(t.day)}</small>${aiFlag('Viktor')}</div>
     <p>${esc(t.text)}</p></div>`;
 }
 
@@ -90,7 +91,7 @@ export function hypothesisHtml(node, st, known = []) {
   const old = list.slice(1, 6);
   const hl = inherited ? null : healthOf(st.desk, node.key);
   return wrap(`${inherited ? `<p class="md-note">Keine eigene Hypothese für diesen Sub-Sektor. Es gilt die des Sektors ${esc(node.sector)}:</p>` : ''}
-    <div class="shy-head">${pill(h.stance, TONE[h.stance])}${pill(`Sicherheit ${h.confidence}`)}${pill(h.status, h.status === 'verworfen' ? 'neg' : 'mid')}${hl ? pill(hl.health, HEALTH_TONE[hl.health]) : ''}${trendPill}<small>Greta · ${DE(h.day)} · ${esc(h.horizon)}</small></div>
+    <div class="shy-head">${pill(h.stance, TONE[h.stance])}${pill(`Sicherheit ${h.confidence}`)}${pill(h.status, h.status === 'verworfen' ? 'neg' : 'mid')}${hl ? pill(hl.health, HEALTH_TONE[hl.health]) : ''}${trendPill}<small>Greta · ${DE(h.day)} · ${esc(h.horizon)}</small>${aiFlag('Greta')}</div>
     <p class="shy-thesis">${esc(h.thesis)}</p>
     ${hl?.why?.length ? `<p class="md-note shy-why">${hl.health === 'widerlegt' ? 'Bruchpunkt erreicht' : 'Schwächer'}: ${hl.why.map(esc).join(' · ')}</p>` : ''}
     ${h.trigger ? `<p class="md-note">Anlass: ${esc(h.trigger)}</p>` : ''}

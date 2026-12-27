@@ -34,6 +34,8 @@ import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/
 import { trendLightSVG } from '../lib/trend-light.js?v=20261226e';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
+import { marketStatus, statusLine } from '../lib/market-open.js?v=20261227k';
+import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261227k';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
 import { regimeText } from '../lib/trade-rules.js?v=20261226h';
@@ -213,8 +215,8 @@ function renderEntry(b, find) {
   if (!b) return '<p class="pv-muted">Für diesen Tag liegt kein Briefing vor.</p>';
   return `
     <header class="mb-head">
-      <div class="mb-dateline">${esc(longDay(b.day))}</div>
-      <h3 class="mb-title">${esc(b.title)}</h3>
+      <div class="mb-dateline">${esc(longDay(b.day))} ${aiFlag('Greta')}</div>
+      <h3 class="mb-title" title="${esc(b.title)}" data-mb-title>${esc(b.title)}</h3>
       <p class="bf-summary">${esc(b.lead)}</p>
       ${b.data_note ? `<p class="bf-foot pv-muted">${esc(b.data_note)}</p>` : ''}
     </header>
@@ -357,6 +359,7 @@ function trendMeta(md) {
 /* Hauptkarte: zeigt die gerade massgebliche US-Ampel (seit 22.12.2026) – vor der Eröffnung die gemessene bzw. vorläufige
    Vorbörsen-Ampel, ab der Eröffnung die der US-Börse. Vergangene Tage zeigen die gemessene. */
 function ampelCard(md, note, calc = '', newest = false) {
+  if (LIVE?.phase === 'abroad') return abroadCard(calc);
   const res = LIVE?.res ?? null, ph = LIVE?.phase ?? null;
   const measured = !!md?.light && (!res || ph === 'pre');
   const x = measured ? md : res ?? md;
@@ -384,7 +387,25 @@ function ampelCard(md, note, calc = '', newest = false) {
       ${LIVE || newest ? refreshBtn() : ''}
     </div>
     ${LIVE?.err && res ? `<p class="mt-card__meta warn">Letzter Abruf fehlgeschlagen: ${esc(LIVE.err)}. Gezeigt ist der Stand von ${esc(timeOf(res.at))}.</p>` : ''}
-    ${lead ? `<p class="mt-lead">${esc(lead)}</p>` : ''}
+    ${lead ? `<p class="mt-lead">${!summary && note?.lead ? `${aiFlag('Greta')} ` : ''}${esc(lead)}</p>` : ''}
+    ${calc}
+  </div>`;
+}
+
+/* US-Feiertag, aber Asien oder Europa handeln (seit 27.12.2026, Vorgabe David): die Ampel rechnet nur mit den offenen Börsen. */
+function abroadCard(calc) {
+  const ab = LIVE?.res?.abroad ?? null;
+  const label = ab ? ABROAD[ab.light] : LIVE?.err ? 'Nicht abrufbar' : 'Rechne …';
+  const meta = ab ? `${esc(ab.score)} Punkte · ${esc(ab.parts.map((p) => `${p.label} ${nf(0).format(p.points)}/${p.max}`).join(' · '))}`
+    : esc(LIVE?.err ?? 'Kurse aus Asien und Europa werden geladen.');
+  return `<div class="mt-card mt-card--${ab?.light ?? 'none'}">
+    <div class="mt-card__head"><span class="mt-dot${ab?.light ? ` mt-dot--${ab.light}` : ''}"></span>
+      <div class="mt-card__main"><div class="mt-card__kicker">Asien/Europa · US-Börse geschlossen${LIVE?.res?.at ? ` · ${esc(timeOf(LIVE.res.at))}` : ''}</div>
+        <div class="mt-card__label ${ab ? LIGHT[ab.light]?.cls ?? '' : ''}">${esc(label)}</div>
+        <div class="mt-card__meta">${meta}</div></div>
+      ${refreshBtn()}
+    </div>
+    <p class="mt-lead">Heute handeln nur Börsen außerhalb der USA. Die Ampel rechnet mit Nikkei, KOSPI, DAX, Euro Stoxx 50 und den DAX-Schlagzeilen.</p>
     ${calc}
   </div>`;
 }
@@ -461,7 +482,7 @@ function agendaBlock(md, note, find, day) {
     <span class="mt-ag__text">${e.star ? '★ ' : ''}${symHtml(e, find)} Earnings</span></li>`);
   if (!ag.length && !er.length) return '';
   const more = erAll.length > 6 ? `<li class="mt-ag"><span class="mt-ag__when"></span><span class="mt-ag__text mb-muted">+ ${erAll.length - 6} weitere Earnings in 5 Tagen</span></li>` : '';
-  return `<section class="bf-section"><h3 class="bf-h">Termine <span class="mb-tag">· ${esc(dm(day))}</span></h3><ul class="mb-list mt-agenda">${[...ag, ...er].join('')}${more}</ul></section>`;
+  return `<section class="bf-section"><h3 class="bf-h">Termine <span class="mb-tag">· ${esc(dm(day))}</span>${ag.length ? ` ${aiFlag('Greta')}` : ''}</h3><ul class="mb-list mt-agenda">${[...ag, ...er].join('')}${more}</ul></section>`;
 }
 
 function setupsBlock(md, find, desk, stale = false, day = null) {
@@ -492,7 +513,7 @@ function picksBlock(pk, find) {
     </li>`;
   };
   const td = pk.trading_day ? ` · Schluss ${pk.trading_day.slice(8, 10)}.${pk.trading_day.slice(5, 7)}.` : '';
-  return `<section class="bf-section"><h3 class="bf-h">Tagessieger <span class="mb-tag">· ${esc(dm(pk.day))} · Watchlist${esc(td)}, Signallage</span></h3>
+  return `<section class="bf-section"><h3 class="bf-h">Tagessieger <span class="mb-tag">· ${esc(dm(pk.day))} · Watchlist${esc(td)}, Signallage</span> ${aiFlag('Viktor')}</h3>
     <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
 }
 
@@ -539,7 +560,7 @@ function newsRefRows(note, find) {
   const ns = (note?.news ?? []).filter((n) => n?.headline);
   const item = (n) => `<li class="mt-news">
       <span class="mt-news__tag">${n.symbol ? symHtml(n, find) : `<span class="mt-chip">${esc(n.tag ?? '')}</span>`}</span>
-      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.headline, source: n.source, date: note.day, c: n.symbol ? find(n.symbol, n.exchange)?.cand ?? null : null, symbol: n.symbol, exchange: n.exchange, facts: n.tag ? [n.tag] : [] }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.headline)}</a><span class="mb-tag"> · ${esc(dmShort(n.date?.slice?.(0, 10) ?? note.day))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
+      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.headline, source: n.source, date: note.day, c: n.symbol ? find(n.symbol, n.exchange)?.cand ?? null : null, symbol: n.symbol, exchange: n.exchange, facts: n.tag ? [n.tag] : [] }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.headline)}</a><span class="mb-tag"> · ${esc(dmShort(n.date?.slice?.(0, 10) ?? note.day))}${n.source ? ` · ${esc(n.source)}` : ''}</span> ${aiFlag('Greta, ausgewählt')}</span>
       ${n.url ? `<a class="link-chip" href="${esc(n.url)}" target="_blank" rel="noopener" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
   return ns.map(item);
@@ -622,19 +643,23 @@ function renderToday(x, find, desk) {
   const saved = LIVE;
   const base = md ?? live?.res ?? null;   // vor 14:45 Uhr trägt die vorläufige Rechnung Termine und Kandidaten
   if (!live) LIVE = null;            // Live-Zeile nur am heutigen Tag
-  const opened = !!live && live.phase !== 'pre';
+  const opened = !!live && (live.phase === 'live' || live.phase === 'post');
+  const abroad = live?.phase === 'abroad';
+  // Seit 27.12.2026 (David): am Wochenende und wenn USA, Europa und Asien geschlossen sind, keine Ampel; Datum von heute plus eine Statuszeile.
+  const st = x.day === REGIME_DAY ? marketStatus() : null;
   const liveWind = opened && !!live.res?.breadth?.sector_best?.length;
   const newest = x.day === DYN_DAY || x.day === REGIME_DAY;
   /* Aufbau seit 25.12.2026 (David): A Ampel · Marktlage samt News · Rücken-/Gegenwind (beide zugeklappt), B Dynamik mit Trends zuerst. Alles Weitere klappt auf:
      Rechnung und US-Marktdaten unter „Mehr zur Ampel“, Termine, Kandidaten und Rückblick unter „Termine, Kandidaten und mehr“. */
-  const calc = partsBlock(md, live?.res, `${dataBlock(live)}${live ? worldBlock(live.res) : ''}${newest ? regimeBlock() : ''}`);
+  const calc = abroad ? worldBlock(live.res) : partsBlock(md, live?.res, `${dataBlock(live)}${live ? worldBlock(live.res) : ''}${newest ? regimeBlock() : ''}`);
   const prev = usBefore(x.day);   // Breite, Sektoren und Kandidaten beruhen vor der Eröffnung auf dem letzten US-Schluss
   const wind = windBlock(live?.res?.breadth?.sector_best?.length ? live.res : base, desk, opened && live.phase === 'live' && liveWind, liveWind ? x.day : prev);
   const more = [agendaBlock(base, note, find, x.day), setupsBlock(opened ? live.res ?? base : base, find, desk, opened, prev), picksBlock(picks, find),
     yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find, prev)].join('');
   const html = `
-    <header class="mb-head"><div class="mb-dateline">${newest && berlinDay(Date.now()) > x.day ? `${esc(longDay(berlinDay(Date.now())))} <span class="mb-tag">· Ampel und Tagesstand vom ${esc(dm(x.day))}, letzter US-Handelstag</span>` : esc(longDay(x.day))}</div></header>
-    ${ampelCard(md, note, calc, newest)}
+    <header class="mb-head"><div class="mb-dateline">${st && st.day > x.day ? `${esc(longDay(st.day))} <span class="mb-tag">· Tagesstand vom ${esc(dm(x.day))}</span>` : esc(longDay(x.day))}</div>
+      ${st ? `<div class="mb-status">${esc(statusLine(st))}</div>` : ''}</header>
+    ${st?.paused ? '' : ampelCard(md, note, calc, newest)}
     ${marketBlock(md, live, newest, dayNews(note, find, opened, newest), x.day)}
     ${newest ? trendBlock() : ''}
     ${wind}
@@ -931,8 +956,8 @@ function socialBlock(soc, find) {
 function renderScout(b, find) {
   return `
     <header class="mb-head">
-      <div class="mb-dateline">Scout · ${esc(b.week_label ?? longDay(b.day))}</div>
-      <h3 class="mb-title">${esc(b.title)}</h3>
+      <div class="mb-dateline">Scout · ${esc(b.week_label ?? longDay(b.day))} ${aiFlag('Greta')}</div>
+      <h3 class="mb-title" title="${esc(b.title)}" data-mb-title>${esc(b.title)}</h3>
       <p class="bf-summary">${esc(b.lead)}</p>
       ${b.data_note ? `<p class="bf-foot pv-muted">${esc(b.data_note)}</p>` : ''}
       ${scoutInboxNote(b.inbox)}
@@ -949,8 +974,8 @@ function renderPreview(b, find) {
   const themes = (b.themes ?? []).map((t) => `<li>${esc(t.text ?? t)}</li>`).join('');
   return `
     <header class="mb-head">
-      <div class="mb-dateline">Wochenvorschau · ${esc(b.week_label ?? longDay(b.day))}</div>
-      <h3 class="mb-title">${esc(b.title)}</h3>
+      <div class="mb-dateline">Wochenvorschau · ${esc(b.week_label ?? longDay(b.day))} ${aiFlag('Greta')}</div>
+      <h3 class="mb-title" title="${esc(b.title)}" data-mb-title>${esc(b.title)}</h3>
       <p class="bf-summary">${esc(b.lead)}</p>
       ${b.data_note ? `<p class="bf-foot pv-muted">${esc(b.data_note)}</p>` : ''}
     </header>
@@ -1139,8 +1164,8 @@ function methodBlock(m) {
 function renderWatch(b, find) {
   return `
     <header class="mb-head">
-      <div class="mb-dateline">Watchlist · Rückblick und Ausblick · ${esc(b.week_label ?? longDay(b.day))}</div>
-      <h3 class="mb-title">${esc(b.title)}</h3>
+      <div class="mb-dateline">Watchlist · Rückblick und Ausblick · ${esc(b.week_label ?? longDay(b.day))} ${aiFlag('Viktor')}</div>
+      <h3 class="mb-title" title="${esc(b.title)}" data-mb-title>${esc(b.title)}</h3>
       <p class="bf-summary">${esc(b.lead)}</p>
       ${b.data_note ? `<p class="bf-foot pv-muted">${esc(b.data_note)}</p>` : ''}
     </header>
@@ -1215,7 +1240,7 @@ function teamCard(e, i) {
   return `<li class="tm-card tm-card--${esc(e.status)}">
     <div class="tm-card__head">
       ${avatar(e.member)}
-      <div class="tm-card__who"><b>${esc(m?.name ?? e.member)}</b> <span class="pv-muted">· ${esc(e.routine)}</span></div>
+      <div class="tm-card__who"><b>${esc(m?.name ?? e.member)}</b> <span class="pv-muted">· ${esc(e.routine)}</span> ${aiFlag(m?.name ?? e.member)}</div>
       <span class="tm-status tm-status--${esc(e.status)}">${esc(STATUS_TXT[e.status] ?? e.status)}</span>
     </div>
     <div class="tm-card__title">${esc(e.title)}</div>
@@ -1367,6 +1392,8 @@ export function renderMarketBriefingModal(opts = {}) {
   body.addEventListener('toggle', (e) => { if (e.target.matches?.('.mt-calc')) CALC_OPEN = e.target.open; if (e.target.matches?.('[data-mt-more]') && (Number(pick.value) || 0) === 0) MORE_OPEN = e.target.open; const fk = e.target.dataset?.mtFold; if (fk) FOLDS[e.target.open ? 'add' : 'delete'](fk); }, true);
   body.addEventListener('click', async (e) => {
     if (dyn.click(e)) return;
+    const tt = e.target.closest('[data-mb-title]');
+    if (tt) { tt.classList.toggle('is-full'); return; }
     if (e.target.closest('[data-live-refresh]')) { runQuotes(true); runLive(true); runNews(true); runTrends(true); return; }
     const mg = e.target.closest('[data-mt-go]');
     if (mg) { opts.onGo?.(mg.dataset.mtGo, LIVE?.res ?? null, ctrl); return; }
@@ -1409,6 +1436,7 @@ export function renderMarketBriefingModal(opts = {}) {
     let briefings = [];
     let mdDays = [];
     let picksAll = [];
+    let stamps = {};
     try {
       const [market, cands, scout] = await Promise.all([
         opts.loadMarket?.() ?? (async () => ({ briefings: await opts.loadBriefings?.() ?? [] }))(),
@@ -1423,6 +1451,7 @@ export function renderMarketBriefingModal(opts = {}) {
         ? list.filter((b) => b?.day && b.kind !== 'team' && KINDS.some((k) => k.key === kindOf(b))).sort((a, b) => (a.day < b.day ? 1 : -1))
         : [];
       feed = teamFeed(Array.isArray(list) ? list : []);
+      stamps = aiStamps(Array.isArray(list) ? list : []);
       for (const c of cands ?? []) {
         const k = String(c.symbol ?? '').toUpperCase();
         if (!index.bySym.has(k)) index.bySym.set(k, []);
@@ -1434,6 +1463,8 @@ export function renderMarketBriefingModal(opts = {}) {
       return;
     }
     const tabs = overlay.querySelectorAll('.mb-tabs .tab-btn');
+    // Neue KI-Einträge: Punkt am Reiter, bis er geöffnet wird (lib/ai-flag.js).
+    tabs.forEach((t) => { if (aiIsNew(stamps, t.dataset.kind)) t.insertAdjacentHTML('beforeend', aiDot()); });
     let activeKey = 'daily';
     const scoutBar = () => (activeKey === 'scout' ? scoutModeBar(scoutView) : '');
     const mount = (i, keep = false) => {
@@ -1448,7 +1479,8 @@ export function renderMarketBriefingModal(opts = {}) {
     remountScout = () => { if (activeKey === 'scout' && current.length) mount(Number(pick.value) || 0, true); };
     const showKind = (key) => {
       activeKey = key;
-      tabs.forEach((t) => { const on = t.dataset.kind === key; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); });
+      tabs.forEach((t) => { const on = t.dataset.kind === key; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); if (on) t.querySelector('.ai-dot')?.remove(); });
+      aiMarkSeen(stamps, key);
       if (key === 'team') {
         current = [];
         pick.hidden = true;
