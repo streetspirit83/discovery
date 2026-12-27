@@ -185,6 +185,7 @@ function renderToolbar(c) {
   // Single row: external links · edit · | · quick actions. All direct flex
   // children so they shrink to fit one line even on a narrow phone (§5).
   return `
+    <div class="detail-linkbar" id="detail-links">
     <div class="detail-toolbar">
       ${chipLink(tvChartUrl(c) ?? links.tradingview, `<img src="${TV_LOGO}" alt="">`, 'TradingView-Chart', 'link-chip--tv')}
       ${chipLink(links.stocktwits,  `<img src="${ST_LOGO}" alt="">`, 'StockTwits',  'link-chip--st')}
@@ -227,6 +228,7 @@ function renderToolbar(c) {
       <div class="sources-list">
         ${(c.sources ?? []).map((s, i) => renderSource(s, i)).join('')}
       </div>
+    </div>
     </div>
   `;
 }
@@ -662,13 +664,7 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
     parts.push(ls10dChartHTML(c, disp) + profileHTML(c));
   }
 
-  // 3. Trend-Band (horizontal): 52W-Range + ATH-Cap, SMAs/Bollinger/Pivots/
-  //    Donchian-Ticks, Cluster. Darunter alle Kurs-Level als ausklappbare
-  //    Tabelle (ersetzt Legende + Fußnote).
-  if (tv) {
-    // Das Band selbst steht seit 09.12.2026 unter der Kurszeile (1b); hier bleibt die Level-Tabelle.
-    parts.push(`<details class="pv-levels-details"><summary>Kurs-Daten</summary>${priceLevelsTable(tv)}</details>`);
-  }
+  // 3. Die Level-Tabelle „Kurs-Daten“ steht seit 27.12.2026 im Reiter Entry (David).
 
   // 4. Renditen, Range/Volatilität (der Live-Intraday-Verlauf steckt bereits
   //    im Chart oben — keine separate Sparkline mehr).
@@ -1018,6 +1014,7 @@ function renderTradeTab(c, disp, pc, tl, side, archived = false) {
       ${trendAcc('ticket', 'Order-Marken', [rr != null && side === 'long' ? `R:R ${fmtNum(rr, 1)}` : null, side === 'long' ? 'Long' : 'Short'].filter(Boolean).join(' · '), ticketHtml)}
       ${trendAcc('brk', 'Ausbruchs-Signale', [bo ? `↑ ${bo.breakoutProbabilityPct}%` : null, bd ? `↓ ${bd.breakdownProbabilityPct}%` : null].filter(Boolean).join(' · ') || 'keine LS-Historie', signals)}
       ${trendAcc('swing', 'Swing-Zonen', c.swing_analysis && !c.swing_analysis.error ? `${c.swing_analysis.bars} Kerzen` : 'keine Kerzen', swingCard(c))}
+      ${c.tv_data ? trendAcc('levels', 'Kurs-Daten', 'SMA · Pivots · Hochs/Tiefs', priceLevelsTable(c.tv_data)) : ''}
     </div>`;
 }
 
@@ -2519,6 +2516,14 @@ export class CandidateDetail {
 
   /* Perf.-Chart so hoch, dass Level-Leiste und Firmenprofil-Zeile beim Öffnen ohne Scrollen im Bild sind (26.12.2026, David).
      Gemessen statt fest, weil Kopf, Kurszeile und Bildschirm je Titel und Gerät verschieden hoch sind. Zu wenig Platz: CHART_MIN. */
+  /* Link-Leiste (27.12.2026, David): im Perf.-Tab direkt unter dem Firmennamen, sonst am Ende des Reiters. */
+  placeLinks() {
+    const links = this.el.querySelector('#detail-links');
+    const profile = this.el.querySelector('[data-panel="performance"] [data-tb-acc="profile"]');
+    const after = this.activeTab === 'performance' && profile ? profile : this.el.querySelector('.detail-tabpanes');
+    if (links && after && links.previousElementSibling !== after) after.after(links);
+  }
+
   fitPerfChart() {
     const chart = this.el.querySelector('#chart-fs .ls-chart');
     const last = this.el.querySelector('[data-tb-acc="profile"] > summary');
@@ -2527,7 +2532,9 @@ export class CandidateDetail {
     const box = col && getComputedStyle(col).display !== 'contents' ? col : this.el;   // Desktop scrollt die rechte Spalte
     const rect = box.getBoundingClientRect();
     const k = box.offsetHeight ? rect.height / box.offsetHeight || 1 : 1;   // Desktop öffnet mit scale(.99)
-    const bottom = (last.getBoundingClientRect().bottom - rect.top) / k + box.scrollTop;
+    // Ist das Profil aufgeklappt, zählt nur seine Kopfzeile plus die Link-Leiste darunter
+    const links = this.el.querySelector('[data-panel="performance"] .detail-toolbar')?.offsetHeight ?? 0;
+    const bottom = (last.getBoundingClientRect().bottom - rect.top) / k + box.scrollTop + links;
     const h = Math.floor(chart.offsetHeight + box.clientHeight - bottom - 4);
     this.el.style.setProperty('--perf-chart-h', `${Math.max(CHART_MIN, Math.min(CHART_MAX, h))}px`);
   }
@@ -3295,6 +3302,7 @@ export class CandidateDetail {
     // damit 0 px breit (siehe initForecastChart).
     const ring = this.el.querySelector('#detail-tabscore');
     if (ring && this.candidate) ring.innerHTML = tabScoreHtml(this.candidate, tab, this._fi);
+    this.placeLinks();
     if (tab === 'performance') {
       this.fitPerfChart();
       const late = this._chartLate;
@@ -3440,8 +3448,6 @@ export class CandidateDetail {
 
       <div class="detail-col detail-col--main">
       <div class="detail-sticky">
-        ${renderToolbar(c)}
-
         <div class="tab-bar detail-tabs" role="tablist">
           ${TABS.map(({ key, label }) =>
             `<button class="tab-btn${this.activeTab === key ? ' active' : ''}" data-tab="${key}"
@@ -3452,6 +3458,7 @@ export class CandidateDetail {
         ${TABS.map(({ key }) =>
           `<div class="tab-panel${this.activeTab === key ? ' active' : ''}" data-panel="${key}" role="tabpanel">${tabPanels[key]}</div>`).join('')}
       </div>
+      ${renderToolbar(c)}
 
       </div>
 
@@ -3528,6 +3535,7 @@ export class CandidateDetail {
     });
 
     // Interactive price chart — LS-intraday (10T) or TD candles (1J) per horizon.
+    this.placeLinks();
     // In einem anderen Reiter wäre er 0 px breit und die Kerzen klebten rechts: dann erst in setTab zeichnen.
     if (this.activeTab === 'performance') this.initChart(c, disp, pc, tl);
     else this._chartLate = () => this.initChart(c, disp, pc, tl);
@@ -3621,6 +3629,7 @@ export class CandidateDetail {
       const panel = this.el.querySelector('#detail-links-edit');
       panel.hidden = !panel.hidden;
       editBtn.classList.toggle('is-active', !panel.hidden);
+      if (!panel.hidden) panel.scrollIntoView({ block: 'nearest' });
     });
     // Currency toggle(s) — one per price-bearing tab (Performance hero, Trade head).
     this.el.querySelectorAll('.cur-toggle').forEach((btn) => {

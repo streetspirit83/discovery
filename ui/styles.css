@@ -2295,10 +2295,6 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 
 /* Collapsed detail ladder / trend-band price-levels table */
 .pv-ladder-details summary,
-.pv-levels-details summary { cursor:pointer; list-style:revert; }
-.pv-levels-details { margin-top:var(--s-1); }
-.pv-levels-details summary { font-size:var(--fs-1); color:var(--muted); }
-.pv-levels-details[open] summary { margin-bottom:var(--s-1); }
 
 .pv-levels { width:100%; border-collapse:collapse; font-size:var(--fs-1); }
 .pv-levels th {
@@ -3000,8 +2996,7 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
   padding-top:var(--s-2); }
 
 /* Legende: standardmäßig zu — die Erklärung braucht man einmal, danach nicht
-   mehr. Summary wie .pv-levels-details, damit die Aufklapper im Sheet gleich
-   aussehen. */
+   mehr. Summary wie    aussehen. */
 .tb-legend { margin-bottom:var(--s-4); }
 .tb-legend > summary { cursor:pointer; list-style:revert;
   font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--muted);
@@ -3065,7 +3060,7 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 .sheet--detail .detail-nav            { order:2; }
 .sheet--detail .detail-state          { order:3; }
 .sheet--detail .detail-sticky         { order:4; }
-.sheet--detail .detail-tabpanes       { order:5; }
+.sheet--detail .detail-tabpanes, .sheet--detail .detail-linkbar { order:5; }
 .sheet--detail .detail-section--notes { order:6; }
 .sheet--detail #enrichment-section    { order:7; }
 
@@ -4640,12 +4635,17 @@ td.col-flag, th.col-flag { text-align:center; }
   .sheet--detail #detail-close { position:absolute; top:var(--s-2); right:var(--s-2); z-index:4; background:var(--sheet-bg); }
 }
 @media (min-width:768px) and (max-width:1023px) { .sheet--detail .sheet__header { padding-right:56px; } }
+@media (min-width:1024px) { .detail-tabs { padding-right:52px; } .sheet--detail #detail-close { top:3px; } }
+/* Link-Leiste im Perf.-Tab: die Spalte hat schon Rand */
+.tab-panel .detail-toolbar { padding-inline:0; }
+@media (max-width:400px) { .tab-panel .detail-toolbar .link-chip { min-width:0; } }
+.detail-tabpanes > .tab-panel[data-panel="performance"] { padding-top:var(--s-4); }
 @media (max-width:767px) {
   .sheet--detail .sheet__header { padding:var(--s-2) var(--s-4); }
   .detail-name { margin-top:0; }
   .sheet--detail .detail-tags { margin-top:6px; }
-  .detail-bar { order:3; position:sticky; top:0; z-index:3; box-sizing:border-box; height:45px; background:var(--sheet-bg);
-    display:flex; align-items:center; gap:var(--s-1); padding:var(--s-1) var(--s-2); border-bottom:1px solid var(--border); }
+  .detail-bar { order:3; position:sticky; top:0; z-index:3; box-sizing:border-box; height:53px; background:var(--sheet-bg);
+    display:flex; align-items:center; gap:var(--s-1); padding:var(--s-2); border-bottom:1px solid var(--border); }
   .detail-bar .detail-nav, .detail-bar .detail-state { display:contents; }
   .detail-bar .btn { flex:1 1 auto; min-width:0; min-height:36px; justify-content:center; padding:var(--s-1) var(--s-2); }
   .detail-bar .btn svg { flex-shrink:0; }
@@ -4661,13 +4661,11 @@ td.col-flag, th.col-flag { text-align:center; }
   .detail-bar #detail-delete { order:2; } .detail-bar #detail-promote { order:3; } .detail-bar #detail-dismiss { order:4; }
   .detail-bar #detail-color { order:5; } .detail-bar #detail-prev { order:6; } .detail-bar #detail-next { order:7; }
   .detail-bar #detail-close { order:8; flex:0 0 36px; width:36px; height:36px; }
-  /* Link-Leiste über der Navi-Zeile; sie scrollt weg, Navi-Zeile und Reiter kleben oben */
+  /* Navi-Zeile und Reiter kleben oben */
   .sheet--detail .detail-sticky { display:contents; }
-  .sheet--detail .detail-toolbar { order:2; }
-  .sheet--detail .detail-tabs { order:4; position:sticky; top:45px; z-index:3; border-top:0; }
+  .sheet--detail .detail-tabs { order:4; position:sticky; top:53px; z-index:3; border-top:0; }
   .detail-toolbar { padding-block:var(--s-1); }
   .detail-toolbar .link-chip { height:36px; }
-  .detail-tabpanes > .tab-panel[data-panel="performance"] { padding-top:var(--s-2); }
   .hero--pricerow { padding-block:var(--s-1); }
   .pv-hband-wrap--hero { margin:var(--s-1) 0; }
   /* 1J-Chart: Zoom und Horizont in einer Zeile über dem Chart, Legende im Chart */
