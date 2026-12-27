@@ -469,6 +469,18 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   f, at}; `f` = EUR je Notierungs-Einheit (impliziert, Median über gemeinsame
   Tage — gleicht GBX/Pence automatisch aus). Range-Levels × `f`, Chart/5T aus
   `eur_basis.c`, Kurs aus LS.
+- **Aufteilung der Modale** (seit 27.12.2026, David; geht allen älteren Ortsangaben in dieser Datei vor):
+  **Märkte** (`markets-modal.js`): Markt · Sektoren · Live · News. *Markt* = Treemap, darunter zugeklappt „Größte Unternehmen“ bzw. „Top/Flop“ und die Indizes
+  (`indices-panel.js`, `setGroup` folgt dem Schalter Sektoren | Länder; eigener Reiter „Indices“ und Index-Kacheln entfallen). *Sektoren* = frühere Monitor › Sektor-Map
+  (`sector-panel.js`, die Heatmap `sector-heatmap.js` ist gelöscht), *Live* = früherer Monitor-Reiter (`live-panel.js`). Beide zeigen den Ausschnitt `currentScope()`
+  (gefilterte Liste, sonst Bucket) und nennen ihn oben. Gruppen-Auswahl geteilt in `group-select.js`.
+  **Monitor** (`dashboard-modal.js`): Dynamik (Karte „Landkarte“ heißt „Score“) · Rankings (Titel der Matrix zugeklappt, Unteransichten Live · Kandidaten · KI-Ranking ·
+  Tagessieger; Kandidaten = Watchlist-Titel mit ME stark/gut, `watchSetups`) · Scout (`scout-panel.js`, unabhängig von Bucket und Filter) · Rotation.
+  **Briefing** (`market-briefing-modal.js`): Ampel (Schlüssel bleibt `daily`; Marktlage startet offen, ohne Mini-Indizes; Dynamik heißt dort „Tagesbewegung“) · Woche · Watch · Team.
+  **Detail:** Handelsregel-Karte oben in *Entry*, ohne Trend-Ampel; Position und Stopp nur noch in den Kacheln. *Trend* = Bias-Karte mit Verlauf, Trend Score
+  (`trendScoreCard`: SMA Trend Strength + Trend-Ampel), Kacheln, aufklappbare Zeilen. Spalte „Regel“ öffnet Entry.
+  **Sprünge:** `openMarkets({tab:'sectors', focusOf})`, `openMonitor({tab:'scout:week' | 'rankings:picks'})`, Team-Karten über `go` in `KIND_OWNER` (`lib/team.js`) → `goFromBriefing`;
+  `#briefing=scout` öffnet Monitor › Scout, `#sscore=` Märkte › Sektoren. KI-Punkte: scout → Monitor, smap → Märkte.
 - **Markets-Modal, Reiter „Markt“, Quelle „Markt“** (seit 21.12.2026, Standard; Schalter **Markt | Bestand**, gemerkt in
   localStorage `discovery_md_src`): Treemap über den ganzen Markt aus denselben Daten wie „Markets (TV)“ — `lib/tv-market-data.js`
   (`loadTvMarket`: 14 Märkte, Hauptlistings, Spalten `TVM_COLS` inkl. 1T `change` und Währung, einmal je Sitzung, geteilt mit dem

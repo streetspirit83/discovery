@@ -58,7 +58,7 @@ export const GLOSSARY = [
         `Fehlende Daten werden herausgerechnet, unter ${TW.minQuality} % gibt es keinen Wert`],
       rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
   e('entry', 'regel', ['handelsregel', 'trade_rule'], 'Handelsregel', 'Vier Einstiegskriterien, zwei Risikoregeln',
-    'Fasst im Detail › Trend zusammen, ob jetzt ein guter Zeitpunkt für einen neuen Einstieg ist, worauf man sonst wartet und wie groß die Position sein darf.', {
+    'Fasst im Detail › Entry zusammen, ob jetzt ein guter Zeitpunkt für einen neuen Einstieg ist, worauf man sonst wartet und wie groß die Position sein darf.', {
       read: 'Das oberste zutreffende Urteil gilt: Umfeld bremst · Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die vier Punkte darunter stehen für Marktumfeld, Kursstabilität, Trendrichtung und Einstiegschance.',
       calc: [`1 Marktumfeld, Sektor und Sub-Sektor: Anteil der Aktien der Region über ihrer SMA200 (USA ab 2 Mrd. USD, Europa ab 1 Mrd.). Unter ${FIT.weak} % Gegenwind, bis unter ${FIT.ok} % gemischt, ab ${FIT.ok} % Rückenwind`,
         `Maßgeblich ist der Sub-Sektor, unter ${REGIME.minGroup} Titeln der Sektor, sonst der Gesamtmarkt`,
@@ -273,13 +273,13 @@ export const GLOSSARY = [
 
   /* ── Markt und Sektor ── */
   e('market', 'ampel', [], 'Markttag-Ampel', 'Ist heute ein guter Einstiegstag?',
-    'Bewertet das Marktumfeld des Tages, regelbasiert und ohne KI. Zu finden unter Briefing › Heute.', {
+    'Bewertet das Marktumfeld des Tages, regelbasiert und ohne KI. Zu finden unter Briefing › Ampel.', {
       read: `Grün ab ${MD.green} „Einstiegstag“, gelb ab ${MD.yellow} „selektiv“, darunter rot „abwarten“.`,
       warn: 'Eher ein Risikofilter als ein Renditesignal: Der bisherige Teil-Backtest zeigt keinen verlässlichen Renditevorteil.',
       calc: [mdPts, `VIX ab ${MD.vixCap} = rot. Liegen S&P 500 und Nasdaq 100 beide unter der SMA200 oder weniger als ${MD.breadth200Cap} % der US-Aktien über ihrer SMA200, höchstens gelb`,
         'Drehen S&P 500 und Nasdaq 100 nach der Trend-Ampel beide nach unten: höchstens gelb. Eine Drehung nach oben hebt die Ampel nicht an'], rel: ['regime', 'breite', 'vix', 'me'] }),
   e('market', 'regime', [], 'Marktregime', 'Bullenmarkt, Bärenmarkt oder seitwärts?',
-    'Der lange Trend der großen Indizes in den USA, Europa und Asien, daneben die Richtung der letzten Wochen. Zu finden unter Briefing › Heute.', {
+    'Der lange Trend der großen Indizes in den USA, Europa und Asien, daneben die Richtung der letzten Wochen. Zu finden unter Briefing › Ampel.', {
       read: 'Bullenmarkt = Kurs über der steigenden SMA200, Bärenmarkt = Kurs unter einer SMA200, die nicht steigt, sonst seitwärts. „Dreht“ heißt: Die Trend-Ampel zeigt gegen das Regime.',
       warn: 'Im Rückblick über 25 Jahre ein Risikohinweis, kein Renditesignal: Nach einer Drehung nach unten waren Rückgänge über 5 % häufiger, die mittlere Rendite aber nicht schlechter.',
       calc: ['SMA200 über 20 Handelstage, flach bis ±0,5 %', 'Trend-Ampel wie je Titel, SMA50 über 10 Handelstage ab ±0,4 %', 'Region = Mehrheit ihrer Indizes, sonst „gemischt“'], rel: ['ampel'] }),
@@ -304,7 +304,7 @@ export const GLOSSARY = [
   e('market', 'relstark', [], 'Relative Stärke', 'Besser als die Vergleichsgruppe?',
     'Performance eines Titels minus Performance von Sektor, ETF oder Bestand.', { read: 'Positiv = läuft besser als der Vergleich.', warn: 'Nicht mit dem RSI verwechseln.', rel: ['sekr', 'me', 'rsi'] }),
   e('market', 'these', [], 'Sektor-These', 'Gretas Investmenthypothese',
-    'Begründete Erwartung für einen Sektor oder Sub-Sektor, zu finden unter Monitor › Sektor-Map.', {
+    'Begründete Erwartung für einen Sektor oder Sub-Sektor, zu finden unter Märkte › Sektoren.', {
       read: 'Positiv, neutral oder negativ. Der Zustand zeigt, ob sie intakt, schwächer oder widerlegt ist.', warn: 'Eine negative These schließt einen Einstieg im ME aus.', rel: ['me'] }),
 
   /* ── Kurs und Schwankung ── */

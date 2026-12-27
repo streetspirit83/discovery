@@ -1,7 +1,7 @@
 /**
  * Zoom-Scatter mit Tabellenauswahl (seit 23.11.2026), gemeinsam für
  *   · Monitor › Rankings: Ranking-Matrix RSI (x) gegen Ranking-Score 0–100 (y), Farbe = Ranking-Dimension
- *   · Briefing › Scout › Heute: Analysten-Mapping %S200 (x) gegen +% Kursziel (y), Farbe = Art der Meldung
+ *   · Monitor › Scout › Heute: Analysten-Mapping %S200 (x) gegen +% Kursziel (y), Farbe = Art der Meldung
  *
  * Bedienung: Rechteck ziehen = hineinzoomen (mehrfach möglich), Lupe-minus = eine Stufe zurück,
  * „Gesamt“ = ganz heraus. Kurz auf einen Punkt tippen öffnet den Titel. Die Legende schaltet die
@@ -54,6 +54,7 @@ export function zsVisible(points, full, st) {
  * @param {Array<{axis:'x'|'y', v:number, cls?:string, label?:string}>} [o.refs]  Hilfslinien
  * @param {Array<{x:'l'|'r', y:'t'|'b', text:string, cls?:string}>} [o.quads]      Ecktexte
  * @param {(rows)=>string} [o.tableHtml]  Tabelle der Titel im Ausschnitt (eine Zeile je id); ohne = nur Anzahl und „In Tabelle öffnen“
+ * @param {{open:boolean}} [o.fold]  Tabelle zugeklappt hinter „Titel anzeigen“ (Monitor › Rankings); offen/zu hält der Aufrufer (`data-zs-fold`)
  * @param {string} [o.note]
  */
 export function zoomScatterHtml(o) {
@@ -122,7 +123,7 @@ export function zoomScatterHtml(o) {
     <div class="zs-body${o.tableHtml ? '' : ' zs-body--solo'}"><div class="zs-plotcol">
       ${all.length >= 2 ? svg : '<p class="dash-empty">Zu wenige Titel mit Daten für die Grafik.</p>'}
       ${o.note ? `<p class="md-note">${esc(o.note)}</p>` : ''}</div>
-    <div class="zs-tab">${head}${table}</div></div>
+    <div class="zs-tab">${head}${o.fold ? `<details class="zs-fold" data-zs-fold="${esc(key)}"${o.fold.open ? ' open' : ''}><summary>Titel anzeigen</summary>${table}</details>` : table}</div></div>
   </section>`;
 }
 const fmtR = (v) => { const a = Math.abs(v); return (a >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toString().replace('.', ','); };

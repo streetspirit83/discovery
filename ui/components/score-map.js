@@ -1,5 +1,5 @@
 /**
- * Landkarte des Monitors (seit 25.12.2026, Vorgabe David): erste Karte im Reiter „Dynamik“.
+ * Karte „Score“ des Monitors (bis 27.12.2026 „Landkarte“, seit 25.12.2026, Vorgabe David): erste Karte im Reiter „Dynamik“.
  *
  * x = Score (Trade bis 3 Monate), y = Substanz (Anlage 2–3 Jahre), Farbe = Trendwendegefahr (TW), Punktgröße = Börsenwert. Vier Bereiche um `CUT`
  * („stark“ ab 67 wie in der Rotation): beides stark · nur Trade · nur Substanz. Bewusst kein Mischwert. Ohne Tabelle (Vorgabe David), Zoom, Tippen und Legende aus
@@ -7,7 +7,7 @@
  *
  * Dazu die Kachel „Handelsregel“ (`ruleListHtml`): Titel je Urteil aus lib/trade-rules.js, antippen filtert alle Grafiken.
  */
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261225l';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261227r';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { trendRisk, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
@@ -43,7 +43,7 @@ export function scoreMapHtml(cands, st) {
   return zoomScatterHtml({
     key: 'score', points: pts, full: FULL, st: st.zs, groups: GROUPS,
     zones: [{ x0: CUT, x1: 100, y0: CUT, y1: 100, tone: '--pos' }, { x0: CUT, x1: 100, y0: 0, y1: CUT, tone: '--accent' }, { x0: 0, x1: CUT, y0: CUT, y1: 100, tone: '--ai' }],
-    title: 'Landkarte', xLabel: 'Score (Trade bis 3 Monate)', yLabel: 'Substanz (2–3 Jahre)', xShort: 'Score', yShort: 'Substanz',
+    title: 'Score', xLabel: 'Score (Trade bis 3 Monate)', yLabel: 'Substanz (2–3 Jahre)', xShort: 'Score', yShort: 'Substanz',
     quads: [{ x: 'r', y: 't', text: 'beides stark', cls: 'sm-quad tm-quad--pos' }, { x: 'l', y: 't', text: 'nur Substanz' }, { x: 'r', y: 'b', text: 'nur Trade' }],
     note: `Farbe = Trendwendegefahr, Größe = Börsenwert, stark ab ${CUT}.${miss ? ` ${miss} Titel ohne Score oder Substanz fehlen.` : ''}`,
   });

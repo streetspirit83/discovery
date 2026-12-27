@@ -1,6 +1,5 @@
 /**
- * Markt-Dashboard im Markets-Modal (Reiter „Markt“): Kennzahlen, passende Branchen- bzw.
- * Länder-Indizes, Treemap mit Drill-down, Titelliste der gewählten Kachel und Top-Mover.
+ * Markt-Dashboard im Markets-Modal (Reiter „Markt“): Kennzahlen, Treemap mit Drill-down, Titelliste der gewählten Kachel und Top/Flop (zugeklappt). Die Indizes darunter kommen aus indices-panel.js.
  *
  * Zwei Perspektiven (Schalter): Sektoren (Sektor → Sub-Sektor → Titel) und Länder
  * (Land → Sektor → Titel), immer eine Ebene zur Zeit. Logik in lib/market-scope.js, die
@@ -15,14 +14,12 @@ import { icons } from '../lib/icons.js?v=20261103f';
 import { loadD3 } from '../lib/d3-loader.js?v=20261116a';
 import {
   HORIZONS, PERSPECTIVES, withData, scopeOf, tilesFor, breadth, movers,
-  countryCoverage, indicesFor, dimsOf,
+  countryCoverage, dimsOf,
 } from '../lib/market-scope.js?v=20261116d';
-import { INDEX_GROUPS, allIndexEntries } from '../lib/tv-indices.js?v=20261226b';
+
 import { COLOR_MODES, metricFn } from '../lib/market-signals.js?v=20261225k';
 
 const LIST_COLLAPSED = 8;
-const INDEX_TTL_MS = 5 * 60 * 1000;
-let indexCache = null;   // { at, rows:{branchen,laender} } – über Modal-Öffnungen hinweg
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const fmtPct = (v, dec = 1) => (v == null || Number.isNaN(v) ? '–' : `${v >= 0 ? '+' : '−'}${Math.abs(Number(v)).toFixed(dec)}%`);
@@ -35,9 +32,9 @@ function tileStyle(v, cap) {
   return `background:color-mix(in srgb, var(${v >= 0 ? '--pos' : '--neg'}) ${pct}%, var(--surface-2))`;
 }
 
-export function createMarketDashboard({ candidates = [], onFetchIndexRows } = {}) {
+export function createMarketDashboard({ candidates = [] } = {}) {
   const base = withData(candidates);
-  const st = { view: 'sector', path: [], h: HORIZONS[0].key, color: 'perf', listAll: false, idx: indexCache?.rows ?? null, idxState: 'idle' };
+  const st = { open: false, view: 'sector', path: [], h: HORIZONS[0].key, color: 'perf', listAll: false };
   const horizon = () => HORIZONS.find((h) => h.key === st.h) ?? HORIZONS[0];
   const levels = () => PERSPECTIVES[st.view].levels;
   const scoped = () => scopeOf(base, st.view, st.path);
@@ -53,44 +50,6 @@ export function createMarketDashboard({ candidates = [], onFetchIndexRows } = {}
     return metricCache.get(st.color);
   };
   const fmtTile = (v) => (v == null ? '–' : st.color === 'perf' ? fmtPct(v) : colorMode().fmt(v));
-
-  /* ── Indizes (Branchen/Länder) – einmal je Öffnung, 5 min gecacht ───────── */
-  async function loadIndices(onDone) {
-    if (!onFetchIndexRows || st.idxState === 'loading') return;
-    if (indexCache && Date.now() - indexCache.at < INDEX_TTL_MS) { st.idx = indexCache.rows; return; }
-    st.idxState = 'loading';
-    try {
-      const rows = await onFetchIndexRows(allIndexEntries());
-      if (Array.isArray(rows)) {
-        const byCode = new Map(rows.map((r) => [r.code, r]));
-        const grouped = Object.fromEntries(INDEX_GROUPS.map((g) => [g.key, g.entries.map((e) => byCode.get(e.code)).filter(Boolean)]));
-        indexCache = { at: Date.now(), rows: grouped };
-        st.idx = grouped;
-      }
-      st.idxState = 'done';
-    } catch { st.idxState = 'error'; }
-    onDone?.();
-  }
-
-  function indicesHtml() {
-    if (!st.idx) {
-      return st.idxState === 'loading' ? '<p class="md-note"><span class="ls-loading"></span> Indizes werden geladen …</p>' : '';
-    }
-    const { items, mode } = indicesFor(st.idx, st.view, st.path, st.h);
-    const kind = st.view === 'country' ? 'Länder-Indizes' : 'Branchen-Indizes';
-    if (!items.length) return `<p class="md-note">Kein ${st.view === 'country' ? 'Länder' : 'Branchen'}-Index für ${esc(scopeLabel())}.</p>`;
-    // Kacheln in derselben Farblogik wie die Treemap.
-    const chip = (i) => {
-      const inner = `<span class="md-ix__label">${esc(i.label)}</span><span class="md-ix__val">${fmtPct(i.v)}</span>`;
-      const tip = `${i.label} (${i.code}) · ${horizon().label} ${fmtPct(i.v, 2)}`;
-      const style = tileStyle(i.v, horizon().cap);
-      return i.url
-        ? `<a class="md-ix__chip" style="${style}" href="${esc(i.url)}" target="_blank" rel="noopener" title="${esc(tip)} – auf TradingView öffnen" aria-label="${esc(tip)}">${inner}</a>`
-        : `<span class="md-ix__chip" style="${style}" title="${esc(tip)}">${inner}</span>`;
-    };
-    const head = mode === 'edge' ? `${kind} · stärkste und schwächste` : `${kind} · ${esc(scopeLabel())}`;
-    return `<div class="md-ix"><span class="md-ix__head">${head}</span><div class="md-ix__row">${items.map(chip).join('')}</div></div>`;
-  }
 
   /* ── Bausteine ─────────────────────────────────────────────────────────── */
   const seg = (attr, items, cur) => `<div class="dash-seg">${items
@@ -141,10 +100,10 @@ export function createMarketDashboard({ candidates = [], onFetchIndexRows } = {}
         <div class="dash-sub dash-sub--${cls}">${label}</div>
         ${rows.length ? `<div class="dash-group" data-group="${key}">${rows.map(stockRow).join('')}</div>` : '<p class="dash-empty">keine</p>'}
       </div>`;
-    return `<section class="dash-card">
-      <header class="dash-card__head"><span class="dash-card__icon">${icons.trendingUp}</span><h3>Top-Mover · ${horizon().label} · ${esc(scopeLabel())}</h3></header>
+    return `<details class="dash-card mk-fold" data-mk-fold="md"${st.open ? ' open' : ''}>
+      <summary class="dash-card__head"><span class="dash-card__icon">${icons.trendingUp}</span><h3>Top/Flop · ${horizon().label} · ${esc(scopeLabel())}</h3>${icons.chevronDown}</summary>
       <div class="dash-card__body md-cols">${col('Gewinner', 'pos', 'md.up', mv.gainers)}${col('Verlierer', 'neg', 'md.down', mv.losers)}</div>
-    </section>`;
+    </details>`;
   }
 
   function noteHtml(sc) {
@@ -169,7 +128,6 @@ export function createMarketDashboard({ candidates = [], onFetchIndexRows } = {}
       </div>
       <div class="md-ctl md-ctl--color"><span class="md-ctl__label">Farbe</span>${seg('color', COLOR_MODES.map((m) => [m.key, m.label]), st.color)}</div>
       ${kpisHtml(sc)}
-      ${indicesHtml()}
       <div class="md-tmbox">${crumbsHtml(sc.length)}
       <div class="md-tm" id="md-tm" role="group" aria-label="Treemap ${esc(PERSPECTIVES[st.view].label)}"></div></div>
       ${noteHtml(sc)}
@@ -237,5 +195,5 @@ export function createMarketDashboard({ candidates = [], onFetchIndexRows } = {}
     return { changed: true };
   }
 
-  return { st, scoped, scopeLabel, topHtml, draw, handleClick, loadIndices, hasData: () => base.length > 0 };
+  return { st, scoped, scopeLabel, topHtml, draw, handleClick, hasData: () => base.length > 0 };
 }

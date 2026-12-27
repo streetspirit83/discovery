@@ -686,7 +686,7 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
 const escProfile = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
 /* Business Focus: bis zu drei Schlagwörter aus dem Firmenprofil (regelbasiert, `lib/business-focus.js`), klein unter
-   Sektor/Sub-Sektor, Tooltip = Fundstellen im Text. Am Ende der Pfeil zur Hypothese der Branche (Monitor › Sektor-Map). */
+   Sektor/Sub-Sektor, Tooltip = Fundstellen im Text. Am Ende der Pfeil zur Hypothese der Branche (Märkte › Sektoren). */
 const ARROW_RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 // Lucide „ban“: Ablehnen, damit es sich vom ✕ zum Schließen in derselben Zeile unterscheidet
 const BAN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>';
@@ -956,7 +956,7 @@ function probBar(label, r, pctKey, codeMap, hist, dir) {
 
 function renderTradeTab(c, disp, pc, tl, side, archived = false) {
   const tv = disp.tv;
-  if (!tv || !tl) return `<p class="pv-empty">Keine TV-Daten – „TV Daten“ in der Tabelle laden.</p>`;
+  if (!tv || !tl) return `<p class="pv-empty">Keine TV-Daten – „TV Daten“ in der Tabelle laden.</p>${renderRuleBlock(c)}`;
   const { cl, ex, kurs, target, entryL, stopL, rr, brk, lsF } = tl;
   const sup = pc?.nearestSup?.mid ?? null;
   const res = pc?.nearestRes?.mid ?? null;
@@ -1006,8 +1006,8 @@ function renderTradeTab(c, disp, pc, tl, side, archived = false) {
   const odds = moveOdds(c), pos = positionBlock(c), sh = c.mk_shares, px = c.ls_quote?.price;
   const pl = c.mk_entry > 0 && px != null ? (px / c.mk_entry - 1) * 100 : null;
 
-  /* Aufbau seit 25.12.2026 (David): oben Urteil, schematischer Chart und vier Kacheln, alles Weitere als Zeile zum Aufklappen. */
-  return `${renderEntryBlock(c, disp, pc, tl, archived)}
+  /* Aufbau seit 27.12.2026 (David): Handelsregel-Karte (ohne Trend-Ampel, die steht im Reiter Trend), schematischer Chart, vier Kacheln, alles Weitere als Zeile zum Aufklappen. */
+  return `${renderRuleBlock(c)}${renderEntryBlock(c, disp, pc, tl, archived)}
     <div class="tb-accs">
       ${pos ? trendAcc('pos', 'Position', [sh != null ? `${Number(sh).toLocaleString('de-DE')} Stück` : null, pl == null ? null : `<b class="${pl >= 0 ? 'pos' : 'neg'}">${fmtPct(pl)}</b>`].filter(Boolean).join(' · '), pos) : ''}
       ${odds ? trendAcc('odds', 'Nächste 3 Wochen', `<span class="pos">+20 %: ${oddsText(odds.up)}</span> · <span class="neg">−20 %: ${oddsText(odds.down)}</span>`, oddsBlock(c)) : ''}
@@ -1032,24 +1032,24 @@ function renderEntryBlock(c, disp, pc, tl, archived = false) {
     const { state: st, thr } = levelAlarm(c, side, rg.v[side], rg.v.p, { archived });
     return { side, price: rg.v[side] * rg.k, alarm: st === 'armed' || st === 'fired' ? st : '', alarmAt: st === 'moved' ? thr * rg.k : null };
   }) : [];
-  const off = !!rule?.block, wait = rule && !off && rule.key !== 'go' && rule.key !== 'maybe';
+  const off = !!rule?.block;
   const p1 = (v) => `${fmtN(Math.abs(v), 1)} %`, b1 = z.buys[0];
   const where = z.state === 'buy' ? 'Kurs steht in Kaufzone 1' : z.state === 'sell' ? 'Kurs steht in Verkaufszone 1'
     : `${b1 ? `${p1(z.distBuy)} über Kaufzone 1, ` : 'Keine Kaufzone in Reichweite, '}${p1(z.distSell)} bis Verkaufszone 1`;
-  const hint = !rule ? '' : off ? `Handelsregel: ${rule.title}. Kaufzonen nur zur Orientierung.` : wait ? `Handelsregel: ${rule.title}.` : `Handelsregel: ${rule.title}. Marktumfeld: ${rule.rules[0].state === 'na' ? 'noch nicht geladen' : rule.rules[0].rating}.`;
+  const hint = off ? 'Kaufzonen nur zur Orientierung, die Handelsregel sieht keinen Einstieg.' : '';   // Urteil selbst steht in der Karte darüber
   const me = momentumEntry(c), size = sizeFactor(c);
   const tile = (label, val, sub, cls = '', tip = '') => `<div class="tb-tile"${tip ? ` title="${tip}"` : ''}><span class="tb-tile__lbl">${label}</span><span class="tb-tile__val ${cls}">${val}</span><span class="tb-tile__sub">${sub}</span></div>`;
   const crv = z.crv == null ? null : Math.floor(Math.min(z.crv, 99) * 10) / 10;
   const row = (name, x, cls) => `<li><b class="${cls}">${name}</b><span>${zoneRange(x)}</span><small>${x.basis.slice(0, 4).join(' · ')}${x.basis.length > 4 ? ' …' : ''}</small></li>`;
   return `<section class="ez-card">
-    <div class="ez-head"><div><div class="ez-where ${z.state === 'buy' && !off ? 'pos' : z.state === 'sell' ? 'neg' : ''}">${where}</div>${hint ? `<p class="${off ? 'neg' : wait ? 'qe-warn' : 'pos'}">${hint}</p>` : ''}</div>${curToggle(disp, 'trade-head__cur')}</div>
+    <div class="ez-head"><div><div class="ez-where ${z.state === 'buy' && !off ? 'pos' : z.state === 'sell' ? 'neg' : ''}">${where}</div>${hint ? `<p class="neg">${hint}</p>` : ''}</div>${curToggle(disp, 'trade-head__cur')}</div>
     ${entryChartSVG(z, { closes, entry: mkEntryDisp(c, disp), off, levels })}
   </section>
   <div class="tb-tiles">
     ${tile('ME', me?.score ?? '—', !me ? 'kein Wert' : me.level !== 'none' ? ME_LEVEL[me.level].label : 'kein Einstieg', me ? { strong: 'pos', good: 'pos', near: 'qe-warn', lurk: 'qe-ai', none: '' }[me.level] : '')}
     ${tile('CRV', crv == null ? '—' : fmtN(crv, 1), z.state === 'buy' ? 'ab Kurs' : 'ab Kauf 1', crv == null ? '' : crv >= 2 ? 'pos' : crv < 1 ? 'neg' : '', 'Weg bis Verkaufszone 1 geteilt durch den Weg zum Stopp unter der Kaufzone. Die Spalte CRV rechnet ab dem aktuellen Kurs mit eigenem Mindest-Stopp.')}
     ${tile(`Stopp −${TR.stop} %`, zonePrice(z.stopRule), z.state === 'buy' ? 'ab Kurs' : b1 ? 'ab Kauf 1' : 'ab Kurs')}
-    ${tile('Größe', size ? `${fmtN(size.factor, 2)}×` : '—', size ? `ATRP ${fmtN(size.atrp, 1)} %` : 'kein Wert', '', 'Faktor auf eine übliche Position nach der Schwankung des Titels')}
+    ${tile('Größe', size ? `${fmtN(size.factor, 2)}×` : '—', !size ? 'kein Wert' : rule?.risk?.over ? 'überdehnt, kleiner' : `ATRP ${fmtN(size.atrp, 1)} %`, rule?.risk?.over ? 'qe-warn' : '', 'Faktor auf eine übliche Position nach der Schwankung des Titels')}
   </div>
   ${trendAcc('zones', 'Zonen im Einzelnen', `${z.buys.length} Kauf · ${z.sells.length} Verkauf`, `<ul class="ez-list">${[...z.sells].reverse().map((x) => row(`Verkauf ${z.sells.indexOf(x) + 1}`, x, 'neg')).join('')}${z.buys.map((x, i) => row(`Kauf ${i + 1}`, x, 'pos')).join('')}</ul>
     <p class="tb-hint">Sup und Res sind die aktiven Levels aus Watch Ranges, wie in Liste und 1J-Chart; kräftig gestrichelt = Alarm scharf. Eine Zone entsteht, wo mehrere Marken dicht beieinander liegen (Hochs und Tiefs, SMA, Pivots).${z.breakout ? ` Ausbruch: Schlusskurs über dem 52-Wochen-Hoch ${zonePrice(z.breakout)}, nur bei starkem Momentum gezeigt.` : ''} Im Rückblick mit US-Titeln drehte der Kurs an solchen Zonen nicht öfter als an zufälligen Marken. Sie helfen bei Abstand, Chance-Risiko und Stopp, sind aber keine Prognose und keine Kaufempfehlung.</p>`)}`;
@@ -1132,7 +1132,7 @@ function biasSparkSVG(series, w = 320, h = 56) {
   </svg>`;
 }
 
-/* Trend-Tab kompakt (seit 25.12.2026, David): oben Handelsregel und vier Kennzahlen, alles Weitere als Zeile zum Aufklappen.
+/* Trend-Tab kompakt (seit 25.12.2026, David): oben Bias, Trend Score und vier Kennzahlen, alles Weitere als Zeile zum Aufklappen.
    Was offen ist, bleibt offen, auch nach dem Neuzeichnen und beim Blättern zum nächsten Titel (`TB_OPEN`, nur für die Sitzung). */
 /* Score des offenen Reiters oben rechts im Kopf (seit 26.12.2026, David). `key` = Glossar-Eintrag, den Antippen öffnet. */
 const LVL3 = { strong: 'STRONG', mid: 'MIXED', weak: 'WEAK' };
@@ -1408,7 +1408,7 @@ function trendTiles(c) {
   </div>`;
 }
 
-/* Handelsregel, Fassung 2 (lib/trade-rules.js, seit 26.12.2026, David): Urteil · vier Einstiegskriterien · Risikosteuerung. Keine Rechenwege auf der Karte, ab den Einstiegskriterien zugeklappt (`crit`),
+/* Handelsregel, Fassung 2 (lib/trade-rules.js, seit 26.12.2026, David; seit 27.12.2026 oben im Reiter Entry): Urteil · vier Einstiegskriterien · Überdehnung. Position und Stopp stehen in den Kacheln darunter. Keine Rechenwege auf der Karte, ab den Einstiegskriterien zugeklappt (`crit`),
    die stehen im Glossar (i-Knopf). Marktumfeld weist Sektor, Sub-Sektor, jedes Thema, These und Gesamtmarkt einzeln aus. */
 // Lucide „triangle-alert“, lokal wie STANCE_FLAT.
 const WARN_TRI = STANCE_FLAT.replace('<path d="M5 12h14"/>', '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>');
@@ -1433,25 +1433,15 @@ function renderRuleBlock(c) {
       ${r.note ? `<p>${escProfile(r.note)}</p>` : ''}
       ${r.parts ? `<ul class="tb-envs">${r.parts.map(rulePart).join('')}</ul>` : ''}
       ${r.conds ? `<div class="tb-conds">${r.conds.map(cond).join('')}</div>` : ''}</li>`;
-  const q = x.risk, tile = (label, val, sub, cls = '') => `<div class="tb-tile"><span class="tb-tile__lbl">${label}</span><span class="tb-tile__val ${cls}">${val}</span><span class="tb-tile__sub">${sub}</span></div>`;
-  const tl = trendLight(c), tlTxt = tl ? trendLightText(tl) : null;
-  return `<section class="tb-rulecard tb-rulecard--${x.tone}${tl ? ' has-tl' : ''}">
-    ${tl ? `<span class="tb-rulecard__tl" role="img" aria-label="Trend-Ampel: ${tlTxt.join(' ')}" title="${tlTxt.join('\n')}">${trendLightSVG(tl)}</span>` : ''}
+  const q = x.risk;
+  return `<section class="tb-rulecard tb-rulecard--${x.tone}">
     <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}<button type="button" class="tb-rulecard__info" data-rule-info aria-label="Berechnung im Glossar" title="Berechnung im Glossar">${icons.info}</button></div>
     <div class="tb-rulecard__title ${TONE_CLS[x.tone]}">${x.title}</div>
     <p>${escProfile(x.text)}</p>
     <details class="tb-rulecard__crit" data-tb-acc="crit"${TB_OPEN.has('crit') ? ' open' : ''}><summary><span>Einstiegskriterien</span><span class="rl-cell__dots" role="img" aria-label="${x.rules.map((r) => `${r.label} ${r.rating}`).join(', ')}">${x.rules.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span>${icons.chevronDown}</summary>
     <ol class="tb-rules">${x.rules.map(row).join('')}</ol>
-    <h5 class="tb-rulecard__h">Risikosteuerung</h5>
-    <div class="tb-tiles tb-tiles--risk">
-      ${tile('Überdehnung', !q.known ? '—' : q.over ? 'erhöht' : 'normal', q.dist == null ? 'kein Wert' : `${pctD(q.dist)} zur ${q.line}`, q.over ? 'qe-warn' : '')}
-      ${tile('Position', q.size == null ? '—' : `${fmtN(q.size, 2)}-fach`, q.over ? 'kleiner einsteigen' : q.size == null ? 'kein Wert' : 'nach Schwankung')}
-      ${tile('Verlustgrenze', `−${q.stop} %`, 'unter Einstieg')}
-    </div>
-    ${tl || k ? `<details class="tb-rulecard__more" data-tb-acc="rules"${TB_OPEN.has('rules') ? ' open' : ''}><summary>${[tl ? 'Trend-Ampel' : null, k ? 'Zusammenspiel' : null].filter(Boolean).join(' und ')}</summary>
-      ${tl ? `<p class="tb-hint"><b>Trend-Ampel: ${tlTxt[0]}.</b> ${tlTxt.slice(1).join(' ')}</p>` : ''}
-      ${k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''}
-    </details>` : ''}
+    ${q.known ? `<p class="tb-hint"><b class="${q.over ? 'qe-warn' : ''}">Überdehnung ${q.over ? 'erhöht' : 'normal'}</b>${q.dist == null ? '' : `: ${pctD(q.dist)} zur ${q.line}`}${q.over ? ', kleiner einsteigen' : ''}</p>` : ''}
+    ${k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''}
     </details></section>`;
 }
 
@@ -1540,8 +1530,24 @@ function renderSectorBlock(c) {
     ${explain(`Peers = alle Titel desselben Sub-Sektors bzw. Sektors in Watchlist, Archiv, Export und Inbox (Median, Zahl hinter dem Namen). ${etfNote}`, 'Womit verglichen?')}`;
 }
 
-/* Aufklappbare Zeilen unter der Handelsregel; `bias` = fertige Zeile „Richtung“ (fehlt ohne Bias). */
-function trendSections(c, bias = '') {
+/* Trend Score kompakt mit Trend-Ampel (seit 27.12.2026, David): SMA Trend Strength (Wert im Ring des Reiters), vier Bausteine als Balken, daneben die Ampel.
+   Rechenweg und Rohwerte stehen unter „SMA-Linien“. */
+function trendScoreCard(c) {
+  const t = smaTrendScore(c), tl = trendLight(c), txt = tl ? trendLightText(tl) : null;
+  if (!t && !tl) return '';
+  const st = t ? TREND_STATUS[t.status] : null, W = SMA_TS.W;
+  const part = (label, pts, max) => `<div class="tb-tscore__part" title="${label} ${pts == null ? '—' : `${Math.round(pts)} von ${max}`}"><small>${label}</small><span class="smts-bar__track"><span class="smts-bar__fill${pts == null ? ' is-na' : ''}" style="width:${pts == null ? 0 : Math.round((pts / max) * 100)}%"></span></span></div>`;
+  return `<section class="tb-tscore">
+    <div class="tb-tscore__top"><div><div class="tb-rulecard__kick">Trend Score</div>
+      <div class="tb-biascard__num"><span style="color:var(${st?.tone ?? '--text'})">${t ? `${t.partial ? '~' : ''}${t.score}` : '—'}</span> <small>${st?.label ?? 'SMA20, SMA50 oder SMA200 fehlt'}</small></div></div>
+      ${tl ? `<span class="tb-tscore__tl" role="img" aria-label="Trend-Ampel: ${txt.join(' ')}">${trendLightSVG(tl)}</span>` : ''}</div>
+    ${t ? `<div class="tb-tscore__parts">${part('Reihenfolge', t.parts.align, W.align)}${part('Steigung', t.parts.slope, W.slope)}${part('Abstand', t.parts.sep, W.sep)}${part('Stabilität', t.parts.stab, W.stab)}</div>` : ''}
+    ${tl ? `<p class="tb-hint"><b>Trend-Ampel: ${txt[0]}.</b> ${txt.slice(1).join(' ')}</p>` : ''}
+  </section>`;
+}
+
+/* Aufklappbare Zeilen im Reiter Trend unter Bias und Trend Score. */
+function trendSections(c) {
   const q = momentumEntry(c), t = trendRisk(c), a = smaTrendScore(c), sc = c._sc, r = c.tv_data?.rating, st = c.st_sentiment;
   const pp = (v) => `${v >= 0 ? '+' : '−'}${fmtN(Math.abs(v), 0)}`;
   const tw = renderTwBlock(c);
@@ -1549,7 +1555,7 @@ function trendSections(c, bias = '') {
   const sec = !c.sector ? 'kein Sektor' : !sc ? (c._sc_loading ? 'lädt …' : '') : sc.error ? 'Fehler'
     : [v.rs3 == null ? null : `<span class="${v.rs3 >= 0 ? 'pos' : 'neg'}">${pp(v.rs3)} pp in 3M</span>`, sc.peers.rank ? `Rang ${sc.peers.rank.pos}/${sc.peers.rank.n}` : null].filter(Boolean).join(' · ') || '—';
   const miss = q ? q.gates.filter((g) => !g.ok).length : 0;
-  return `<div class="tb-accs">${bias}
+  return `<div class="tb-accs">
     ${trendAcc('me', 'Einstieg (ME)', !q ? '—' : [miss ? `${miss} ${miss === 1 ? 'Pflicht' : 'Pflichten'} offen` : 'alle Pflichten erfüllt', q.crv == null ? null : `CRV ${fmtN(Math.floor(q.crv * 10) / 10, 1)}`].filter(Boolean).join(' · '), renderQEntryBlock(c))}
     ${tw ? trendAcc('tw', 'Warnzeichen (TW)', t.score == null ? 'zu wenige Daten' : `${TW_LEVEL[t.level].label}${t.d5 ? ` · 5 T ${pp(t.d5)}` : ''}`, tw) : ''}
     ${trendAcc('sector', 'Sektor', sec, renderSectorBlock(c))}
@@ -1565,7 +1571,7 @@ function renderTrendTab(c) {
     // Die Retail-Stimmung hängt nicht an den TV-Daten — sie bleibt auch ohne
     // berechenbares Bias sichtbar, sonst wäre der Tab hier komplett leer.
     return `<p class="pv-empty">Kein Bias berechenbar – „TV Daten" in der Subbar laden.</p>`
-      + renderRuleBlock(c) + trendTiles(c) + renderShortBlock(c) + trendSections(c);
+      + trendScoreCard(c) + trendTiles(c) + renderShortBlock(c) + trendSections(c);
   }
 
   const age  = b.neutral ? null : trendAge(tv, b.sign);
@@ -1612,7 +1618,7 @@ function renderTrendTab(c) {
   // mitnimmt.
   const st = hist?.series?.length ? regimeStats(hist.series) : null;
 
-  let histBlock;
+  let histBlock, histStats = '';
   if (hist?.series?.length) {
     const cur = st?.current;
     const dirTxt = cur ? (cur.dir > 0 ? 'bullish' : 'bearish') : '—';
@@ -1628,8 +1634,8 @@ function renderTrendTab(c) {
         die Wende liegt nach dem letzten geladenen Kurstag. Verlauf neu laden für
         ein aktuelles Alter.</p>` : ''}
       ${biasSparkSVG(hist.series)}
-      <div class="tb-spark__axis"><span>${deDate(hist.from)}</span><span>${deDate(hist.to)}</span></div>
-      <div class="tb-stats">
+      <div class="tb-spark__axis"><span>${deDate(hist.from)}</span><span>${deDate(hist.to)}</span></div>`;
+    histStats = `<div class="tb-stats">
         ${trendStat('Gemessenes Alter', cur ? `${cur.days} T` : '—', cur ? `${dirTxt} seit ${deDate(cur.start)}` : '')}
         ${trendStat('Reifegrad', st?.percentile != null ? `${st.percentile}%` : '—',
           st?.percentile != null ? `länger als ${st.percentile}% der bisherigen ${dirTxt}en Phasen` : 'keine Vergleichsphase')}
@@ -1640,16 +1646,14 @@ function renderTrendTab(c) {
       </div>`;
   } else if (isUsTicker(c) || yahooChartSymbol(c) != null) {
     const src = isUsTicker(c) ? 'TwelveData' : 'Yahoo';
-    histBlock = `<h4 class="pv-subhead">Gemessenes Trendalter</h4>
-      <p class="tb-hint">Noch kein Verlauf geladen. Der 1-Jahres-Abruf im
-      <b>Perf.</b>-Tab („1J ${isUsTicker(c) ? 'TD' : 'YF'}") holt die Tageskerzen — daraus wird das Bias für jeden
-      vergangenen Tag nachgerechnet und das Trendalter gemessen statt geschätzt.</p>
+    histBlock = `<h4 class="pv-subhead">Bias-Verlauf</h4>
+      <p class="tb-hint">Noch keine Tageskerzen geladen.</p>
       <button class="btn btn-sm btn-secondary" id="tb-load">${icons.candlestick} Verlauf laden (${src})</button>`;
   } else {
     // Übrig bleiben Titel ohne auflösbares Yahoo-Suffix — praktisch nur
     // Euronext-Notierungen ohne `yahoo_symbol`, weil unser kanonischer Code
     // Paris/Amsterdam/Brüssel zusammenfasst und Yahoo sie trennt.
-    histBlock = `<h4 class="pv-subhead">Gemessenes Trendalter</h4>
+    histBlock = `<h4 class="pv-subhead">Bias-Verlauf</h4>
       <p class="tb-hint">Für diesen Titel fehlt das Yahoo-Symbol samt Börsensuffix
       (z. B. <code>.PA</code> oder <code>.AS</code>) — ohne das lassen sich keine
       Tageskerzen holen. Im Abschnitt „Links" lässt sich die Yahoo-URL ergänzen.
@@ -1665,10 +1669,17 @@ function renderTrendTab(c) {
       <ul class="tb-frag">${frag.map((f) => `<li class="${f.warn ? 'is-warn' : ''}">${f.warn ? '⚠' : '·'} ${f.txt}</li>`).join('')}</ul>` : '',
   };
 
-  /* Zeile „Richtung (Bias)“: Ring und Zahl stehen schon zugeklappt da. */
-  const bias = trendAcc('bias', 'Richtung (Bias)', `<span class="tb-acc__ring">${biasRingSVG(b, { size: 26, icon: b.sign > 0 ? icons.bull : icons.bear })}</span><b class="${b.neutral ? '' : b.sign > 0 ? 'pos' : 'neg'}">${num}</b>${age ? ` · ${b.sign > 0 ? 'auf' : 'ab'} seit ${age.label}` : ` · ${biasLabel(b.score)}`}`,
-    fragBlock.summary + `<div class="tb-levels">${levels}${meta}</div>` + legend + histBlock + fragBlock.list);
-  return renderRuleBlock(c) + trendTiles(c) + renderShortBlock(c) + trendSections(c, bias);
+  /* Bias-Karte (seit 27.12.2026, David): Ring, Zahl, Alter, Fazit und Verlauf offen, Ebenen und Kennzahlen darunter aufklappbar. */
+  const word = biasLabel(b.score), tone = b.neutral ? '' : b.sign > 0 ? 'pos' : 'neg';
+  const biasCard = `<section class="tb-biascard">
+    <div class="tb-biascard__top"><span class="tb-biascard__ring">${biasRingSVG(b, { size: 56, icon: b.sign > 0 ? icons.bull : icons.bear })}</span>
+      <div><div class="tb-rulecard__kick">Bias</div><div class="tb-biascard__num ${tone}">${num} <small>${word}${age ? ` · ${b.sign > 0 ? 'auf' : 'ab'} seit ${age.label}` : ''}</small></div></div></div>
+    ${fragBlock.summary}
+    ${histBlock}
+    ${trendAcc('bias', 'Bias im Einzelnen', `${b.volBoost !== 1 ? `Volumen ×${b.volBoost} · ` : ''}${frag.filter((f) => f.warn).length || 'keine'} Warnung${frag.filter((f) => f.warn).length === 1 ? '' : 'en'}`,
+    `<div class="tb-levels">${levels}${meta}</div>` + legend + histStats + fragBlock.list)}
+  </section>`;
+  return biasCard + trendScoreCard(c) + trendTiles(c) + renderShortBlock(c) + trendSections(c);
 }
 
 const STRUCT_LABEL = { up: '▲ Aufwärts (HH/HL)', down: '▼ Abwärts (LH/LL)', range: '↔ Seitwärts' };
@@ -3335,9 +3346,9 @@ export class CandidateDetail {
     if (this.activeTab === 'news' && (tv || (!c.company_news && !c._news_loading))) this.onAction?.('loadNews', c);
   }
 
-  /* Marktlage für die Handelsregel (lib/market-regime.js): höchstens alle 6 h, erst mit offenem Trend-Tab. */
+  /* Marktlage für die Handelsregel (lib/market-regime.js): höchstens alle 6 h, erst mit offenem Entry-Tab. */
   maybeLoadRegime() {
-    if (this.candidate && (this.activeTab === 'trend' || this.activeTab === 'trade') && regimeStale()) this.onAction?.('marketRegime', this.candidate);
+    if (this.candidate && (this.activeTab === 'trade') && regimeStale()) this.onAction?.('marketRegime', this.candidate);
   }
 
   render() {

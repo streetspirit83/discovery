@@ -1,5 +1,5 @@
 /**
- * Dynamik im Briefing › Heute (Fassung 3 seit 26.12.2026, Vorgabe David; ersetzt Karte und Fahrplan): ein Punkteband je Gruppe, Umschalter Sektoren | Themen.
+ * „Tagesbewegung“ im Briefing › Ampel (Fassung 3 seit 26.12.2026, Vorgabe David; ersetzt Karte und Fahrplan): ein Punkteband je Gruppe, Umschalter Sektoren | Themen.
  *
  * Punkt = Titel nach Tagesveränderung in %, kräftiger Strich = Durchschnitt der Gruppe, blasser Strich = Durchschnitt im vorigen Stand desselben Tages, beschriftet =
  * Ausreisser (je Seite der weiteste). Zeile antippen klappt Sub-Sektoren bzw. Einzelthemen und alle Ausreisser auf. Gruppen und Schwellen: lib/dyn-groups.js.
@@ -23,7 +23,7 @@ const MODE_KEY = 'discovery_dyn_mode';
 const STALE_MS = 15 * 60e3;      // so oft fragt das offene Briefing nach einem neuen gespeicherten Stand
 
 /** Rahmenplatz im Briefing. */
-export const dynamicsSlot = () => '<details class="mt-sec dynm-tr" data-dynm-tr aria-label="Trends jetzt"></details><section class="bf-section dynm" data-dynm aria-label="Dynamik"></section>';
+export const dynamicsSlot = () => '<details class="mt-sec dynm-tr" data-dynm-tr aria-label="Trends jetzt"></details><section class="bf-section dynm" data-dynm aria-label="Tagesbewegung"></section>';
 
 /**
  * @param {{ load:(force:boolean)=>Promise<{points:object[], note:string, at:string, stands:object[], saved?:string}>, cause?:(t)=>string, thesis?:(t)=>string, onShow:(hits:object[])=>void, onOpen:(hit:object)=>void }} o
@@ -63,7 +63,7 @@ export function createDynamics(o) {
     const cap = scaleOf(pts), without = pts.length && st.mode === 'theme' ? pts.length - new Set(rows.flatMap((g) => g.list.map((p) => p.id))).size : 0;
     root.classList.toggle('is-closed', !st.open);
     root.innerHTML = `<div class="dynm-head">
-        <button type="button" class="dynm-toggle" data-dynm-toggle aria-expanded="${st.open}"><span class="dynm-chev">${icons.chevronRight}</span><span class="dynm-title">Dynamik</span></button>
+        <button type="button" class="dynm-toggle" data-dynm-toggle aria-expanded="${st.open}"><span class="dynm-chev">${icons.chevronRight}</span><span class="dynm-title">Tagesbewegung</span></button>
         ${st.open ? `<span class="dynm-ctl"><button type="button" class="icon-btn${st.loading ? ' is-busy' : ''}" data-dynm-reload title="Kurse jetzt holen und als Stand speichern" aria-label="Kurse jetzt holen und als Stand speichern">${icons.refreshCw}</button></span>` : ''}
       </div>
       ${st.open ? `<div class="dynm-body">

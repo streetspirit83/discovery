@@ -1,5 +1,5 @@
 /**
- * Marktbriefing-Modal – die finanzjournalistische Tagesauswertung.
+ * Briefing-Modal: Reiter Ampel (bis 27.12.2026 „Heute“) · Woche · Watch · Team.
  *
  * Liest den `market`-Blob (bis zu 30 Briefings, neueste zuerst; geschrieben von
  * Claude auf „Go“ über die Action market-briefing.yml) und zeigt je Tag:
@@ -12,12 +12,7 @@
  * das Detail-Sheet; beim Schliessen des Sheets kehrt das Modal zurück
  * (`ctrl.hide/show`, wie das Monitor-Dashboard).
  *
- * Das Modal schreibt nie selbst; der Inbox-Knopf im Scout übergibt an die App.
- *
- * Reiter „Scout“ hat zwei Ansichten: **Heute** = Tagesbericht des Analysten-Scouts (Blob `scout`,
- * tools/upgrade-scout, alle 2 h fortgeschrieben: neue Titel aus Analystenmeldungen gegen die
- * Rotations-Schwelle, dazu „Bestand neu bewertet“) und **Woche** = der KI-Scout vom Samstag (market-Blob).
- * Der Wochen-Scout trägt seit 18.12.2026 den Block `social` (Reddit: ★-Depot, Augen-Titel, Trending).
+ * Das Modal schreibt nie selbst.
  *
  * Reiter „Team“ (seit 18.12.2026, ui/lib/team.js): alle Ergebnisse der Rollen als Verlauf, offene
  * Vorschläge, Teamaufstellung. Kein Tagesauswahl-Menü; Karten mit eigenem Reiter springen dorthin.
@@ -28,14 +23,13 @@ import { MD_TICKERS } from '../lib/market-day-data.js?v=20261226e';
 import { liveSummary } from '../lib/market-summary.js?v=20261222h';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
-import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261225l';
-import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261226e';
+import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261227r';
 import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261226e';
 import { trendLightSVG } from '../lib/trend-light.js?v=20261226e';
-import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261222f';
+import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261227r';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
 import { marketStatus, statusLine } from '../lib/market-open.js?v=20261227k';
-import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261227k';
+import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261227r';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
 import { regimeText } from '../lib/trade-rules.js?v=20261226h';
@@ -44,8 +38,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (v, d = 1) => (v == null || Number.isNaN(+v) ? '–' : `${+v > 0 ? '+' : +v < 0 ? '−' : ''}${nf(d).format(Math.abs(+v))} %`);
 const tone = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
-const longDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const shortDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+export const longDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+export const shortDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
 
 /* Indexkacheln: zwei feste Vierergruppen → je Gruppe EINE Zeile (Styleguide §5).
    HXR (Cybersecurity) kommt aus den Branchenindizes, der Rest aus den Benchmarks. */
@@ -99,7 +93,7 @@ function breadthBlock(br) {
 }
 
 /* Symbol als Knopf, wenn der Titel im Workspace liegt – sonst reiner Text. */
-function symHtml(x, find) {
+export function symHtml(x, find) {
   const hit = find(x.symbol, x.exchange);
   return hit
     ? `<button type="button" class="mb-sym" data-id="${esc(hit.id)}" title="Detail öffnen">${esc(x.symbol)}</button>`
@@ -202,7 +196,7 @@ function analystBlock(rows, find) {
   </section>`;
 }
 
-function sourcesBlock(sources) {
+export function sourcesBlock(sources) {
   const src = (sources ?? []).map((s) => `<li class="bf-note">
       <span class="bf-note__text">${esc(s.title)}${s.date ? ` <span class="mb-muted">· ${esc(s.date)}</span>` : ''}</span>
       ${s.url ? `<a class="link-chip" href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}" aria-label="${esc(s.title)}">${icons.externalLink}</a>` : ''}
@@ -235,7 +229,6 @@ function renderEntry(b, find) {
     ${sourcesBlock(b.sources)}`;
 }
 
-
 /* ── Heute (seit 21.12.2026): Markttag-Ampel + Gretas Termine/News, Rückblick zugeklappt ──────────────
    Ein Tag = { kind:'daily', day, md, note }: md aus market_day.days (tools/market-day), note = Gretas Eintrag
    kind 'daily' desselben Tages (neu: agenda[], news[]; alte Tagesbriefings tragen indices/top/flop …). */
@@ -247,7 +240,7 @@ const dmShort = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
 const berlinDay = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 /** US-Handelstag vor `day` (nicht `day` selbst). */
 const usBefore = (day) => prevNyseTradingDay(new Date(Date.parse(`${day}T12:00:00Z`) - 864e5).toISOString().slice(0, 10));
-const FOLDS = new Set();   // aufgeklappte Abschnitte in „Heute“ (Marktlage, Rückenwind), nur für die Sitzung
+const FOLDS = new Set(['market']);   // aufgeklappte Abschnitte im Reiter „Ampel“; Marktlage startet offen (27.12.2026, David), nur für die Sitzung
 const fold = (key, head, body) => `<details class="mt-sec" data-mt-fold="${key}"${FOLDS.has(key) ? ' open' : ''}><summary>${head}</summary><div class="mt-sec__body">${body}</div></details>`;
 const timeOf = (iso) => (iso ? new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }) : '');
 const wdOf = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
@@ -267,7 +260,7 @@ let LIVE = null;
 let NEWS = null;     // Markt-Schlagzeilen am jüngsten Tag { items, at, loading, err }, seit 26.12.2026 unabhängig von der Live-Ampel (auch Wochenende/Feiertag)
 let QUOTES = null;    // Kurse der Kacheln am jüngsten Tag { indices, world, at, session }, unabhängig von der Live-Ampel (auch ausserhalb des US-Handels)
 let TRENDS = null;    // Marktregime { idx: {Code → marketTrend}, at, loading, err }
-let MORE_OPEN = false; // „Termine, Kandidaten und mehr“
+let MORE_OPEN = false; // „Termine und Rückblick“
 let DYN_DAY = null;   // jüngster Tag in „Heute“: nur dort steht die Dynamik-Matrix
 const LIVE_COLOR = { green: 'grün', yellow: 'gelb', red: 'rot' };
 
@@ -485,9 +478,8 @@ function agendaBlock(md, note, find, day) {
   return `<section class="bf-section"><h3 class="bf-h">Termine <span class="mb-tag">· ${esc(dm(day))}</span>${ag.length ? ` ${aiFlag('Greta')}` : ''}</h3><ul class="mb-list mt-agenda">${[...ag, ...er].join('')}${more}</ul></section>`;
 }
 
-function setupsBlock(md, find, desk, stale = false, day = null) {
-  const rows = md?.setups ?? [];
-  if (!rows.length) return '';
+/* Einstiegskandidaten (Watchlist, Momentum-Einstieg stark/gut) als Zeilen; steht seit 27.12.2026 in Monitor › Rankings. */
+export function setupRows(rows, find, desk) {
   const row = (x) => `<li class="mt-setup">
       <span class="mt-ring mt-ring--${esc(x.level)}" title="Momentum-Einstieg ${esc(LEVEL[x.level] ?? x.level)}">${esc(x.score)}</span>
       ${symHtml(x, find)}
@@ -495,26 +487,7 @@ function setupsBlock(md, find, desk, stale = false, day = null) {
       ${x.earn ? '<span class="mt-earn" title="Earnings in den nächsten 7 Tagen">● Earn.</span>' : ''}
       ${x.crv != null ? `<span class="mb-num--sm pos" title="Chance-Risiko bis zum Widerstand">CRV ${esc(nf(1).format(x.crv))}</span>` : ''}
     </li>`;
-  return `<section class="bf-section"><h3 class="bf-h">Einstiegskandidaten <span class="mb-tag">· ${md.setups_total ?? rows.length} Watchlist-Titel stark/gut${(md.setups_total ?? 0) > rows.length ? `, die besten ${rows.length}` : ''}${day ? ` · Kurse vom ${esc(dm(day))}` : ''}${stale ? ', ohne Live-Kurse' : ''}</span></h3>
-    <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
-}
-
-/* Tagessieger des Tages (kind "picks", werktags 7:39 Uhr, nur Watchlist): kompakt, Auslöser/Risiko im Tooltip. */
-function picksBlock(pk, find) {
-  const rows = [...(pk?.picks ?? [])].sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9));
-  if (!rows.length) return '';
-  const row = (p) => {
-    const tip = [p.catalyst ? `Auslöser: ${p.catalyst}` : '', p.risk ? `Risiko: ${p.risk}` : ''].filter(Boolean).join('\n');
-    return `<li class="mt-pick" title="${esc(tip)}">
-      <div class="mt-setup"><span class="mt-pick__rank">${esc(p.rank ?? '')}</span>${symHtml(p, find)}
-        <span class="mt-setup__sub">${esc(p.setup ?? p.name ?? '')}</span>
-        <span class="mb-num--sm" title="Filter-Score 0–100">${esc(p.score != null ? Math.round(p.score) : '–')}</span></div>
-      ${p.reason ? `<p class="mt-pick__why">${esc(p.reason)}</p>` : ''}
-    </li>`;
-  };
-  const td = pk.trading_day ? ` · Schluss ${pk.trading_day.slice(8, 10)}.${pk.trading_day.slice(5, 7)}.` : '';
-  return `<section class="bf-section"><h3 class="bf-h">Tagessieger <span class="mb-tag">· ${esc(dm(pk.day))} · Watchlist${esc(td)}, Signallage</span> ${aiFlag('Viktor')}</h3>
-    <ul class="mb-list mt-setups">${rows.map(row).join('')}</ul></section>`;
+  return `<ul class="mb-list mt-setups">${rows.map(row).join('')}</ul>`;
 }
 
 /* Weltmärkte hinter der Ampel Asien · Europa: Schluss bzw. laufender Stand; Werte eines früheren Tages (Feiertag, vor Eröffnung) blass, sie zählen nicht. */
@@ -598,15 +571,12 @@ function marketBlock(md, live, newest, news, day) {
   const rows = newest ? [usRow, [wl('DAX', 'DAX'), wl('SX5E', 'SX5E'), wl('NI225', 'NIK'), wl('KOSPI', 'KOS')]] : [usRow];
   const vday = dayOf('VIX'), v = ix.VIX?.close;
   const chg = (t) => (t.x?.change != null ? pctT(t.x.change) : wait);
-  const cell = (short, val, cls, old, tip) => `<span class="mt-ind mt-ind--${cls || 'none'}${old ? ' mt-old' : ''}" title="${esc(tip)}"><small>${esc(short)}</small>${esc(val)}</span>`;
-  const strip = `<span class="mt-inds">${rows.flat().map((t) => cell(t.short, t.x?.change != null ? pct(t.x.change).replace(' %', '') : wait, tone(t.x?.change), t.old, `${t.label} ${chg(t)}${t.day ? `, ${dm(t.day)}` : ''}`)).join('')}${
-    cell('VIX', v != null ? nf(0).format(v) : wait, v == null ? '' : v < 18 ? 'pos' : v < 25 ? 'warn' : 'neg', false, `VIX ${v != null ? nf(1).format(v) : ''}${vday ? `, ${dm(vday)}` : ''}`)}</span>`;
   const tile = (t) => tileLink(t.ticker, `${t.label}: Chart in TradingView`, `<span class="bf-tile__label">${esc(t.label)}</span><span class="mb-idx__day ${tone(t.x?.change)}">${esc(chg(t))}</span>
     <span class="mb-idx__abs">${esc(absVal(t.x?.close))}</span><span class="mb-idx__abs mt-state">${esc(t.day ? dmShort(t.day) : '–')}</span>`, t.old ? ' mt-old' : '');
   const at = q?.at ? `${dm(berlinDay(q.at))}, ${timeOf(new Date(q.at).toISOString())}` : newest && NEWS?.at ? `${dm(berlinDay(NEWS.at))}, ${timeOf(new Date(NEWS.at).toISOString())}` : !newest && md?.at ? `${dm(berlinDay(md.at))}, ${timeOf(md.at)}` : dm(day);
   const newsHead = `<h3 class="bf-h">News${newest && NEWS?.at ? ` <span class="mb-tag">· geladen ${esc(dm(berlinDay(NEWS.at)))}, ${esc(timeOf(new Date(NEWS.at).toISOString()))}</span>` : ''}</h3>${newest && NEWS?.err ? `<p class="mt-card__meta warn">Schlagzeilen nicht abrufbar: ${esc(NEWS.err)}</p>` : ''}`;
   const newsHtml = news.length ? `${newsHead}<ul class="mb-list">${news.slice(0, 5).join('')}</ul>${news.length > 5 ? `<details class="mt-fold"><summary>${news.length - 5} weitere</summary><ul class="mb-list">${news.slice(5).join('')}</ul></details>` : ''}` : `${newsHead}<p class="pv-muted">${newest && NEWS?.loading ? 'Schlagzeilen werden geladen …' : 'Noch keine News für diesen Tag.'}</p>`;
-  return fold('market', `<span class="mt-sec__t">Marktlage <span class="mb-tag">· ${esc(at)}${news.length ? ` · ${news.length} News` : ''}</span></span>${strip}`,
+  return fold('market', `<span class="mt-sec__t">Marktlage <span class="mb-tag">· ${esc(at)}${news.length ? ` · ${news.length} News` : ''}</span></span>`,
     `${q?.err ? `<p class="mt-card__meta warn">Kurse nicht abrufbar: ${esc(q.err)}</p>` : ''}
     ${rows.map((r) => `<div class="bf-tiles mt-data">${r.map(tile).join('')}</div>`).join('')}
     ${vixBar(ix.VIX, vday)}${newsHtml}`);
@@ -638,10 +608,10 @@ function yesterdayBlock(md, note, find, day) {
 
 function renderToday(x, find, desk) {
   if (!x) return '<p class="pv-muted">Für diesen Tag liegt nichts vor.</p>';
-  const { md, note, picks } = x;
+  const { md, note } = x;
   const live = LIVE?.day === x.day ? LIVE : null;
   const saved = LIVE;
-  const base = md ?? live?.res ?? null;   // vor 14:45 Uhr trägt die vorläufige Rechnung Termine und Kandidaten
+  const base = md ?? live?.res ?? null;   // vor 14:45 Uhr trägt die vorläufige Rechnung die Termine
   if (!live) LIVE = null;            // Live-Zeile nur am heutigen Tag
   const opened = !!live && (live.phase === 'live' || live.phase === 'post');
   const abroad = live?.phase === 'abroad';
@@ -650,11 +620,11 @@ function renderToday(x, find, desk) {
   const liveWind = opened && !!live.res?.breadth?.sector_best?.length;
   const newest = x.day === DYN_DAY || x.day === REGIME_DAY;
   /* Aufbau seit 25.12.2026 (David): A Ampel · Marktlage samt News · Rücken-/Gegenwind (beide zugeklappt), B Dynamik mit Trends zuerst. Alles Weitere klappt auf:
-     Rechnung und US-Marktdaten unter „Mehr zur Ampel“, Termine, Kandidaten und Rückblick unter „Termine, Kandidaten und mehr“. */
+     Rechnung und US-Marktdaten unter „Mehr zur Ampel“, Termine, Kandidaten und Rückblick unter „Termine und Rückblick“. */
   const calc = abroad ? worldBlock(live.res) : partsBlock(md, live?.res, `${dataBlock(live)}${live ? worldBlock(live.res) : ''}${newest ? regimeBlock() : ''}`);
   const prev = usBefore(x.day);   // Breite, Sektoren und Kandidaten beruhen vor der Eröffnung auf dem letzten US-Schluss
   const wind = windBlock(live?.res?.breadth?.sector_best?.length ? live.res : base, desk, opened && live.phase === 'live' && liveWind, liveWind ? x.day : prev);
-  const more = [agendaBlock(base, note, find, x.day), setupsBlock(opened ? live.res ?? base : base, find, desk, opened, prev), picksBlock(picks, find),
+  const more = [agendaBlock(base, note, find, x.day),
     yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find, prev)].join('');
   const html = `
     <header class="mb-head"><div class="mb-dateline">${st && st.day > x.day ? `${esc(longDay(st.day))} <span class="mb-tag">· Tagesstand vom ${esc(dm(x.day))}</span>` : esc(longDay(x.day))}</div>
@@ -664,20 +634,20 @@ function renderToday(x, find, desk) {
     ${newest ? trendBlock() : ''}
     ${wind}
     ${x.day === DYN_DAY ? dynamicsSlot() : ''}
-    ${more.trim() ? `<details class="mt-fold mt-fold--more" data-mt-more${MORE_OPEN || !newest ? ' open' : ''}><summary>Termine, Kandidaten und mehr</summary><div class="mt-yday__body">${more}</div></details>` : ''}
+    ${more.trim() ? `<details class="mt-fold mt-fold--more" data-mt-more${MORE_OPEN || !newest ? ' open' : ''}><summary>Termine und Rückblick</summary><div class="mt-yday__body">${more}</div></details>` : ''}
     ${base ? '<p class="bf-foot pv-muted">Regelbasierte Einordnung des Marktumfelds, keine Kauf- oder Verkaufsempfehlung.</p>' : ''}`;
   LIVE = saved;
   return html;
 }
 
 /* Tage aus Ampel und Gretas Einträgen zusammenführen, neueste zuerst. */
-function todayDays(briefings, mdDays, picks = [], today = null) {
+function todayDays(briefings, mdDays, today = null) {
   const by = new Map();
   if (today) by.set(today, { kind: 'daily', day: today, md: null, note: null });   // heute auch ohne Ampel zeigen (vorläufig)
   for (const d of mdDays ?? []) if (d?.day) by.set(d.day, { kind: 'daily', day: d.day, md: d, note: null });
-  for (const p of picks) if (p?.day && by.has(p.day)) by.get(p.day).picks = p;
+
   for (const b of briefings) if (kindOf(b) === 'daily') {
-    const cur = by.get(b.day) ?? { kind: 'daily', day: b.day, md: null, note: null, picks: picks.find((p) => p?.day === b.day) };
+    const cur = by.get(b.day) ?? { kind: 'daily', day: b.day, md: null, note: null };
     cur.note = b;
     by.set(b.day, cur);
   }
@@ -694,280 +664,6 @@ function calendarBlock(days) {
       <ul class="mb-cal">${(d.items ?? []).map((it) => `<li>${it.time ? `<span class="mb-date">${esc(it.time)}</span> ` : ''}${esc(it.text ?? it)}</li>`).join('')}</ul>
     </li>`).join('')}</ul>
   </section>`;
-}
-
-/* ── Analysten-Scout (Blob `scout`, täglich, alle 2 h fortgeschrieben) ───── */
-
-const SCOUT_VERDICT = {
-  stark: { label: 'stark', cls: 'pos', hint: 'Score über der Rotations-Schwelle' },
-  knapp: { label: 'knapp', cls: '', hint: 'bis 8 Punkte unter der Schwelle' },
-  schwach: { label: 'schwach', cls: 'neg', hint: 'deutlich unter der Schwelle' },
-  klein: { label: 'klein', cls: '', hint: 'unter 1 Mrd. USD Börsenwert' },
-  'ohne Daten': { label: 'ohne Daten', cls: '', hint: 'keine TradingView-Daten' },
-};
-const KIND_TONE = { upgrade: 'pos', list_add: 'pos', init_bull: 'pos', target_up: 'pos', target_cluster: 'pos', downgrade: 'neg', list_remove: 'neg', init_bear: 'neg', target_down: 'neg' };
-/* Kennzahlen einer Scout-Zeile für den ChatGPT-Prompt; liegt der Titel in der App, kommen dessen Daten dazu. */
-const rowFacts = (x, inApp) => [
-  x.firm ? `Analyst: ${x.firm}${x.rating ? `, ${x.from ? `${x.from} → ` : ''}${x.rating}` : ''}` : null,
-  x.target_gap != null ? `genanntes Kursziel ${pct(x.target_gap)} zum Kurs` : null,
-  !inApp && x.close != null ? `Kurs ${nf(2).format(x.close)} ${x.currency ?? ''}`.trim() : null,
-  !inApp && x.perf_1m != null ? `1 Monat ${pct(x.perf_1m)}` : null,
-].filter(Boolean);
-const rowPrompt = (x, find) => { const c = find(x.symbol, x.exchange)?.cand ?? null; return headlineUrl({ title: x.title, source: x.firm, date: x.at, c, name: x.name, symbol: x.symbol, exchange: x.exchange, sector: x.sector, facts: rowFacts(x, !!c) }); };
-const dayTime = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
-const capFmt = (m) => (m == null ? null : m >= 1000 ? `${nf(1).format(m / 1000)} Mrd. $` : `${nf(0).format(m)} Mio. $`);
-const CUR_SIGN = { USD: '$', EUR: '€', GBP: '£', GBX: 'p', CHF: 'CHF ', SEK: 'SEK ', DKK: 'DKK ', NOK: 'NOK ' };
-const priceFmt = (v, cur) => { if (v == null || !(+v > 0)) return null; const sg = CUR_SIGN[String(cur ?? '').toUpperCase()] ?? ''; const n = nf(+v >= 1000 ? 0 : 2).format(+v); return sg === '$' || sg === '£' ? `${sg}${n}` : sg ? (sg.endsWith(' ') ? `${sg}${n}` : `${n} ${sg}`) : n; };
-/* „Kurs $48,12 · Ziel +12,3 %“ – TV-Schlusskurs neben dem Abstand des genannten Kursziels. */
-const priceLine = (x) => { const p = priceFmt(x.close, x.currency); if (!p) return null; return `Kurs ${p}${x.target_gap != null ? ` · Ziel <span class="${tone(x.target_gap)}">${esc(pct(x.target_gap))}</span>` : ''}`; };
-const scoreFmt = (v) => (v == null ? '–' : nf(0).format(v));
-
-/* Eine Analystenzeile im Stil der News im Detail-Sheet: Meta (Zeit · Haus · Art), Headline → ChatGPT (`href`), Quelle als Icon. */
-function headlineRow({ at, firm, kind, label, title, url, href, extra = '' }) {
-  const t = KIND_TONE[kind];
-  const src = url ? `<a class="link-chip news-item__src" href="${esc(url)}" target="_blank" rel="noopener" title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>` : '';
-  return `<div class="news-item__meta news-item__meta--row">
-      <span>${esc(dayTime(at))}${firm ? ` · ${esc(firm)}` : ''} · <span class="news-item__tag${t ? ` news-item__tag--${t}` : ''}">${esc(label)}</span>${extra}</span>${src}
-    </div>
-    <div class="news-item__title"><a href="${esc(href)}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(title)}</a></div>`;
-}
-
-function scoutDayItem(x, i, find, cutoff) {
-  const hit = find(x.symbol, x.exchange);
-  const v = SCOUT_VERDICT[x.verdict] ?? SCOUT_VERDICT['ohne Daten'];
-  const action = hit
-    ? `<span class="mb-scout__where">liegt in ${esc(BUCKET_NAMES[hit.bucket] ?? hit.bucket)}</span>`
-    : `<button type="button" class="btn btn-secondary btn-sm mb-scout__add" data-scout-day="${i}">${icons.plus} In Inbox</button>`;
-  const facts = [
-    priceLine(x),
-    `Score ${scoreFmt(x.score)}${cutoff != null ? ` <span class="pv-muted">/ ${scoreFmt(cutoff)}</span>` : ''}`,
-    x.bias != null ? `Bias ${x.bias > 0 ? '+' : ''}${x.bias}` : null,
-    capFmt(x.cap_usd),
-    x.perf_1m != null ? `1M <span class="${tone(x.perf_1m)}">${esc(pct(x.perf_1m))}</span>` : null,
-    x.setup ? 'Ausbruch-Setup' : null,
-  ].filter(Boolean).map((f) => `<span class="mb-nw">${f}</span>`).join(' · ');
-  const rating = x.rating ? ` · ${esc(x.from ? `${x.from} → ${x.rating}` : x.rating)}` : '';
-  const more = x.pos_firms > 1 ? ` · ${x.pos_firms} Häuser positiv` : '';
-  return `<li class="mb-scout news-item">
-    <div class="mb-scout__head">
-      <span class="mb-scout__id">${symHtml(x, find)} <span class="pv-muted">${esc(x.name ?? '')}</span></span>
-      <span class="news-item__tag${v.cls ? ` news-item__tag--${v.cls}` : ''}" title="${esc(v.hint)}">${esc(v.label)}</span>
-    </div>
-    ${headlineRow({ at: x.at, firm: x.firm, kind: x.trigger, label: x.trigger_label, title: x.title, url: x.url, href: rowPrompt(x, find), extra: `${rating}${more}` })}
-    <p class="mb-scout__line">${facts}</p>
-    ${(x.reasons ?? []).length ? `<p class="mb-scout__line pv-muted">${esc(x.reasons.join(' · '))}</p>` : ''}
-    <div class="mb-scout__foot">${action}</div>
-  </li>`;
-}
-
-function knownItem(u, find) {
-  const flags = [u.star ? 'Depot' : null, u.eye ? 'Auge' : null].filter(Boolean).join(' · ');
-  const tally = u.more ? ` · <span class="pv-muted">+${u.more} weitere (${u.up}↑ ${u.down}↓)</span>` : '';
-  return `<li class="mb-scout news-item">
-    <div class="mb-scout__head">
-      <span class="mb-scout__id">${symHtml(u, find)} <span class="pv-muted">${esc(u.name ?? '')}</span></span>
-      <span class="mb-tag">${esc(BUCKET_NAMES[u.bucket] ?? u.bucket)}${flags ? ` · ${esc(flags)}` : ''}</span>
-    </div>
-    ${headlineRow({ at: u.at, firm: u.firm, kind: u.kind, label: u.label, title: u.title, url: u.url, href: rowPrompt(u, find), extra: tally })}
-    ${priceLine(u) ? `<p class="mb-scout__line"><span class="mb-nw">${priceLine(u)}</span></p>` : ''}
-  </li>`;
-}
-
-function scoutModeBar(view) {
-  const seg = (attr, val, cur, label) => `<button type="button" class="seg-btn${cur === val ? ' seg-btn--active' : ''}" data-${attr}="${val}" aria-pressed="${cur === val}">${label}</button>`;
-  const views = `<div class="rk-mode" role="group" aria-label="Scout-Ansicht">${seg('scout-view', 'day', view, 'Heute')}${seg('scout-view', 'week', view, 'Woche')}</div>`;
-  if (view !== 'day') return views;
-  return `${views}<p class="rk-stand">Alle neu gefundenen Titel gehen automatisch in die Inbox, die Auto-Rotation entscheidet. Läuft alle 2 Stunden.</p>`;
-}
-
-/* ── Analysten-Mapping (Scout › Heute, ganz oben, seit 23.11.2026) ──────────
-   x = %S200 (TV-Schluss gegen TV-SMA200), y = +% Kursziel: das in der Meldung genannte Ziel
-   gegen den TV-Schluss (`target_gap`), sonst der Konsens (TV-PTØ bzw. `analyst_upside`).
-   Farbe = Neue Titel · Bestand mit positiver · Bestand mit negativer Meldung. Zoom und
-   Tabelle über components/zoom-scatter.js; der Zustand lebt je Modal in `scoutZs`. */
-let scoutZs = { map: { zoom: [], off: new Set() } };
-const MAP_GROUPS = [
-  { key: 'new', label: 'Neue Titel', tone: '--series-1' },
-  { key: 'up', label: 'Bestand ↑', tone: '--series-3' },
-  { key: 'down', label: 'Bestand ↓', tone: '--series-2' },
-];
-const MAP_CLAMP = { x0: -60, x1: 150, y0: -60, y1: 200 };
-function mapPoints(r, find) {
-  const pts = [];
-  const add = (x, group, src) => {
-    const hit = find(x.symbol, x.exchange);
-    const s200 = x.s200 ?? hit?.s200 ?? null;
-    const named = x.target_gap ?? null;
-    const up = named ?? (src === 'new' ? x.analyst_upside : null) ?? hit?.pt_up ?? null;
-    if (s200 == null || up == null) return;
-    const key = `${x.symbol}:${x.exchange ?? ''}`;
-    const cx = Math.max(MAP_CLAMP.x0, Math.min(MAP_CLAMP.x1, s200)), cy = Math.max(MAP_CLAMP.y0, Math.min(MAP_CLAMP.y1, up));
-    pts.push({ id: key, open: hit?.id ?? key, x: cx, y: cy, group, sym: x.symbol, row: x, hit, s200, up, named: named != null,
-      tip: `${x.symbol} · Ziel ${pct(up)} (${named != null ? 'Meldung' : 'Konsens'}) · %S200 ${pct(s200)}${x.firm ? ` · ${x.firm}` : ''}` });
-  };
-  for (const x of r.items ?? []) add(x, 'new', 'new');
-  for (const u of r.known ?? []) add(u, KIND_TONE[u.kind] === 'neg' ? 'down' : 'up', 'known');
-  return pts;
-}
-function mapDomain(pts) {
-  if (!pts.length) return { x0: -20, x1: 40, y0: -10, y1: 50 };
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  const pad = (lo, hi) => { lo = Math.min(lo, 0); hi = Math.max(hi, 0); const d = Math.max(hi - lo, 10) * 0.08; return [lo - d, hi + d]; };
-  const [x0, x1] = pad(Math.min(...xs), Math.max(...xs)), [y0, y1] = pad(Math.min(...ys), Math.max(...ys));
-  return { x0, x1, y0, y1 };
-}
-function mapTable(rows) {
-  const g = Object.fromEntries(MAP_GROUPS.map((x) => [x.key, x]));
-  return `<ul class="mb-list zs-maplist">${rows.map((ps) => ps[0]).sort((a, b) => b.up - a.up).map((p) => `<li class="zs-maprow">
-      <span class="zs-leg__dot" style="background:var(${g[p.group].tone})" title="${esc(g[p.group].label)}"></span>
-      <span class="zs-maprow__id">${p.hit ? `<button type="button" class="mb-sym" data-id="${esc(p.hit.id)}" title="Detail öffnen">${esc(p.sym)}</button>` : `<span class="mb-sym mb-sym--plain">${esc(p.sym)}</span>`}
-        <span class="pv-muted">${esc(p.row.name ?? p.hit?.name ?? '')}</span></span>
-      <span class="zs-maprow__val"><span class="${tone(p.up)}">Ziel ${esc(pct(p.up))}</span><small>${p.named ? 'Meldung' : 'Konsens'}</small>
-        <span class="${tone(p.s200)}">S200 ${esc(pct(p.s200))}</span>${p.row.firm ? `<small>${esc(p.row.firm)}</small>` : ''}</span>
-    </li>`).join('')}</ul>`;
-}
-function analystMapHtml(r, find) {
-  const pts = mapPoints(r, find);
-  if (!pts.length) return '';
-  const full = mapDomain(pts);
-  return `<section class="bf-section" data-toc="Analysten-Mapping">${zoomScatterHtml({
-    key: 'map', points: pts, full, st: scoutZs.map, groups: MAP_GROUPS,
-    title: 'Analysten-Mapping', xLabel: '%S200 (Abstand zur SMA200)', yLabel: '+% Kursziel', xShort: '%S200', yShort: 'Ziel',
-    refs: [{ axis: 'x', v: 0 }, { axis: 'y', v: 0 }],
-    quads: [{ x: 'l', y: 't', text: 'Ziel weit · unter Trend' }, { x: 'r', y: 't', text: 'Ziel weit · im Trend' }, { x: 'r', y: 'b', text: 'Ziel erreicht', cls: 'sm-quad zs-quad--warn' }],
-    tableHtml: mapTable,
-    note: `${pts.length} von ${(r.items?.length ?? 0) + (r.known?.length ?? 0)} Titeln mit Kursziel und SMA200 · Ziel aus der Meldung gegen den TV-Schluss, sonst Konsens · Ausreisser am Rand gekappt (%S200 ${MAP_CLAMP.x0}…+${MAP_CLAMP.x1} %, Ziel ${MAP_CLAMP.y0}…+${MAP_CLAMP.y1} %)`,
-  })}</section>`;
-}
-/** Titel im aktuellen Ausschnitt des Mappings (für „In Tabelle öffnen“). */
-function mapHits(r, find) {
-  const pts = mapPoints(r, find);
-  return [...new Map(zsVisible(pts, mapDomain(pts), scoutZs.map).filter((p) => p.hit).map((p) => [p.hit.id, p.hit])).values()];
-}
-
-function renderScoutDay(r, find) {
-  const items = r.items ?? [];
-  const main = items.filter((x) => x.verdict === 'stark' || x.verdict === 'knapp');
-  const weak = items.filter((x) => x.verdict === 'schwach');
-  const rest = items.filter((x) => x.verdict !== 'stark' && x.verdict !== 'knapp' && x.verdict !== 'schwach');
-  const list = (arr) => `<ul class="mb-list">${arr.map((x) => scoutDayItem(x, items.indexOf(x), find, r.cutoff)).join('')}</ul>`;
-  const gap = Object.values(r.feeds ?? {}).some((f) => f?.gap);
-  const errs = Object.entries(r.feeds ?? {}).filter(([, f]) => f?.error).map(([k]) => (k === 'dpa' ? 'dpa-AFX' : 'TradingView'));
-  const c = r.counts ?? {};
-  const lead = items.length
-    ? `${items.length} Titel mit frischem Analystensignal: ${c.stark ?? 0} stark, ${c.knapp ?? 0} knapp, ${c.schwach ?? 0} schwach. Maßstab ist der Score der Auto-Rotation${r.cutoff != null ? `, Schwelle ${scoreFmt(r.cutoff)}` : ''}.`
-    : 'Heute noch kein Titel mit frischem Analystensignal.';
-  const known = r.known ?? [];
-  const wk = r.week_ranking ?? [];
-  const wkRow = (x) => {
-    const v = SCOUT_VERDICT[x.verdict] ?? SCOUT_VERDICT['ohne Daten'];
-    return `<li class="mb-wk"><span class="mb-rank__no">${x.rank}</span>
-      <span class="mb-scout__id">${symHtml(x, find)} <span class="pv-muted">${esc(x.name ?? '')}</span></span>
-      <span class="mb-nw">Score ${scoreFmt(x.score)}</span>
-      ${x.perf_1m != null ? `<span class="mb-nw">1M <span class="${tone(x.perf_1m)}">${esc(pct(x.perf_1m))}</span></span>` : ''}
-      <span class="mb-nw pv-muted">${esc(x.firm ?? '')}${x.days > 1 ? ` · ${x.days} Tage` : ''}</span>
-      <span class="news-item__tag${v.cls ? ` news-item__tag--${v.cls}` : ''}">${esc(v.label)}</span></li>`;
-  };
-  return `${analystMapHtml(r, find)}
-    <header class="mb-head">
-      <div class="mb-dateline">Analysten-Scout · ${esc(longDay(r.day))} · Stand ${esc(dayTime(r.generated_at).split(' ')[1] ?? '')}</div>
-      <h3 class="mb-title">Neu bewertet</h3>
-      <p class="bf-summary">${esc(lead)}</p>
-      <p class="bf-foot pv-muted">Alle neuen Titel landen automatisch in der Inbox. Hochstufungen bewegen den Kurs meist am selben Tag, eine verlässliche Nachdrift zeigt der Backtest nicht. Der Scout findet Titel, ob sie bleiben, entscheidet die Rotation.${gap ? ' Zwischen zwei Abrufen können Meldungen fehlen.' : ''}${errs.length ? ` Nicht erreichbar: ${esc(errs.join(', '))}.` : ''}</p>
-    </header>
-    ${wk.length ? `<section class="bf-section" data-toc="Ranking 7 Tage"><h3 class="bf-h">Ranking 7 Tage <span class="mb-tag">· beste Signal-Titel nach Score der Auto-Rotation</span></h3>
-      <ol class="mb-list mb-ranklist">${wk.map(wkRow).join('')}</ol></section>` : ''}
-    <section class="bf-section" data-toc="Neue Titel"><h3 class="bf-h">Neue Titel <span class="mb-tag">· stark und knapp</span>${items.length ? ' <button type="button" class="btn btn-sm btn-secondary" data-scout-list="new" title="Alle neu gefundenen Titel in der Tabelle zeigen (ohne Häkchen)">In Tabelle öffnen</button>' : ''}</h3>
-      ${main.length ? list(main) : '<p class="pv-muted">Keiner über oder knapp unter der Schwelle.</p>'}
-      ${weak.length ? `<details class="mb-more"><summary>${weak.length} schwach</summary>${list(weak)}</details>` : ''}
-      ${rest.length ? `<details class="mb-more"><summary>${rest.length} klein oder ohne Daten</summary>${list(rest)}</details>` : ''}
-    </section>
-    <section class="bf-section" data-toc="Bestand neu bewertet"><h3 class="bf-h">Bestand neu bewertet <span class="mb-tag">· ${esc(String(known.length))} Titel, letzte 4 Tage</span>${known.length ? ' <button type="button" class="btn btn-sm btn-secondary" data-scout-list="known" title="Diese Titel in der Tabelle zeigen (ohne Häkchen)">In Tabelle öffnen</button>' : ''}</h3>
-      ${known.length ? `<ul class="mb-list">${known.map((u) => knownItem(u, find)).join('')}</ul>` : '<p class="pv-muted">Keine neuen Analystenmeldungen zu Titeln der App.</p>'}
-    </section>`;
-}
-
-/* ── Scout (kind "scout", wöchentlich) ───────────────────────────────────── */
-
-function scoutItem(x, i, find) {
-  const hit = find(x.symbol, x.exchange);
-  const action = hit
-    ? `<span class="mb-scout__where">liegt in ${esc(BUCKET_NAMES[hit.bucket] ?? hit.bucket)}</span>`
-    : `<button type="button" class="btn btn-secondary mb-scout__add" data-scout="${i}">${icons.plus} In Inbox</button>`;
-  const line = (label, text) => (text ? `<p class="mb-scout__line"><b>${label}:</b> ${esc(text)}</p>` : '');
-  return `<li class="mb-scout">
-    <div class="mb-scout__head">
-      <span class="mb-scout__id">${symHtml(x, find)} <span class="pv-muted">${esc(x.name ?? '')}</span></span>
-      ${x.category || x.cluster ? `<span class="mb-tag">${esc([x.category, x.cluster].filter(Boolean).join(' · '))}</span>` : ''}
-    </div>
-    <p class="mb-scout__text">${esc(x.thesis ?? '')}</p>
-    ${line('Auslöser', x.catalyst)}
-    ${line('Dagegen', x.counter)}
-    <div class="mb-scout__foot">${action}</div>
-  </li>`;
-}
-
-/* Ergebnis der automatischen Inbox-Übernahme (push.mjs → tools/ai-scout/lib.mjs). */
-function scoutInboxNote(x) {
-  if (!x) return '';
-  if (x.error) return `<p class="bf-foot pv-muted">Automatische Übernahme in die Inbox fehlgeschlagen: ${esc(x.error)}</p>`;
-  const parts = [`${x.added?.length ?? 0} neu in der Inbox`];
-  if (x.merged?.length) parts.push(`${x.merged.length} dort ergänzt`);
-  if (x.skipped?.length) parts.push(`${x.skipped.length} schon in Watchlist/Archiv`);
-  if (x.missing?.length) parts.push(`nicht bei TradingView gefunden: ${x.missing.join(', ')}`);
-  return `<p class="bf-foot pv-muted">Automatisch übernommen: ${esc(parts.join(' · '))}.</p>`;
-}
-
-/* Social Media (Reddit) im Wochen-Scout: zuerst ★-Depottitel, dann Augen-Titel, dann Trending. */
-const TREND_TXT = { steigend: 'steigend', fallend: 'fallend', stabil: 'stabil', neu: 'neu im Gespräch', kaum: 'kaum Erwähnungen' };
-const TONE_CLS = { positiv: 'pos', negativ: 'neg' };
-function socialRow(x, find) {
-  const flags = `${x.star ? `<span class="mb-flag mb-flag--star" title="Im Depot">${icons.starFilled}</span>` : ''}${x.eye ? `<span class="mb-flag" title="Augen-Titel">${icons.eye}</span>` : ''}`;
-  const meta = [
-    x.mentions != null ? `${nf(0).format(x.mentions)} Erwähnungen` : null,
-    x.trend ? TREND_TXT[x.trend] ?? x.trend : null,
-    x.tone ? `Ton ${x.tone}` : null,
-    x.hype_risk ? `Hype-Risiko ${x.hype_risk}` : null,
-  ].filter(Boolean).join(' · ');
-  return `<li class="mb-scout">
-    <div class="mb-scout__head">
-      <span class="mb-scout__id">${flags}${symHtml(x, find)} <span class="pv-muted">${esc(x.name ?? '')}</span></span>
-      ${x.url ? `<a class="link-chip" href="${esc(x.url)}" target="_blank" rel="noopener" title="Quelle" aria-label="Quelle">${icons.externalLink}</a>` : ''}
-    </div>
-    ${meta ? `<p class="mb-scout__line ${TONE_CLS[x.tone] ?? ''}">${esc(meta)}</p>` : ''}
-    ${x.text ? `<p class="mb-scout__text">${esc(x.text)}</p>` : ''}
-  </li>`;
-}
-function socialBlock(soc, find) {
-  if (!soc || typeof soc !== 'object') return '';
-  const focus = soc.focus ?? [];
-  const star = focus.filter((x) => x.star), eye = focus.filter((x) => !x.star && x.eye);
-  const trend = soc.trending ?? [];
-  const list = (rows) => `<ul class="mb-list">${rows.map((x) => socialRow(x, find)).join('')}</ul>`;
-  return `<section class="bf-section" data-toc="Social Media · Reddit"><h3 class="bf-h">Social Media · Reddit</h3>
-      ${soc.summary ? `<div class="mb-fazit">${esc(soc.summary)}</div>` : ''}
-      ${star.length ? `<div class="mb-sub">Depot (★)</div>${list(star)}` : ''}
-      ${eye.length ? `<div class="mb-sub">Watch (Auge)</div>${list(eye)}` : ''}
-      ${trend.length ? `<div class="mb-sub">Trending auf Reddit</div>${list(trend)}` : ''}
-      ${soc.source_note ? `<p class="bf-foot pv-muted">${esc(soc.source_note)}</p>` : ''}
-    </section>`;
-}
-
-function renderScout(b, find) {
-  return `
-    <header class="mb-head">
-      <div class="mb-dateline">Scout · ${esc(b.week_label ?? longDay(b.day))} ${aiFlag('Greta')}</div>
-      <h3 class="mb-title" title="${esc(b.title)}" data-mb-title>${esc(b.title)}</h3>
-      <p class="bf-summary">${esc(b.lead)}</p>
-      ${b.data_note ? `<p class="bf-foot pv-muted">${esc(b.data_note)}</p>` : ''}
-      ${scoutInboxNote(b.inbox)}
-    </header>
-    ${socialBlock(b.social, find)}
-    <section class="bf-section"><h3 class="bf-h">Neue Titel</h3>
-      <ul class="mb-list">${(b.items ?? []).map((x, i) => scoutItem(x, i, find)).join('')}</ul>
-    </section>
-    ${b.fazit ? `<section class="bf-section"><h3 class="bf-h">Einordnung</h3><div class="mb-fazit">${esc(b.fazit)}</div></section>` : ''}
-    ${sourcesBlock(b.sources)}`;
 }
 
 function renderPreview(b, find) {
@@ -1188,7 +884,7 @@ function renderWatch(b, find) {
 /* Inhaltsverzeichnis: nummeriert jeden Abschnitt, setzt eine Sprungliste unter
    den Kopf und an jede Überschrift einen Knopf zurück. Knöpfe statt #-Links,
    weil der Hash in der App Deep Links trägt (#briefing, #s=…). */
-function addToc(root) {
+export function addToc(root) {
   const secs = [...root.children].filter((s) => s.matches('section.bf-section') && s.querySelector(':scope > h3.bf-h'));
   if (secs.length < 3) return;
   const items = secs.map((s, i) => {
@@ -1204,8 +900,6 @@ function addToc(root) {
   const head = root.querySelector(':scope > .mb-head');
   if (head) head.insertAdjacentHTML('afterend', nav); else root.insertAdjacentHTML('afterbegin', nav);
 }
-
-const BUCKET_NAMES = { inbox: 'Inbox', watch: 'Watchlist', archive: 'Archiv', export: 'Export' };
 
 /* ── Team (alle Rollen, seit 18.12.2026) ─────────────────────────────────── */
 
@@ -1234,8 +928,8 @@ function teamCard(e, i) {
     ? `<ul class="mb-drivers tm-findings">${e.findings.map((f) => `<li class="${LEVEL_CLS[f.level] ?? ''}">${esc(f.text)}</li>`).join('')}</ul>` : '';
   const props = e.proposals.length ? `<p class="mb-scout__line"><b>${e.proposals.length} Vorschlag${e.proposals.length > 1 ? 'e' : ''}:</b> ${esc(e.proposals.map((p) => p.what).join(' · '))}</p>` : '';
   const unchecked = e.unchecked.length ? `<p class="bf-foot pv-muted">Nicht geprüft: ${esc(e.unchecked.map((u) => u.text).join(' · '))}</p>` : '';
-  const open = e.tab
-    ? `<button type="button" class="btn btn-secondary btn-sm tm-open" data-team-open="${i}">Öffnen ${icons.chevronRight}</button>`
+  const open = e.tab || e.go
+    ? `<button type="button" class="btn btn-secondary btn-sm tm-open" data-team-open="${i}">Öffnen ${icons.chevronRight}</button>${e.where ? ` <span class="mb-scout__where">${esc(e.where)}</span>` : ''}`
     : e.where ? `<span class="mb-scout__where">${esc(e.where)}</span>` : '';
   return `<li class="tm-card tm-card--${esc(e.status)}">
     <div class="tm-card__head">
@@ -1290,14 +984,14 @@ function renderTeam(feed, filter) {
 }
 
 const KINDS = [
-  { key: 'daily',   label: 'Heute',     render: (b, f, d) => renderToday(b, f, d), empty: 'Noch keine Markttag-Ampel gespeichert. Sie entsteht an US-Handelstagen um 14:45 Uhr.' },
+  { key: 'daily',   label: 'Ampel',     render: (b, f, d) => renderToday(b, f, d), empty: 'Noch keine Markttag-Ampel gespeichert. Sie entsteht an US-Handelstagen um 14:45 Uhr.' },
   { key: 'preview', label: 'Woche',     render: (b, f) => renderPreview(b, f), empty: 'Noch keine Wochenvorschau gespeichert. Sie entsteht montags morgens.' },
   { key: 'watch',   label: 'Watch',     render: (b, f) => renderWatch(b, f),   empty: 'Noch kein Watchlist-Rückblick gespeichert. Er entsteht sonntags, mit Ausblick auf die neue Woche.' },
-  { key: 'scout',   label: 'Scout',     render: (b, f) => (b.kind === 'scout_day' ? renderScoutDay(b, f) : renderScout(b, f)), empty: 'Noch kein Scout gespeichert. Er entsteht einmal pro Woche.' },
+  /* Scout liegt seit 27.12.2026 in Monitor › Scout (scout-panel.js). */
   { key: 'team',    label: 'Team',      render: null, empty: '' },   // eigener Verlauf über alle Einträge (renderTeam)
 ];
-/* Einträge ohne kind sind alte Tagesbriefings. `ranking` und `rotation` liegen im selben Blob, gehören aber in den Monitor. */
-const kindOf = (b) => (b?.kind === 'scout_day' ? 'scout' : b?.kind ?? 'daily');
+/* Einträge ohne kind sind alte Tagesbriefings. `ranking`, `rotation`, `picks` und `scout` liegen im selben Blob, gehören aber in den Monitor. */
+const kindOf = (b) => b?.kind ?? 'daily';
 
 /**
  * @param {object}   opts
@@ -1307,7 +1001,7 @@ const kindOf = (b) => (b?.kind === 'scout_day' ? 'scout' : b?.kind ?? 'daily');
  * @param {function} [opts.onShowInList]  – (hits, ctrl) => void; Scout › „In Tabelle öffnen“
  * @param {function} [opts.onGo]           – (ziel, res, ctrl) => void; Marktdaten-Kacheln
  * @param {function} [opts.loadDynamics]   – async (force) => { points, note }; Dynamik-Matrix im Reiter „Heute“
- * @param {function} [opts.loadScout]      – async () => scout-Blob { mode, reports[] }
+ *   (Scout, Einstiegskandidaten und Tagessieger liegen seit 27.12.2026 im Monitor)
  * @returns {object} ctrl {hide, show, close}
  */
 export function renderMarketBriefingModal(opts = {}) {
@@ -1318,9 +1012,9 @@ export function renderMarketBriefingModal(opts = {}) {
   overlay.className = 'modal-overlay';
   overlay.id = 'mb-modal-overlay';
   overlay.innerHTML = `
-    <div class="modal briefing-modal" role="dialog" aria-modal="true" aria-label="Marktbriefing">
+    <div class="modal briefing-modal" role="dialog" aria-modal="true" aria-label="Briefing">
       <div class="modal-header">
-        <h2>${icons.newspaper} Marktbriefing</h2>
+        <h2>${icons.newspaper} Briefing</h2>
         <div class="modal-header-actions">
           <select class="bf-pick" id="mb-pick" aria-label="Handelstag wählen"></select>
           <button class="icon-btn" id="mb-close" aria-label="Schließen">${icons.xMark}</button>
@@ -1376,19 +1070,10 @@ export function renderMarketBriefingModal(opts = {}) {
   };
 
   // click statt pointerup: ein Wisch beim Scrollen soll kein Detail öffnen.
-  let scoutView = 'day';
   let teamFilter = 'all';
   let feed = [];
   let renderTeamTab = () => {};
   let openTeamEntry = () => {};
-  let scoutReports = [];
-  let renderScoutTab = () => {};
-  scoutZs = { map: { zoom: [], off: new Set() } };   // Zoom/Legende des Mappings je Modal frisch
-  let remountScout = () => {};
-  bindZoomScatter(body, {
-    onZoom: (key, box) => { if (scoutZs[key]) { scoutZs[key].zoom.push(box); remountScout(); } },
-    onTap: (key, id) => { const hit = index.byId.get(id); if (hit) opts.onOpenCandidate?.(hit, ctrl); },
-  });
   body.addEventListener('toggle', (e) => { if (e.target.matches?.('.mt-calc')) CALC_OPEN = e.target.open; if (e.target.matches?.('[data-mt-more]') && (Number(pick.value) || 0) === 0) MORE_OPEN = e.target.open; const fk = e.target.dataset?.mtFold; if (fk) FOLDS[e.target.open ? 'add' : 'delete'](fk); }, true);
   body.addEventListener('click', async (e) => {
     if (dyn.click(e)) return;
@@ -1397,33 +1082,10 @@ export function renderMarketBriefingModal(opts = {}) {
     if (e.target.closest('[data-live-refresh]')) { runQuotes(true); runLive(true); runNews(true); runTrends(true); return; }
     const mg = e.target.closest('[data-mt-go]');
     if (mg) { opts.onGo?.(mg.dataset.mtGo, LIVE?.res ?? null, ctrl); return; }
-    if (zsClick(e, scoutZs)) { remountScout(); return; }
-    if (e.target.closest('[data-zs-show]')) {
-      const r = current[Number(pick.value) || 0];
-      if (r) opts.onShowInList?.(mapHits(r, find), ctrl);
-      return;
-    }
     const tf = e.target.closest('[data-team-filter]');
     if (tf) { teamFilter = tf.dataset.teamFilter; renderTeamTab(); return; }
     const to = e.target.closest('[data-team-open]');
     if (to) { openTeamEntry(Number(to.dataset.teamOpen)); return; }
-    const sv = e.target.closest('[data-scout-view]');
-    if (sv) { scoutView = sv.dataset.scoutView; renderScoutTab(); return; }
-    const sl = e.target.closest('[data-scout-list]');
-    if (sl) {
-      const r = current[Number(pick.value) || 0];
-      const rows = sl.dataset.scoutList === 'known' ? (r?.known ?? []) : (r?.items ?? []);
-      opts.onShowInList?.(rows.map((x) => find(x.symbol, x.exchange)).filter(Boolean), ctrl);
-      return;
-    }
-    const addDay = e.target.closest('[data-scout-day]');
-    if (addDay) {
-      const x = current[Number(pick.value) || 0]?.items?.[Number(addDay.dataset.scoutDay)];
-      if (x) opts.onScoutAdd?.({ symbol: x.symbol, exchange: x.exchange, adapter: 'analyst-scout', thesis: `${x.firm}: ${x.trigger_label}${x.rating ? ` auf ${x.rating}` : ''}` });
-      return;
-    }
-    const add = e.target.closest('[data-scout]');
-    if (add) { opts.onScoutAdd?.(current[Number(pick.value) || 0]?.items?.[Number(add.dataset.scout)]); return; }
     const go = e.target.closest('[data-goto]');
     if (go) { body.querySelector(`#${go.dataset.goto}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const btn = e.target.closest('.mb-sym[data-id]');
@@ -1435,18 +1097,17 @@ export function renderMarketBriefingModal(opts = {}) {
   (async () => {
     let briefings = [];
     let mdDays = [];
-    let picksAll = [];
+
     let stamps = {};
     try {
-      const [market, cands, scout] = await Promise.all([
+      const [market, cands] = await Promise.all([
         opts.loadMarket?.() ?? (async () => ({ briefings: await opts.loadBriefings?.() ?? [] }))(),
         opts.loadCandidates?.().catch(() => []) ?? [],
-        opts.loadScout?.().catch(() => null) ?? null,
+
       ]);
       const list = market?.briefings ?? [];
       mdDays = market?.market_day?.days ?? [];
-      picksAll = Array.isArray(list) ? list.filter((b) => b?.kind === 'picks' && b.day) : [];
-      scoutReports = (scout?.reports ?? []).filter((r) => r?.day).map((r) => ({ ...r, kind: 'scout_day' })).sort((a, b) => (a.day < b.day ? 1 : -1));
+
       briefings = Array.isArray(list)
         ? list.filter((b) => b?.day && b.kind !== 'team' && KINDS.some((k) => k.key === kindOf(b))).sort((a, b) => (a.day < b.day ? 1 : -1))
         : [];
@@ -1466,17 +1127,17 @@ export function renderMarketBriefingModal(opts = {}) {
     // Neue KI-Einträge: Punkt am Reiter, bis er geöffnet wird (lib/ai-flag.js).
     tabs.forEach((t) => { if (aiIsNew(stamps, t.dataset.kind)) t.insertAdjacentHTML('beforeend', aiDot()); });
     let activeKey = 'daily';
-    const scoutBar = () => (activeKey === 'scout' ? scoutModeBar(scoutView) : '');
+
     const mount = (i, keep = false) => {
       const top = body.scrollTop;
       DYN_DAY = activeKey === 'daily' && opts.loadDynamics ? current[0]?.day ?? null : null;
       REGIME_DAY = activeKey === 'daily' ? current[0]?.day ?? null : null;
-      body.innerHTML = scoutBar() + KINDS.find((k) => k.key === kindOf(current[i])).render(current[i], find, opts.getDesk?.() ?? null);
+      body.innerHTML = KINDS.find((k) => k.key === kindOf(current[i])).render(current[i], find, opts.getDesk?.() ?? null);
       dyn.mount(body);
-      if (activeKey !== 'daily') addToc(body);   // „Heute“ ist kurz und beginnt mit der Ampel, ohne Inhaltsverzeichnis
+      if (activeKey !== 'daily') addToc(body);   // „Ampel“ ist kurz und beginnt mit der Ampel, ohne Inhaltsverzeichnis
       body.scrollTop = keep ? top : 0;
     };
-    remountScout = () => { if (activeKey === 'scout' && current.length) mount(Number(pick.value) || 0, true); };
+
     const showKind = (key) => {
       activeKey = key;
       tabs.forEach((t) => { const on = t.dataset.kind === key; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); if (on) t.querySelector('.ai-dot')?.remove(); });
@@ -1488,33 +1149,29 @@ export function renderMarketBriefingModal(opts = {}) {
         body.scrollTop = 0;
         return;
       }
-      current = key === 'scout' && scoutView === 'day' ? scoutReports
-        : key === 'daily' ? todayDays(briefings, mdDays, picksAll, opts.loadLive && opts.liveSession?.()?.phase ? opts.liveSession().day : null)
+      current = key === 'daily' ? todayDays(briefings, mdDays, opts.loadLive && opts.liveSession?.()?.phase ? opts.liveSession().day : null)
         : briefings.filter((b) => kindOf(b) === key);
       if (!current.length) {
         pick.hidden = true;
-        const empty = key === 'scout' && scoutView === 'day'
-          ? 'Noch kein Bericht des Analysten-Scouts. Er läuft alle 2 Stunden.'
-          : KINDS.find((k) => k.key === key).empty;
-        body.innerHTML = `${scoutBar()}<p class="pv-muted">${esc(empty)}</p>`;
+        body.innerHTML = `<p class="pv-muted">${esc(KINDS.find((k) => k.key === key).empty)}</p>`;
         return;
       }
       pick.hidden = false;
       pick.innerHTML = current.map((b, i) => `<option value="${i}">${esc(shortDay(b.day))}</option>`).join('');
       mount(0);
     };
-    renderScoutTab = () => showKind('scout');
+
     renderTeamTab = () => { const top = body.scrollTop; body.innerHTML = renderTeam(feed, teamFilter); body.scrollTop = top; };
     // Karte im Team-Verlauf → Reiter des Eintrags, am selben Tag.
     openTeamEntry = (i) => {
       const e = feed[i];
+      if (e?.go) { opts.onGo?.(e.go, null, ctrl); return; }   // Eintrag liegt in einem anderen Modal
       if (!e?.tab) return;
-      if (e.tab === 'scout') scoutView = 'week';
       showKind(e.tab);
       const at = current.indexOf(e.ref);
       if (at > 0) { pick.value = String(at); mount(at); }
     };
-    pick.addEventListener('change', () => { scoutZs.map.zoom = []; mount(Number(pick.value)); runLive(); runNews(); });
+    pick.addEventListener('change', () => { mount(Number(pick.value)); runLive(); runNews(); });
     tabs.forEach((t) => t.addEventListener('click', () => { showKind(t.dataset.kind); runLive(); runQuotes(); runNews(); runTrends(); if (t.dataset.kind === 'daily') dyn.refresh(); }));
 
     /* Live-Ampel (seit 21.12.2026, seit 22.12.2026 auch vor der US-Eröffnung und nach Schluss): nur im Reiter „Heute“ am heutigen Tag, höchstens alle

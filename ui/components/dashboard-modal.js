@@ -1,18 +1,10 @@
 /**
- * Dashboard / Monitor modal (bottom-nav slot "Monitor"), vier Reiter über den *aktiven Bucket*
- * (Reihenfolge Dynamik · Live · Rankings · Rotation, Dynamik öffnet zuerst):
+ * Dashboard / Monitor modal (bottom-nav slot "Monitor"), vier Reiter
+ * (seit 27.12.2026, David: Dynamik · Rankings · Scout · Rotation, Dynamik öffnet zuerst; Live und Sektor-Map liegen in Märkte). Dynamik und Rankings zeigen den *aktiven Bucket*:
  *
- *   Live      – Kacheln der Einzeltitel nach LS-Tagesveränderung (`ls_quote.change_pct`,
- *               Lang & Schwarz gegen Vortagesschluss), sortiert vom stärksten zum schwächsten,
- *               filterbar über die fünf Mega-Cluster-Icons. Live-Ticker (Aus · 1 · 2 · 5 min,
- *               gemerkt in localStorage) lädt die LS-Kurse der gezeigten Titel in Runden neu
- *               (`onRefreshLs`, je Runde höchstens 80, älteste zuerst); „Aktualisieren“ lädt alle
- *               gezeigten sofort. Während des Ladens pulsieren die Kacheln, ein Balken zeigt den
- *               Fortschritt, geänderte Werte blitzen kurz auf; Fehlversuche lädt die App im
- *               Hintergrund nach und markiert, was danach noch fehlt (Grund im Tooltip).
  *   Dynamik   – Signal-Matrix (components/signal-matrix.js): Zeilen = Mega-Cluster, Spalten =
  *               Signale (seit 25.12.2026 Score, Substanz, ME, TW, 200er; dazu MACD-Dreher, SMA-Kreuzungen,
- *               RSI- und SMA200-Extreme). Davor die Landkarte Score × Substanz und die Titel je Handelsregel (score-map.js). Ein Klick auf eine Zeile geht tiefer
+ *               RSI- und SMA200-Extreme). Davor die Karte „Score“ (Score × Substanz und die Titel je Handelsregel (score-map.js). Ein Klick auf eine Zeile geht tiefer
  *               (Cluster → Sektor → Sub-Sektor → Titel), eine Zelle zeigt ihre Titel.
  *               Darunter die Setup-Matrix (components/setup-matrix.js) über denselben Ausschnitt:
  *               Setup-Typ × Signal (dazu Zeilen Umkehr ↑/↓, Golden Cross ≤ 15 T, Res gebrochen);
@@ -29,15 +21,13 @@
  *               mit KI-Lookup branchenführender Titel (Claude · ChatGPT · Perplexity → Inbox).
  *   Rankings  – ganz oben die Ranking-Matrix (RSI gegen Score 0–100 je Liste, Zoom + Tabelle,
  *               components/zoom-scatter.js), darunter Umschalter Live (fünf technische Listen) ·
- *               KI-Ranking (Sonntag) · Tagessieger.
+ *               KI-Ranking (Sonntag) · Kandidaten (Momentum-Einstieg stark/gut der Watchlist) · Tagessieger. Titel der Matrix zugeklappt.
+ *   Scout     – components/scout-panel.js, unabhängig von Bucket und Filter.
  *
  * Ausschnitt (seit 23.11.2026): Ist die Hauptliste gefiltert, beziehen sich alle Grafiken auf die
  * gefilterten Titel (`candidates`), sonst auf den ganzen Bucket. `universe` = ganzer Bucket, nur für
  * die Perzentile der Rankings (Scores bleiben so mit dem ungefilterten Stand vergleichbar).
  *   Rotation  – Tagesbericht der Auto-Rotation.
- *   Sektor-Map – (seit 14.12.2026, components/sector-map.js) Baum Sektor → Sub-Sektor über den Ausschnitt;
- *               ein Sub-Sektor zeigt KI-Outlook (Import-Link → Inbox) und Titelliste – breit rechts neben dem Baum,
- *               schmal direkt unter der Zeile.
  *
  * Das Markt-Dashboard (Treemap) liegt seit Nov. 2026 im Markets-Modal (Reiter „Markt“).
  * All metrics come from dashboard-metrics (client-side).
@@ -48,42 +38,33 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261123a';
-import { aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261227k';
+import { aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261227r';
 import { isMarketWeekend } from '../lib/market-hours.js?v=20261201a';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { pulse } from '../lib/dashboard-metrics.js?v=20261103h';
 import { monitorListHtml, weeklyRankingsHtml, rotationTabHtml, rotationLogClick, LOG_START } from './rankings-panel.js?v=20261225k';
 import { monitorRankings, MR_LISTS } from '../lib/monitor-rankings.js?v=20261225k';
-import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261226h';
-import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261225l';
+import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261227r';
+import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261227r';
+import { mountGroupSelect } from './group-select.js?v=20261227r';
+import { createScoutPanel } from './scout-panel.js?v=20261227r';
+import { setupRows, addToc } from './market-briefing-modal.js?v=20261227r';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225k';
-import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261225o';
+import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261227r';
 import { signalColumns } from '../lib/market-signals.js?v=20261225k';
 import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-heatmap.js?v=20261204a';
-import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261225o';
-import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261225o';
-import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261225l';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261227k';
-import { deskOf } from '../lib/sector-desk.js?v=20261221c';
-import { loadBest, knownFinder } from '../lib/sector-best.js?v=20261222e';
-import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261220g';
-import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261220g';
-import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261225o';
-import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261225o';
-import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261225l';
-import { clusterRadialHtml, clusterRadialClick, defaultRadialState, bindClusterRadial } from './cluster-radial.js?v=20261215d';
+import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261227r';
+import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261227r';
+import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261227r';
+import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261227r';
+import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261227r';
+import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261227r';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 
 /* Icons der Mega-Cluster wie in der Subleiste (`SECTOR_ICONS` in app.js). */
 const MEGA_ICONS = { tech: 'cpu', health: 'heartPulse', consumer: 'shoppingCart', industry: 'factory', finance: 'landmark' };
-const LIVE_AUTO_MAX = 80;            // so viele Titel lädt eine Ticker-Runde höchstens (älteste zuerst)
-const LIVE_STALE_MS = 15 * 60 * 1000;   // älter = Kachel als „alter Stand“ markiert
-const LIVE_TICKS = [[0, 'Aus'], [1, '1 min'], [2, '2 min'], [5, '5 min']];
-const LIVE_TICK_KEY = 'discovery_live_ticker_min';
-const LIVE_CAP = 4;                  // ±4 % Tagesveränderung = volle Farbsättigung
-const fmtPct = (v, dec = 1) => (v == null || Number.isNaN(v) ? '–' : `${v >= 0 ? '+' : '−'}${Math.abs(Number(v)).toFixed(dec)}%`);
 
 const BUCKET_LABELS = { inbox: 'Inbox', archive: 'Archiv', export: 'Export', watch: 'Watchlist', all: 'Watch + Archiv' };
 /* ── formatters ───────────────────────────────────────────────────────────── */
@@ -110,180 +91,28 @@ function stamp(iso) {
 
 /* Seitenpanel der Trefferliste im Reiter „Dynamik“ (nur Desktop): offen/zu gemerkt. */
 const DYN_SIDE_KEY = 'discovery_dyn_side';
-const MAP_VIEW_KEY = 'discovery_dyn_map2';   // seit 25.12.2026 neu, damit die Landkarte zuerst erscheint
+const MAP_VIEW_KEY = 'discovery_dyn_map2';   // seit 25.12.2026 neu, damit die Karte „Score“ zuerst erscheint
 /* Karten im Umschalter ganz oben (Reihenfolge der Knöpfe). */
-const MAP_VIEWS = [['score', 'Landkarte'], ['rsm', 'RSI · Sentiment'], ['ath', 'ATH-Map'], ['trend', 'Trend'], ['eps', 'EPS/Wachstum'], ['umk', 'Umkehr'], ['pt', 'Kursziele'], ['scr', 'Sektor-Korr.']];
+const MAP_VIEWS = [['score', 'Score'], ['rsm', 'RSI · Sentiment'], ['ath', 'ATH-Map'], ['trend', 'Trend'], ['eps', 'EPS/Wachstum'], ['umk', 'Umkehr'], ['pt', 'Kursziele'], ['scr', 'Sektor-Korr.']];
 function storedMapView() {
   try { const v = localStorage.getItem(MAP_VIEW_KEY); return MAP_VIEWS.some(([k]) => k === v) ? v : 'score'; } catch { return 'score'; }
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-/* Gretas Einordnung der Prüfliste (seit 27.12.2026): Feld `themes` ihres jüngsten Sonntagseintrags (kind hypo) → { day, by: key → {verdict, text} }. */
-function gretaThemes(briefings) {
-  const b = (briefings ?? []).filter((x) => x?.kind === 'hypo' && Array.isArray(x.themes) && x.themes.length)
-    .sort((a, c) => (a.day < c.day ? 1 : a.day > c.day ? -1 : String(c.saved_at ?? '').localeCompare(String(a.saved_at ?? ''))))[0];
-  return b ? { day: b.day, by: new Map(b.themes.filter((t) => t?.key).map((t) => [t.key, t])) } : null;
-}
-
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, onRefreshLs, liveOn = () => true, outlookClient = null, marketAuth = null, onImportScores = null, tab = 'dynamics', smapFocus = null, loadKnown = null, onImportTitles = null, map = null, ruleOf = null, loadRegime = null, aiStampsOf = null } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
   const all = universe ?? candidates;
-  const state = { rkList: 'both', rule: null, score: defaultScoreState(), rkSub: 'live', sig: null,
-    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), scr: defaultScrState(), rev: defaultRevState(), mapView: MAP_VIEWS.some(([k]) => k === map) ? map : storedMapView(), smap: defaultSmapState(), crad: defaultRadialState() };
-  // Sprung aus dem Detail-Sheet: Knoten der Sektor-Map vorwählen; bis zur ersten Berührung bleibt seine Hypothese im Bild,
-  // auch wenn Marktdaten und Hypothesen nachladen und der Baum sich umsortiert.
-  let smapJump = !!smapFocus;
-  if (smapFocus) { state.smap.panel = smapFocus; state.smap.open.add(smapFocus.split('\u0001')[0]); }
+  const state = { rkOpen: false, setups: null, rkList: 'both', rule: null, score: defaultScoreState(), rkSub: 'live', sig: null,
+    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), scr: defaultScrState(), rev: defaultRevState(), mapView: MAP_VIEWS.some(([k]) => k === map) ? map : storedMapView() };
   const rk = { tab: 'dynamics', data: null, err: null, loading: false };
   // Dynamik: Drill-down-Pfad über die Perspektive `cluster` (Mega-Cluster → Sektor → Sub-Sektor).
   const base = withData(candidates);
   const dyn = { path: [] };
   const view = () => (dyn.path.length ? scopeOf(base, 'cluster', dyn.path) : candidates);
 
-  /* Reiter Live: Einzeltitel als Kacheln nach LS-Tagesveränderung, Filter über Mega-Cluster.
-     `lv.pending` = wird gerade geladen, `lv.failed` = letzter Versuch ohne Kurs (id → Grund),
-     `lv.flash` = Wert hat sich in dieser Runde geändert (id → 'up' | 'down'). */
-  const storedTick = () => { try { const v = Number(localStorage.getItem(LIVE_TICK_KEY)); return LIVE_TICKS.some(([m]) => m === v) ? v : 2; } catch { return 2; } };
-  const lv = { seg: '', running: false, note: '', pending: new Set(), failed: new Map(), flash: new Map(),
-    done: 0, total: 0, tick: storedTick(), nextAt: 0, timer: null, last: null };
   let closed = false;
-  const lsChg = (c) => { const v = c?.ls_quote?.change_pct; return v == null || Number.isNaN(Number(v)) ? null : Number(v); };
-  const liveSet = () => (lv.seg ? candidates.filter((c) => megaClusterOf(c.sector) === lv.seg) : candidates);
-  const hhmm = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  function liveTabHtml() {
-    const set = liveSet();
-    const all = set.map((c) => ({ c, v: lsChg(c) }));
-    const rows = all.filter((r) => r.v != null).sort((a, b) => b.v - a.v);
-    const blank = all.filter((r) => r.v == null);
-    const up = rows.filter((r) => r.v > 0).length, down = rows.filter((r) => r.v < 0).length;
-    const med = median(rows.map((r) => r.v));
-    const filter = MEGA_CLUSTERS.map((m) => {
-      const n = candidates.filter((c) => megaClusterOf(c.sector) === m.key).length;
-      const act = lv.seg === m.key;
-      const tip = act ? `${m.label} (${n}) · nochmal tippen: alle` : `Nur ${m.label} (${n})`;
-      return `<button type="button" class="subnav-alert${act ? ' is-active' : ''}" data-lv-seg="${m.key}" aria-pressed="${act}" title="${esc(tip)}" aria-label="${esc(tip)}">${icons[MEGA_ICONS[m.key]] ?? ''}</button>`;
-    }).join('');
-    const tone = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
-    const now = Date.now();
-    const tile = (r) => {
-      const q = r.c.ls_quote;
-      const at = q?.checked_at ? new Date(q.checked_at).getTime() : null;
-      const fail = lv.failed.get(r.c.id);
-      const cls = ['md-tile', 'lv-tile'];
-      if (lv.pending.has(r.c.id)) cls.push('is-loading');
-      else if (fail) cls.push('is-failed');
-      else if (r.v != null && (!at || now - at > LIVE_STALE_MS)) cls.push('is-stale');
-      if (lv.flash.has(r.c.id)) cls.push(`lv-flash--${lv.flash.get(r.c.id)}`);
-      const state = lv.pending.has(r.c.id) ? 'lädt …' : fail ? `kein neuer Kurs (${fail})` : at ? `Stand ${stamp(q.checked_at)}` : 'noch kein Kurs';
-      const tip = `${r.c.name ?? r.c.symbol} · ${r.v != null ? `LS ${fmtPct(r.v, 2)}` : 'kein LS-Kurs'}${q?.price != null ? ` · ${Number(q.price).toFixed(2)} €` : ''} · ${state}`;
-      const bg = r.v == null ? 'var(--surface-3)'
-        : `color-mix(in srgb, var(${r.v >= 0 ? '--pos' : '--neg'}) ${Math.round(Math.min(Math.abs(r.v) / LIVE_CAP, 1) * 50 + 6)}%, var(--surface-2))`;
-      return `<button type="button" class="${cls.join(' ')}" data-id="${esc(r.c.id)}" title="${esc(tip)}" aria-label="${esc(tip)}" style="background:${bg}">
-        <span class="md-tile__name">${esc(r.c.symbol)}</span>
-        <span class="md-tile__val">${r.v != null ? fmtPct(r.v) : '–'}</span>
-        ${fail && !lv.pending.has(r.c.id) ? `<span class="lv-tile__warn" aria-hidden="true">${icons.info}</span>` : ''}
-      </button>`;
-    };
-    const stale = rows.filter((r) => { const at = r.c.ls_quote?.checked_at; return !at || now - new Date(at).getTime() > LIVE_STALE_MS; }).length;
-    const notes = [`Lang & Schwarz gegen Vortagesschluss · Farbe ab ±${LIVE_CAP} % voll`];
-    if (lv.last) notes.push(`letzte Runde ${hhmm(lv.last)}`);
-    if (isMarketWeekend()) notes.push('Wochenende: Ticker ruht (Knopf lädt von Hand)');
-    else if (lv.tick && !lv.running && lv.nextAt) notes.push(`nächste ${hhmm(lv.nextAt)}`);
-    if (lv.tick && set.length > LIVE_AUTO_MAX) notes.push(`Ticker lädt je Runde die ${LIVE_AUTO_MAX} ältesten Kurse`);
-    if (stale && !lv.running) notes.push(`${stale} mit altem Stand (gestrichelt)`);
-    if (lv.failed.size && !lv.running) notes.push(`${[...lv.failed.keys()].filter((id) => set.some((c) => c.id === id)).length} ohne neuen Kurs (ⓘ)`);
-    if (blank.length) notes.push(`${blank.length} ohne LS-Kurs`);
-    if (lv.note) notes.push(lv.note);
-    if (onRefreshLs && !liveOn()) notes.push('Live-Schalter aus: kein automatischer LS-Abruf, Knopf lädt von Hand');
-    const pct = lv.total ? Math.round((lv.done / lv.total) * 100) : 0;
-    return `<div class="md-ctl">
-        <div class="lv-filter" role="group" aria-label="Mega-Cluster">${filter}</div>
-        ${onRefreshLs ? `<div class="lv-actions">
-          <span class="md-ctl__label">Ticker</span>
-          <div class="dash-seg">${LIVE_TICKS.map(([m, l]) => `<button type="button" class="dash-seg__btn${m === lv.tick ? ' is-active' : ''}" data-lv-tick="${m}">${l}</button>`).join('')}</div>
-          <button type="button" class="btn btn-sm btn-secondary${lv.running ? ' is-busy' : ''}" data-lv-refresh${lv.running ? ' disabled' : ''} title="LS-Kurse der gezeigten Titel jetzt laden" aria-label="LS-Kurse jetzt laden">${icons.refreshCw}${lv.running ? `<span>${lv.done}/${lv.total}</span>` : ''}</button>
-        </div>` : ''}
-      </div>
-      <div class="lv-progress${lv.running ? ' is-on' : ''}" role="progressbar" aria-label="LS-Kurse laden" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
-      <div class="md-kpis">
-        <span><b>${rows.length}</b> Titel${lv.seg ? ` · ${esc(MEGA_CLUSTERS.find((m) => m.key === lv.seg)?.label ?? '')}` : ''}</span>
-        <span class="pos">${icons.arrowUp}<b>${up}</b></span>
-        <span class="neg">${icons.arrowDown}<b>${down}</b></span>
-        <span class="md-kpis__med">Median heute <b class="${tone(med ?? 0)}">${fmtPct(med)}</b></span>
-      </div>
-      ${all.length ? `<div class="md-tm md-tm--grid lv-grid" data-group="live.tiles">${rows.map(tile).join('')}${blank.map(tile).join('')}</div>`
-        : '<p class="dash-empty">Keine Titel in diesem Cluster.</p>'}
-      <p class="md-note">${esc(notes.join(' · '))}</p>`;
-  }
-  function renderLive() {
-    if (rk.tab !== 'live' || closed) return;
-    const y = bodyEl.scrollTop;
-    bodyEl.innerHTML = liveTabHtml();
-    bodyEl.scrollTop = y;
-    lv.flash.clear();                            // Aufblitzen nur in der Zeichnung, die es zeigt
-  }
-  // Fortschritt kommt je Titel – höchstens alle 200 ms neu zeichnen.
-  let liveDraw = null;
-  const renderLiveSoon = () => { liveDraw ??= setTimeout(() => { liveDraw = null; renderLive(); }, 200); };
-  const scheduleNext = () => { lv.nextAt = lv.tick ? Date.now() + lv.tick * 60 * 1000 : 0; };
-
-  /** Lädt die LS-Kurse der gezeigten Titel. `auto` = Ticker-Runde (höchstens LIVE_AUTO_MAX, älteste zuerst). */
-  async function refreshLive(auto = false) {
-    if (!onRefreshLs || lv.running || closed) return;
-    const age = (c) => (c.ls_quote?.checked_at ? new Date(c.ls_quote.checked_at).getTime() : 0);
-    let targets = [...liveSet()].sort((a, b) => age(a) - age(b));
-    if (auto) targets = targets.slice(0, LIVE_AUTO_MAX);
-    if (!targets.length) return;
-    const before = new Map(targets.map((c) => [c.id, lsChg(c)]));
-    lv.running = true; lv.note = ''; lv.done = 0; lv.total = targets.length;
-    for (const c of targets) lv.pending.add(c.id);
-    renderLive();
-    try {
-      const res = await onRefreshLs(targets.map((c) => c.id), {
-        cancelled: () => closed,
-        // Je Titel: fertig (ok/Fehler mit Grund) oder zweiter Anlauf im Hintergrund (`retry`).
-        onProgress: ({ id, ok, retry, reason }) => {
-          if (retry) { lv.pending.add(id); renderLiveSoon(); return; }
-          lv.pending.delete(id);
-          if (ok) {
-            if (!lv.failed.delete(id)) lv.done++;
-            const c = candidates.find((x) => x.id === id);
-            const old = before.get(id), cur = lsChg(c);
-            if (old != null && cur != null && Math.abs(cur - old) >= 0.005) lv.flash.set(id, cur > old ? 'up' : 'down');
-          } else {
-            if (!lv.failed.has(id)) lv.done++;
-            lv.failed.set(id, reason || 'LS antwortet nicht');
-          }
-          renderLiveSoon();
-        },
-      });
-      if (res == null) lv.note = 'LS-Kurse brauchen das Backend (nicht im Demo-Modus)';
-    } catch (err) { lv.note = `Laden fehlgeschlagen: ${err.message}`; }
-    lv.pending.clear();
-    lv.running = false;
-    lv.last = Date.now();
-    scheduleNext();
-    renderLive();
-  }
-  /* Ticker: prüft jede Sekunde, ob eine Runde fällig ist – nur solange der Live-Reiter
-     sichtbar ist (Modal offen, nicht hinter einem Detail-Sheet, Browser-Tab im Vordergrund). */
-  function startTicker() {
-    if (lv.timer || !onRefreshLs) return;
-    lv.timer = setInterval(() => {
-      if (closed) { clearInterval(lv.timer); return; }
-      if (!lv.tick || lv.running || !liveOn() || isMarketWeekend() || rk.tab !== 'live' || overlay.style.display === 'none' || document.visibilityState !== 'visible') return;
-      if (lv.nextAt && Date.now() >= lv.nextAt) refreshLive(true);
-    }, 1000);
-  }
-  function showLive() {
-    renderLive();
-    if (!onRefreshLs) return;
-    startTicker();
-    if (!lv.last && !lv.running && liveOn() && !isMarketWeekend()) refreshLive(true);   // erste Runde gleich beim Öffnen (nicht Sa/So)
-  }
-
   function pulseBody() {
     const p = pulse(view());
     const med = (f) => { const v = median(view().map(f).filter((x) => x != null)); return v == null ? '–' : Math.round(v); };
@@ -337,7 +166,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     return g;
   }
   const MAPS = {
-    score: { label: 'Landkarte', active: () => zsOn(state.score.zs), ids: (sc) => scoreVisibleIds(sc, state.score),
+    score: { label: 'Score', active: () => zsOn(state.score.zs), ids: (sc) => scoreVisibleIds(sc, state.score),
       html: (l) => scoreMapHtml(l, state.score), clear: () => clearZs(state.score.zs) },
     rule: { label: 'Handelsregel', active: () => !!state.rule, ids: (sc) => sc.filter((c) => ruleFor(c)?.key === state.rule).map((c) => c.id),
       clear: () => { state.rule = null; } },
@@ -477,7 +306,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
      Farbe = Liste. Rechteck ziehen zoomt, die Tabelle darunter zeigt den Ausschnitt. */
   const RK_TONE = { score: '--series-1', substance: '--series-3', entry: '--series-2' };
   const RK_SHORT = Object.fromEntries(MR_LISTS.map((l) => [l.key, l.label]));
-  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs, umk: state.umk.zs, pt: state.pt.zs, scr: state.scr.zs, score: state.score.zs };
+  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs, umk: state.umk.zs, pt: state.pt.zs, scr: state.scr.zs, score: state.score.zs, map: null };
   let rkPts = null;
   function rankPoints() {
     if (rkPts) return rkPts;
@@ -507,19 +336,35 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       title: 'Ranking-Matrix', xLabel: 'RSI (14)', yLabel: 'Score · Substanz · Einstieg', xShort: 'RSI', yShort: 'Wert',
       refs: [{ axis: 'x', v: 30, label: '30' }, { axis: 'x', v: 70, label: '70' }],
       quads: [{ x: 'r', y: 't', text: 'stark · heiss', cls: 'sm-quad zs-quad--warn' }, { x: 'l', y: 't', text: 'stark · überverkauft' }],
-      tableHtml: rankTable,
+      tableHtml: rankTable, fold: { open: state.rkOpen },
       note: `${pts.n} Titel · ${scope}${filtered ? ' · gefiltert' : ''} · je Titel ein Punkt für Score, Substanz und Momentum-Einstieg (ab „nahe“)`,
     });
   }
-  const RK_SUBS = [['live', 'Live'], ['weekly', 'KI-Ranking'], ['picks', 'Tagessieger']];
+  const RK_SUBS = [['live', 'Live'], ['setups', 'Kandidaten'], ['weekly', 'KI-Ranking'], ['picks', 'Tagessieger']];
   const blobHtml = (what, fn) => (rk.err ? `<p class="dash-muted">${what} konnte nicht geladen werden: ${esc(rk.err)}</p>`
     : rk.data ? fn(rk.data)
     : `<p class="dash-muted"><span class="ls-loading"></span> Lade ${what} …</p>`);
+  /* Einstiegskandidaten (seit 27.12.2026 hier statt im Briefing): Watchlist-Titel mit Momentum-Einstieg stark oder gut, unabhängig von Bucket und Filter. */
+  function setupsHtml(data) {
+    const s = state.setups;
+    if (!s) return '<p class="dash-muted"><span class="ls-loading"></span> Lade Einstiegskandidaten …</p>';
+    if (s.err) return `<p class="dash-muted">Einstiegskandidaten konnten nicht geladen werden: ${esc(s.err)}</p>`;
+    return `<section class="dash-card"><header class="dash-card__head"><span class="dash-card__icon">${icons.trophy}</span><h3>Einstiegskandidaten</h3>
+        ${s.rows.length ? '<button type="button" class="btn btn-sm btn-secondary rk-setshow" data-setups-show>In Tabelle öffnen</button>' : ''}</header>
+      <div class="dash-card__body">${s.rows.length ? setupRows(s.rows, data.find, getDesk?.() ?? null) : '<p class="dash-muted">Zurzeit kein Watchlist-Titel mit Momentum-Einstieg stark oder gut.</p>'}
+        <p class="rk-stand">Watchlist · Momentum-Einstieg stark oder gut · ${s.rows.length} Titel · ohne KI</p></div></section>`;
+  }
+  async function loadSetupRows() {
+    if (state.setups || !loadSetups) return;
+    try { state.setups = { rows: [...await loadSetups()].sort((a, b) => b.score - a.score) }; } catch (e) { state.setups = { rows: [], err: e.message }; }
+    renderRankings();
+  }
   function rankTabHtml() {
     const body = state.rkSub === 'weekly' ? blobHtml('KI-Wochenranking', weeklyRankingsHtml)
+      : state.rkSub === 'setups' ? blobHtml('Einstiegskandidaten', setupsHtml)
       : state.rkSub === 'picks' ? blobHtml('Tagessieger', dailyPicksHtml)
       : liveHtml();
-    return `${rankMatrixHtml()}<div class="md-ctl"><div class="dash-seg">${RK_SUBS.map(([k, l]) => `<button type="button" class="dash-seg__btn${k === state.rkSub ? ' is-active' : ''}" data-rk-sub="${k}">${l}</button>`).join('')}</div></div>
+    return `${rankMatrixHtml()}<div class="md-ctl rk-subs"><div class="dash-seg">${RK_SUBS.map(([k, l]) => `<button type="button" class="dash-seg__btn${k === state.rkSub ? ' is-active' : ''}" data-rk-sub="${k}">${l}</button>`).join('')}</div></div>
       ${body}`;
   }
 
@@ -536,10 +381,9 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       </div>
       <div class="tab-bar dash-tabs" role="tablist">
         <button class="tab-btn active" data-dash-tab="dynamics" role="tab" aria-selected="true">Dynamik</button>
-        <button class="tab-btn" data-dash-tab="live" role="tab" aria-selected="false">Live</button>
         <button class="tab-btn" data-dash-tab="rankings" role="tab" aria-selected="false">Rankings</button>
+        <button class="tab-btn" data-dash-tab="scout" role="tab" aria-selected="false">Scout</button>
         <button class="tab-btn" data-dash-tab="rotation" role="tab" aria-selected="false">Rotation</button>
-        <button class="tab-btn" data-dash-tab="smap" role="tab" aria-selected="false">Sektor-Map</button>
       </div>
       <div class="modal-body dash-body"></div>
       <div class="dash-selbar" hidden></div>
@@ -549,148 +393,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const bodyEl = overlay.querySelector('.dash-body');
   const modalEl = overlay.querySelector('.dash-modal');
   const selBar = overlay.querySelector('.dash-selbar');
-  // Neue Hypothesen/Trend-Checks: Punkt am Reiter Sektor-Map, bis er geöffnet wird (lib/ai-flag.js).
-  const smapStamps = () => aiStampsOf?.() ?? aiStamps(rk.data?.briefings);
-  if (aiIsNew(aiStampsOf?.(), 'smap')) overlay.querySelector('[data-dash-tab="smap"]')?.insertAdjacentHTML('beforeend', aiDot());
-
-  /* Reiter Sektor-Map: breit Baum links + Detail rechts, schmal Detail unter der Zeile (WIDE_MQ). */
-  const wideMq = window.matchMedia(WIDE_MQ);
-  // KI-Scores der Sektor-Map: lokal sofort, Blob-Abgleich einmal je Öffnen im Hintergrund.
-  state.smap.runs = loadRuns();
-  state.smap.market = cachedSectorMarket();
-  /* Neue KI-Scores (Import über Link oder „Antwort einfügen“) bei offenem Monitor: Reiter Sektor-Map zeigen. */
-  const onOutlook = (ev) => {
-    state.smap.runs = ev.detail ?? loadRuns();
-    if (rk.tab !== 'smap') overlay.querySelector('[data-dash-tab="smap"]')?.click();
-    else renderSmap();
-    const note = bodyEl.querySelector('.smap-paste__msg'); if (note) note.textContent = '';
-  };
-  window.addEventListener('discovery:sector-outlook', onOutlook);
-  let smapSynced = false;
-  let smapTimer = null;
-  const renderSmapSoon = () => { clearTimeout(smapTimer); smapTimer = setTimeout(renderSmap, 250); };
-  /* Marktdaten (TV, Cache 12 h) und ETF-Kurse (Branchen-ETFs + MSCI World) für die Sektor-Map. */
-  function loadSmapMarket(force = false) {
-    if (!marketAuth || (!force && isFresh(state.smap.market))) return;
-    state.smap.mktErr = null;
-    state.smap.mktProg = { done: 0, total: 14 };
-    loadSectorMarket(marketAuth, { force, onProgress: (done, total) => { state.smap.mktProg = { done, total }; renderSmapSoon(); } })
-      .then((m) => { if (m) state.smap.market = m; })
-      .catch((err) => { state.smap.mktErr = err.message; })
-      .finally(() => { state.smap.mktProg = null; renderSmap(); loadSmapEtfs(); });
-  }
-  function loadSmapEtfs() {
-    if (!marketAuth || !state.smap._tree) return;
-    const syms = state.smap._tree.flatMap((s) => [s, ...s.subs]).map(etfOfNode).filter(Boolean).map((e) => e.sym);
-    loadEtfs(syms, marketAuth, renderSmapSoon).catch(() => {});
-  }
-  /* Best Performer des gewählten Knotens (TradingView, lib/sector-best.js): ein Abruf je Knoten, Bestand aus allen Buckets. */
-  function ensureBest() {
-    const b = state.smap.best, key = state.smap.panel;
-    if (!key || b.key === key) return;
-    Object.assign(b, { key, data: null, err: null, more: false });
-    b.sel.clear();
-    const [sec, sub] = key.split('\u0001');
-    if (!marketAuth) { b.err = 'keine Backend-Verbindung'; return; }
-    const node = sub ? { key, level: 'sub', name: sub, sector: sec } : { key, level: 'sector', name: sec };
-    Promise.all([loadBest(node, marketAuth), loadKnown?.().catch(() => null)])
-      .then(([data, list]) => { if (b.key === key) { b.data = data; b.find = knownFinder(list ?? all); } })
-      .catch((err) => { if (b.key === key) b.err = err.message; })
-      .finally(() => { if (b.key === key && !closed) renderSmap(); });
-  }
-  function renderSmap() {
-    if (rk.tab !== 'smap') return;
-    overlay.querySelector('[data-dash-tab="smap"] .ai-dot')?.remove();
-    aiMarkSeen(smapStamps(), 'smap');
-    ensureBest();
-    const first = !smapSynced;
-    if (first) {
-      smapSynced = true;
-      syncRuns(outlookClient).then((runs) => { state.smap.runs = runs; renderSmap(); }).catch(() => {});
-    }
-    // Investmenthypothesen (market-Blob, derselbe Abruf wie Rankings); ohne Backend leer statt „Lade …“.
-    state.smap.deskErr = outlookClient ? rk.err : null;
-    if (!state.smap.desk && (rk.data || !loadRankings || !outlookClient)) state.smap.desk = deskOf(rk.data?.briefings, rk.data?.deskReview);
-    state.smap.themes.data = rk.data?.themes ?? null;
-    state.smap.themes.greta = gretaThemes(rk.data?.briefings);
-    const top = bodyEl.scrollTop, sideKey = state.smap._sideKey, sideTop = bodyEl.querySelector('.smap-side')?.scrollTop ?? 0;
-    state.smap._sideKey = state.smap.panel;
-    bodyEl.innerHTML = sectorMapHtml(candidates, state.smap, { wide: wideMq.matches, known: all, extra: clusterRadialHtml(base, state.crad) });
-    bodyEl.scrollTop = top;
-    const side = bodyEl.querySelector('.smap-side');
-    if (side && sideKey === state.smap.panel) side.scrollTop = sideTop;
-    if (smapJump) (bodyEl.querySelector('.smap-detail .shy') ?? bodyEl.querySelector('.smap-row.is-sel'))?.scrollIntoView({ block: 'center' });
-    if (first) { loadSmapMarket(); loadSmapEtfs(); loadData(); }
-  }
-  for (const ev of ['pointerdown', 'wheel', 'keydown']) overlay.addEventListener(ev, () => { smapJump = false; }, { passive: true });
-  const onWide = () => renderSmap();
-  wideMq.addEventListener?.('change', onWide);
-  // Auf-/Zuklappen der Titelliste merken, damit eine Neuzeichnung sie nicht zurücksetzt.
-  bodyEl.addEventListener('toggle', (e) => { if (e.target.matches?.('.smap-list')) state.smap.listOpen = e.target.open; }, true);
-
-  /* Gruppen-Auswahl: jede Gruppe (Abschnitt, Signal-Chips, Ranking-Liste) bekommt eine
-     Checkbox „alle N“. Sie erfasst nur die SICHTBAREN Zeilen – eingeklappte hinter
-     „+N mehr“ nie; klappt man eine markierte Gruppe auf, wächst die Auswahl mit.
-     Gezählt werden nur Titel, die im aktiven Bucket liegen (sonst kann die Liste sie
-     nicht zeigen). „In Liste zeigen“ übergibt die Vereinigung an die App. */
-  const sel = new Map();                         // Gruppen-Schlüssel → sichtbare IDs
   const inBucket = new Set(candidates.map((c) => c.id));
-  const rowIds = (g) => [...new Set([...g.querySelectorAll('[data-id],[data-rk-live],[data-rk-id]')]
-    .map((el) => el.dataset.id ?? el.dataset.rkLive ?? el.dataset.rkId)
-    .filter((id) => id && inBucket.has(id)))];
-  const union = () => new Set([...sel.values()].flat());
-  function renderSelBar() {
-    const n = union().size;
-    selBar.hidden = n === 0;
-    selBar.innerHTML = n ? `<span><b>${n}</b> markiert</span>
-      <button type="button" class="btn btn-sm btn-secondary" data-sel-clear>Aufheben</button>
-      <button type="button" class="btn btn-sm btn-primary" data-sel-show>In Liste zeigen</button>` : '';
-  }
-  function decorate() {
-    const groups = [...bodyEl.querySelectorAll('[data-group], .rk-list')];
-    let i = 0;
-    for (const g of groups) {
-      const key = g.dataset.group ?? `${rk.tab}:${i++}`;
-      if (g.dataset.grpDone) continue;           // schon beschriftet (Teil-Neuzeichnung)
-      g.dataset.grpDone = '1';
-      g.dataset.grpKey = key;
-      const ids = rowIds(g);
-      if (!ids.length) { sel.delete(key); continue; }
-      if (sel.has(key)) sel.set(key, ids);
-      const label = document.createElement('label');
-      label.className = 'grp-sel';
-      label.innerHTML = `<input type="checkbox" data-grp="${esc(key)}"${sel.has(key) ? ' checked' : ''}> alle ${ids.length}`;
-      // In eine vorhandene Zwischenzeile (Bullish, Weit darüber …) setzen, sonst eigene Zeile.
-      const prev = g.previousElementSibling;
-      if (prev?.matches('.dash-sub, .dash-sig__label')) { prev.classList.add('has-grp-sel'); prev.appendChild(label); }
-      else g.before(label);
-    }
-    renderSelBar();
-  }
-  bodyEl.addEventListener('change', (e) => {
-    const cb = e.target.closest('[data-grp]');
-    if (!cb) return;
-    const g = [...bodyEl.querySelectorAll('[data-grp-key]')].find((x) => x.dataset.grpKey === cb.dataset.grp);
-    if (cb.checked && g) sel.set(cb.dataset.grp, rowIds(g)); else sel.delete(cb.dataset.grp);
-    renderSelBar();
-  });
-  selBar.addEventListener('click', (e) => {
-    if (e.target.closest('[data-sel-clear]')) {
-      sel.clear();
-      bodyEl.querySelectorAll('[data-grp]').forEach((cb) => { cb.checked = false; });
-      renderSelBar();
-    } else if (e.target.closest('[data-sel-show]')) {
-      const ids = [...union()];
-      ctrl.close();
-      onSelectInList?.(ids);
-    }
-  });
-  // Jede Neuzeichnung des Inhalts bekommt die Checkboxen neu.
-  new MutationObserver(() => {
-    if (bodyEl.querySelector('.grp-sel')) return;
-    decorate();
-  }).observe(bodyEl, { childList: true });
-  decorate();
+  mountGroupSelect({ bodyEl, selBar, inBucket, tabKey: () => rk.tab, onShow: (ids) => { ctrl.close(); onSelectInList?.(ids); } });
 
   /* Jeder Reiter setzt den ganzen Inhalt neu; die Gruppen-Checkboxen kommen über den
      MutationObserver dazu. KI-Ranking, Tagessieger und Rotation teilen einen Abruf des
@@ -708,7 +412,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     bodyEl.innerHTML = rankTabHtml();
     bodyEl.scrollTop = top;
   };
-  const renderTab = () => (rk.tab === 'dynamics' ? renderDynamics() : renderRankings());
+  const renderTab = () => (rk.tab === 'dynamics' ? renderDynamics() : rk.tab === 'scout' ? renderScout() : renderRankings());
   async function loadData() {
     if (rk.data || rk.loading || !loadRankings) return;
     rk.loading = true;
@@ -716,12 +420,35 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     rk.loading = false;
     renderRankings();
     renderRotation();
-    renderSmap();
+    renderScout();
   }
   function showRankings() {
     renderRankings();
     if (state.rkSub !== 'live') loadData();
+    if (state.rkSub === 'setups') loadSetupRows();
   }
+  /* Reiter Scout (components/scout-panel.js). */
+  const [tab0, sub0] = String(tab).split(':');
+  const scout = createScoutPanel({ data: () => rk.data, loadScout, render: () => renderScout(), view: tab0 === 'scout' && sub0 === 'week' ? 'week' : 'day',
+    onOpen: (hit) => onOpenHit?.(hit, ctrl), onShowInList: (hits) => onShowHits?.(hits, ctrl), onAdd: (x) => onScoutAdd?.(x) });
+  zs.map = scout.zs.map;
+  function renderScout() {
+    if (rk.tab !== 'scout' || closed) return;
+    const top = bodyEl.scrollTop;
+    bodyEl.innerHTML = rk.err ? `<p class="dash-muted">Scout konnte nicht geladen werden: ${esc(rk.err)}</p>` : scout.html();
+    addToc(bodyEl);
+    bodyEl.scrollTop = top;
+  }
+  function showScout() {
+    aiMarkSeen(aiStampsOf?.(), 'scout');
+    overlay.querySelector('[data-dash-tab="scout"] .ai-dot')?.remove();
+    renderScout();
+    loadData();
+    scout.load();
+  }
+  if (aiIsNew(aiStampsOf?.(), 'scout')) overlay.querySelector('[data-dash-tab="scout"]')?.insertAdjacentHTML('beforeend', aiDot());
+  bodyEl.addEventListener('change', (e) => { if (rk.tab === 'scout') scout.change(e); });
+  bodyEl.addEventListener('toggle', (e) => { if (e.target.matches?.('[data-zs-fold]')) state.rkOpen = e.target.open; }, true);
   /* Reiter Rotation: Tagesbericht der Auto-Rotation (`auto_rotation` im market-Blob,
      derselbe Abruf wie die Rankings). Der Schalter Probelauf/Scharf gilt ab dem nächsten Lauf. */
   rk.log = { ...LOG_START };
@@ -777,17 +504,11 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (rk.tab === 'rankings') showRankings();
     else if (rk.tab === 'rotation') showRotation();
     else if (rk.tab === 'dynamics') renderDynamics();
-    else if (rk.tab === 'smap') renderSmap();
-    else showLive();
+    else showScout();
   }));
   bindZoomScatter(bodyEl, {
     onZoom: (key, box) => { if (zs[key]) { zs[key].zoom.push(box); renderTab(); } },
-    onTap: (key, id) => { const cand = candidates.find((c) => c.id === id); if (cand) onOpenDetail?.(cand, ctrl); },
-  });
-  bindClusterRadial(bodyEl, {
-    st: state.crad,
-    render: () => renderSmap(),
-    open: (id) => { const cand = candidates.find((c) => c.id === id); if (cand) onOpenDetail?.(cand, ctrl); },
+    onTap: (key, id) => { if (key === 'map') { scout.onTap(id); return; } const cand = candidates.find((c) => c.id === id); if (cand) onOpenDetail?.(cand, ctrl); },
   });
   bindSetupBrush(bodyEl, (brush) => {
     if (!brush && !state.setup.brush) return;
@@ -797,43 +518,14 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   // click statt pointerup: ein Wisch beim Scrollen soll kein Detail öffnen.
   bodyEl.addEventListener('click', async (e) => {
     if (e.target.closest('.grp-sel')) return;
-    if (rk.tab === 'smap') {
-      if (e.target.closest('.crad:not(.smap-outcard)')) {   // die Outlook-Leiste nutzt nur den Look des Cluster-Rads
-        const r = clusterRadialClick(e, state.crad);
-        if (r === 'render') renderSmap();
-        else if (r?.list) { const ids = r.list.filter((id) => inBucket.has(id)); if (ids.length) { ctrl.close(); onSelectInList?.(ids); } }
-        return;
-      }
-      const r = sectorMapClick(e, state.smap);
-      if (r === 'render') renderSmap();
-      else if (r?.jump) { renderSmap(); (bodyEl.querySelector('.smap-detail .shy') ?? bodyEl.querySelector('.smap-row.is-sel'))?.scrollIntoView({ block: 'center' }); }
-      else if (r?.bestOpen) onOpenHit?.(state.smap.best.find.byId(r.bestOpen), ctrl);
-      else if (r?.bestImport) { if (r.bestImport.length) { ctrl.close(); onImportTitles?.(r.bestImport, state.smap.panel.split('\u0001').pop()); } }
-      else if (r?.reload) { loadSmapMarket(true); renderSmap(); }
-      else if (r?.paste != null) {
-        let text = r.paste;
-        if (!text && navigator.clipboard?.readText) { try { text = await navigator.clipboard.readText(); } catch { /* keine Freigabe */ } }
-        const note = bodyEl.querySelector('.smap-paste__msg');
-        if (!text) { if (note) note.textContent = 'Zwischenablage nicht lesbar – Link oder Antwort ins Feld einfügen.'; return; }
-        if (!onImportScores?.(text) && note) note.textContent = 'Kein Score-Code gefunden. Einfügen: den Link „Scores in Discovery übernehmen“ (lange drücken → Link kopieren) oder den Codeblock mit #sscore=… am Ende der Antwort.';
-        else if (note) note.textContent = 'Wird übernommen …';
-      }
-      else if (r?.open) { const cand = all.find((c) => c.id === r.open); if (cand) onOpenDetail?.(cand, ctrl); }
-      else if (r?.list) {
-        const ids = r.list.filter((id) => inBucket.has(id));
-        if (!ids.length) return;
-        ctrl.close();
-        onSelectInList?.(ids);
-      }
-      else if (r?.copy) {
-        const btn = e.target.closest('[data-sm-copy]');
-        try { await navigator.clipboard.writeText(state.smap._prompts?.[r.copy] ?? ''); btn.querySelector('span').textContent = 'Kopiert'; }
-        catch { btn.querySelector('span').textContent = 'Nicht möglich'; }
-      }
-      return;
-    }
     /* Ranking-Matrix: Zoom zurück, Legende, „In Tabelle öffnen“ (Titel im Ausschnitt). */
     if (zsClick(e, zs)) { renderTab(); return; }
+    const go = e.target.closest('[data-goto]');
+    if (go) { bodyEl.querySelector(`#${go.dataset.goto}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (rk.tab === 'scout') { scout.click(e); return; }
+    if (e.target.closest('[data-setups-show]')) { onShowHits?.((state.setups?.rows ?? []).map((x) => rk.data?.find(x.symbol, x.exchange)).filter(Boolean), ctrl); return; }
+    const sym = e.target.closest('.mb-sym[data-id]');
+    if (sym) { onOpenHit?.(rk.data?.byId?.get(sym.dataset.id), ctrl); return; }
     /* Trend Map: Filter Score/Markt/Größe, Scanner-Sortierung, „In Tabelle öffnen“. */
     if (trendMapClick(e, state.trend)) { renderDynamics(); return; }
     if (athMapClick(e, state.ath)) { renderDynamics(); return; }
@@ -876,18 +568,6 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       if (!ids.length) return;
       ctrl.close();
       onSelectInList?.(ids);
-      return;
-    }
-    /* Live: Cluster-Filter und Aktualisieren. */
-    const lvSeg = e.target.closest('[data-lv-seg]');
-    if (lvSeg) { lv.seg = lv.seg === lvSeg.dataset.lvSeg ? '' : lvSeg.dataset.lvSeg; lv.note = ''; renderLive(); return; }
-    if (e.target.closest('[data-lv-refresh]')) { refreshLive(false); return; }
-    const lvTick = e.target.closest('[data-lv-tick]');
-    if (lvTick) {
-      lv.tick = Number(lvTick.dataset.lvTick);
-      try { localStorage.setItem(LIVE_TICK_KEY, String(lv.tick)); } catch { /* egal */ }
-      scheduleNext();
-      renderLive();
       return;
     }
     /* Dynamik: Zelle wählen (Titel stehen in der Trefferliste unten), Zeile aufklappen, Brotkrumen. */
@@ -1029,7 +709,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     overlay,
     hide:  () => { overlay.style.display = 'none'; },
     show:  () => { overlay.style.display = ''; },
-    close: () => { closed = true; clearInterval(lv.timer); wideMq.removeEventListener?.('change', onWide); window.removeEventListener('discovery:sector-outlook', onOutlook); overlay.remove(); document.removeEventListener('keydown', onKey); },
+    close: () => { closed = true; overlay.remove(); document.removeEventListener('keydown', onKey); },
   };
 
   const onKey = (e) => { if (e.key === 'Escape' && !hidden()) ctrl.close(); };
@@ -1038,7 +718,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
 
   overlay.addEventListener('pointerup', (e) => {
     if (e.target === overlay) { ctrl.close(); return; }
-    if (e.target.closest('.grp-sel, .dash-selbar')) return;
+    if (e.target.closest('.grp-sel, .dash-selbar, .mb-sym')) return;
 
     const hit = e.target.closest('[data-id]');
     if (hit) {
@@ -1050,7 +730,8 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   renderDynamics();                // Dynamik ist der erste Reiter und erscheint beim Öffnen
   // Marktlage für Regel 1 (höchstens alle 6 h, drei Proxy-Runden); mit neuem Stand Urteile neu rechnen.
   loadRegime?.().then((fresh) => { if (fresh && !closed) { ruleCache = new Map(); renderDynamics(); } }).catch(() => {});
-  if (tab !== 'dynamics') overlay.querySelector(`[data-dash-tab="${tab}"]`)?.click();   // z. B. nach Übernahme von KI-Scores
+  if (tab0 === 'rankings' && sub0) state.rkSub = sub0;
+  if (tab0 !== 'dynamics') overlay.querySelector(`[data-dash-tab="${tab0}"]`)?.click();   // Sprung aus dem Briefing, auch mit Unteransicht („scout:week“)
 
   return ctrl;
 }

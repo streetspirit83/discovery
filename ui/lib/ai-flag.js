@@ -21,7 +21,7 @@ export const AI_SLOTS = {
   team:    (b) => b?.kind === 'team',
   smap:    (b) => b?.kind === 'hypo' || b?.kind === 'trend',
 };
-export const BRIEFING_SLOTS = ['daily', 'preview', 'watch', 'scout', 'team'];
+export const BRIEFING_SLOTS = ['daily', 'preview', 'watch', 'team']   /* scout → Monitor, smap → Märkte */;
 
 const stamp = (b) => (b ? `${b.kind ?? 'daily'}:${b.day}:${b.saved_at ?? ''}` : null);
 const newer = (a, b) => (String(b.day) > String(a.day) || (b.day === a.day && String(b.saved_at ?? '') > String(a.saved_at ?? '')) ? b : a);

@@ -1,5 +1,5 @@
 /**
- * Indices-Panel – Inhalt des "Indices"-Tabs im Markets-Modal.
+ * Indices-Panel – in Märkte › Markt unter der Treemap (seit 27.12.2026, vorher eigener Reiter).
  *
  * Zwei Sub-Tabs (`Branchen` / `Länder`, Definition in `lib/tv-indices.js`), je
  * eine Tabelle:
@@ -129,10 +129,7 @@ export function renderIndicesPanel(container, { onFetchIndexRows, group = null }
   container.innerHTML = `
     <div class="idx-panel">
       <div class="idx-head">
-        <div class="tab-bar idx-subtabs" role="tablist">
-          ${INDEX_GROUPS.map((g, i) => `<button class="tab-btn${i === 0 ? ' active' : ''}" data-idxtab="${g.key}"
-            role="tab" aria-selected="${i === 0}">${esc(g.label)}</button>`).join('')}
-        </div>
+        <h3 class="idx-title">Indizes · <span data-idx-group></span></h3>
         <span class="idx-spacer"></span>
         <button class="icon-btn idx-refresh" id="idx-diag" title="Diagnose der Ticker-Auflösung in die Zwischenablage kopieren" aria-label="Diagnose kopieren">${icons.clipboard}</button>
         <button class="icon-btn idx-refresh" id="idx-refresh" title="Neu laden" aria-label="Neu laden">${icons.refreshCw}</button>
@@ -147,18 +144,13 @@ export function renderIndicesPanel(container, { onFetchIndexRows, group = null }
   const refreshBtn = container.querySelector('#idx-refresh');
   const paneOf = (key) => container.querySelector(`[data-idxpane="${key}"]`);
 
-  container.querySelectorAll('[data-idxtab]').forEach((btn) => {
-    btn.addEventListener('pointerup', () => {
-      container.querySelectorAll('[data-idxtab]').forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', String(on));
-      });
-      container.querySelectorAll('[data-idxpane]').forEach((p) => p.classList.toggle('active', p.dataset.idxpane === btn.dataset.idxtab));
-    });
-  });
-
-  if (group) container.querySelector(`[data-idxtab="${group}"]`)?.dispatchEvent(new Event('pointerup'));
+  /* Welche Gruppe zu sehen ist, bestimmt der Schalter Sektoren | Länder über der Treemap. */
+  const setGroup = (key) => {
+    const g = INDEX_GROUPS.find((x) => x.key === key) ?? INDEX_GROUPS[0];
+    container.querySelector('[data-idx-group]').textContent = g.label;
+    container.querySelectorAll('[data-idxpane]').forEach((p) => p.classList.toggle('active', p.dataset.idxpane === g.key));
+  };
+  setGroup(group);
 
   let sort = null;          // { key, dir } – gilt für beide Sub-Tabs
   let lastRows = null;      // zuletzt geladene Zeilen, für das Neusortieren
@@ -234,4 +226,5 @@ export function renderIndicesPanel(container, { onFetchIndexRows, group = null }
   });
 
   load();
+  return { setGroup };
 }

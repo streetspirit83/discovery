@@ -73,7 +73,7 @@ export function capWeighted(items, idx) {
 }
 
 export function createTvMarketMap({ loadData, getCached, findCandidate } = {}) {
-  const st = { view: 'sector', path: [], h: 'pd', filter: '', sel: new Set(), state: 'idle', err: null, items: null };
+  const st = { open: false, view: 'sector', path: [], h: 'pd', filter: '', sel: new Set(), state: 'idle', err: null, items: null };
   const horizon = () => TVM_HORIZONS.find((h) => h.key === st.h) ?? TVM_HORIZONS[0];
   const levels = () => VIEWS[st.view].levels;
   const ensureItems = () => { if (!st.items && getCached?.()) st.items = itemsOf(getCached()); return st.items; };
@@ -132,9 +132,10 @@ export function createTvMarketMap({ loadData, getCached, findCandidate } = {}) {
     const bar = st.sel.size ? `<div class="tm-selbar"><span>${st.sel.size} ausgewählt</span>
       <button type="button" class="btn btn-sm btn-secondary" data-tm-clear>Aufheben</button>
       <button type="button" class="btn btn-sm btn-primary" data-tm-import>Prüfen &amp; in die Inbox</button></div>` : '';
-    return `<section class="dash-card"><header class="dash-card__head"><span class="dash-card__icon">${icons.search}</span>
-      <h3>Grösste Unternehmen · ${esc(st.path.at(-1) ?? 'Alle')}</h3></header>
-      <div class="dash-card__body">${rows.map(row).join('')}${bar}</div></section>`;
+    // Zugeklappt (27.12.2026, David); die Leiste mit der Auswahl bleibt sichtbar, weil auch Kacheln auswählen.
+    return `<details class="dash-card mk-fold" data-mk-fold="tm"${st.open ? ' open' : ''}><summary class="dash-card__head"><span class="dash-card__icon">${icons.search}</span>
+      <h3>Größte Unternehmen · ${esc(st.path.at(-1) ?? 'Alle')}</h3>${icons.chevronDown}</summary>
+      <div class="dash-card__body">${rows.map(row).join('')}</div></details>${bar}`;
   }
 
   function topHtml() {

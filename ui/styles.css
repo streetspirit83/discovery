@@ -2669,8 +2669,7 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 /* ── Indices-Tab (Markets-Modal): Sub-Tabs Branchen / Länder + Tabelle ───── */
 .idx-panel { display:flex; flex-direction:column; flex:1; min-height:0; }
 .idx-head { display:flex; align-items:center; gap:var(--s-2); margin-bottom:var(--s-2); }
-.idx-subtabs { margin-bottom:0; border-bottom:none; }
-.idx-subtabs .tab-btn { padding:var(--s-2) var(--s-3); font-size:var(--fs-2); }
+.idx-title { margin:0; font-size:var(--fs-3); font-weight:var(--fw-bold); }
 .idx-spacer { flex:1; }
 .idx-refresh { width:28px; height:28px; flex:none; }
 .idx-status { color:var(--muted); font-size:var(--fs-1); margin-bottom:var(--s-2); }
@@ -2898,8 +2897,6 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 .tb-rulecard__title { font-size:var(--fs-5); font-weight:var(--fw-bold); line-height:1.25; }
 .tb-rulecard__title.pos { color:var(--pos); } .tb-rulecard__title.neg { color:var(--neg); }
 .tb-rulecard > p { font-size:var(--fs-2); line-height:1.4; margin:var(--s-1) 0 0; }
-.tb-rulecard { position:relative; } .tb-rulecard__tl { position:absolute; top:var(--s-2); right:var(--s-2); line-height:0; }
-.tb-rulecard__tl .tl { width:36px; height:36px; } .tb-rulecard.has-tl .tb-rulecard__kick, .tb-rulecard.has-tl .tb-rulecard__title { padding-right:44px; }
 /* Trend-Ampel (lib/trend-light.js): lila Rand = frisch gewechselt */
 .tl { width:26px; height:26px; overflow:visible; stroke-linejoin:round; } .tl-cell { display:inline-flex; vertical-align:middle; } td.tl-td, td.rl-td { text-align:center; }
 /* Spalte „Regel“: Urteil in Kurzform, darunter ein Punkt je Einstiegskriterium */
@@ -4706,3 +4703,38 @@ td.col-flag, th.col-flag { text-align:center; }
 .mb-status { font-size:var(--fs-1); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .thr-verdict { margin-left:6px; padding:0 6px; border-radius:999px; font-size:10px; font-weight:var(--fw-reg); color:var(--ai); background:var(--ai-weak); white-space:nowrap; }
 .thr-greta { margin:var(--s-2) 0 0; line-height:1.4; }
+
+/* ── Umbau der Modale (27.12.2026) ─────────────────────────────────────────── */
+/* Märkte: Sektoren und Live sind Host und Scroll-Bereich zugleich, wie .dash-body im Monitor. */
+.mk-tabpanes > .mk-dash.active { overflow-y:auto; gap:var(--s-3); }
+.mk-dash > * { flex-shrink:0; }
+.mk-scope { margin:0; }
+#mk-indices { margin-top:var(--s-4); }
+.markets-modal .dash-selbar { margin:0 calc(-1 * var(--s-4)) calc(-1 * var(--s-4)); }
+.markets-modal:not(.is-live) .dash-selbar { display:none; }
+.mk-fold > summary { cursor:pointer; list-style:none; min-height:44px; }
+.mk-fold > summary::-webkit-details-marker { display:none; }
+.mk-fold > summary > svg { flex:0 0 auto; width:16px; height:16px; color:var(--muted); transition:transform var(--t-fast); }
+.mk-fold[open] > summary > svg { transform:rotate(180deg); }
+/* Monitor: Titel der Ranking-Matrix zugeklappt, Scout-Leiste */
+.zs-fold > summary { cursor:pointer; min-height:44px; line-height:44px; font-size:var(--fs-2); color:var(--accent); }
+.rk-setshow { flex:0 0 auto; }
+.sc-bar { display:flex; flex-direction:column; gap:var(--s-1); }
+.sc-bar .bf-pick { margin-left:auto; }
+/* Detail › Trend: Bias-Karte und Trend Score */
+.tb-biascard, .tb-tscore { border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface-2); padding:var(--s-3); margin-bottom:var(--s-3); }
+.tb-biascard__top, .tb-tscore__top { display:flex; align-items:center; gap:var(--s-3); }
+.tb-tscore__top { justify-content:space-between; }
+.tb-biascard__ring { flex:0 0 auto; line-height:0; }
+.tb-biascard__num { font-size:var(--fs-5); font-weight:var(--fw-bold); line-height:1.25; font-variant-numeric:tabular-nums; }
+.tb-biascard__num small { font-size:var(--fs-2); font-weight:var(--fw-reg); color:var(--muted); }
+.tb-biascard .pv-subhead { margin:var(--s-3) 0 var(--s-1); }
+.tb-biascard > .tb-acc { border-bottom:0; margin-bottom:calc(-1 * var(--s-2)); }
+.tb-tscore__tl { flex:0 0 auto; line-height:0; } .tb-tscore__tl .tl { width:36px; height:36px; }
+.tb-tscore__parts { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:var(--s-2); margin-top:var(--s-2); }
+.tb-tscore__part small { display:block; font-size:12px; color:var(--muted); margin-bottom:2px; }
+.tb-tscore__part .smts-bar__track { display:block; }
+.tb-tscore .tb-hint { margin:var(--s-2) 0 0; }
+.tb-rulecard .tb-hint { margin:var(--s-2) 0 0; }
+.rk-subs .dash-seg { width:100%; } .rk-subs .dash-seg__btn { flex:1 1 auto; padding-inline:var(--s-1); }
+.briefing-modal .modal-header h2 { display:flex; align-items:center; gap:var(--s-2); white-space:nowrap; }

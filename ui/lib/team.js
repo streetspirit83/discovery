@@ -36,15 +36,15 @@ export const TEAM = [
     routines: [{ name: 'UI-Check', when: 'Mi 11:43, gerade Wochen' }] },
 ];
 
-/* Wer liefert welche Art. `tab` = Briefing-Reiter, in dem der volle Eintrag steht; `where` sonst. */
+/* Wer liefert welche Art. `tab` = Briefing-Reiter, in dem der volle Eintrag steht; `go` = Sprungziel in ein anderes Modal (goFromBriefing in app.js), `where` = Ortsangabe. */
 export const KIND_OWNER = {
   daily:   { member: 'greta',  routine: 'Markttag',            tab: 'daily' },
   preview: { member: 'greta',  routine: 'Wochenvorschau',      tab: 'preview' },
-  scout:   { member: 'greta',  routine: 'Scout',               tab: 'scout' },
-  hypo:    { member: 'greta',  routine: 'Sektor-Hypothesen',   where: 'Monitor › Sektor-Map' },
-  trend:   { member: 'viktor', routine: 'Trend-Check',         where: 'Monitor › Sektor-Map' },
-  picks:   { member: 'viktor', routine: 'Tagessieger',         where: 'Monitor › Rankings › Tagessieger' },
-  ranking: { member: 'viktor', routine: 'Rankings',            where: 'Monitor › Rankings › KI-Ranking' },
+  scout:   { member: 'greta',  routine: 'Scout',               go: 'scout:week', where: 'Monitor › Scout' },
+  hypo:    { member: 'greta',  routine: 'Sektor-Hypothesen',   go: 'sectors', where: 'Märkte › Sektoren' },
+  trend:   { member: 'viktor', routine: 'Trend-Check',         go: 'sectors', where: 'Märkte › Sektoren' },
+  picks:   { member: 'viktor', routine: 'Tagessieger',         go: 'rankings:picks', where: 'Monitor › Rankings › Tagessieger' },
+  ranking: { member: 'viktor', routine: 'Rankings',            go: 'rankings:weekly', where: 'Monitor › Rankings › KI-Ranking' },
   watch:   { member: 'viktor', routine: 'Watchlist-Rückblick', tab: 'watch' },
 };
 
@@ -101,7 +101,7 @@ export function teamFeed(briefings) {
     if (!own) continue;
     out.push({ day: b.day, member: own.member, routine: own.routine, kind, title: b.title ?? '', lead: b.lead ?? '',
       status: b.data_note ? 'befund' : 'ok', findings: [], proposals: [], unchecked: [], extra: extract(b),
-      tab: own.tab ?? null, where: own.where ?? null, data_note: b.data_note ?? null, at: b.saved_at ?? null, ref: b });
+      tab: own.tab ?? null, go: own.go ?? null, where: own.where ?? null, data_note: b.data_note ?? null, at: b.saved_at ?? null, ref: b });
   }
   return out.sort((a, b) => (a.day !== b.day ? (a.day < b.day ? 1 : -1) : String(b.at ?? '').localeCompare(String(a.at ?? ''))));
 }

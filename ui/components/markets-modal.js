@@ -1,11 +1,10 @@
 /**
  * Markets modal.
  *
- * Shows the live market indices (DAX / NASDAQ / NIKKEI / VIX) — moved out of the
- * Intra-Day modal — and the tabs below: "Markt" (market-dashboard.js: Treemap mit
- * Drill-down nach Sektoren oder Ländern über den aktiven Bucket, Index-Kacheln,
- * Top-Mover; Quelle „Markt“ = ganzer Markt, market-tv-map.js), "News", "Indices" (indices-panel.js:
- * Branchen / Länder) and "Sektoren". Der Reiter „Markets (TV)“ ist seit 21.12.2026 entfallen.
+ * Kopfzeile mit den Leitindizes, darunter vier Reiter (seit 27.12.2026, David): „Markt“ (Treemap mit Drill-down, Quelle „Markt“ =
+ * market-tv-map.js oder „Bestand“ = market-dashboard.js; darunter zugeklappt Größte Unternehmen bzw. Top/Flop und die Indizes, indices-panel.js,
+ * gesteuert vom selben Schalter Sektoren | Länder) · „Sektoren“ (sector-panel.js, vorher Monitor › Sektor-Map) · „Live“ (live-panel.js, vorher Monitor) ·
+ * „News“ (index-news.js). Markt und News gelten für den ganzen Markt bzw. Bucket, Sektoren und Live für den Ausschnitt `scope` (gefilterte Liste).
  * Opened from the "Markets" slot in the bottom navigation.
  *
  * Returns a controller { overlay, show, hide, close }: the app hides the modal while a
@@ -13,13 +12,17 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { renderSectorHeatmap } from './sector-heatmap.js?v=20260807a';
-import { renderIndicesPanel } from './indices-panel.js?v=20261226b';
-import { createMarketDashboard } from './market-dashboard.js?v=20261226b';
+import { createSectorPanel } from './sector-panel.js?v=20261227r';
+import { createLivePanel } from './live-panel.js?v=20261227r';
+import { mountGroupSelect } from './group-select.js?v=20261227r';
+import { aiIsNew, aiDot } from '../lib/ai-flag.js?v=20261227r';
+import { renderIndicesPanel } from './indices-panel.js?v=20261227r';
+import { createMarketDashboard } from './market-dashboard.js?v=20261227r';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
-import { createTvMarketMap } from './market-tv-map.js?v=20261221h';
+import { createTvMarketMap } from './market-tv-map.js?v=20261227r';
 import { mountIndexNews } from './index-news.js?v=20261222g';
 
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const DEFAULT_INDICATORS = [
   { label: 'DAX',    value: null, change: null, perf1m: null },
   { label: 'NASDAQ', value: null, change: null, perf1m: null },
@@ -55,7 +58,7 @@ function indicatorChip(i) {
     : `<div class="id-ind" title="${tip}">${inner}</div>`;
 }
 
-export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndexRows, onFetchHeadlines = null, getHeatCandidates,
+export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndexRows, onFetchHeadlines = null, scope = null, sectorOpts = null, liveOpts = null,
   candidates = [], bucketLabel = '', onOpenDetail, onSelectInList, onLoadTvMarket = null, getTvMarketCached = null, onImportTitles = null, start = null } = {}) {
   if (document.getElementById('markets-modal-overlay')) return null;
   let inds = indicators?.length ? indicators : DEFAULT_INDICATORS;
@@ -76,23 +79,24 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
         <div class="id-indicators" id="mk-indicators">${inds.map(indicatorChip).join('')}</div>
         <div class="tab-bar mk-tabs" role="tablist">
           <button class="tab-btn active" data-mktab="market" role="tab" aria-selected="true">Markt</button>
-          <button class="tab-btn" data-mktab="news" role="tab" aria-selected="false">News</button>
-          <button class="tab-btn" data-mktab="indices" role="tab" aria-selected="false">Indices</button>
           <button class="tab-btn" data-mktab="sectors" role="tab" aria-selected="false">Sektoren</button>
+          <button class="tab-btn" data-mktab="live" role="tab" aria-selected="false">Live</button>
+          <button class="tab-btn" data-mktab="news" role="tab" aria-selected="false">News</button>
         </div>
         <div class="mk-tabpanes">
-          <div class="tab-panel active" data-mkpane="market" role="tabpanel"><div class="md-main" id="mk-market"></div></div>
+          <div class="tab-panel active" data-mkpane="market" role="tabpanel"><div class="md-main" id="mk-market"></div><div id="mk-indices"></div></div>
+          <div class="tab-panel mk-dash" data-mkpane="sectors" role="tabpanel"></div>
+          <div class="tab-panel mk-dash" data-mkpane="live" role="tabpanel"></div>
           <div class="tab-panel" data-mkpane="news" role="tabpanel"></div>
-          <div class="tab-panel" data-mkpane="indices" role="tabpanel"></div>
-          <div class="tab-panel" data-mkpane="sectors" role="tabpanel"></div>
         </div>
+        <div class="dash-selbar" hidden>        </div>
       </div>
     </div>`;
   document.body.appendChild(overlay);
 
   /* Reiter „Markt“: Dashboard über die Kandidaten des aktiven Buckets. Jede Änderung
      (Perspektive, Horizont, Farbe, Kachel, Brotkrumen) zeichnet den Reiter neu. */
-  const md = createMarketDashboard({ candidates, onFetchIndexRows });
+  const md = createMarketDashboard({ candidates });
   /* Seit 21.12.2026 zwei Quellen: „Markt“ (ganzer Markt, 14 Märkte, components/market-tv-map.js) und „Bestand“
      (aktiver Bucket, market-dashboard.js). Gemerkt in localStorage `discovery_md_src`. */
   const candKey = (sym, ex) => `${String(ex ?? '').toUpperCase()}:${String(sym ?? '').toUpperCase()}`;
@@ -108,7 +112,11 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
   const marketEl = overlay.querySelector('#mk-market');
   const srcBar = () => (onLoadTvMarket ? `<div class="md-ctl md-ctl--src"><span class="md-ctl__label">Quelle</span><div class="dash-seg">${[['market', 'Markt'], ['own', 'Bestand']]
     .map(([k, l]) => `<button type="button" class="dash-seg__btn${k === src ? ' is-active' : ''}" data-md-src="${k}">${l}</button>`).join('')}</div></div>` : '');
+  /* Indizes unter der Treemap: eigener Block, der beim Neuzeichnen der Treemap stehen bleibt; Branchen oder Länder nach dem Schalter oben. */
+  const idxPanel = renderIndicesPanel(overlay.querySelector('#mk-indices'), { onFetchIndexRows });
+  const pane = (key) => overlay.querySelector(`[data-mkpane="${key}"]`);
   const renderMarket = () => {
+    idxPanel.setGroup((src === 'market' ? tm : md).st.view === 'country' ? 'laender' : 'branchen');
     if (src === 'market') {
       marketEl.innerHTML = srcBar() + tm.topHtml();
       tm.draw(marketEl);
@@ -118,6 +126,7 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
     marketEl.innerHTML = srcBar() + (bucketLabel && md.hasData() ? `<p class="md-note">Basis: ${bucketLabel} · ${candidates.length} Titel</p>` : '') + md.topHtml();
     md.draw(marketEl);
   };
+  marketEl.addEventListener('toggle', (e) => { const f = e.target.dataset?.mkFold; if (f) (f === 'tm' ? tm : md).st.open = e.target.open; }, true);
   marketEl.addEventListener('change', (e) => { if (src === 'market' && tm.handleChange(e)) renderMarket(); });
   // Vollbild der Treemap (lib/fullscreen.js): Kacheln in der neuen Grösse zeichnen.
   const onFs = (e) => { if (marketEl.contains(e.detail?.el)) (src === 'market' ? tm : md).draw(marketEl); };
@@ -133,10 +142,10 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
       const ta = tm.handleClick(e);
       if (ta?.import) { tm.clearSel(); ctrl.close(); onImportTitles?.(ta.import); return; }
       if (ta?.changed) {
-        const y = marketEl.closest('.modal-body')?.scrollTop;
+        const y = pane('market')?.scrollTop;
         renderMarket();
         if (e.target.closest('[data-tm-tile],[data-tm-bc],[data-tm-view]')) marketEl.querySelector('.md-bc')?.scrollIntoView({ block: 'nearest' });
-        else if (y != null) marketEl.closest('.modal-body').scrollTop = y;
+        else if (y != null) pane('market').scrollTop = y;
         return;
       }
       const hit = e.target.closest('[data-id]');
@@ -163,34 +172,44 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
     }
   });
 
-  // Tab switch; TV sub-page, indices + sector heatmap render lazily on first activation.
-  let indicesMounted = false;
-  let sectorsMounted = false;
-  let newsMounted = false;
-  overlay.querySelectorAll('[data-mktab]').forEach((btn) => {
-    btn.addEventListener('pointerup', () => {
-      overlay.querySelectorAll('[data-mktab]').forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', String(on));
-      });
-      overlay.querySelectorAll('[data-mkpane]').forEach((p) => p.classList.toggle('active', p.dataset.mkpane === btn.dataset.mktab));
-      if (btn.dataset.mktab === 'indices' && !indicesMounted) {
-        indicesMounted = true;
-        renderIndicesPanel(overlay.querySelector('[data-mkpane="indices"]'), { onFetchIndexRows, group: start?.group });
-      }
-      if (btn.dataset.mktab === 'news' && !newsMounted) {
-        newsMounted = true;
-        mountIndexNews(overlay.querySelector('[data-mkpane="news"]'), { onFetch: onFetchHeadlines, initial: start?.index });
-      }
-      if (btn.dataset.mktab === 'sectors' && !sectorsMounted) {
-        sectorsMounted = true;
-        renderSectorHeatmap(overlay.querySelector('[data-mkpane="sectors"]'), { getCandidates: getHeatCandidates });
-      }
+  /* Reiterwechsel; Sektoren, Live und News entstehen beim ersten Öffnen. */
+  let tab = 'market', sectors = null, live = null, newsMounted = false;
+  const shown = (key) => tab === key && overlay.isConnected && !hidden();
+  const list = scope?.candidates ?? candidates, whole = scope?.universe ?? list;
+  const scopeNote = `<p class="md-note mk-scope">${esc(bucketLabel)}${list.length < whole.length ? ` · gefilterte Liste: ${list.length} von ${whole.length} Titeln` : ` · ${whole.length} Titel`}</p>`;
+  const openDetail = (cand) => onOpenDetail?.(cand, ctrl);
+  function mountPanel(key) {
+    if (key === 'sectors') sectors ??= createSectorPanel({ ...(sectorOpts ?? {}), host: pane('sectors'), ctrl, candidates: list, universe: whole, scopeNote, visible: () => shown('sectors'),
+      onWant: () => { ctrl.show(); showTab('sectors'); }, onOpenDetail: openDetail, onSelectInList });
+    if (key === 'live' && !live) {
+      live = createLivePanel({ ...(liveOpts ?? {}), host: pane('live'), candidates: list, scopeNote, visible: () => shown('live'), onOpen: openDetail });
+      mountGroupSelect({ bodyEl: pane('live'), selBar: overlay.querySelector('.dash-selbar'), inBucket: new Set(list.map((c) => c.id)), tabKey: () => 'live', onShow: (ids) => { ctrl.close(); onSelectInList?.(ids); } });
+    }
+  }
+  function showTab(key) {
+    tab = key;
+    overlay.querySelectorAll('[data-mktab]').forEach((b) => {
+      const on = b.dataset.mktab === key;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
     });
-  });
+    overlay.querySelectorAll('[data-mkpane]').forEach((p) => p.classList.toggle('active', p.dataset.mkpane === key));
+    overlay.querySelector('.markets-modal').classList.toggle('is-live', key === 'live');   // Auswahl-Leiste nur im Reiter Live
+    if (key === 'news' && !newsMounted) { newsMounted = true; mountIndexNews(pane('news'), { onFetch: onFetchHeadlines, initial: start?.index }); }
+    mountPanel(key);
+    if (key === 'sectors') { overlay.querySelector('[data-mktab="sectors"] .ai-dot')?.remove(); sectors.show(); }
+    if (key === 'live') live.show();
+    if (key === 'market') renderMarket();   // Treemap braucht die Breite des sichtbaren Reiters
+  }
+  overlay.querySelectorAll('[data-mktab]').forEach((btn) => btn.addEventListener('click', () => { if (btn.dataset.mktab !== tab) showTab(btn.dataset.mktab); }));
+  // Neue KI-Scores (Import) bei offenem Modal, Reiter Sektoren noch nie geöffnet; danach hört das Panel selbst zu.
+  const onOutlook = () => { if (!sectors) showTab('sectors'); };
+  window.addEventListener('discovery:sector-outlook', onOutlook);
+  if (aiIsNew(sectorOpts?.aiStampsOf?.(), 'smap')) overlay.querySelector('[data-mktab="sectors"]')?.insertAdjacentHTML('beforeend', aiDot());
 
   const close = () => {
+    sectors?.destroy(); live?.destroy();
+    window.removeEventListener('discovery:sector-outlook', onOutlook);
     overlay.remove();
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('discovery:fs', onFs);
@@ -221,8 +240,7 @@ export function renderMarketsModal({ indicators, onFetchIndicators, onFetchIndex
   })();
 
   renderMarket();
-  md.loadIndices(() => renderMarket());
-  if (start?.tab) overlay.querySelector(`[data-mktab="${start.tab}"]`)?.dispatchEvent(new Event('pointerup'));
+  if (start?.tab && start.tab !== 'market') showTab(start.tab);
 
   return ctrl;
 }
