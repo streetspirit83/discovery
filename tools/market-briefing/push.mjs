@@ -23,6 +23,7 @@
 
 import { verifyAndAppend } from '../ai-scout/lib.mjs';
 import { validateDesk, capErrors } from '../../ui/lib/sector-desk.js';
+import { validateThemes } from '../../ui/lib/news-themes.js';
 import { validateTeam } from '../../ui/lib/team.js';
 
 const KEEP = 30;                  // je Art
@@ -67,6 +68,7 @@ function validate(b) {
     if (b.trading_day != null && !DAY.test(b.trading_day)) errs.push('trading_day ist kein JJJJ-MM-TT');
   }
   if (kindOf(b) === 'hypo' || kindOf(b) === 'trend') errs.push(...validateDesk(b));
+  if (b.news_themes != null) errs.push(...(kindOf(b) === 'hypo' ? validateThemes(b.news_themes) : ['news_themes gibt es nur bei kind hypo']));
   if (kindOf(b) === 'team') errs.push(...validateTeam(b));
   if (kindOf(b) === 'scout' && b.social != null && typeof b.social !== 'object') errs.push('social hat das falsche Format');
   return errs;

@@ -8,7 +8,7 @@
  * `themes` und `fresh` rechnet `digestNews` gleich nach dem Abruf; gespeichert wird nur dieses Ergebnis, nicht die rund 2.000 Schlagzeilen.
  */
 import { MT_REGIONS, regionTrend } from './market-trend.js?v=20261226e';
-import { newThemes, regionThemes, REGION_RE } from './news-themes.js?v=20261228a';
+import { newThemes, regionThemes, REGION_RE, allThemes } from './news-themes.js?v=20261228b';
 
 export const MB = { day: 0.3, near: 2, broad: 60, thin: 40, mood: 0.34 };
 export const BULLET_CODES = { SPX: 'SP:SPX', NDX: 'NASDAQ:NDX', SXXP: 'TVC:SXXP', DAX: 'XETR:DAX', NI225: 'TVC:NI225', KOSPI: 'TVC:KOSPI', HSI: 'TVC:HSI', ES: 'CME_MINI:ES1!', NQ: 'CME_MINI:NQ1!' };
@@ -116,10 +116,10 @@ export function marketBullets(d, { today, usPhase = null, caps = [] } = {}) {
   return { bullets, fresh };
 }
 
-export const digestNews = (items, at = Date.now()) => ({ themes: regionThemes(items, at), fresh: newThemes(items, at) });
+export const digestNews = (items, at = Date.now(), custom = []) => { const known = allThemes(custom); return { themes: regionThemes(items, at, known), fresh: newThemes(items, at, known) }; };
 
 /** Abruf über `proxy(url, opts)`: ein Kursabruf, der US-Markt, elf Schlagzeilen-Feeds. Trends und Breite Europa kommen vom Aufrufer. */
-export async function fetchBulletData(proxy, { feeds, feedItems, mergeFeeds, fetchMarketRows, marketBreadthOf }) {
+export async function fetchBulletData(proxy, { feeds, feedItems, mergeFeeds, fetchMarketRows, marketBreadthOf, custom = [] }) {
   const quotes = proxy('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: { symbols: { tickers: Object.values(BULLET_CODES), query: { types: [] } }, columns: BULLET_COLS } })
     .then((r) => { if (r.status !== 200) throw new Error(`TradingView HTTP ${r.status}`); const by = new Map((JSON.parse(r.text)?.data ?? []).map((x) => [x.s, x.d])); return Object.fromEntries(Object.entries(BULLET_CODES).map(([c, s]) => [c, bulletRow(by.get(s))]).filter(([, v]) => v)); });
   const market = fetchMarketRows(proxy).then((rows) => marketBreadthOf(rows)).catch(() => null);
@@ -129,5 +129,5 @@ export async function fetchBulletData(proxy, { feeds, feedItems, mergeFeeds, fet
   const [q, m, lists] = await Promise.all([quotes, market, news]);
   if (!Object.keys(q).length) throw new Error('TradingView liefert keine Kurse');
   const items = mergeFeeds(lists), at = Date.now();
-  return { at, q, us: m ? { adv: m.advancers, dec: m.decliners } : null, above200: { us: m?.above_sma200_pct ?? null }, ...digestNews(items, at), items, feeds: { n: feeds.length, failed } };
+  return { at, q, us: m ? { adv: m.advancers, dec: m.decliners } : null, above200: { us: m?.above_sma200_pct ?? null }, ...digestNews(items, at, custom), items, feeds: { n: feeds.length, failed } };
 }

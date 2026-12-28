@@ -189,3 +189,68 @@ export function mergeFeeds(lists) {
   return [...m.values()].sort((a, b) => b.at - a.at);
 }
 export const THEME_FEEDS = [['SP:SPX', 'de'], ['SP:SPX', 'en'], ['NASDAQ:NDX', 'de'], ['NASDAQ:NDX', 'en'], ['XETR:DAX', 'de'], ['XETR:DAX', 'en'], ['TVC:SX5E', 'de'], ['TVC:NI225', 'de'], ['TVC:NI225', 'en'], ['TVC:KOSPI', 'en'], ['TVC:HSI', 'en']];
+
+/* ── Gepflegte Themen (Greta, sonntags) ────────────────────────────────────── */
+/**
+ * Seit 28.12.2026 (Vorgabe David): Greta ergänzt die Wortliste jede Woche im Eintrag `kind: hypo`, Feld `news_themes` = immer die GANZE gepflegte Liste
+ * [{ key, label, words[], broad?, since, why, examples[] }]. Ein Wort gilt ab Wortanfang oder im Wort, „a + b“ verlangt beide Teile. `KNOWN` bleibt die feste Grundlage.
+ */
+export const CUSTOM = { max: 20, words: 10, minLen: 4, days: 7 };
+const partsOf = (w) => String(w ?? '').split('+').map((x) => x.trim().toLowerCase()).filter(Boolean);
+function customRe(words) {
+  const groups = words.map(partsOf).filter((g) => g.length);
+  return { test: (t) => { const x = String(t ?? '').toLowerCase(); return groups.some((g) => g.every((p) => x.includes(p))); } };
+}
+
+/** Prüft `news_themes` → Fehlerliste (leer = gut). Jedes Thema muss mindestens eine echte Beispiel-Schlagzeile treffen. */
+export function validateThemes(list) {
+  if (list == null) return [];
+  if (!Array.isArray(list)) return ['news_themes ist keine Liste'];
+  const errs = [], keys = new Set(KNOWN.map((k) => k.key));
+  if (list.length > CUSTOM.max) errs.push(`news_themes: höchstens ${CUSTOM.max}`);
+  list.forEach((t, i) => {
+    const at = `news_themes[${i}]`;
+    if (!/^[a-z][a-z0-9_]{2,29}$/.test(t?.key ?? '')) errs.push(`${at}: key fehlt oder ungültig (a–z, 0–9, _)`);
+    else if (keys.has(t.key)) errs.push(`${at}: key „${t.key}“ gibt es schon`); else keys.add(t.key);
+    if (typeof t?.label !== 'string' || t.label.length < 3 || t.label.length > 40) errs.push(`${at}: label braucht 3–40 Zeichen`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t?.since ?? '')) errs.push(`${at}: since ist kein JJJJ-MM-TT`);
+    if (!t?.why) errs.push(`${at}: why fehlt`);
+    const w = t?.words;
+    if (!Array.isArray(w) || !w.length || w.length > CUSTOM.words) { errs.push(`${at}: 1–${CUSTOM.words} words`); return; }
+    for (const x of w) if (!partsOf(x).length || partsOf(x).some((p) => p.length < CUSTOM.minLen)) errs.push(`${at}: Wort „${x}“ zu kurz (mindestens ${CUSTOM.minLen} Zeichen je Teil)`);
+    if (!Array.isArray(t.examples) || !t.examples.some((e) => customRe(w).test(e))) errs.push(`${at}: keine Beispiel-Schlagzeile in examples wird von words getroffen`);
+  });
+  return errs;
+}
+
+/** Jüngste gepflegte Liste aus den Briefings (auch eine leere zählt), sonst []. */
+export function customThemes(briefings) {
+  const e = (briefings ?? []).filter((b) => b?.kind === 'hypo' && Array.isArray(b.news_themes)).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+  return e && !validateThemes(e.news_themes).length ? e.news_themes : [];
+}
+/** Gepflegte Themen vor den festen; ohne Liste nur `KNOWN`. */
+export const allThemes = (custom = []) => [...custom.map((t) => ({ key: t.key, label: t.label, broad: !!t.broad, re: customRe(t.words) })), ...KNOWN];
+
+/**
+ * Prüfliste für Greta: neue Themen je Tag der letzten 7 Tage zusammengefasst, dazu Treffer der gepflegten Themen und häufige Schlagzeilen ohne Thema.
+ * → { day, n, candidates: [{ label, words, lang, days, n, sources, first, titles }], custom: [{ key, label, since, n7 }], known: [{ key, label, n7 }], open: [Titel] }
+ */
+export function weeklyThemeCheck(items, custom = [], now = Date.now()) {
+  const known = allThemes(custom), by = new Map(), day = (t) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(t));
+  for (let i = CUSTOM.days - 1; i >= 0; i--) {
+    const at = now - i * 864e5;
+    for (const t of newThemes(items, at, known)) {
+      const k = t.stem.slice(0, 6), c = by.get(k) ?? { label: t.label, words: t.words, lang: t.lang, days: 0, n: 0, sources: new Set(), first: day(t.since), titles: new Set() };
+      c.days++; if (t.n > c.n) { c.n = t.n; c.label = t.label; c.words = t.words; }
+      t.sources.forEach((x) => c.sources.add(x)); t.titles.forEach((x) => c.titles.add(x.title)); by.set(k, c);
+    }
+  }
+  const week = storiesOf(items.filter((x) => x.at <= now && now - x.at < CUSTOM.days * 864e5)), hits = (k) => week.filter((s) => k.re.test(s.title)).length;
+  return {
+    day: day(now), n: week.length,
+    candidates: [...by.values()].sort((a, b) => b.n - a.n).slice(0, 12).map((c) => ({ ...c, sources: [...c.sources], titles: [...c.titles].slice(0, 6) })),
+    custom: custom.map((t) => ({ key: t.key, label: t.label, since: t.since, n7: hits(known.find((k) => k.key === t.key)) })),
+    known: KNOWN.map((k) => ({ key: k.key, label: k.label, n7: hits(k) })),
+    open: week.filter((s) => !known.some((k) => k.re.test(s.title)) && Object.values(REGION_RE).some((re) => re.test(s.title))).sort((a, b) => b.items.length - a.items.length).slice(0, 25).map((s) => s.title),
+  };
+}

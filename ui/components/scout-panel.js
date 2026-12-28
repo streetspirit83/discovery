@@ -7,9 +7,9 @@
  */
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228a';
-import { aiFlag } from '../lib/ai-flag.js?v=20261228a';
-import { symHtml, sourcesBlock, longDay, shortDay } from './market-briefing-modal.js?v=20261228a';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228b';
+import { aiFlag } from '../lib/ai-flag.js?v=20261228b';
+import { symHtml, sourcesBlock, longDay, shortDay } from './market-briefing-modal.js?v=20261228b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });

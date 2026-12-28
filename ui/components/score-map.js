@@ -7,7 +7,7 @@
  *
  * Dazu die Kachel „Handelsregel“ (`ruleListHtml`): Titel je Urteil aus lib/trade-rules.js, antippen filtert alle Grafiken.
  */
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228a';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228b';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { trendRisk, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';

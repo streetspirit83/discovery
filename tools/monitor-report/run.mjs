@@ -29,6 +29,8 @@
  *      MONITOR_FOLDER_ID (Drive-Zielordner), optional MONITOR_NAME
  */
 
+import { customThemes } from '../../ui/lib/news-themes.js';
+import { loadNewsThemeCheck } from '../market-bullets/weekly.mjs';
 import { google } from 'googleapis';
 import { Readable } from 'node:stream';
 import { readFile } from 'node:fs/promises';
@@ -392,10 +394,14 @@ async function publish(fresh, stale, indices, saveState, auth, prevJournal = [],
     console.log(`Thesen: ${review.filter((x) => x.health === 'widerlegt').length} widerlegt, ${review.filter((x) => x.health === 'schwächer').length} schwächer · ${triggers.length} Auslöser · Sub-Thesen ${caps.active_sub}/${caps.caps.activeSub}, neu diese Woche ${caps.new_week}/${caps.caps.newPerWeek}`);
   }
   catch (e) { console.warn(`Sektor-Kennzahlen nicht gebaut (${e.message})`); sectorDesk = { available: false, reason: e.message }; }
+  // Prüfliste für Gretas Schlagzeilen-Themen (28.12.2026): neue Häufungen der letzten 7 Tage, Treffer der gepflegten Liste. Direkt bei TradingView, ohne Proxy.
+  let newsThemeCheck = null;
+  try { newsThemeCheck = await loadNewsThemeCheck(customThemes(picks.briefings)); console.log(`Schlagzeilen-Themen: ${newsThemeCheck.n} Meldungen, ${newsThemeCheck.candidates.length} Kandidaten`); }
+  catch (e) { console.warn(`Schlagzeilen-Themen nicht gebaut (${e.message})`); }
   const rankings = JSON.stringify({ ...rkObj, known_symbols: knownSymbols, scout_pool: scoutPool,
     focus: { depot_checked: depotChecked, n_star: focus.filter((f) => f.star).length, n_eye: focus.filter((f) => f.eye).length, items: focus },
     social,
-    sector_desk: sectorDesk });   // Viktor (Trend) und Greta (Hypothesen)
+    sector_desk: sectorDesk, news_theme_check: newsThemeCheck });   // Viktor (Trend) und Greta (Hypothesen)
   const json = JSON.stringify(slimReport(report));   // Tagesfassung – spart Tokens bei der KI-Auswertung
   const jsonName = `${NAME}.json`;
   const fullName = `${NAME} – vollständig.json`;

@@ -1151,10 +1151,15 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   „Deckel: …“ zeigt die App nie roh: `plainCap`/`plainReason` übersetzen auch gespeicherte ältere Tage; `reasonsOf` und die Rechnung sind unverändert.
   **Themen** `lib/news-themes.js`: bekannte per Wortliste `KNOWN` (je Region ab 2 Meldungen), neue per Häufung gegen die ältere Strecke derselben Feeds (`NTH`: 24 h, ab 3 verschiedene
   Meldungen, 2 Quellen, 4-fach). Rückblick: `tools/market-bullets/screen.mjs <Ordner> [--drop=chips,trade]`.
+  **Wöchentliche Pflege** (Vorgabe David): Der Monitor-Lauf schreibt `news_theme_check` in „Discovery Rankings.json“ (`tools/market-bullets/weekly.mjs`: Kandidaten der letzten 7 Tage, Treffer
+  der gepflegten Themen, Meldungen ohne Thema). Greta gibt sonntags im Eintrag `kind: hypo` die ganze Liste `news_themes` zurück, `push.mjs` prüft sie (`validateThemes`: höchstens 20, jedes Wort
+  mindestens 4 Zeichen, jedes Thema trifft eine Beispiel-Schlagzeile). Die App nimmt die jüngste Liste (`customThemes`) vor `KNOWN`, ohne neue Veröffentlichung.
 - **Marktregime** (seit 26.12.2026, Vorgabe David; `lib/market-trend.js` rein, Abruf `fetchTrends` in `market-day-data.js`: ein Yahoo-`spark`-Abruf für sieben Indizes, 3 h je Gerät):
   Briefing › Heute, zugeklappt drei Felder USA · Europa · Asien, offen je Index Linie gegen SMA200, Regime (Bulle/Bär/seitwärts wie `trend200.js`) und Trend-Ampel (`lightAt` mit
   Schwelle 0,4 % statt 0,8 %). `turn` = die Ampel zeigt gegen das Regime. **Markttag-Ampel:** Drehen S&P 500 und Nasdaq 100 beide nach unten, höchstens gelb (`turnCap`), im Lauf wie live;
   nach oben hebt nichts an. Rückblick `node tools/backtest/market-trend.mjs`: Risikohinweis, kein Renditesignal.
+- **Panel „Marktlage“ entfallen** (28.12.2026, David; geht allen älteren Beschreibungen vor): keine Kurskacheln und kein eigener Kursabruf (`QUOTES`, `loadMarketQuotes`) mehr. Reihenfolge im Reiter Ampel:
+  Marktüberblick · Ampel · **News** (`newsFold`, zugeklappt) · Marktregime · Rückenwind/Gegenwind · Tagesbewegung. Der **VIX-Balken** steht unter „Mehr zur Ampel“ und ersetzt dort die VIX-Kachel.
 - **Briefing › Heute, Aufbau** (seit 25.12.2026, geht älteren Beschreibungen vor): Ampel kompakt mit „Mehr zur Ampel“ · **Marktlage** zugeklappt (`marketBlock`:
   eine Zeile mit farbigem Feld je Kurs), offen zwei Reihen zu vier Kursen (S&P 500, Nasdaq, S&P-/NQ-Future | DAX, Stoxx 50, Nikkei, KOSPI; blass = nicht vom
   aktuellen Tag), VIX als Balken, darunter die News · **Marktregime** zugeklappt (`trendBlock`) · **Rückenwind/Gegenwind** zugeklappt (`windBlock`) · **Trends jetzt** als eigener Abschnitt vor der Dynamik (Trend antippen =

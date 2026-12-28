@@ -4748,3 +4748,5 @@ td.col-flag, th.col-flag { text-align:center; }
 .mt-bu__li--pos { border-color:var(--pos); } .mt-bu__li--warn { border-color:var(--warn); } .mt-bu__li--neg { border-color:var(--neg); }
 .mt-bu__fresh { border-top:1px solid var(--border); padding-top:var(--s-2); font-size:var(--fs-2); }
 .mt-bu__fresh p { margin:0; } .mt-bu__new > summary { cursor:pointer; padding:var(--s-2) 0; line-height:1.4; }
+.mt-data--3 { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+.mt-more .mt-vix { margin:var(--s-2) 0; }
