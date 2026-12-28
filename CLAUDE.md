@@ -1146,6 +1146,11 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   ihre echte Uhrzeit). Die App zeigt den jüngsten Stand und holt Kurse nur über ⟳ (`loadDynamicsStand`). **Vor der US-Eröffnung** gilt für US-Titel `premarket_change` von heute
   (`pre`, `preMarketDay`), sonst stünde um 15 Uhr der Vortag; Titel mit älterem Handelstag fallen weg (`currentOnly`). „Trends jetzt“ nutzt denselben Stand (`trendsOf`), vorbörsliche
   Titel zählen dort mit Volumen 1. Test `node tools/dynamics/test.mjs`. Reine Anzeige, zählt nicht in Score oder Rotation.
+- **Marktüberblick** (seit 28.12.2026, Vorgabe David; `lib/market-bullets.js` rein, Test `tools/market-bullets/test.mjs`): oben im Briefing › Ampel je ein Bullet für USA, Europa, Asien
+  (Fazit · Kurse · Hauptthema · Lage), ohne KI, **nur auf Knopfdruck** (rund 15 Proxy-Runden, `loadMarketBullets` in `app.js`), letzter Stand in localStorage `discovery_market_bullets`.
+  „Deckel: …“ zeigt die App nie roh: `plainCap`/`plainReason` übersetzen auch gespeicherte ältere Tage; `reasonsOf` und die Rechnung sind unverändert.
+  **Themen** `lib/news-themes.js`: bekannte per Wortliste `KNOWN` (je Region ab 2 Meldungen), neue per Häufung gegen die ältere Strecke derselben Feeds (`NTH`: 24 h, ab 3 verschiedene
+  Meldungen, 2 Quellen, 4-fach). Rückblick: `tools/market-bullets/screen.mjs <Ordner> [--drop=chips,trade]`.
 - **Marktregime** (seit 26.12.2026, Vorgabe David; `lib/market-trend.js` rein, Abruf `fetchTrends` in `market-day-data.js`: ein Yahoo-`spark`-Abruf für sieben Indizes, 3 h je Gerät):
   Briefing › Heute, zugeklappt drei Felder USA · Europa · Asien, offen je Index Linie gegen SMA200, Regime (Bulle/Bär/seitwärts wie `trend200.js`) und Trend-Ampel (`lightAt` mit
   Schwelle 0,4 % statt 0,8 %). `turn` = die Ampel zeigt gegen das Regime. **Markttag-Ampel:** Drehen S&P 500 und Nasdaq 100 beide nach unten, höchstens gelb (`turnCap`), im Lauf wie live;

@@ -9,7 +9,7 @@
  * Aufrufer (`defaultAthState`), Klicks über `athMapClick`.
  */
 
-import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261227r';
+import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228a';
 import { smaTrendScore, TREND_STATUS } from '../lib/sma-trend-score.js?v=20261225o';
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { USD_PER } from '../lib/rankings-filter.js?v=20261126a';

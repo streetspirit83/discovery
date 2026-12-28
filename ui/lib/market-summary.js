@@ -3,6 +3,8 @@
  * Baut aus dem Ergebnis von `computeLiveDay` zwei bis fünf kurze Sätze, damit Text und Kacheln nie auseinanderlaufen.
  * Fehlende Werte lassen nur den jeweiligen Satz weg. Nur für die Phasen „live“ und „post“.
  */
+import { plainCap } from './market-bullets.js?v=20261228a';
+
 const nf1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 const pct = (v) => { const r = Math.round(v * 10) / 10; return `${r > 0 ? '+' : r < 0 ? '−' : ''}${nf1.format(Math.abs(r))} %`; };
@@ -49,7 +51,7 @@ export function liveSummary(res) {
   const v = ix.VIX?.close;
   if (ok(v)) out.push(`VIX ${nf1.format(v)}${ok(ix.VIX.change) ? ` (${pct(ix.VIX.change)})` : ''}, ${v <= 15 ? 'ruhig' : v < 20 ? 'noch ruhig' : v < 25 ? 'erhöht' : v < 30 ? 'nervös' : 'sehr nervös'}.`);
 
-  // Deckel erklären, warum die Farbe schlechter ist als die Punkte – das darf nie fehlen.
-  if (res.caps?.length) out.push(`Ampel begrenzt: ${res.caps.join(', ')}.`);
+  // Begrenzung erklären, warum die Farbe schlechter ist als die Punkte – das darf nie fehlen.
+  if (res.caps?.length) out.push(...res.caps.map(plainCap));
   return out.join(' ');
 }

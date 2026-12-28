@@ -4738,3 +4738,13 @@ td.col-flag, th.col-flag { text-align:center; }
 .tb-rulecard .tb-hint { margin:var(--s-2) 0 0; }
 .rk-subs .dash-seg { width:100%; } .rk-subs .dash-seg__btn { flex:1 1 auto; padding-inline:var(--s-1); }
 .briefing-modal .modal-header h2 { display:flex; align-items:center; gap:var(--s-2); white-space:nowrap; }
+
+/* Marktüberblick im Briefing › Ampel (28.12.2026): je ein Bullet für USA, Europa, Asien, darunter neue Themen */
+.mt-bu { margin-bottom:var(--s-3); }
+.mt-bu__head { display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); } .mt-bu__head .bf-h { margin:0; }
+.mt-bu__btn { flex:0 0 auto; display:inline-flex; align-items:center; gap:var(--s-1); } .mt-bu__btn svg { width:14px; height:14px; }
+.mt-bu__list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--s-3); font-size:var(--fs-2); line-height:1.5; }
+.mt-bu__li { border-left:3px solid var(--border); padding-left:var(--s-3); }
+.mt-bu__li--pos { border-color:var(--pos); } .mt-bu__li--warn { border-color:var(--warn); } .mt-bu__li--neg { border-color:var(--neg); }
+.mt-bu__fresh { border-top:1px solid var(--border); padding-top:var(--s-2); font-size:var(--fs-2); }
+.mt-bu__fresh p { margin:0; } .mt-bu__new > summary { cursor:pointer; padding:var(--s-2) 0; line-height:1.4; }
