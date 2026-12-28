@@ -33,7 +33,7 @@ assert.equal(us.head, 'Erholung, heute Gegenwind'); assert.deepEqual(us.themes, 
 assert.match(us.tech.join(' · '), /Nasdaq \+0,5 % \(24\.12\.\) · Futures heute: S&P −0,5 %, Nasdaq −1,1 % · 78 % der Aktien im Plus · Volumen 90 % aufwärts/);
 assert.match(eu.tech.join(' · '), /Abstand Jahreshoch: STOXX 600 −1 % · über 200-Tage-Schnitt · 65 % der Aktien ebenfalls darüber/); assert.deepEqual(eu.themes, []);
 assert.match(asia.tech.join(' · '), /alle unter 200-Tage-Schnitt \(KOSPI −21,0 %\)/);
-const nu = marketBullets({ ...d, fresh: newThemes([...base, ...strike], now) }, { today: '2026-12-28' }).bullets; assert.ok(nu.every((x) => x.themes.includes('Hafenstreik (neu)')));
+const nu = marketBullets({ ...d, fresh: newThemes([...base, ...strike], now) }, { today: '2026-12-28' }).bullets; assert.ok(nu.every((x) => x.themes.includes('Hafenstreik')));
 // Sammelthema neben einem genaueren nur mit eigenen Meldungen
 assert.deepEqual(regionThemes(chips, now).us.map((x) => x.key), ['chips']);
 assert.deepEqual(regionThemes([...chips, it('Nasdaq im Minus wegen KI-Sorgen', 2), it('Wall Street schwächer, Nvidia verliert', 6)], now).us.map((x) => x.key).sort(), ['ai', 'chips']);
@@ -54,3 +54,14 @@ assert.equal(customThemes([{ kind: 'hypo', day: '2026-12-20', news_themes: [own]
 assert.equal(customThemes([{ kind: 'hypo', day: '2026-12-20', news_themes: [own] }, { kind: 'hypo', day: '2026-12-27', news_themes: [] }]).length, 0);
 const wc = weeklyThemeCheck([...base, ...strike], [], now); assert.equal(wc.candidates[0].label, 'Hafenstreik');
 console.log('ok');
+
+// Gleiches Land in beiden Sprachen und Schreibweisen = ein Thema mit deutschem Namen, auch aus gespeicherten Ständen
+{
+  const { mergeThemes } = await import('../../ui/lib/news-themes.js');
+  const t = (lang, words, at) => ({ lang, words, label: words.join(' · '), stem: words[0].toLowerCase(), n: 3, ratio: 5, sources: [lang], since: at, titles: [{ title: `${words[0]} ${lang}`, at, source: lang }] });
+  const m = mergeThemes([t('en', ['Cuba'], 1), t('de', ['Kuba'], 2), t('en', ['cuba strikes'], 3), t('en', ['Oracle'], 4)]);
+  assert.deepEqual(m.map((x) => x.label), ['Kuba', 'Oracle']); assert.equal(m[0].n, 9); assert.equal(m[0].titles.length, 3);
+  assert.deepEqual(mergeThemes(m).map((x) => x.label), ['Kuba', 'Oracle']);
+  assert.equal(mergeThemes([t('en', ['Turkey'], 1)])[0].label, 'Türkei');
+}
+console.log('ok (Länder)');

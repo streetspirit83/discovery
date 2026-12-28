@@ -20,18 +20,18 @@
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { MD_TICKERS } from '../lib/market-day-data.js?v=20261226e';
-import { liveSummary } from '../lib/market-summary.js?v=20261228d';
-import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v=20261228d';
+import { liveSummary } from '../lib/market-summary.js?v=20261228e';
+import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v=20261228e';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
-import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261228d';
+import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261228e';
 import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261226e';
 import { trendLightSVG } from '../lib/trend-light.js?v=20261226e';
-import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228d';
+import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228e';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
 import { marketStatus, statusLine } from '../lib/market-open.js?v=20261227k';
-import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228d';
+import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228e';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
 import { regimeText } from '../lib/trade-rules.js?v=20261226h';
@@ -593,7 +593,7 @@ function overviewHtml(title = 'Marktüberblick ·') {
   if (!d) return `${errHtml}<div><button type="button" class="btn btn--sm" data-mt-bullets${loading ? ' disabled' : ''}>${loading ? 'Marktüberblick lädt …' : 'Marktüberblick erstellen'}</button></div>`;
   const made = berlinDay(d.at), iso = new Date(d.at).toISOString(), r = marketBullets(d, { today: made, usPhase: d.usPhase ?? null });
   const link = (t) => `<li><a class="mt-news__link" href="${esc(headlineUrl({ title: t.title, source: t.source, date: new Date(t.at).toISOString(), index: 'Gesamtmarkt' }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(t.title)}</a> <span class="mb-tag">· ${esc(dmShort(berlinDay(t.at)))} ${esc(timeOf(new Date(t.at).toISOString()))} · ${esc(t.source)}</span></li>`;
-  const fresh = r.fresh.map((x) => `<details class="mt-bu__new" data-mt-theme="${esc(x.label)}"${BULLET_OPEN.has(x.label) ? ' open' : ''}><summary>Neu: <b>${esc(x.label)}</b> <span class="mb-tag">· ${x.n} Meldungen, ${x.sources.length} Quellen, seit ${esc(dmShort(berlinDay(x.since)))}</span></summary><ul class="mb-list">${x.titles.map(link).join('')}</ul></details>`).join('');
+  const fresh = r.fresh.map((x) => `<details class="mt-bu__new" data-mt-theme="${esc(x.label)}"${BULLET_OPEN.has(x.label) ? ' open' : ''}><summary><b>${esc(x.label)}</b> <span class="mb-tag">· ${x.n} Meldungen, ${x.sources.length} Quellen, seit ${esc(dmShort(berlinDay(x.since)))}</span></summary><ul class="mb-list">${x.titles.map(link).join('')}</ul></details>`).join('');
   const themes = (x) => (x.themes.length ? x.themes.join(', ') : d.news_n ? 'kein klares Thema' : 'keine Schlagzeilen geladen');
   return `<details class="mt-calc" data-mt-ov${OV_OPEN ? ' open' : ''}><summary${made === today ? '' : ' class="warn"'}>${title} ${loading ? 'lädt …' : `${esc(dm(made))}, ${esc(timeOf(iso))}`}${d.feeds?.failed ? ` · ${d.feeds.failed} von ${d.feeds.n} Nachrichten-Feeds fehlen` : ''}</summary><div class="mt-bu">${errHtml}
     ${r.bullets.map((x) => `<div class="mt-bu__li mt-bu__li--${x.tone}"><b>${esc(x.label)}: ${esc(x.head)}</b><ul><li><span>Themen:</span> ${esc(themes(x))}</li><li><span>Technik:</span> ${esc(x.tech.join(' · ').replace(/ %/g, '\u00a0%'))}</li></ul></div>`).join('')}

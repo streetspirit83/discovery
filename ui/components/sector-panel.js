@@ -7,9 +7,9 @@
  *
  * `createSectorPanel` zeichnet in `host` (zugleich der Scroll-Bereich) und bindet seine Klicks selbst. `ctrl` = Modal, das beim Öffnen eines Titels verdeckt wird.
  */
-import { aiStamps, aiMarkSeen } from '../lib/ai-flag.js?v=20261228d';
+import { aiStamps, aiMarkSeen } from '../lib/ai-flag.js?v=20261228e';
 import { withData } from '../lib/market-scope.js?v=20261116d';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261228d';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261228e';
 import { deskOf } from '../lib/sector-desk.js?v=20261221c';
 import { loadBest, knownFinder } from '../lib/sector-best.js?v=20261222e';
 import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261220g';

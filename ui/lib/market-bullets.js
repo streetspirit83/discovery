@@ -4,12 +4,12 @@
  * Seit 28.12.2026 mittags in der Ampel-Karte, je Region zwei Stichpunkte: „Themen“ (mehrere, mit Komma) und „Technik“ (Kurse, Breite, Volumen, Lage).
  * Fehlt ein Wert, entfällt nur dieser Teil.
  *   Fazit   aus Lage (alle/keine/einige Indizes über der SMA200, `turn` aus market-trend.js) und Tag (Mittel ab ±0,3 %)
- *   Themen  `regionThemes` (news-themes.js), ab 2 verschiedenen Meldungen, höchstens `MB.themes`, dazu neue Themen der Region mit „(neu)“
+ *   Themen  `regionThemes` (news-themes.js), ab 2 verschiedenen Meldungen, höchstens `MB.themes`, dazu neue Themen der Region (ohne Kennzeichen, Vorgabe David)
  * Eingabe `d` = { at, q: {Code → {close, change, day, open, hi52, m1}}, trends, us: {adv, dec, vol}, above200: {us, eu}, mood, themes, fresh }.
  * `themes` und `fresh` rechnet `digestNews` gleich nach dem Abruf; gespeichert wird nur dieses Ergebnis, nicht die rund 2.000 Schlagzeilen.
  */
 import { MT_REGIONS, regionTrend } from './market-trend.js?v=20261226e';
-import { newThemes, regionThemes, REGION_RE, allThemes } from './news-themes.js?v=20261228d';
+import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes } from './news-themes.js?v=20261228e';
 
 export const MB = { day: 0.3, broad: 60, thin: 40, mood: 0.34, themes: 3 };
 export const BULLET_CODES = { SPX: 'SP:SPX', NDX: 'NASDAQ:NDX', SXXP: 'TVC:SXXP', DAX: 'XETR:DAX', NI225: 'TVC:NI225', KOSPI: 'TVC:KOSPI', HSI: 'TVC:HSI', ES: 'CME_MINI:ES1!', NQ: 'CME_MINI:NQ1!' };
@@ -85,7 +85,7 @@ function placeParts(key, codes, d) {
  * @returns {{ bullets: [{ key, label, head, themes: string[], tech: string[], tone }], fresh: [neue Themen] }}
  */
 export function marketBullets(d, { today, usPhase = null } = {}) {
-  const fresh = d.fresh ?? [], q = d.q ?? {}, t = d.trends ?? {};
+  const fresh = mergeThemes(d.fresh ?? []), q = d.q ?? {}, t = d.trends ?? {};
   const bullets = MT_REGIONS.map(({ key, label, codes }) => {
     const have = codes.filter((c) => fin(q[c]?.change));
     if (!have.length) return null;
@@ -104,7 +104,7 @@ export function marketBullets(d, { today, usPhase = null } = {}) {
     const p = placeParts(key, codes, d);
     tech.push(...p.parts);
     const themes = [...(d.themes?.[key] ?? []).slice(0, MB.themes).map((x) => x.label),
-      ...fresh.filter((x) => x.titles.some((y) => REGION_RE[key].test(y.title))).map((x) => `${(x.words ?? [x.label]).join('/')} (neu)`)];
+      ...fresh.filter((x) => x.titles.some((y) => REGION_RE[key].test(y.title))).map((x) => x.words.join('/'))];
     const turn = regionTrend(codes.map((c) => t[c]))?.turn ?? null, m1 = mean(have.map((c) => q[c].m1).filter(fin));
     return { key, label, head: headOf(p.place, turn, m1 ?? 0, day), themes, tech, tone: p.place === 'weak' ? 'neg' : p.place === 'strong' && turn !== 'down' ? 'pos' : 'warn' };
   }).filter(Boolean);

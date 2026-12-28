@@ -1147,7 +1147,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   (`pre`, `preMarketDay`), sonst stünde um 15 Uhr der Vortag; Titel mit älterem Handelstag fallen weg (`currentOnly`). „Trends jetzt“ nutzt denselben Stand (`trendsOf`), vorbörsliche
   Titel zählen dort mit Volumen 1. Test `node tools/dynamics/test.mjs`. Reine Anzeige, zählt nicht in Score oder Rotation.
 - **Marktüberblick** (seit 28.12.2026, Vorgabe David; `lib/market-bullets.js` rein, Test `tools/market-bullets/test.mjs`): **in der Ampel-Karte** (`overviewHtml`, keine eigene Karte; nur bei pausierter
-  Ampel `overviewCard`) je Region USA, Europa, Asien ein Fazit und zwei Stichpunkte: **Themen** (mehrere, mit Komma, neue mit „(neu)“) und **Technik** (Kurse, Futures, Breite, Volumen, Jahreshoch, SMA200).
+  Ampel `overviewCard`) je Region USA, Europa, Asien ein Fazit und zwei Stichpunkte: **Themen** (mehrere, mit Komma, neue ohne Kennzeichen; Ländernamen deutsch und je Land einmal, `mergeThemes`) und **Technik** (Kurse, Futures, Breite, Volumen, Jahreshoch, SMA200).
   Ohne KI, lädt **nur auf Knopfdruck** (⟳ der Ampel bzw. „Marktüberblick erstellen“, rund 15 Proxy-Runden, `loadMarketBullets` in `app.js`), letzter Stand in localStorage `discovery_market_bullets`.
   Er ersetzt am jüngsten Tag Gründe, Live-Zusammenfassung und Gretas Lead (dieser steht unter „Mehr zur Ampel“); eine Begrenzung der Ampel steht als Satz darüber.
   „Deckel: …“ zeigt die App nie roh: `plainCap`/`plainReason` übersetzen auch gespeicherte ältere Tage; `reasonsOf` und die Rechnung sind unverändert.

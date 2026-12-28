@@ -169,11 +169,38 @@ function screen(items, lang, now, win, known) {
     since: Math.min(...o.docs.flatMap((s) => s.items.map((x) => x.at))), titles: o.docs.sort((a, b) => b.at - a.at).slice(0, 5).map((s) => ({ title: s.title, at: s.at, source: s.items[0].source, url: s.items[0].url ?? null })) }));
 }
 
-/** Neue Themen über beide Sprachen, stärkste zuerst, höchstens `NTH.max`. Gleicher Begriff in beiden Sprachen = ein Thema (Deutsch gewinnt). */
+/* Ländernamen Deutsch = Englisch („Cuba“ = „Kuba“, seit 28.12.2026, Vorgabe David), aus dem Browser statt aus einer Liste. Ohne Namen, die auch US-Bundesstaat oder Vorname sind. */
+const PLACE = new Map([['turkey', 'Türkei']]);   // ICU kennt englisch nur noch „Türkiye“
+{
+  const en = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' }), de = new Intl.DisplayNames('de', { type: 'region', fallback: 'none' });
+  for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+    const code = String.fromCharCode(a, b), E = en.of(code), D = de.of(code);
+    if (!E || !D || /[\s-]/.test(E + D) || E.length < 4 || ['GE', 'JO', 'TD'].includes(code)) continue;
+    PLACE.set(E.toLowerCase(), D); PLACE.set(D.toLowerCase(), D);
+  }
+}
+const placeOf = (w) => { const x = w.toLowerCase(); return PLACE.get(x) ?? PLACE.get(x.replace(/[ns]$/, '')) ?? null; };   // auch „Cuban“, „Kubas“
+/** Begriff in deutscher Schreibweise: Enthält er ein Land, steht nur dieses da („cuba strikes“ → „Kuba“). */
+const canon = (w) => w.split(' ').map(placeOf).find(Boolean) ?? w;
+
+/** Gleiche Themen zusammenlegen: dasselbe Land in jeder Schreibweise, sonst gleicher Wortanfang in Deutsch und Englisch (deutsche Bezeichnung gewinnt). */
+export function mergeThemes(list) {
+  const out = [], sig = (w) => (placeOf(w) ? `=${placeOf(w)}` : w.toLowerCase().slice(0, 5));
+  for (const t of [...list].sort((a, b) => (a.lang === 'de' ? 0 : 1) - (b.lang === 'de' ? 0 : 1))) {
+    const words = [...new Set((t.words ?? [t.label]).map(canon))], sigs = words.map(sig);
+    const o = out.find((x) => x.words.some((w) => sigs.includes(sig(w)) && (placeOf(w) || x.lang !== t.lang)));
+    if (!o) { out.push({ ...t, words, label: words.join(' · ') }); continue; }
+    const seen = new Set(o.titles.map((x) => x.title)), more = t.titles.filter((x) => !seen.has(x.title));
+    Object.assign(o, { n: o.n + t.n, ratio: Math.max(o.ratio, t.ratio), since: Math.min(o.since, t.since), sources: [...new Set([...o.sources, ...t.sources])], titles: [...o.titles, ...more].sort((a, b) => b.at - a.at).slice(0, 6) });
+  }
+  return out;
+}
+
+/** Neue Themen über beide Sprachen, stärkste zuerst, höchstens `NTH.max`. */
 export function newThemes(items, now = Date.now(), known = KNOWN) {
-  const win = windowOf(items, now).hours, de = screen(items, 'de', now, win, known), en = screen(items, 'en', now, win, known);
-  const all = [...de, ...en.filter((e) => !de.some((d) => d.words.some((w) => e.words.some((v) => v.toLowerCase().slice(0, 5) === w.toLowerCase().slice(0, 5)))))];
-  return all.sort((a, b) => b.n * Math.log(b.ratio) - a.n * Math.log(a.ratio)).slice(0, NTH.max);
+  const win = windowOf(items, now).hours;
+  return mergeThemes([...screen(items, 'de', now, win, known), ...screen(items, 'en', now, win, known)])
+    .sort((a, b) => b.n * Math.log(b.ratio) - a.n * Math.log(a.ratio)).slice(0, NTH.max);
 }
 
 /** Rohantwort eines Feeds → knappe Einträge { title, at, source, lang, url }. */

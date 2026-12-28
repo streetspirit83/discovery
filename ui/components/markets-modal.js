@@ -12,14 +12,14 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { createSectorPanel } from './sector-panel.js?v=20261228d';
-import { createLivePanel } from './live-panel.js?v=20261228d';
-import { mountGroupSelect } from './group-select.js?v=20261228d';
-import { aiIsNew, aiDot } from '../lib/ai-flag.js?v=20261228d';
-import { renderIndicesPanel } from './indices-panel.js?v=20261228d';
-import { createMarketDashboard } from './market-dashboard.js?v=20261228d';
+import { createSectorPanel } from './sector-panel.js?v=20261228e';
+import { createLivePanel } from './live-panel.js?v=20261228e';
+import { mountGroupSelect } from './group-select.js?v=20261228e';
+import { aiIsNew, aiDot } from '../lib/ai-flag.js?v=20261228e';
+import { renderIndicesPanel } from './indices-panel.js?v=20261228e';
+import { createMarketDashboard } from './market-dashboard.js?v=20261228e';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
-import { createTvMarketMap } from './market-tv-map.js?v=20261228d';
+import { createTvMarketMap } from './market-tv-map.js?v=20261228e';
 import { mountIndexNews } from './index-news.js?v=20261222g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
