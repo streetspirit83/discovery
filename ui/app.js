@@ -3,14 +3,14 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
-import { openGlossary } from './components/glossary-modal.js?v=20261228e';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261228e';
+import { openGlossary } from './components/glossary-modal.js?v=20261228f';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261228f';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261226f';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261228e';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261228f';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -21,10 +21,10 @@ import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261222b';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261226b';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
-import { renderMarketsModal } from './components/markets-modal.js?v=20261228e';
+import { renderMarketsModal } from './components/markets-modal.js?v=20261228f';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261228e';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261228f';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -32,16 +32,19 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261226e';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261228e';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261228f';
 import { fetchTrends, fetchMarketRows } from './lib/market-day-data.js?v=20261226e';
 import { marketBreadthOf } from './lib/market-day.js?v=20261226e';
 import { newsMood } from './lib/market-world.js?v=20261222b';
-import { fetchBulletData } from './lib/market-bullets.js?v=20261228e';
-import { THEME_FEEDS, feedItems, mergeFeeds, customThemes } from './lib/news-themes.js?v=20261228e';
+import { fetchBulletData } from './lib/market-bullets.js?v=20261228f';
+import { THEME_FEEDS, feedItems, mergeFeeds, customThemes } from './lib/news-themes.js?v=20261228f';
 import { packStand, addStand, timeLabel, posIn, hasChange, currentOnly } from './lib/dyn-stands.js?v=20261226e';
 import { businessFocus } from './lib/business-focus.js?v=20261222c';
 import { tradeRule } from './lib/trade-rules.js?v=20261226h';
 import { regionOf } from './lib/score-neu.js?v=20261225d';
+import { loadOrder, withPosition, isStale, readMemory, nextMemory, saveMemory, beforeOf, fetchQuotes } from './lib/ls-dynamics.js?v=20261228f';
+import { sectorRowOf } from './lib/dyn-groups.js?v=20261226e';
+import { mcapUsd } from './lib/compare-data.js?v=20261213d';
 import { loadDynamics, dynOf, dynKey } from './lib/live-dynamics.js?v=20261226e';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
@@ -49,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261228e';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261228f';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -79,7 +82,7 @@ import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
 import { icons } from './lib/icons.js?v=20261204b';
 import { marketStatus } from './lib/market-open.js?v=20261227k';
-import { aiStamps, aiIsNew, BRIEFING_SLOTS } from './lib/ai-flag.js?v=20261228e';
+import { aiStamps, aiIsNew, BRIEFING_SLOTS } from './lib/ai-flag.js?v=20261228f';
 import { initFullscreen } from './lib/fullscreen.js?v=20261223a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { newScores } from './lib/new-scores.js?v=20261225d';
@@ -1985,6 +1988,7 @@ function openMarketBriefing(kind = null) {
     onOpenCandidate: (hit, ctrl) => openBriefingHit(hit, ctrl),
     onShowInList: (hits, ctrl) => showBriefingHitsInList(hits, ctrl),
     loadDynamics: loadDynamicsStand,
+    loadDynamicsLs: useMock ? null : loadDynamicsLs,
     loadTrends: loadMarketTrends,
     loadBullets: useMock ? null : loadMarketBullets,
     savedBullets: () => { try { return JSON.parse(localStorage.getItem(BULLET_KEY)); } catch { return null; } },
@@ -2032,11 +2036,54 @@ function briefingProxy() {
 /* Dynamik im Briefing: alle Aktien aus Watchlist, Archiv, Export und Inbox (je Titel einmal, Watch gewinnt). Gezeigt wird der jüngste gespeicherte Stand
    (Blob `dynamics`, automatisch 15 und 20 Uhr). `force` = „Aktualisieren“, sonst nur, wenn noch kein Stand Tagesveränderungen trägt: Kurse holen und den Stand
    speichern; ausserhalb des Handels ergibt das keinen neuen. */
+const dynHits = async () => [...new Map((await briefingCandidates()).filter((h) => h.cand && !isEtf(h.cand)).reverse().map((h) => [dynKey(h.cand), h])).values()];
+const dynBase = (h) => ({ id: h.id, key: dynKey(h.cand), sym: h.symbol, name: h.name, sector: h.cand.sector ?? h.cand.tv_data?.sector ?? null, sub: h.cand.sub_sector ?? null, bucket: h.bucket, focus: businessFocus(h.cand), hit: h });
+
+/* Punktebänder mit LS-Kursen (seit 28.12.2026, Vorgabe David): paketweise über die Netlify-Funktion `ls-quotes`, `onPart` nach jedem Paket. Ausdrücklich unabhängig vom
+   Live-Schalter; automatisch nur, wenn der Stand älter als 15 min ist und seitdem gehandelt wurde. Der letzte Stand dieses Geräts steht sofort da (`seed`). */
+async function loadDynamicsLs(force, onPart) {
+  const auth = dynAuth();
+  if (!auth) throw new Error('Keine Backend-Verbindung');
+  const mem = readMemory(), dm = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.,', '');
+  const all = (await dynHits()).map((h) => ({ ...dynBase(h), ex: h.exchange, atrp: Number(h.cand.tv_data?.atrp) || null, ls: h.cand.tr_check?.ls_id ?? h.cand.ls_quote?.instrument_id ?? null,
+    isin: /^[A-Z]{2}[A-Z0-9]{9}\d$/i.test(String(h.cand.isin ?? '')) ? h.cand.isin : null }));
+  const got = new Map(Object.entries(mem.cur?.t ?? {}).map(([k, v]) => [k, { chg: v / 100, day: mem.cur.day }]));
+  const items = loadOrder(all.filter((p) => p.ls != null || p.isin), (p) => sectorRowOf(p)?.key, (p) => (p.hit.cand.in_portfolio ? 2e15 : p.hit.cand.watch_flag ? 1e15 : 0) + (mcapUsd(p.hit.cand) ?? 0));
+  let done = 0;
+  const view = (at, extra = {}) => {
+    const r = withPosition(all.map((p) => { const q = got.get(p.key); return q ? { ...p, chg: q.chg, day: q.day } : null; }).filter(Boolean)), made = berlinDay(at);
+    const none = all.length - r.points.length, head = extra.busy ? `LS-Kurse laden · ${done} von ${items.length}` : `LS-Kurse · ${dm(made)}, ${timeLabel(at)} Uhr`;
+    return { ...r, at, share: items.length ? done / items.length : 0, before: r.day ? beforeOf(mem, at, r.day) : null, ...extra,
+      note: [head, r.day && r.day !== made ? `Kurse vom ${dm(r.day)}` : '', extra.seed ? `gezeigt: Stand ${timeLabel(mem.cur.at)}` : '', `${r.points.length} Aktien`, !extra.busy && none ? `${none} ohne aktuellen LS-Kurs` : ''].filter(Boolean).join(' · ') };
+  };
+  if (!force && mem.cur && !isStale(mem.cur.at)) return view(mem.cur.at);
+  const at = Date.now();
+  if (got.size) onPart(view(at, { busy: true, seed: true }));
+  const cand = new Map(all.map((p) => [p.key, p.hit.cand]));
+  let hits = 0;
+  await fetchQuotes(auth, items, (map) => {
+    for (const [k, q] of map) {
+      done++;
+      if (!q) { got.delete(k); continue; }
+      hits++;
+      got.set(k, q);
+      // Kurs auch in Tabelle und Detail-Sheet zeigen, nur im Speicher (die Blobs schreibt der Bucket-Refresh).
+      const c = cand.get(k);
+      c.ls_quote = { ...c.ls_quote, price: q.price, prev_close: q.prev, change_pct: q.chg, ts: q.ts, instrument_id: q.ls, checked_at: new Date().toISOString(), error: undefined };
+    }
+    onPart(view(at, { busy: true }));
+  });
+  if (!hits) throw new Error('Lang & Schwarz liefert keine Kurse');
+  const v = view(at);
+  saveMemory(nextMemory(mem, { at, day: v.day, t: Object.fromEntries(v.points.map((p) => [p.key, Math.round(p.chg * 100)])) }));
+  candidateList?.renderRowsSoon();
+  return v;
+}
+
 async function loadDynamicsStand(force = false) {
   const auth = dynAuth();
   if (!auth) throw new Error('Keine Backend-Verbindung');
-  const hits = [...new Map((await briefingCandidates()).filter((h) => h.cand && !isEtf(h.cand)).reverse().map((h) => [dynKey(h.cand), h])).values()];
-  const base = (h) => ({ id: h.id, key: dynKey(h.cand), sym: h.symbol, name: h.name, sector: h.cand.sector ?? h.cand.tv_data?.sector ?? null, sub: h.cand.sub_sector ?? null, bucket: h.bucket, focus: businessFocus(h.cand), hit: h });
+  const hits = await dynHits(), base = dynBase;
   let stands = (await storageClient.readBlob('dynamics').catch((e) => { console.warn('[dynamics]', e.message); return null; }))?.stands ?? [];
   let shown = !force && hasChange(stands[0]) ? stands[0] : null, points, saved = '';
   if (shown) points = hits.map((h) => ({ ...base(h), ...posIn(shown, dynKey(h.cand)) })).filter((p) => p.chg != null);

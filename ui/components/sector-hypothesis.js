@@ -6,7 +6,7 @@
  * Zustand intakt/schwächer/widerlegt aus dem Monitor-Lauf (`desk.health`, market-Blob `desk_review`).
  */
 import { icons } from '../lib/icons.js?v=20261220a';
-import { aiFlag } from '../lib/ai-flag.js?v=20261228e';
+import { aiFlag } from '../lib/ai-flag.js?v=20261228f';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const DE = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');

@@ -20,8 +20,8 @@ import { etfOfNode, etfPerf, WORLD, isFresh } from '../lib/sector-market.js?v=20
 import { BEST_HZ, bestRanking } from '../lib/sector-best.js?v=20261222e';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
-import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261228e';
-import { themeRadarHtml, themeRadarClick, defaultThemeState } from './theme-radar.js?v=20261228e';
+import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261228f';
+import { themeRadarHtml, themeRadarClick, defaultThemeState } from './theme-radar.js?v=20261228f';
 import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261220g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));

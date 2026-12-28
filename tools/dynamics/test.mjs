@@ -58,3 +58,32 @@ import { berlinHour } from '../../netlify-backend/netlify/functions/dynamics-cro
   const [t] = groupRows(ps, 'theme'); assert.deepEqual([t.key, t.n, t.kids.length], ['f-soft', 8, 0]);
   console.log('ok: Zeiten, Vorbörse, Gruppen');
 }
+
+// LS-Kurse der Tagesbewegung (28.12.2026)
+import { loadOrder, readQuote, withPosition, isStale, nextMemory, beforeOf, fetchQuotes, LSD } from '../../ui/lib/ls-dynamics.js';
+import lsQuotes, { quoteOf } from '../../netlify-backend/netlify/functions/ls-quotes.js';
+{
+  const L = ['a1', 'a2', 'a3', 'b1', 'c1', 'c2'].map((k) => ({ k }));
+  assert.deepEqual(loadOrder(L, (p) => p.k[0], (p) => -Number(p.k[1])).map((p) => p.k), ['a1', 'b1', 'c1', 'a2', 'c2', 'a3']);
+  const ts = Date.UTC(2026, 11, 28, 7, 31);
+  assert.deepEqual(quoteOf({ info: { plotlines: [{ id: 'previousDay', value: 100 }] }, series: { intraday: { data: [[1, 99], [ts, 102], [ts + 1, null]] } } }), [102, 100, ts]);
+  assert.equal(quoteOf({ series: { intraday: { data: [] } } }), null);
+  assert.equal(readQuote([102, 100, ts, 7]).day, '2026-12-28'); assert.ok(Math.abs(readQuote([102, 100, ts, 7]).chg - 2) < 1e-9); assert.equal(readQuote([102, null, ts]), null);
+  const w = withPosition([...Array.from({ length: 10 }, (_, i) => ({ key: `u${i}`, ex: 'NYSE', chg: 2, atrp: 2, day: '2026-12-28' })), { key: 'x', ex: 'NYSE', chg: 6, atrp: 2, day: '2026-12-28' }, { key: 'alt', ex: 'XETR', chg: 9, day: '2026-12-23' }]);
+  assert.equal(w.old, 1); assert.equal(w.points.at(-1).x, 2);
+  const B = (s) => Date.parse(`${s}+01:00`);
+  assert.equal(isStale(B('2026-12-28T10:00'), B('2026-12-28T10:10')), false); assert.equal(isStale(B('2026-12-28T10:00'), B('2026-12-28T10:20')), true);
+  assert.equal(isStale(B('2027-01-01T23:30'), B('2027-01-03T12:00')), false, 'Wochenende'); assert.equal(isStale(B('2027-01-01T22:00'), B('2027-01-02T12:00')), true);
+  let m = { cur: null, was: [] };
+  for (let i = 0; i < 12; i++) m = nextMemory(m, { at: B('2026-12-28T10:00') + i * 15 * 60e3, day: '2026-12-28', t: {} });
+  const b = beforeOf(m, m.cur.at, '2026-12-28'); assert.ok(b && m.cur.at - b.at >= LSD.gapMs && m.cur.at - b.at <= 105 * 60e3, 'Vergleich 45–105 min'); assert.ok(m.was.length <= 4);
+  assert.equal(nextMemory(m, { at: B('2026-12-29T10:00'), day: '2026-12-29', t: {} }).was.length, 0);
+  process.env.DISCOVERY_SECRET = 's'; const real = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).startsWith('https://www.ls-tc.de/') ? new Response(JSON.stringify(String(u).includes('search') ? [{ isin: 'US67066G1040', instrumentId: 5 }] : String(u).includes('Id=9&') ? {} : { info: { plotlines: [{ id: 'previousDay', value: 50 }] }, series: { intraday: { data: [[ts, 51]] } } })) : lsQuotes(new Request(u, o)));
+  const call = (items, secret = 's') => lsQuotes(new Request('http://x/', { method: 'POST', headers: { 'x-discovery-secret': secret }, body: JSON.stringify({ items }) }));
+  assert.equal((await call(['1'], 'nein')).status, 401); assert.equal((await call(['../böse'])).status, 400);
+  assert.deepEqual(await (await call(['1', 'US67066G1040', '9'])).json(), { ok: true, q: { 1: [51, 50, ts, 1], US67066G1040: [51, 50, ts, 5] }, miss: ['9'] });
+  const seen = []; await fetchQuotes({ backendUrl: 'http://x', secret: 's' }, Array.from({ length: 100 }, (_, i) => ({ key: `k${i}`, ls: 100 + i })), (mp) => seen.push(mp.size)); assert.deepEqual(seen.sort((p, q) => p - q), [4, 48, 48]);
+  await assert.rejects(fetchQuotes({ backendUrl: 'http://x', secret: 'falsch' }, [{ key: 'a', ls: 1 }], () => {}), /Unauthorized/);
+  globalThis.fetch = real; console.log('ok (LS)');
+}

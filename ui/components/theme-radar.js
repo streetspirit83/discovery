@@ -5,8 +5,8 @@
  * Ab `GROUP_MIN` Themen mit demselben Sub-Sektor in einer Liste stehen sie in einer Sammelzeile (Mediane).
  */
 import { icons } from '../lib/icons.js?v=20261220a';
-import { stanceTag } from './sector-hypothesis.js?v=20261228e';
-import { aiFlag } from '../lib/ai-flag.js?v=20261228e';
+import { stanceTag } from './sector-hypothesis.js?v=20261228f';
+import { aiFlag } from '../lib/ai-flag.js?v=20261228f';
 
 const LS_KEY = 'discovery_theme_radar';
 const GROUP_MIN = 3;

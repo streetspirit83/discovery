@@ -20,18 +20,18 @@
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { MD_TICKERS } from '../lib/market-day-data.js?v=20261226e';
-import { liveSummary } from '../lib/market-summary.js?v=20261228e';
-import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v=20261228e';
+import { liveSummary } from '../lib/market-summary.js?v=20261228f';
+import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v=20261228f';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
-import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261228e';
+import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261228f';
 import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261226e';
 import { trendLightSVG } from '../lib/trend-light.js?v=20261226e';
-import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228e';
+import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228f';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
 import { marketStatus, statusLine } from '../lib/market-open.js?v=20261227k';
-import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228e';
+import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
 import { regimeText } from '../lib/trade-rules.js?v=20261226h';
@@ -1071,9 +1071,10 @@ export function renderMarketBriefingModal(opts = {}) {
   let current = [];
   let liveTick = null;
   let runLive = () => {}, runNews = () => {}, runTrends = () => {}, runBullets = () => {};
-  // Dynamik: Punktebänder und Trends aus dem jüngsten gespeicherten Stand; frische Kurse nur auf Knopfdruck.
+  // Dynamik: Punktebänder mit LS-Kursen (paketweise), Trends aus dem jüngsten gespeicherten Stand.
   const dyn = createDynamics({
     load: (force) => opts.loadDynamics(force),
+    loadLs: opts.loadDynamicsLs ? (force, onPart) => opts.loadDynamicsLs(force, onPart) : null,
     onShow: (hits) => opts.onShowInList?.(hits, ctrl),
     onOpen: (hit) => opts.onOpenCandidate?.(hit, ctrl),
     // Ursache: Gretas Meldung des Tages zu einem Titel des Trends oder zu seiner Branche; ohne Treffer bleibt die Zeile weg.

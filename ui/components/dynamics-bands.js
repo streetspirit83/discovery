@@ -5,7 +5,8 @@
  * Ausreisser (je Seite der weiteste). Zeile antippen klappt Sub-Sektoren bzw. Einzelthemen und alle Ausreisser auf. Gruppen und Schwellen: lib/dyn-groups.js.
  * Davor als eigener Abschnitt „Trends jetzt“ (Regeln ohne KI, lib/dyn-stands.js).
  *
- * Werte: gezeigt wird der jüngste gespeicherte Zeitstand (automatisch 15 und 20 Uhr oder von Hand), erst „Aktualisieren“ holt Kurse und speichert einen neuen.
+ * Werte der Bänder (seit 28.12.2026, Vorgabe David): Kurse von Lang & Schwarz, paketweise nachgeladen (lib/ls-dynamics.js); die Zeilen füllen sich, während geladen wird.
+ * Nur wenn LS nichts liefert, zeigen die Bänder den gespeicherten TradingView-Stand. „Trends jetzt“ braucht Volumen und bleibt bei diesem Stand (15 und 20 Uhr oder ⟳).
  * Das Briefing zeichnet seinen Inhalt per innerHTML neu; der Zustand liegt deshalb hier in `createDynamics`, `mount(root)` hängt alles wieder ein.
  * Punkt: { id, key, sym, name, sector, sub, bucket, focus, chg, x, rel, hit }.
  */
@@ -26,15 +27,17 @@ const STALE_MS = 15 * 60e3;      // so oft fragt das offene Briefing nach einem 
 export const dynamicsSlot = () => '<details class="mt-sec dynm-tr" data-dynm-tr aria-label="Trends jetzt"></details><section class="bf-section dynm" data-dynm aria-label="Tagesbewegung"></section>';
 
 /**
- * @param {{ load:(force:boolean)=>Promise<{points:object[], note:string, at:string, stands:object[], saved?:string}>, cause?:(t)=>string, thesis?:(t)=>string, onShow:(hits:object[])=>void, onOpen:(hit:object)=>void }} o
+ * @param {{ loadLs?:(force:boolean, onPart:(ls:object)=>void)=>Promise<object>, load:(force:boolean)=>Promise<{points:object[], note:string, at:string, stands:object[], saved?:string}>, cause?:(t)=>string, thesis?:(t)=>string, onShow:(hits:object[])=>void, onOpen:(hit:object)=>void }} o
  */
 export function createDynamics(o) {
-  const st = { open: true, trends: true, mode: localStorage.getItem(MODE_KEY) === 'theme' ? 'theme' : 'sector', on: new Set(), data: null, at: 0, loading: false, err: null };
+  const st = { open: true, trends: true, mode: localStorage.getItem(MODE_KEY) === 'theme' ? 'theme' : 'sector', on: new Set(), data: null, at: 0, loading: false, err: null, ls: null, lsBusy: false, lsErr: null, lsTry: 0 };
   let root = null, tr = null, rows = [], trendNow = [];
   /** Frühere Stände, gemessen am gezeigten (nicht an der Uhr): Der gezeigte Stand ist sonst sein eigener Vergleich. */
   const win = () => (st.data?.at ? windowsOf((st.data.stands ?? []).filter((s) => s.at < st.data.at), Date.parse(st.data.at))[0] ?? null : null);
   const prevStand = () => (st.data?.stands ?? []).find((s) => s.at < st.data.at && s.day && s.day === st.data.standDay) ?? null;
 
+  /** Quelle der Bänder: LS, sonst der gespeicherte Stand. Der Stand springt erst ein, wenn LS gescheitert ist, damit die Grafik nicht umspringt. */
+  const bands = () => (st.ls?.points?.length ? st.ls : !o.loadLs || st.lsErr ? st.data : null);
   const W = 320, P = 8;
   function strip(g, cap, mini = false) {
     const x = (v) => (P + ((Math.max(-cap, Math.min(cap, v)) + cap) / (2 * cap)) * (W - 2 * P)).toFixed(1), y = mini ? 8 : 20, H = mini ? 16 : 29;
@@ -58,20 +61,24 @@ export function createDynamics(o) {
   };
 
   function shell() {
-    const d = st.data, pts = d?.points ?? [], prev = prevStand();
-    rows = d ? groupRows(pts, st.mode, prev ? (p) => posIn(prev, p.key)?.chg ?? null : null) : [];
+    const d = bands(), pts = d?.points ?? [], ls = d && d === st.ls, busy = st.loading || st.lsBusy;
+    const prev = ls ? (st.lsBusy ? null : d.before) : d ? prevStand() : null, was = ls ? (p) => { const v = prev.t[p.key]; return v == null ? null : v / 100; } : (p) => posIn(prev, p.key)?.chg ?? null;
+    const note = st.lsBusy && !ls ? 'LS-Kurse werden geladen …' : ls ? d.note + (st.lsErr ? ` · Abruf fehlgeschlagen: ${st.lsErr}` : '')
+      : d ? [o.loadLs ? 'LS-Kurse nicht abrufbar, gezeigt ist TradingView' : '', d.note, d.saved].filter(Boolean).join(' · ') : st.err ? `Abruf fehlgeschlagen: ${st.err}` : 'Lade Kurse …';
+    rows = d ? groupRows(pts, st.mode, prev ? was : null) : [];
     const cap = scaleOf(pts), without = pts.length && st.mode === 'theme' ? pts.length - new Set(rows.flatMap((g) => g.list.map((p) => p.id))).size : 0;
     root.classList.toggle('is-closed', !st.open);
     root.innerHTML = `<div class="dynm-head">
         <button type="button" class="dynm-toggle" data-dynm-toggle aria-expanded="${st.open}"><span class="dynm-chev">${icons.chevronRight}</span><span class="dynm-title">Tagesbewegung</span></button>
-        ${st.open ? `<span class="dynm-ctl"><button type="button" class="icon-btn${st.loading ? ' is-busy' : ''}" data-dynm-reload title="Kurse jetzt holen und als Stand speichern" aria-label="Kurse jetzt holen und als Stand speichern">${icons.refreshCw}</button></span>` : ''}
+        ${st.open ? `<span class="dynm-ctl"><button type="button" class="icon-btn${busy ? ' is-busy' : ''}" data-dynm-reload title="Kurse jetzt neu laden" aria-label="Kurse jetzt neu laden">${icons.refreshCw}</button></span>` : ''}
       </div>
       ${st.open ? `<div class="dynm-body">
-        <p class="dynm-note" aria-live="polite">${esc(st.err ? `Abruf fehlgeschlagen: ${st.err}` : d ? [d.note, d.saved].filter(Boolean).join(' · ') : 'Lade Stand …')}</p>
+        <p class="dynm-note" aria-live="polite">${esc(note)}</p>
+        ${st.lsBusy ? `<div class="dynb-prog" aria-hidden="true"><i style="width:${Math.round((st.ls?.share ?? 0) * 100)}%"></i></div>` : ''}
         <div class="dash-seg dynm-seg" role="group" aria-label="Gruppierung">${MODES.map(([k, l]) => `<button type="button" class="dash-seg__btn${k === st.mode ? ' is-active' : ''}" data-dynm-mode="${k}" aria-pressed="${k === st.mode}">${l}</button>`).join('')}</div>
         ${rows.length ? `<div class="dynb-leg"><span><i class="dot"></i>Titel</span><span><i class="avg"></i>Durchschnitt</span>${prev ? `<span><i class="was"></i>um ${esc(timeLabel(prev.at))}</span>` : ''}<span class="dynb-leg__s">±${nf(cap)} %</span></div>
           ${rows.map((g, i) => row(g, i, cap)).join('')}
-          ${without > 0 ? `<p class="dynm-note dynb-end">${nf(without)} Titel ohne Themenfeld fehlen hier. Ein Titel kann in mehreren Feldern stehen.</p>` : ''}` : d ? '<p class="dynm-note">Keine Gruppe mit genug Titeln.</p>' : ''}
+          ${without > 0 ? `<p class="dynm-note dynb-end">${nf(without)} Titel ohne Themenfeld fehlen hier. Ein Titel kann in mehreren Feldern stehen.</p>` : ''}` : d && !st.lsBusy ? '<p class="dynm-note">Keine Gruppe mit genug Titeln.</p>' : ''}
       </div>` : ''}`;
     trends();
   }
@@ -98,7 +105,19 @@ export function createDynamics(o) {
     }).join('') : '<p class="dynm-note">Zurzeit bewegt sich keine Gruppe gemeinsam und mit erhöhtem Volumen vom Markt weg.</p>';
   }
 
+  /** LS-Kurse: jedes Paket zeichnet neu, dazwischen mindestens 0,7 s Ruhe, damit Zeilen beim Sortieren nicht flattern. */
+  async function refreshLs(force) {
+    if (!o.loadLs || !st.open || st.lsBusy || (!force && Date.now() - st.lsTry < STALE_MS)) return;
+    st.lsBusy = true; st.lsTry = Date.now();
+    let drawn = 0;
+    const part = (ls) => { st.ls = ls; if (ls.seed || Date.now() - drawn > 700) { drawn = ls.seed ? 0 : Date.now(); if (root?.isConnected) shell(); } };
+    try { st.ls = await o.loadLs(force, part) ?? st.ls; st.lsErr = null; } catch (e) { st.lsErr = e?.message ?? String(e); }
+    st.lsBusy = false;
+    if (root?.isConnected) shell();
+  }
+
   async function refresh(force = false) {
+    refreshLs(force);
     if (!(st.open || st.trends) || st.loading) return;
     if (!force && Date.now() - st.at < STALE_MS) return;
     st.loading = true; st.at = Date.now();
@@ -122,7 +141,7 @@ export function createDynamics(o) {
       if (at('toggle') != null) { st.open = !st.open; shell(); if (st.open) refresh(); }
       else if (at('reload') != null) refresh(true);
       else if (at('mode')) { st.mode = at('mode'); setItemSafe(MODE_KEY, st.mode); shell(); root.querySelector(`[data-dynm-mode="${st.mode}"]`)?.focus({ preventScroll: true }); }
-      else if (at('id') != null) { const p = st.data?.points.find((x) => x.id === at('id')); if (p) o.onOpen(p.hit); }
+      else if (at('id') != null) { const p = bands()?.points.find((x) => x.id === at('id')); if (p) o.onOpen(p.hit); }
       else if (at('kid') != null) { const [i, j] = at('kid').split(':').map(Number); show(rows[i]?.kids[j]?.list); }
       else if (at('all') != null) show(rows[Number(at('all'))]?.list);
       else if (at('row') != null) { const i = at('row'), g = rows[Number(i)]; if (g) { st.on[st.on.has(g.key) ? 'delete' : 'add'](g.key); shell(); root.querySelector(`[data-dynm-row="${i}"]`)?.focus({ preventScroll: true }); } }

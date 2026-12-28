@@ -1141,6 +1141,11 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Tagesveränderung, Strich = einfacher Durchschnitt, blasser Strich = voriger Stand desselben Tages, beschriftet = Ausreisser), Umschalter **Sektoren | Themen** (gemerkt in
   `discovery_dyn_mode`). Gruppen in `lib/dyn-groups.js`: 12 Sektorzeilen (kleine TV-Sektoren zusammengelegt, Rüstung und Immobilien einzeln, darunter Sub-Sektoren ab 5 Titeln) und
   20 Themenfelder als Bündel der Business-Focus-Schlüssel (`THEME_FIELDS`; neues Thema dort einsortieren). Schwellen `DG`, nicht im Rückblick geprüft.
+  **LS-Kurse (seit 28.12.2026, Vorgabe David; geht den Kursangaben darunter vor):** Die Bänder samt Ausreissern rechnen mit Lang & Schwarz (`lib/ls-dynamics.js`, `loadDynamicsLs` in `app.js`), Tagesveränderung
+  gegen den LS-Vortag in EUR. Netlify-Funktion `ls-quotes.js` holt bis 60 Titel je Aufruf (30 parallel; Eingabe LS-ID oder ISIN), die App lädt Pakete zu 48: erst eines allein mit den wichtigsten Titeln je
+  Zeile, dann drei gleichzeitig, jedes zeichnet neu (gemessen: 530 Titel in rund 6 s, erstes Bild nach 1–2 s). Unabhängig vom Live-Schalter, automatisch höchstens alle 15 min und nur, wenn seitdem gehandelt
+  wurde (`isStale`). Letzter Stand je Gerät in localStorage `discovery_dyn_ls`, dient auch als blasser Vergleichsstrich (≥ 45 min früher). Kurse gehen zusätzlich in `c.ls_quote` im Speicher, nicht in die Blobs.
+  „Trends jetzt“ braucht Volumen und bleibt beim TradingView-Stand; den zeigen auch die Bänder, wenn LS nichts liefert. ⟳ lädt beides.
   **Zeitstände:** STATE-Blob `dynamics` {stands}, seit 26.12.2026 mit Tagesveränderung (`chg`), Handelstag, `slot`. Automatisch **15 und 20 Uhr Berlin**: Netlify-Funktion
   `dynamics-cron.js` → `repository_dispatch` → `dynamics.yml` (GitHub-Zeitplan nur Reserve, das Skript prüft Fenster `slotOf` und Dubletten `slotDone` selbst; verspätete Läufe tragen
   ihre echte Uhrzeit). Die App zeigt den jüngsten Stand und holt Kurse nur über ⟳ (`loadDynamicsStand`). **Vor der US-Eröffnung** gilt für US-Titel `premarket_change` von heute
