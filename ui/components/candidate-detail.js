@@ -46,6 +46,7 @@ import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261226e';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
+import { mcapScale, mcPos, MC_ZONES } from '../lib/mcap-scale.js?v=20261228i';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 // Lucide „minus“ für eine neutrale These (lokal, damit icons.js mit seinen vielen Importen unverändert bleibt).
@@ -2273,7 +2274,28 @@ function renderReverseDcfBlock(c, tv, disp) {
     ${renderLadderDetails(tv, disp, lsPrice)}`;
 }
 
-function renderFundamentalTab(c, disp) {
+const mcText = (v) => (v >= 1e12 ? `${fmtNum(v / 1e12, 2)} Bio.` : v >= 1e9 ? `${fmtNum(v / 1e9, v >= 100e9 ? 0 : 1)} Mrd.` : `${fmtNum(v / 1e6, 0)} Mio.`);
+/** Börsenwert als Lage auf der Größenskala, dazu die übrigen Titel der Branche (lib/mcap-scale.js). */
+function mcapBlock(c, universe) {
+  const m = mcapScale(c, universe);
+  if (!m) return '';
+  const cur = String(c.currency ?? 'USD').toUpperCase();
+  const x = m.median ? m.usd / m.median : null;
+  const cmp = x == null ? '' : x >= 1.15 ? `${fmtNum(x, x < 10 ? 1 : 0)}× Median` : x <= 0.87 ? `${fmtNum(1 / x, 1 / x < 10 ? 1 : 0)}× kleiner als Median` : 'etwa Median';
+  return `<div class="mc" role="img" aria-label="Börsenwert ${mcText(m.usd)} US-Dollar, ${m.cls} Cap${m.rank ? `, Platz ${m.rank} von ${m.n} in ${m.group}` : ''}">
+      <div class="mc__head"><span class="mc__lbl">Börsenwert</span><b>${cur === 'USD' ? '' : '≈ '}${mcText(m.usd)} $</b><span class="mc__cls">${m.cls} Cap</span></div>
+      <div class="mc__track">
+        ${MC_ZONES.map((z) => `<i class="mc__zone${z.label === m.cls ? ' is-on' : ''}" style="left:${z.from.toFixed(1)}%;width:${z.width.toFixed(1)}%"></i>`).join('')}
+        ${m.peers.map((p) => `<i class="mc__peer" style="left:${mcPos(p.usd).toFixed(1)}%" title="${p.sym} · ${mcText(p.usd)} $"></i>`).join('')}
+        ${m.median ? `<i class="mc__med" style="left:${mcPos(m.median).toFixed(1)}%" title="Median ${mcText(m.median)} $"></i>` : ''}
+        <i class="mc__dot" style="left:${mcPos(m.usd).toFixed(1)}%"></i>
+      </div>
+      <div class="mc__scale">${MC_ZONES.map((z) => `<span class="${z.label === m.cls ? 'is-on' : ''}" style="width:${z.width.toFixed(1)}%">${z.label}</span>`).join('')}</div>
+      ${m.rank ? `<div class="mc__sub"><b>Platz ${m.rank} von ${m.n}</b> · ${cmp} · ${m.group}</div>` : ''}
+    </div>`;
+}
+
+function renderFundamentalTab(c, disp, universe = []) {
   const tv = disp?.tv ?? c.tv_data;
   if (!tv) {
     // Kennzahlen, Reverse-DCF und Szenarien brauchen die TV-Felder (Marktkap.,
@@ -2337,9 +2359,10 @@ function renderFundamentalTab(c, disp) {
         <div class="fund-head__title">Substanz${su.total != null ? ` ${su.total}` : ''}${su.level ? ` · <span class="fund-head__label">${su.level}</span>` : ''}</div>
         <div class="fund-head__sub">${su.total == null ? su.why : `2 bis 3 Jahre · Firma ${su.firma} · Preis ${su.preis}${su.proxy ? ' · Zahlen des letzten Geschäftsjahres' : ''}`}</div>
         ${tv.earnings_next_date ? `<div class="fund-head__meta"><span class="fund-earn" title="Nächste Earnings">📅 ${formatDate(new Date(tv.earnings_next_date * 1000).toISOString())}</span></div>` : ''}
-        <div class="fund-head__sub">MCap ${formatMarketCap(tv.market_cap)} · Beta ${tv.beta != null ? tv.beta.toFixed(2) : '—'} · Stand ${formatDate(tv.fetched_at) || '—'}</div>
+        <div class="fund-head__sub">Beta ${tv.beta != null ? tv.beta.toFixed(2) : '—'} · Stand ${formatDate(tv.fetched_at) || '—'}</div>
       </div>
     </div>
+    ${mcapBlock(c, universe)}
 
     ${growth ? `<h4 class="pv-subhead">Wachstum YoY (TTM)</h4>${growth}` : ''}
     ${margins ? `<h4 class="pv-subhead">Profitabilität</h4>${margins}` : ''}
@@ -2474,11 +2497,12 @@ function renderEnrichment(enrichment) {
 /* ── Component ────────────────────────────────────────────────────────────── */
 
 export class CandidateDetail {
-  constructor(sheetEl, { onAction, onClose, getSiblings, getDesk, getThemes }) {
+  constructor(sheetEl, { onAction, onClose, getSiblings, getDesk, getThemes, getUniverse }) {
     this.el = sheetEl;
     this.onAction = onAction;
     this.onClose = onClose;
     this.getSiblings = getSiblings;   // () => ordered candidate list (current table sort)
+    this.getUniverse = getUniverse;   // () => Titel aller geladenen Buckets (Größenvergleich im Reiter Fund.)
     this.getDesk = getDesk;           // () => Sektor-Hypothesen ({hypo, trend} aus deskOf) oder null
     ruleCtx = () => ({ desk: getDesk?.() ?? null, themes: getThemes?.() ?? null });
     this.candidate = null;
@@ -3378,7 +3402,7 @@ export class CandidateDetail {
       trend:       renderTrendTab(c),
       forecast:    renderForecastTab(c, disp, fi),
       trade:       renderTradeTab(c, disp, pc, tl, this.tradeSide, this.bucket === 'archive' || c._bucket === 'archive'),
-      fundamental: renderFundamentalTab(c, disp),
+      fundamental: renderFundamentalTab(c, disp, this.getUniverse?.() ?? []),
       news:        renderNewsTab(c),
     };
 

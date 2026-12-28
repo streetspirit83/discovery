@@ -265,7 +265,7 @@ export const GLOSSARY = [
       read: 'Die Tönung zeigt das Wachstum zum Vorjahr, voll bei ±25 %. Rot auch bei negativem EBITDA.', rel: ['health'] }),
   e('value', 'div', ['tv_div'], 'Div%', 'Dividendenrendite',
     'Jährliche Dividende im Verhältnis zum Kurs.', { read: 'Volle Tönung ab 5 %.', warn: 'Eine sehr hohe Rendite kann an einem gefallenen Kurs liegen.' }),
-  e('value', 'mcap', ['tv_mcap'], 'MCap', 'Börsenwert', 'Alle Aktien mal Kurs, in der Währung der Börse.', { rel: ['cluster'] }),
+  e('value', 'mcap', ['tv_mcap'], 'MCap', 'Börsenwert', 'Alle Aktien mal Kurs, in der Währung der Börse.', { read: 'Im Detail › Fund. steht er als Punkt auf einer Größenskala, grob in US-Dollar. Kleine Striche = übrige Titel deines Bestands aus demselben Sub-Sektor (unter drei Titeln aus dem Sektor), kräftiger Strich = deren Median.', calc: ['Micro unter 300 Mio. · Small unter 2 Mrd. · Mid unter 10 Mrd. · Large unter 200 Mrd. · Mega darüber', 'Die Skala ist logarithmisch: gleicher Abstand = gleiches Vielfaches'], rel: ['cluster'] }),
   e('value', 'cluster', ['trade_cluster'], 'Cluster', 'Trade-Cluster',
     'Teilt Titel nach Schwankung und Größe ein.', {
       read: 'Stable · Moderate · Momentum · Hyper, von ruhig und groß bis stark schwankend und klein.',

@@ -4753,3 +4753,26 @@ td.col-flag, th.col-flag { text-align:center; }
 .mt-vol__t { margin:var(--s-1) 0 0; font-size:var(--fs-1); line-height:1.45; color:var(--muted); }
 .mt-vol__go { padding:0; border:0; background:none; color:var(--accent); font:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
 .mt-calc > summary.warn { color:var(--warn); }
+
+/* Börsenwert auf der Größenskala (Detail › Fund., seit 28.12.2026) */
+.mc { margin:0 0 var(--s-3); padding:var(--s-2) var(--s-3); border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface); }
+.mc__head { display:flex; align-items:baseline; gap:var(--s-2); } .mc__head b { font-size:var(--fs-4); font-variant-numeric:tabular-nums; }
+.mc__lbl, .mc__sub { font-size:var(--fs-1); color:var(--muted); } .mc__sub b { color:var(--text); }
+.mc__cls { margin-left:auto; padding:0 var(--s-2); border-radius:var(--r-pill); background:var(--accent-weak); color:var(--accent); font-size:var(--fs-1); font-weight:var(--fw-bold); }
+.mc__track { position:relative; height:22px; margin:var(--s-2) 0 2px; }
+.mc__track > i { position:absolute; }
+.mc__zone { top:7px; height:8px; background:var(--surface-3); border-right:2px solid var(--surface); } .mc__zone.is-on { background:var(--accent-weak); }
+.mc__peer { top:5px; width:2px; height:12px; margin-left:-1px; background:var(--muted); opacity:.55; }
+.mc__med { top:1px; width:3px; height:20px; margin-left:-1.5px; border-radius:2px; background:var(--text); }
+.mc__dot { top:4px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:var(--accent); border:2px solid var(--surface); }
+.mc__scale { display:flex; font-size:12px; color:var(--muted); } .mc__scale span { text-align:center; white-space:nowrap; } .mc__scale .is-on { color:var(--accent); font-weight:var(--fw-bold); }
+.mc__sub { margin-top:var(--s-1); }
+
+/* Handy: Fenster beginnen oben, damit das ✕ immer in Höhe der Kopfleiste sitzt und nie über dem Ansichts-Dropdown (28.12.2026, David) */
+@media (max-width:767px) {
+  .modal-overlay { align-items:flex-start; padding:max(6px, env(safe-area-inset-top)) 8px 8px; }
+  .modal-overlay > .modal { max-height:calc(100vh - 14px); max-height:calc(100dvh - 14px - env(safe-area-inset-top)); }
+  .modal-overlay > .modal.markets-modal, .modal-overlay > .modal.glossary-modal { height:calc(100vh - 14px); height:calc(100dvh - 14px - env(safe-area-inset-top)); width:100%; }
+  .modal-overlay > .modal > .modal-header { padding:4px var(--s-2) 4px var(--s-4); min-height:52px; }
+  .modal-header .modal-close { width:44px; height:44px; }
+}

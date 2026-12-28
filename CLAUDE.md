@@ -205,6 +205,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 - **Ansicht „Score“** (seit 28.12.2026, Vorgabe David): vorn die fünf Reiter-Scores Score · SMA-T · Prog · ME · Subst, danach mit Trenner Score alt und der Rest. Prognose rechnet `prognoseOf`
   (`candidate-detail.js`, gecacht, über `getPrognose` in die Liste gereicht), also dieselbe Zahl wie der Ring. Tonalität fehlt, weil News erst im Detail laden. **„LS-Tr“** (`trade_lstrend`) ist
   im Spalten-Editor für Standard und Live wählbar, ausgeliefert aus.
+- **Börsenwert im Detail › Fund.** (seit 28.12.2026, David; `lib/mcap-scale.js`, `mcapBlock`): Punkt auf logarithmischer Skala (100 Mio. bis 5 Bio. USD) mit den fünf Größenklassen, Striche =
+  Titel desselben Sub-Sektors aus allen Buckets (unter 3 der Sektor, je Firma ein Listing), kräftiger Strich = Median, dazu Platz. Reine Anzeige.
+  **Währung:** Der Scanner je Land liefert `market_cap_basic` in Heimatwährung (LSE: GBP), der Endpunkt `global` dagegen immer in USD. Nicht mischen.
 - **Trend-Band im Detail** (Perf.-Tab, seit 09.12.2026 ohne Überschrift direkt unter der Kurszeile mit LS-Kurs und €/$-Knopf, `pv-hband-wrap--hero`; die Tabelle „Kurs-Daten“ steht seit 27.12.2026 als Zeile im Reiter Entry; `priceBandHorizontalSVG` in `lib/price-viz.js`, seit 08.12.2026 HTML statt SVG,
   feste Höhe ~70 px, Schiene 10 px): Schiene 52W-Tief → 52W-Hoch (+16 % ATH-Kappe), Bollinger-Fläche, Cluster-Zonen, Level-Striche, Kurs als Punkt.
   Interaktiv per Delegation im Modul (`hbandAt`): Maus = hover, Touch = tippen/ziehen (`.pv-hb` ist von der Sheet-Wischgeste ausgenommen);
@@ -888,6 +891,9 @@ in `netlify-backend/netlify/functions/scrape-proxy.js` and POST
   gemerkten Schlüssel wieder. Escape beendet nur das Vollbild. d3-Treemaps hören auf `discovery:fs` und zeichnen in Bildschirmhöhe
   neu. Neue Grafik: Selektor in `TARGETS` eintragen. Portfolio (Shadow DOM) hat ein eigenes Vollbild (`fsHtml`, `#pf-fs`) und
   stellt auf dem Desktop (≥ 1024 px) Gesamt + Treemap mitlaufend links neben die Karten (`.pf-duo`, Karten einspaltig).
+- **Fenster am Handy** (seit 28.12.2026, David): Unter 768 px beginnen alle `.modal-overlay`-Fenster oben, das ✕ sitzt so in Höhe der Topbar und nie über `#view-select`. Zusätzlich verwirft
+  `lib/tap-guard.js` (`initTapGuard`) den Rest eines Tipps, wenn sich dabei die oberste Ebene unter dem Finger geändert hat. Grund: ✕ schließt auf `pointerup`, danach schickt der Browser noch
+  mousedown/click an das Element darunter. Neue Fenster als direktes Kind von `body` einhängen, sonst erkennt der Schutz sie nicht.
 - **Sektor-Map-Kopf** (seit 20.12.2026, Mira): Erklärtext hinter ⓘ in der Statuszeile (`.smap-help`), Sektor-Outlook als
   einklappbare Karte im Look des Cluster-Rads (`data-sm-out`, localStorage `discovery_smap_out`, Klasse `smap-outcard`, die der
   Klick-Router des Cluster-Rads ausnimmt). Hypothesen-Kopf zeigt Viktors Trend-Urteil als Pille, die Baumzeile „Trend widerspricht“.

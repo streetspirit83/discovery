@@ -3,14 +3,14 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
-import { openGlossary } from './components/glossary-modal.js?v=20261228h';
+import { openGlossary } from './components/glossary-modal.js?v=20261228i';
 import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261228h';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261228h';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261228h';
+import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261228i';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -82,6 +82,7 @@ import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.
 import { icons } from './lib/icons.js?v=20261204b';
 import { marketStatus } from './lib/market-open.js?v=20261227k';
 import { aiStamps, aiIsNew, BRIEFING_SLOTS } from './lib/ai-flag.js?v=20261228f';
+import { initTapGuard } from './lib/tap-guard.js?v=20261228i';
 import { initFullscreen } from './lib/fullscreen.js?v=20261223a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { newScores } from './lib/new-scores.js?v=20261225d';
@@ -3456,6 +3457,7 @@ async function init() {
       .concat(allBlobs.all?.candidates ?? []),
     desk: sectorDesk,
   }));
+  initTapGuard();     // Tipp auf ✕ darf nicht auf das darunterliegende Dropdown durchfallen
   initFullscreen();   // Vollbild-Knopf für Matrix-Grafiken, Karten, Treemaps und Bäume
   performance.mark('app:init');
   // Init storage client
@@ -3496,6 +3498,7 @@ async function init() {
     getSiblings: () => (candidateList ? candidateList.getSorted(candidateList.getFiltered()) : []),
     getDesk: () => sectorDesk,
     getThemes: () => themeSignal,
+    getUniverse: () => ['watch', 'archive', 'inbox', 'export'].flatMap((b) => allBlobs[b]?.candidates ?? []),
   });
 
   // Apply saved view mode before first data load
