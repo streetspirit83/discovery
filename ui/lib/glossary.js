@@ -277,7 +277,7 @@ export const GLOSSARY = [
       read: `Grün ab ${MD.green} „Einstiegstag“, gelb ab ${MD.yellow} „selektiv“, darunter rot „abwarten“.`,
       warn: 'Eher ein Risikofilter als ein Renditesignal: Der bisherige Teil-Backtest zeigt keinen verlässlichen Renditevorteil.',
       calc: [mdPts, `VIX ab ${MD.vixCap} = rot. Liegen S&P 500 und Nasdaq 100 beide unter der SMA200 oder weniger als ${MD.breadth200Cap} % der US-Aktien über ihrer SMA200, höchstens gelb`,
-        'Drehen S&P 500 und Nasdaq 100 nach der Trend-Ampel beide nach unten: höchstens gelb. Eine Drehung nach oben hebt die Ampel nicht an'], rel: ['regime', 'breite', 'vix', 'me'] }),
+        'Drehen S&P 500 und Nasdaq 100 nach der Trend-Ampel beide nach unten: höchstens gelb. Eine Drehung nach oben hebt die Ampel nicht an'], rel: ['regime', 'breite', 'marktvolumen', 'vix', 'me'] }),
   e('market', 'regime', [], 'Marktregime', 'Bullenmarkt, Bärenmarkt oder seitwärts?',
     'Der lange Trend der großen Indizes in den USA, Europa und Asien, daneben die Richtung der letzten Wochen. Zu finden unter Briefing › Ampel.', {
       read: 'Bullenmarkt = Kurs über der steigenden SMA200, Bärenmarkt = Kurs unter einer SMA200, die nicht steigt, sonst seitwärts. „Dreht“ heißt: Die Trend-Ampel zeigt gegen das Regime.',
@@ -289,6 +289,15 @@ export const GLOSSARY = [
   e('market', 'vix', [], 'VIX', 'Erwartete Schwankung am US-Markt',
     'Zeigt, wie starke Schwankungen der Optionsmarkt für den S&P 500 erwartet.', {
       read: `Bis ${MD.vix[0]} ruhig, ab ${MD.vix[1]} angespannt, ab ${MD.vixCap} setzt er die Ampel auf Rot.`, rel: ['ampel'] }),
+  e('market', 'marktvolumen', ['marktvolumen'], 'Volumen im Markt', 'Steckt der Handel eher in Gewinnern oder Verlierern?',
+    'Zeigt, welcher Teil der Kursbewegung am US-Markt nach oben ging. Aktien mit ungewöhnlich viel Handel zählen dabei mehr. Zu finden unter Briefing › Ampel › Mehr zur Ampel.', {
+      read: '0 % = alles fällt, 50 % = ausgeglichen, 100 % = alles steigt. Zwischen 45 und 55 % hat keine Seite die Oberhand. „90 % aufwärts“ heißt: Fast die gesamte Bewegung des Tages lag bei steigenden Aktien.',
+      warn: 'Ein Tageswert, der stark schwankt und meist der Kursrichtung des Tages folgt. Er sagt nicht, ob insgesamt viel oder wenig gehandelt wurde, und ist keine Vorhersage.',
+      calc: ['Je Aktie: Tagesveränderung × Handelsvolumen im Vergleich zum eigenen 30-Tage-Schnitt, höchstens ' + MD.rvCap + '-fach',
+        'Wert = Summe der steigenden Aktien ÷ Summe aller Aktien, ohne Vorzeichen',
+        'Beispiel: A steigt 2 % bei doppeltem Volumen = 4, B fällt 1 % bei normalem Volumen = 1. Ergebnis 4 von 5, also 80 % aufwärts',
+        'Grundlage: US-Aktien ab 2 Mrd. USD. Vor der US-Eröffnung gilt der letzte Schluss',
+        `In der Ampel ${MD_PARTS.find((p) => p.key === 'volume').max} von 100 Punkten: bis ${MD.volUp[0]} % keine, ab ${MD.volUp[1]} % alle`], rel: ['ampel', 'breite', 'vol'] }),
   e('market', 'dyn', ['dyn'], 'Dyn', 'Live-Dynamik',
     'Zeigt, wer heute die Oberhand hat und ob viel gehandelt wird.', {
       read: `Pfeil nach oben = Kurs über dem Tagesdurchschnitt (VWAP). Balken = Volumen gegen den Markt, auffällig ab ${de(DYN.loud)}×.`,

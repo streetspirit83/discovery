@@ -1162,6 +1162,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   nach oben hebt nichts an. Rückblick `node tools/backtest/market-trend.mjs`: Risikohinweis, kein Renditesignal.
 - **Panel „Marktlage“ entfallen** (28.12.2026, David; geht allen älteren Beschreibungen vor): keine Kurskacheln und kein eigener Kursabruf (`QUOTES`, `loadMarketQuotes`) mehr. Reihenfolge im Reiter Ampel:
   Ampel samt Marktüberblick · **News** (`newsFold`, zugeklappt) · Marktregime · Rückenwind/Gegenwind · Tagesbewegung. Der **VIX-Balken** steht unter „Mehr zur Ampel“ und ersetzt dort die VIX-Kachel.
+  Darunter seit 28.12.2026 der **Volumen-Balken** (`volBar`, ersetzt die Kachel; Wert `vol_up_pct`, Mitte 45–55 % nur Anzeige, Ampel-Schwellen unverändert `MD.volUp`) mit i-Knopf auf den
+  Glossar-Eintrag `marktvolumen` (`onGlossary`). Der **Marktüberblick** ist einklappbar (`data-mt-ov`), ausgeliefert offen, Zustand je Gerät in localStorage `discovery_mt_overview`.
 - **Briefing › Heute, Aufbau** (seit 25.12.2026, geht älteren Beschreibungen vor): Ampel kompakt mit „Mehr zur Ampel“ · **Marktlage** zugeklappt (`marketBlock`:
   eine Zeile mit farbigem Feld je Kurs), offen zwei Reihen zu vier Kursen (S&P 500, Nasdaq, S&P-/NQ-Future | DAX, Stoxx 50, Nikkei, KOSPI; blass = nicht vom
   aktuellen Tag), VIX als Balken, darunter die News · **Marktregime** zugeklappt (`trendBlock`) · **Rückenwind/Gegenwind** zugeklappt (`windBlock`) · **Trends jetzt** als eigener Abschnitt vor der Dynamik (Trend antippen =
