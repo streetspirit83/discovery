@@ -202,6 +202,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (`lib/forecast-score.js`): Modell-Wahrscheinlichkeit über heute 40 · Analystenziel 35 · fairer Kurs 25, Teilwerte oben im Reiter, nicht im Rückblick geprüft. Tonalität (`lib/news-tone.js`):
   Wortregeln Deutsch/Englisch ohne KI über die Schlagzeilen der letzten 30 Tage, die die Firma nennen, Halbwertszeit 7 Tage; Punkt je Schlagzeile zeigt die Wertung. Neue Wörter in `POS`/`NEG`
   bzw. `FLIP`, danach `node tools/news-tone/test.mjs`. Beide sind **reine Anzeige**. News laden jetzt auch beim Blättern im offenen Reiter (`maybeLoadNews`).
+- **Ansicht „Score“** (seit 28.12.2026, Vorgabe David): vorn die fünf Reiter-Scores Score · SMA-T · Prog · ME · Subst, danach mit Trenner Score alt und der Rest. Prognose rechnet `prognoseOf`
+  (`candidate-detail.js`, gecacht, über `getPrognose` in die Liste gereicht), also dieselbe Zahl wie der Ring. Tonalität fehlt, weil News erst im Detail laden. **„LS-Tr“** (`trade_lstrend`) ist
+  im Spalten-Editor für Standard und Live wählbar, ausgeliefert aus.
 - **Trend-Band im Detail** (Perf.-Tab, seit 09.12.2026 ohne Überschrift direkt unter der Kurszeile mit LS-Kurs und €/$-Knopf, `pv-hband-wrap--hero`; die Tabelle „Kurs-Daten“ steht seit 27.12.2026 als Zeile im Reiter Entry; `priceBandHorizontalSVG` in `lib/price-viz.js`, seit 08.12.2026 HTML statt SVG,
   feste Höhe ~70 px, Schiene 10 px): Schiene 52W-Tief → 52W-Hoch (+16 % ATH-Kappe), Bollinger-Fläche, Cluster-Zonen, Level-Striche, Kurs als Punkt.
   Interaktiv per Delegation im Modul (`hbandAt`): Maus = hover, Touch = tippen/ziehen (`.pv-hb` ist von der Sheet-Wischgeste ausgenommen);

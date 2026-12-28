@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261226f';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261228h';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261226n';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261226e';
@@ -40,7 +40,7 @@ import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v
 import { regimeStats } from '../lib/tv-bias-history.js?v=20260807a';
 import { instrumentType, instrumentTypeSource, TYPE_LABEL } from '../lib/instrument-type.js?v=20260831a';
 import { sma200Trend, SMA_DIR_GLYPH, SMA_DIR_LABEL, SIDE_BAND_PCT, MONTH_BARS } from '../lib/sma-trend.js?v=20260831a';
-import { smaTrendScore, smaReversal, REV } from '../lib/sma-trend-score.js?v=20261225o';
+import { smaTrendScore, smaReversal, REV, TREND_STATUS } from '../lib/sma-trend-score.js?v=20261225o';
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
 import { resBreak1d } from '../lib/res-break.js?v=20261202a';
 import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=20261208c';
@@ -449,6 +449,7 @@ function sortValue(c, col) {
     // Sortiert nach dem Ø-Wachstum (der angezeigten Zahl), nicht nach der
     // Pfeilrichtung — sonst fielen alle „seitwärts"-Zeilen in einen Topf.
     case 'sma200_trend':return sma200Trend(c.swing_analysis)?.avgMonthlyPct ?? null;
+    case 'prog_score':  return prognoseOf(c)?.score ?? null;
     case 'sma_ts':      return smaTrendScore(c)?.score ?? null;
     case 'ath_dist':    return athDistPct(c);
     case 'sma_rev':     return smaReversal(c)?.r ?? null;
@@ -759,7 +760,7 @@ const DETAIL_TAB_BY_KEY = {
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
   bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend', tw: 'trend', trend200: 'trend', trend_light: 'trend', trade_rule: 'trade', tv_rating: 'trend',
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental', pt_drift: 'forecast', odds_up: 'trade', odds_down: 'trade',
-  tv_pt: 'forecast', tv_fair: 'forecast',
+  tv_pt: 'forecast', tv_fair: 'forecast', prog_score: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
   tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental', tv_pe: 'fundamental',
   analyst_net: 'news',
@@ -841,9 +842,10 @@ function fairPctTd(c) {
    grün, nahe Warnfarbe, lauert = KI-Farbe, Schiene gestrichelt: ruhiger Rücksetzer, noch nicht gedreht), grau = Pflicht verfehlt.
    Punkt oben rechts = Earnings in ≤ 7 Tagen. Bausteine im Tooltip, ausführlich im Detail-Sheet › Trend. */
 const ME_TONE = { strong: '--pos', good: '--pos', near: '--warn', lurk: '--ai', none: '--muted' };
-function qEntryTd(c) {
+const qEntryTd = (c) => `<td class="num qe-td">${qEntryCell(c)}</td>`;
+function qEntryCell(c) {
   const q = momentumEntry(c);
-  if (!q) return '<td class="num"><span class="muted-dash" title="Braucht TV-Schluss und mindestens 10 Handelstage">—</span></td>';
+  if (!q) return '<span class="muted-dash" title="Braucht TV-Schluss und mindestens 10 Handelstage">—</span>';
   const tip = [...(q.proxy ? [shortNote(c)] : []), `Momentum-Einstieg ${q.score}/100 · ${q.level !== 'none' ? ME_LEVEL[q.level].label : 'kein Einstieg'}`,
     ...(q.level === 'lurk' ? [`Lauert: ruhiger Rücksetzer (Q-Einstieg ${q.qe?.score}), noch nicht gedreht`] : []),
     ...(q.earn != null ? [`Earnings in ${q.earn} Tagen`] : []),
@@ -851,10 +853,10 @@ function qEntryTd(c) {
     ...q.parts.map((p) => `${p.label} ${fmtNum(p.pts, 0)}/${p.max}: ${p.note}`),
     ...q.gates.filter((g) => !g.ok).map((g) => `Pflicht verfehlt: ${g.label}`)].join('\n');
   const R = 10, C = 2 * Math.PI * R, arc = (C * q.score) / 100;
-  return `<td class="num qe-td"><span class="qe-ring qe-ring--${q.level}${q.proxy ? ' is-proxy' : ''}${q.earn != null ? ' qe-ring--earn' : ''}" style="--qe-c:var(${ME_TONE[q.level]})" title="${tip}">
+  return `<span class="qe-ring qe-ring--${q.level}${q.proxy ? ' is-proxy' : ''}${q.earn != null ? ' qe-ring--earn' : ''}" style="--qe-c:var(${ME_TONE[q.level]})" title="${tip}">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="qe-ring__track" cx="13" cy="13" r="${R}"/>
       <circle class="qe-ring__arc" cx="13" cy="13" r="${R}" stroke-dasharray="${arc.toFixed(1)} ${C.toFixed(1)}"/></svg>
-    <span class="qe-ring__v">${q.score}</span></span></td>`;
+    <span class="qe-ring__v">${q.score}</span></span>`;
 }
 
 /* Standard-Spalte „TW“ (Trendwendegefahr, lib/trend-risk.js, seit 25.12.2026): Ring wie ME, Farbe = Stufe, grau = kein Aufwärtstrend,
@@ -883,6 +885,8 @@ function trendLightCell(c) {
 /* Standard-Spalte „Regel“ (lib/trade-rules.js, seit 26.12.2026): Urteil der Handelsregel in Kurzform, darunter ein Punkt je Einstiegskriterium.
    Rechnung samt Marktlage, Thesen und Themen kommt aus app.js (`ruleOf`), damit Tabelle, Detail und Monitor dasselbe zeigen. */
 let ruleOf = () => null;
+/* Prognose-Score: Rechnung aus dem Detail-Sheet (`prognoseOf` in candidate-detail.js), damit Tabelle und Ring dieselbe Zahl zeigen. */
+let prognoseOf = () => null;
 function ruleCell(c) {
   const x = ruleOf(c);
   if (!x) return '<span class="muted-dash">—</span>';
@@ -1078,10 +1082,14 @@ const VIEWS = {
 
 // Score view: all scoring columns (Standard keeps only the headline Score) plus
 // the performance + raw-metric columns folded in for a single analytical deep-dive.
+// Vorn die fünf Reiter-Scores des Detail-Sheets in dessen Reihenfolge (seit 28.12.2026, David); Tonalität fehlt, weil News erst im Detail laden.
 VIEWS.score = [
-  { key:'tv_overall_score',        label:'Score alt',  title:'Bisheriger Score 0–100', num:true, fmt:c=>renderOverallScore(liveOverallScore(c.tv_data)) },
   { key:'score_neu', label:'Score', title:'Trade bis etwa 3 Monate, 0–100: 75 % Momentum, 25 % Zahlen', num:true, fmt:c=>newScoreCell(c, 'score') },
+  { key:'sma_ts',    label:'SMA-T', title:'Trend: SMA Trend Strength 0–100, wie im Detail › Trend · ~ = kürzere Historie', num:true, fmt:smaTsCell },
+  { key:'prog_score', label:'Prog', title:'Prognose 0–100, wie im Detail › Prog.: Modell 40 %, Analystenziel 35 %, fairer Kurs 25 % · nicht im Rückblick geprüft', num:true, fmt:prognoseCell },
+  { key:'q_entry',   label:'ME',    title:'Einstieg: Momentum-Einstieg 0–100, wie im Detail › Entry · grau = Pflicht verfehlt · sortiert: bestandene zuerst', num:true, fmt:qEntryCell },
   { key:'substanz',  label:'Subst',  title:'Substanz: Anlage 2 bis 3 Jahre, 0–100: Firma und Preis', num:true, fmt:c=>newScoreCell(c, 'sub') },
+  { key:'tv_overall_score', label:'Score alt', title:'Bisheriger Score 0–100', num:true, groupStart:true, fmt:c=>renderOverallScore(liveOverallScore(c.tv_data)) },
   { key:'pt_drift',  label:'ZielΔ',     title:'Zieländerung der Analysten minus Kursänderung in Prozentpunkten, über 4 bis 14 Wochen · positiv = die Ziele steigen schneller als der Kurs · Zusatzinfo, zählt in keinem Score · füllt sich ab etwa 4 Wochen Aufzeichnung', num:true, fmt:ptDriftCell },
   { key:'tv_rating',               label:'TV·1T',  title:'Technisches Tagesurteil von TradingView, −1 bis +1 · gleitende Durchschnitte und Indikatoren · keine Analystenmeinung', num:true, fmt:c=>{ const r=c.tv_data?.rating; return `<span class="tv-rating-txt--${tvRatingClass(r)}">${r!=null?`${tvRatingGlyph(r)} ${fmtNum(r,2)}`:'—'}</span>`; } },
   { key:'tv_rating1m',             label:'Trend',  title:'Empfehlung 1 Monat (Trend)', num:true, fmt:c=>{ const r=c.tv_data?.recommend_all_1m; return `<span class="tv-rating-txt--${tvRatingClass(r)}">${r!=null?`${tvRatingGlyph(r)} ${fmtNum(r,2)}`:'—'}</span>`; } },
@@ -1126,8 +1134,9 @@ VIEWS.meta = [
 // ── Component ────────────────────────────────────────────────────────────────
 
 export class CandidateList {
-  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule }) {
+  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose }) {
     if (getRule) ruleOf = getRule;
+    if (getPrognose) prognoseOf = getPrognose;
     this.onSelect          = onSelect;
     this.onAction          = onAction;
     this.onBulkAction      = onBulkAction;
@@ -2839,6 +2848,18 @@ function ptDriftCell(c) {
   const d = ptDrift(c.tv_data);
   if (!d) return '<span class="muted-dash" title="Braucht mindestens 4 Wochen aufgezeichnete Kursziele">—</span>';
   return `<span class="${posNegClass(d.diff)}" title="Ø-Ziel ${fmtPct(d.pt)} · Kurs ${fmtPct(d.price)} · seit ${d.days} Tagen">${d.diff >= 0 ? '+' : '−'}${fmtNum(Math.abs(d.diff), 1)}</span>`;
+}
+const scorePill = (v, cls, tip, pre = '') => `<span class="overall-score overall-score--${cls}" title="${tip}">${pre}${v}` +
+  `<span class="score-gauge"><span class="score-gauge__fill" style="width:${v}%"></span></span></span>`;
+function smaTsCell(c) {
+  const s = smaTrendScore(c);
+  if (s?.score == null) return '<span class="muted-dash" title="SMA20, SMA50 oder SMA200 fehlt">—</span>';
+  return scorePill(s.score, { strong: 'STRONG', dev: 'MIXED', weak: 'WEAK' }[s.status], `${TREND_STATUS[s.status]?.label ?? ''}${s.partial ? ' · kürzere Historie' : ''}`, s.partial ? '~' : '');
+}
+function prognoseCell(c) {
+  const s = prognoseOf(c);
+  if (s?.score == null) return `<span class="muted-dash" title="${s?.why ?? 'keine TV-Daten'}">—</span>`;
+  return scorePill(s.score, { strong: 'STRONG', mid: 'MIXED', weak: 'WEAK' }[s.level], s.parts.map((p) => `${p.label} ${p.pts}`).join(' · '));
 }
 function newScoreCell(c, kind) {
   const { score, sub } = newScores(c);

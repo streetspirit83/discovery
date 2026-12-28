@@ -1810,6 +1810,18 @@ function forecastInput(c, disp) {
   };
 }
 
+/** Prognose-Score eines Titels für die Tabelle: dieselben Eingänge wie der Reiter „Prog.“, je TV-, LS- und Kerzenstand einmal gerechnet. */
+const PROG_CACHE = new WeakMap();
+export function prognoseOf(c) {
+  const tv = c?.tv_data;
+  if (!tv) return null;
+  const hit = PROG_CACHE.get(tv), ls = c.ls_quote?.price ?? null, eb = eurBasisFactor(c), fx = resolveFx();
+  if (hit && hit.ls === ls && hit.sw === c.swing_analysis && hit.yh === c.yh_targets && hit.eb === eb && hit.fx === fx) return hit.r;
+  const r = forecastScore(forecastInput(c, CandidateDetail.prototype.displayInfo.call({}, c)));
+  PROG_CACHE.set(tv, { ls, sw: c.swing_analysis, yh: c.yh_targets, eb, fx, r });
+  return r;
+}
+
 const FC_CLS = { breakout: 'pos', status: 'muted', breakdown: 'neg' };
 const FC_COLOR = { breakout: '--pos', status: '--muted', breakdown: '--neg' };
 /** Historie im Forecast-Chart: ~3 Monate Handelstage. */

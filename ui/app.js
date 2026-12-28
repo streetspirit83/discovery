@@ -3,14 +3,14 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
-import { openGlossary } from './components/glossary-modal.js?v=20261228f';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261228f';
+import { openGlossary } from './components/glossary-modal.js?v=20261228h';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261228h';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
-import { openColumnEditor } from './components/column-editor.js?v=20261226f';
+import { openColumnEditor } from './components/column-editor.js?v=20261228h';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261228g';
+import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261228h';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261228f';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261228h';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -3485,6 +3485,7 @@ async function init() {
     onSelectionChange: () => renderSelectedPill(),
     onAfterRender: () => { updateAlertBadge(); scheduleFilteredLs(); scheduleDyn(); scheduleRegime(); },
     getRule: ruleOfCandidate,
+    getPrognose: prognoseOf,
   });
   setInterval(scheduleDyn, 60e3);   // Spalte „Dyn“ im Takt nachladen (prüft nur, siehe ttlMs)
 

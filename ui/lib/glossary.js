@@ -351,7 +351,7 @@ export const GLOSSARY = [
 ];
 
 /* Seit 24.12.2026 ohne eigene Spalte (im Rückblick ohne Vorhersagekraft). Die Einträge bleiben, weil alter Score, Rotation oder Monitor die Werte noch nutzen. */
-const NO_COLUMN = { smat: 'Trend-Karte im Monitor und Detail-Sheet', mom: 'Monitor', staerke: 'alter Score', trdr: 'Rotation und Monitor', entry: 'alter Score', pchs: 'alter Score und Monitor', health: 'alter Score und Rotation', mtfa: null };
+const NO_COLUMN = { mom: 'Monitor', staerke: 'alter Score', trdr: 'Rotation und Monitor', entry: 'alter Score', pchs: 'alter Score und Monitor', health: 'alter Score und Rotation', mtfa: null };
 for (const x of GLOSSARY) {
   if (!(x.id in NO_COLUMN)) continue;
   x.calc = [...(x.calc ?? []), `Seit 24.12.2026 ohne eigene Spalte${NO_COLUMN[x.id] ? `, wird noch genutzt von: ${NO_COLUMN[x.id]}` : ''}`];

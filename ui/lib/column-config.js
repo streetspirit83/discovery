@@ -63,6 +63,7 @@ export const STD_COLUMNS = [
   { id: 'pt_drift',         label: 'ZielΔ',   group: 'extra',     desc: 'Zieländerung der Analysten gegen den Kurs (Score)' },
   { id: 'tv_perf1m',        label: 'Perf1M',  group: 'extra',     desc: 'Performance 1 Monat' },
   { id: 'tv_perf3m',        label: 'Perf3M',  group: 'extra',     desc: 'Performance 3 Monate' },
+  { id: 'trade_lstrend',    label: 'LS-Tr',   group: 'extra',     desc: 'LS-Trend über 10 Tage in % je Tag, ↗/↘ = Trendlinie gekreuzt (Trade)' },
   { id: 'trade_volr30',     label: 'V/Ø30d',  group: 'extra',     desc: 'Volumen gegen Ø 30 Tage (Trade)' },
   { id: 'trade_breakout',   label: 'Brk↑%',   group: 'extra',     desc: 'Breakout-Wahrscheinlichkeit ~10 Tage (Trade)' },
   { id: 'tv_mcap',          label: 'MCap',    group: 'extra',     desc: 'Marktkapitalisierung (Fundamental)' },
