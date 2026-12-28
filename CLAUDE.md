@@ -824,8 +824,8 @@ in `netlify-backend/netlify/functions/scrape-proxy.js` and POST
   Bestätigung (rein, für den Monitor-Lauf wiederverwendbar). Beide Quellen laden getrennt
   (`company_news`, `tv_news`, nicht-aufzählbar, je 30 min Cache); `mergeNews` mischt nur
   zur Anzeige. TV-Titel öffnen seit 22.12.2026 einen ChatGPT-Chat statt der Google-News-Suche, das Icon führt zur Quelle:
-  `lib/headline-prompt.js` (`headlineUrl`) stellt die Schlagzeile in den Mittelpunkt und hängt kompakt App-Daten an (Kennzahlen des Titels aus `tv_data`,
-  Analystenangaben der Scout-Zeile, Marktlage über `setMarketContext`, höchstens 2 h alt) – nie Stückzahlen, Einstand oder Notizen. Gilt überall: News-Tab und
+  `lib/headline-prompt.js` (`headlineUrl`) verlangt seit 28.12.2026 (Vorgabe David) nur noch eine kompakte Inhaltsanalyse in Bullets, ohne Einordnung und ohne App-Daten; mit Link zur Quelle (`url`),
+  bei unzugänglichem Artikel hergeleitet aus Sekundärquellen und so gekennzeichnet. Gilt überall: News-Tab und
   Analysten im Detail-Sheet, Portfolio › Info, Markets › News, Briefing (Live-Schlagzeilen, News mit Bezug, Scout › Heute). ROIC-Meldungen behalten ihren Originallink.
   Prog.-Tab: Verteilung aus `tv_data` plus Aktionen aus demselben Feed (`tvOnly`, ohne ROIC).
 - **Lang & Schwarz** (`www.ls-tc.de`, the Trade-Republic venue): live **EUR**

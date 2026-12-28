@@ -19,7 +19,7 @@ import { portfolioRows, archiveEntries, archiveByTicker } from '../lib/portfolio
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261225o';
 import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261226b';
-import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
+import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
 
 const CSS_URL = new URL('./portfolio-modal.css?v=20261226k', import.meta.url).href;
 export const MERKLISTE_URL = 'https://merkliste-app.netlify.app/';
@@ -579,7 +579,7 @@ function newsHtml(I) {
   const status = I.busy ? `<span class="pi-load"></span> News ${I.done}/${I.total}` : I.total ? `${all.length} Meldungen · ${I.total} Titel` : '';
   const rows = shown.map(({ sym, it }) => {
     const act = it.analyst ? ANALYST_ACTIONS[it.analyst.action] : null;
-    const href = it.origin === 'tv' ? headlineUrl({ title: it.title, source: it.source, date: it.date, c: I.cands.get(sym) ?? null, symbol: sym }) : it.url;
+    const href = it.origin === 'tv' ? headlineUrl({ title: it.title, source: it.source, date: it.date, url: it.source_url, c: I.cands.get(sym) ?? null, symbol: sym }) : it.url;
     const quiet = it.analyst?.action === 'reiterate';
     return `<article class="pi-news${quiet ? ' is-quiet' : ''}">
       <div class="pi-news__meta"><button class="pi-sym pi-sym--sm" data-sym="${esc(sym)}">${esc(sym)}</button>

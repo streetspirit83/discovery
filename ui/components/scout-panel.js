@@ -6,10 +6,10 @@
  * `createScoutPanel` liefert html(), click(e) und den Zustand des Mappings (`zs`); gezeichnet und gebunden wird im Monitor (dashboard-modal.js).
  */
 import { icons } from '../lib/icons.js?v=20261123a';
-import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
+import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228f';
 import { aiFlag } from '../lib/ai-flag.js?v=20261228f';
-import { symHtml, sourcesBlock, longDay, shortDay } from './market-briefing-modal.js?v=20261228f';
+import { symHtml, sourcesBlock, longDay, shortDay } from './market-briefing-modal.js?v=20261228g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -27,14 +27,7 @@ const SCOUT_VERDICT = {
   'ohne Daten': { label: 'ohne Daten', cls: '', hint: 'keine TradingView-Daten' },
 };
 const KIND_TONE = { upgrade: 'pos', list_add: 'pos', init_bull: 'pos', target_up: 'pos', target_cluster: 'pos', downgrade: 'neg', list_remove: 'neg', init_bear: 'neg', target_down: 'neg' };
-/* Kennzahlen einer Scout-Zeile für den ChatGPT-Prompt; liegt der Titel in der App, kommen dessen Daten dazu. */
-const rowFacts = (x, inApp) => [
-  x.firm ? `Analyst: ${x.firm}${x.rating ? `, ${x.from ? `${x.from} → ` : ''}${x.rating}` : ''}` : null,
-  x.target_gap != null ? `genanntes Kursziel ${pct(x.target_gap)} zum Kurs` : null,
-  !inApp && x.close != null ? `Kurs ${nf(2).format(x.close)} ${x.currency ?? ''}`.trim() : null,
-  !inApp && x.perf_1m != null ? `1 Monat ${pct(x.perf_1m)}` : null,
-].filter(Boolean);
-const rowPrompt = (x, find) => { const c = find(x.symbol, x.exchange)?.cand ?? null; return headlineUrl({ title: x.title, source: x.firm, date: x.at, c, name: x.name, symbol: x.symbol, exchange: x.exchange, sector: x.sector, facts: rowFacts(x, !!c) }); };
+const rowPrompt = (x, find) => { const c = find(x.symbol, x.exchange)?.cand ?? null; return headlineUrl({ title: x.title, source: x.firm, date: x.at, url: x.url, c, name: x.name, symbol: x.symbol, exchange: x.exchange }); };
 const dayTime = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
 const capFmt = (m) => (m == null ? null : m >= 1000 ? `${nf(1).format(m / 1000)} Mrd. $` : `${nf(0).format(m)} Mio. $`);
 const CUR_SIGN = { USD: '$', EUR: '€', GBP: '£', GBX: 'p', CHF: 'CHF ', SEK: 'SEK ', DKK: 'DKK ', NOK: 'NOK ' };

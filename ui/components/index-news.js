@@ -12,7 +12,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
+import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
 
 export const INDEX_FEEDS = [
   { key: 'ndx', label: 'Nasdaq 100', short: 'Nasdaq', ticker: 'NASDAQ:NDX' },
@@ -59,7 +59,7 @@ function itemHtml(it, showIdx) {
     <div class="news-item__meta news-item__meta--row">
       <span>${esc(when(it.date))}${it.source ? ` · ${esc(it.source)}` : ''}${labels.map((l) => ` · <span class="news-item__tag">${esc(l)}</span>`).join('')}</span>${src}
     </div>
-    <div class="news-item__title"><a href="${esc(headlineUrl({ title: it.title, source: it.source, date: it.date, index: it.idx.map((k) => INDEX_FEEDS.find((f) => f.key === k)?.label).filter(Boolean).join(', ') }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(it.title)}</a></div>
+    <div class="news-item__title"><a href="${esc(headlineUrl({ title: it.title, source: it.source, date: it.date, url: it.source_url, index: it.idx.map((k) => INDEX_FEEDS.find((f) => f.key === k)?.label).filter(Boolean).join(', ') }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(it.title)}</a></div>
   </article>`;
 }
 

@@ -24,7 +24,7 @@ import { liveSummary } from '../lib/market-summary.js?v=20261228f';
 import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v=20261228f';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
-import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261222g';
+import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
 import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261228f';
 import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261226e';
 import { trendLightSVG } from '../lib/trend-light.js?v=20261226e';
@@ -336,7 +336,7 @@ function liveNewsRows() {
   const ns = NEWS?.items ?? [];
   const item = (n) => `<li class="mt-news">
       <span class="mt-news__tag"><span class="mt-chip">${esc(n.index)}</span></span>
-      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.title, source: n.source, date: n.date, index: n.index }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.title)}</a> <span class="mb-tag">· ${esc(dmShort(berlinDay(n.date)))} ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
+      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.title, source: n.source, date: n.date, url: n.source_url, index: n.index }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.title)}</a> <span class="mb-tag">· ${esc(dmShort(berlinDay(n.date)))} ${esc(timeOf(n.date))}${n.source ? ` · ${esc(n.source)}` : ''}</span></span>
       ${n.source_url ? `<a class="link-chip" href="${esc(n.source_url)}" target="_blank" rel="noopener" title="Quelle öffnen" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
   return ns.map(item);
@@ -536,7 +536,7 @@ function newsRefRows(note, find) {
   const ns = (note?.news ?? []).filter((n) => n?.headline);
   const item = (n) => `<li class="mt-news">
       <span class="mt-news__tag">${n.symbol ? symHtml(n, find) : `<span class="mt-chip">${esc(n.tag ?? '')}</span>`}</span>
-      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.headline, source: n.source, date: note.day, c: n.symbol ? find(n.symbol, n.exchange)?.cand ?? null : null, symbol: n.symbol, exchange: n.exchange, facts: n.tag ? [n.tag] : [] }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.headline)}</a><span class="mb-tag"> · ${esc(dmShort(n.date?.slice?.(0, 10) ?? note.day))}${n.source ? ` · ${esc(n.source)}` : ''}</span> ${aiFlag('Greta, ausgewählt')}</span>
+      <span class="mt-news__text"><a class="mt-news__link" href="${esc(headlineUrl({ title: n.headline, source: n.source, date: n.date ?? note.day, url: n.url, c: n.symbol ? find(n.symbol, n.exchange)?.cand ?? null : null, symbol: n.symbol, exchange: n.exchange }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(n.headline)}</a><span class="mb-tag"> · ${esc(dmShort(n.date?.slice?.(0, 10) ?? note.day))}${n.source ? ` · ${esc(n.source)}` : ''}</span> ${aiFlag('Greta, ausgewählt')}</span>
       ${n.url ? `<a class="link-chip" href="${esc(n.url)}" target="_blank" rel="noopener" aria-label="Quelle öffnen">${icons.externalLink}</a>` : ''}
     </li>`;
   return ns.map(item);
@@ -592,7 +592,7 @@ function overviewHtml(title = 'Marktüberblick ·') {
   const errHtml = err ? `<p class="mt-card__meta warn">Marktüberblick nicht abrufbar: ${esc(err)}</p>` : '';
   if (!d) return `${errHtml}<div><button type="button" class="btn btn--sm" data-mt-bullets${loading ? ' disabled' : ''}>${loading ? 'Marktüberblick lädt …' : 'Marktüberblick erstellen'}</button></div>`;
   const made = berlinDay(d.at), iso = new Date(d.at).toISOString(), r = marketBullets(d, { today: made, usPhase: d.usPhase ?? null });
-  const link = (t) => `<li><a class="mt-news__link" href="${esc(headlineUrl({ title: t.title, source: t.source, date: new Date(t.at).toISOString(), index: 'Gesamtmarkt' }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(t.title)}</a> <span class="mb-tag">· ${esc(dmShort(berlinDay(t.at)))} ${esc(timeOf(new Date(t.at).toISOString()))} · ${esc(t.source)}</span></li>`;
+  const link = (t) => `<li><a class="mt-news__link" href="${esc(headlineUrl({ title: t.title, source: t.source, date: new Date(t.at).toISOString(), url: t.url, index: 'Gesamtmarkt' }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(t.title)}</a> <span class="mb-tag">· ${esc(dmShort(berlinDay(t.at)))} ${esc(timeOf(new Date(t.at).toISOString()))} · ${esc(t.source)}</span></li>`;
   const fresh = r.fresh.map((x) => `<details class="mt-bu__new" data-mt-theme="${esc(x.label)}"${BULLET_OPEN.has(x.label) ? ' open' : ''}><summary><b>${esc(x.label)}</b> <span class="mb-tag">· ${x.n} Meldungen, ${x.sources.length} Quellen, seit ${esc(dmShort(berlinDay(x.since)))}</span></summary><ul class="mb-list">${x.titles.map(link).join('')}</ul></details>`).join('');
   const themes = (x) => (x.themes.length ? x.themes.join(', ') : d.news_n ? 'kein klares Thema' : 'keine Schlagzeilen geladen');
   return `<details class="mt-calc" data-mt-ov${OV_OPEN ? ' open' : ''}><summary${made === today ? '' : ' class="warn"'}>${title} ${loading ? 'lädt …' : `${esc(dm(made))}, ${esc(timeOf(iso))}`}${d.feeds?.failed ? ` · ${d.feeds.failed} von ${d.feeds.n} Nachrichten-Feeds fehlen` : ''}</summary><div class="mt-bu">${errHtml}

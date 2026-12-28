@@ -10,7 +10,7 @@ import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261226f';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail } from './components/candidate-detail.js?v=20261228f';
+import { CandidateDetail } from './components/candidate-detail.js?v=20261228g';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -21,10 +21,10 @@ import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261222b';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261226b';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
-import { renderMarketsModal } from './components/markets-modal.js?v=20261228f';
+import { renderMarketsModal } from './components/markets-modal.js?v=20261228g';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261228f';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261228g';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -32,7 +32,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261226e';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261228f';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261228g';
 import { fetchTrends, fetchMarketRows } from './lib/market-day-data.js?v=20261226e';
 import { marketBreadthOf } from './lib/market-day.js?v=20261226e';
 import { newsMood } from './lib/market-world.js?v=20261222b';
@@ -71,7 +71,6 @@ import { checkTradeRepublic } from './lib/tr-check.js?v=20260807a';
 import { autoFetchPlan } from './lib/detail-autofetch.js?v=20260918a';
 import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?v=20261026b';
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
-import { setMarketContext } from './lib/headline-prompt.js?v=20261222g';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
 import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261226b';
 import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261220g';
@@ -88,7 +87,7 @@ import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { newScores } from './lib/new-scores.js?v=20261225d';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261226k';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261228g';
 import { viewStart, viewEnd, STALE_DAYS, initViewSync } from './lib/view-tracker.js?v=20261208c';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
 import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
@@ -1922,19 +1921,6 @@ async function goFromBriefing(target, res, ctrl) {
   parkModal(ctrl, 'markets-modal-overlay');
 }
 
-/* Marktlage in einem Satz für die ChatGPT-Prompts der Schlagzeilen (lib/headline-prompt.js). */
-function rememberMarket(res) {
-  const p = (v) => (v == null ? null : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`);
-  const ix = res?.indices ?? {}, pre = res?.phase === 'pre';
-  const bits = [
-    ...(pre ? [['ES', 'S&P-500-Future'], ['NQ', 'Nasdaq-100-Future']] : [['SPX', 'S&P 500'], ['NDX', 'Nasdaq 100']]).map(([k, l]) => (ix[k]?.change != null ? `${l} ${p(ix[k].change)}` : null)),
-    res?.world?.DAX?.fresh ? `DAX ${p(res.world.DAX.change)}` : null,
-    ix.VIX?.close != null ? `VIX ${ix.VIX.close.toLocaleString('de-DE', { maximumFractionDigits: 1 })}` : null,
-    res?.market?.above_sma50_pct != null ? `${Math.round(res.market.above_sma50_pct)} % der US-Aktien über der 50-Tage-Linie` : null,
-  ].filter(Boolean);
-  if (bits.length) setMarketContext('ampel', bits.join(' · '));
-}
-
 const regimeAuth = () => ({ backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') });
 
 /* Handelsregel je Titel für Tabelle und Monitor, gecacht bis sich Kurse, Kerzen, Profil, Marktlage, Thesen oder Themen ändern. */
@@ -2017,7 +2003,6 @@ async function loadLiveDay(prevLight) {
   // DAX-Nachrichtenlage für die Ampel Asien · Europa (derselbe Feed und Cache wie Markets › News).
   const daxNews = (await fetchIndexHeadlines('XETR:DAX', 'de').catch(() => null))?.items ?? [];
   const res = await computeLiveDay({ daxNews, auth: { backendUrl, secret }, watch: wl, archive: archive?.candidates ?? [], setups, prevLight });
-  rememberMarket(res);
   return res;
 }
 
@@ -3802,10 +3787,7 @@ function openMarkets(start = null) {
         const backendUrl = localStorage.getItem('discovery_backend_url');
         const secret     = localStorage.getItem('discovery_secret');
         if (useMock || !backendUrl || !secret) return null;
-        const rows = await fetchMarketIndicators({ backendUrl, secret });
-        const known = rows.filter((r) => r.change != null);
-        if (known.length) setMarketContext('markets', known.map((r) => `${r.label} ${r.change > 0 ? '+' : r.change < 0 ? '−' : ''}${Math.abs(r.change).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`).join(' · '));
-        return rows;
+        return fetchMarketIndicators({ backendUrl, secret });
       },
       // Indices-Tab: Branchen-/Länder-Indizes (Liste in lib/tv-indices.js).
       onFetchIndexRows: async (entries) => {

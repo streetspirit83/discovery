@@ -20,7 +20,7 @@ import { renderIndicesPanel } from './indices-panel.js?v=20261228f';
 import { createMarketDashboard } from './market-dashboard.js?v=20261228f';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
 import { createTvMarketMap } from './market-tv-map.js?v=20261228f';
-import { mountIndexNews } from './index-news.js?v=20261222g';
+import { mountIndexNews } from './index-news.js?v=20261228g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const DEFAULT_INDICATORS = [
