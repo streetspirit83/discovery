@@ -16,16 +16,16 @@ const R = (s) => new RegExp(s, 'iu');
 /* `broad` = Sammelthema: darf ein neues, genaueres Thema nicht verdecken. Reihenfolge = Vorrang bei gleicher Zahl. */
 export const KNOWN = [
   { key: 'chips', label: 'US-Exportregeln für Chips', re: R('(?:chip|halbleiter|semiconductor)[^.;]*(?:export|restri[kc]|beschränk|curb|gesetz|\\bbill\\b)|(?:export|restri[kc]|curb)[^.;]*(?:chip|halbleiter|semiconductor)') },
-  { key: 'trade', label: 'Zölle und Handelspolitik', re: R('\\bzöll|\\bzoll|tariff|handels(?:streit|krieg|frieden|pause|ruhe|abkommen|politik|waffen|optimismus|konflikt|gespräch)|trade (?:truce|war|deal|talks|optimism|tension)') },
-  { key: 'rates', label: 'Zinsen und Notenbanken', re: R('\\bfed\\b|\\bfomc\\b|\\bezb\\b|\\becb\\b|\\bboj\\b|notenbank|zentralbank|central bank|zins(?!en? auf festgeld)|(?:interest|key) rate|rate[- ](?:hike|cut|decision)|rising rates') },
+  { key: 'trade', label: 'Handelspolitik', re: R('\\bzöll|\\bzoll|tariff|handels(?:streit|krieg|frieden|pause|ruhe|abkommen|politik|waffen|optimismus|konflikt|gespräch)|trade (?:truce|war|deal|talks|optimism|tension)') },
+  { key: 'rates', label: 'Zinsen', re: R('\\bfed\\b|\\bfomc\\b|\\bezb\\b|\\becb\\b|\\bboj\\b|notenbank|zentralbank|central bank|zins(?!en? auf festgeld)|(?:interest|key) rate|rate[- ](?:hike|cut|decision)|rising rates') },
   { key: 'inflation', label: 'Inflation', re: R('inflation|verbraucherpreis|\\bvpi\\b|\\bcpi\\b|\\bpce\\b|teuerung') },
   { key: 'yields', label: 'Anleiherenditen', re: R('anleiherendite|staatsanleihe|\\brenditen\\b|treasur|bond yield|\\byields?\\b') },
   { key: 'oil', label: 'Ölpreis', re: R('\\böl(?:preis|e?s?\\b|markt)|\\boil\\b|\\bcrude\\b|\\bopec|\\bbrent\\b|hormu[sz]|tankerangriff') },
-  { key: 'budget', label: 'Staatshaushalt und Schulden', re: R('shutdown|haushaltsstreit|schuldenobergrenze|debt ceiling|staatsschuld|fiscal') },
+  { key: 'budget', label: 'Staatsschulden', re: R('shutdown|haushaltsstreit|schuldenobergrenze|debt ceiling|staatsschuld|fiscal') },
   { key: 'geo', label: 'Geopolitik', broad: true, re: R('geopoli|\\bkrieg|\\bwar\\b(?! chest)|nahost|nahen osten|middle east|\\biran|ukrain|taiwan|raketen|missile') },
-  { key: 'jobs', label: 'Konjunktur und Arbeitsmarkt', broad: true, re: R('konjunktur|arbeitsmarkt|rezession|recession|\\bgdp\\b|\\bbip\\b|jobs report|payroll|industrial data|einzelhandelsums|retail sales') },
+  { key: 'jobs', label: 'Konjunktur', broad: true, re: R('konjunktur|arbeitsmarkt|rezession|recession|\\bgdp\\b|\\bbip\\b|jobs report|payroll|industrial data|einzelhandelsums|retail sales') },
   { key: 'earnings', label: 'Firmenzahlen', broad: true, re: R('quartalszahl|bilanzsaison|earnings|geschäftszahl|nachbörslich mit zahlen') },
-  { key: 'ai', label: 'Stimmung bei KI- und Chip-Aktien', broad: true, re: R('\\bki\\b|\\bai\\b|chip|halbleiter|semiconductor|nvidia') },
+  { key: 'ai', label: 'KI- und Chip-Aktien', broad: true, re: R('\\bki\\b|\\bai\\b|chip|halbleiter|semiconductor|nvidia') },
   { key: 'yearend', label: 'Jahresendrally', broad: true, re: R('weihnachtsral|jahresendral|jahresend-ral|santa|weihnachtsschub') },
 ];
 
@@ -69,8 +69,9 @@ export function regionThemes(items, now = Date.now(), known = KNOWN) {
   return Object.fromEntries(Object.entries(REGION_RE).map(([key, re]) => {
     const mine = st.filter((s) => re.test(s.title));
     const list = known.map((k, i) => { const own = mine.filter((s) => k.re.test(s.title)), hit = own.length ? [...own, ...global.filter((s) => k.re.test(s.title))] : [];
-      // Reuters erscheint deutsch und englisch: je Sprache zählen, die stärkere gilt. Sammelthemen brauchen zwei Meldungen aus der Region selbst.
-      const most = (a) => Math.max(...['de', 'en'].map((l) => a.filter((s) => s.lang === l).length)); return { key: k.key, label: k.label, broad: !!k.broad, n: k.broad && most(own) < NTH.theme ? 0 : most(hit), i, titles: hit.slice(0, 3).map((s) => s.title) }; })
+      // Reuters erscheint deutsch und englisch: je Sprache zählen, die stärkere gilt. Sammelthemen brauchen zwei Meldungen
+      // aus der Region, die kein genaueres Thema erklärt (sonst stünde neben „US-Exportregeln für Chips“ immer auch „KI- und Chip-Aktien“).
+      const most = (a) => Math.max(...['de', 'en'].map((l) => a.filter((s) => s.lang === l).length)); return { key: k.key, label: k.label, broad: !!k.broad, n: k.broad && most(own.filter((s) => !known.some((o) => !o.broad && o.re.test(s.title)))) < NTH.theme ? 0 : most(hit), i, titles: hit.slice(0, 3).map((s) => s.title) }; })
       .filter((x) => x.n >= NTH.theme).sort((a, b) => b.n - a.n || a.i - b.i);
     // Ein Sammelthema tritt zurück, wenn ein genaueres mindestens halb so oft vorkommt.
     const fine = list.find((x) => !x.broad);

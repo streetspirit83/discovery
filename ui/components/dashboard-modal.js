@@ -38,28 +38,28 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261123a';
-import { aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228b';
+import { aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228c';
 import { isMarketWeekend } from '../lib/market-hours.js?v=20261201a';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { pulse } from '../lib/dashboard-metrics.js?v=20261103h';
 import { monitorListHtml, weeklyRankingsHtml, rotationTabHtml, rotationLogClick, LOG_START } from './rankings-panel.js?v=20261225k';
 import { monitorRankings, MR_LISTS } from '../lib/monitor-rankings.js?v=20261225k';
-import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261228b';
-import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261228b';
-import { mountGroupSelect } from './group-select.js?v=20261228b';
-import { createScoutPanel } from './scout-panel.js?v=20261228b';
-import { setupRows, addToc } from './market-briefing-modal.js?v=20261228b';
+import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261228c';
+import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261228c';
+import { mountGroupSelect } from './group-select.js?v=20261228c';
+import { createScoutPanel } from './scout-panel.js?v=20261228c';
+import { setupRows, addToc } from './market-briefing-modal.js?v=20261228c';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225k';
-import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261228b';
+import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261228c';
 import { signalColumns } from '../lib/market-signals.js?v=20261225k';
 import { subsectorHeatHtml, heatSelIds, defaultHeatState } from './subsector-heatmap.js?v=20261204a';
-import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261228b';
-import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261228b';
-import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261228b';
-import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261228b';
-import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261228b';
-import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261228b';
+import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './trend-map.js?v=20261228c';
+import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261228c';
+import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261228c';
+import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261228c';
+import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261228c';
+import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261228c';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 

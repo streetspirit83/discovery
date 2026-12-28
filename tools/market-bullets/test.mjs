@@ -27,12 +27,19 @@ const q = (change, day, hi = 1, m1 = 1) => ({ close: 100, change, day, open: fal
 const T = (regime, dist, turn = null) => ({ regime, dist, turn, light: 'side' });
 const d = { q: { SPX: q(0.7, '2026-12-24', 0.95), NDX: q(0.5, '2026-12-24', 0.9), SXXP: q(0.2, '2026-12-28', 0.99), NI225: q(-0.5, '2026-12-28'), KOSPI: q(-2, '2026-12-28'), HSI: q(-1.5, '2026-12-28'), ES: q(-0.5, '2026-12-28'), NQ: q(-1.1, '2026-12-28') },
   trends: { SPX: T('bull', 0.5, 'down'), NDX: T('side', -1, 'down'), SXXP: T('bull', 4), NI225: T('side', -4), KOSPI: T('bear', -21), HSI: T('bear', -9) }, us: { adv: 78, dec: 22 }, above200: { us: 50, eu: 65 }, ...{ themes: regionThemes(chips, now), fresh: [] } };
-const [us, eu, asia] = marketBullets(d, { today: '2026-12-28', usPhase: 'pre', caps: ['S&P 500 und Nasdaq 100 drehen nach unten (Trend-Ampel)'] }).bullets;
-assert.equal(us.head, 'Erholung, heute Gegenwind'); assert.match(us.text, /schwächeren Start.*Hauptthema: US-Exportregeln für Chips.*Gelb statt Grün/);
-assert.match(eu.text, /knapp unter seinem Jahreshoch\. 65 %/); assert.doesNotMatch(eu.text, /Hauptthema/);
-assert.match(asia.text, /Alle drei Indizes.*KOSPI \(−21,0 %\)/);
-// Lücken: nur der jeweilige Satz fehlt, nie „undefined“ oder „NaN“
-for (const x of [{ q: { DAX: q(1, '2026-12-23') } }, { q: d.q }, { ...d, themes: undefined, us: null, above200: null }, { q: {} }]) for (const b of marketBullets(x, { today: '2026-12-28' }).bullets) assert.doesNotMatch(`${b.head} ${b.text}`, /undefined|NaN|null/);
+d.us.vol = 90.3;
+const [us, eu, asia] = marketBullets(d, { today: '2026-12-28', usPhase: 'pre' }).bullets;
+assert.equal(us.head, 'Erholung, heute Gegenwind'); assert.deepEqual(us.themes, ['US-Exportregeln für Chips']);
+assert.match(us.tech.join(' · '), /Nasdaq \+0,5 % \(24\.12\.\) · Futures heute: S&P −0,5 %, Nasdaq −1,1 % · 78 % der Aktien im Plus · Volumen 90 % aufwärts/);
+assert.match(eu.tech.join(' · '), /Abstand Jahreshoch: STOXX 600 −1 % · über 200-Tage-Schnitt · 65 % der Aktien ebenfalls darüber/); assert.deepEqual(eu.themes, []);
+assert.match(asia.tech.join(' · '), /alle unter 200-Tage-Schnitt \(KOSPI −21,0 %\)/);
+const nu = marketBullets({ ...d, fresh: newThemes([...base, ...strike], now) }, { today: '2026-12-28' }).bullets; assert.ok(nu.every((x) => x.themes.includes('Hafenstreik (neu)')));
+// Sammelthema neben einem genaueren nur mit eigenen Meldungen
+assert.deepEqual(regionThemes(chips, now).us.map((x) => x.key), ['chips']);
+assert.deepEqual(regionThemes([...chips, it('Nasdaq im Minus wegen KI-Sorgen', 2), it('Wall Street schwächer, Nvidia verliert', 6)], now).us.map((x) => x.key).sort(), ['ai', 'chips']);
+// Lücken: nur der jeweilige Teil fehlt, nie „undefined“ oder „NaN“
+for (const x of [{ q: { DAX: q(1, '2026-12-23') } }, { q: d.q }, { ...d, themes: undefined, us: null, above200: null }, { q: {} }]) for (const b of marketBullets(x, { today: '2026-12-28' }).bullets) assert.doesNotMatch(`${b.head} ${b.themes} ${b.tech}`, /undefined|NaN|null/);
+assert.match(plainReason('+ Volumen: 90,3 % der volumengewichteten Bewegung nach oben'), /90,3 % aufwärts \(stark/);
 for (const c of ['Deckel: VIX über 30', 'S&P 500 und Nasdaq 100 unter SMA200', 'nur 35,2 % der US-Aktien über SMA200', 'Daten unvollständig (80 von 100 Punkten)']) assert.doesNotMatch(plainCap(c), /Deckel|SMA200/);
 assert.equal(plainReason('+ Trend: gut'), '+ Trend: gut');
 // gepflegte Liste: Prüfung, Wirkung, Vorrang

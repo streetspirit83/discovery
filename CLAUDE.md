@@ -1146,8 +1146,10 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   ihre echte Uhrzeit). Die App zeigt den jüngsten Stand und holt Kurse nur über ⟳ (`loadDynamicsStand`). **Vor der US-Eröffnung** gilt für US-Titel `premarket_change` von heute
   (`pre`, `preMarketDay`), sonst stünde um 15 Uhr der Vortag; Titel mit älterem Handelstag fallen weg (`currentOnly`). „Trends jetzt“ nutzt denselben Stand (`trendsOf`), vorbörsliche
   Titel zählen dort mit Volumen 1. Test `node tools/dynamics/test.mjs`. Reine Anzeige, zählt nicht in Score oder Rotation.
-- **Marktüberblick** (seit 28.12.2026, Vorgabe David; `lib/market-bullets.js` rein, Test `tools/market-bullets/test.mjs`): oben im Briefing › Ampel je ein Bullet für USA, Europa, Asien
-  (Fazit · Kurse · Hauptthema · Lage), ohne KI, **nur auf Knopfdruck** (rund 15 Proxy-Runden, `loadMarketBullets` in `app.js`), letzter Stand in localStorage `discovery_market_bullets`.
+- **Marktüberblick** (seit 28.12.2026, Vorgabe David; `lib/market-bullets.js` rein, Test `tools/market-bullets/test.mjs`): **in der Ampel-Karte** (`overviewHtml`, keine eigene Karte; nur bei pausierter
+  Ampel `overviewCard`) je Region USA, Europa, Asien ein Fazit und zwei Stichpunkte: **Themen** (mehrere, mit Komma, neue mit „(neu)“) und **Technik** (Kurse, Futures, Breite, Volumen, Jahreshoch, SMA200).
+  Ohne KI, lädt **nur auf Knopfdruck** (⟳ der Ampel bzw. „Marktüberblick erstellen“, rund 15 Proxy-Runden, `loadMarketBullets` in `app.js`), letzter Stand in localStorage `discovery_market_bullets`.
+  Er ersetzt am jüngsten Tag Gründe, Live-Zusammenfassung und Gretas Lead (dieser steht unter „Mehr zur Ampel“); eine Begrenzung der Ampel steht als Satz darüber.
   „Deckel: …“ zeigt die App nie roh: `plainCap`/`plainReason` übersetzen auch gespeicherte ältere Tage; `reasonsOf` und die Rechnung sind unverändert.
   **Themen** `lib/news-themes.js`: bekannte per Wortliste `KNOWN` (je Region ab 2 Meldungen), neue per Häufung gegen die ältere Strecke derselben Feeds (`NTH`: 24 h, ab 3 verschiedene
   Meldungen, 2 Quellen, 4-fach). Rückblick: `tools/market-bullets/screen.mjs <Ordner> [--drop=chips,trade]`.
@@ -1159,7 +1161,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Schwelle 0,4 % statt 0,8 %). `turn` = die Ampel zeigt gegen das Regime. **Markttag-Ampel:** Drehen S&P 500 und Nasdaq 100 beide nach unten, höchstens gelb (`turnCap`), im Lauf wie live;
   nach oben hebt nichts an. Rückblick `node tools/backtest/market-trend.mjs`: Risikohinweis, kein Renditesignal.
 - **Panel „Marktlage“ entfallen** (28.12.2026, David; geht allen älteren Beschreibungen vor): keine Kurskacheln und kein eigener Kursabruf (`QUOTES`, `loadMarketQuotes`) mehr. Reihenfolge im Reiter Ampel:
-  Marktüberblick · Ampel · **News** (`newsFold`, zugeklappt) · Marktregime · Rückenwind/Gegenwind · Tagesbewegung. Der **VIX-Balken** steht unter „Mehr zur Ampel“ und ersetzt dort die VIX-Kachel.
+  Ampel samt Marktüberblick · **News** (`newsFold`, zugeklappt) · Marktregime · Rückenwind/Gegenwind · Tagesbewegung. Der **VIX-Balken** steht unter „Mehr zur Ampel“ und ersetzt dort die VIX-Kachel.
 - **Briefing › Heute, Aufbau** (seit 25.12.2026, geht älteren Beschreibungen vor): Ampel kompakt mit „Mehr zur Ampel“ · **Marktlage** zugeklappt (`marketBlock`:
   eine Zeile mit farbigem Feld je Kurs), offen zwei Reihen zu vier Kursen (S&P 500, Nasdaq, S&P-/NQ-Future | DAX, Stoxx 50, Nikkei, KOSPI; blass = nicht vom
   aktuellen Tag), VIX als Balken, darunter die News · **Marktregime** zugeklappt (`trendBlock`) · **Rückenwind/Gegenwind** zugeklappt (`windBlock`) · **Trends jetzt** als eigener Abschnitt vor der Dynamik (Trend antippen =
