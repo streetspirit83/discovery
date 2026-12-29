@@ -9,7 +9,7 @@
  */
 import { aiStamps, aiMarkSeen } from '../lib/ai-flag.js?v=20261228f';
 import { withData } from '../lib/market-scope.js?v=20261116d';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261229b';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261229f';
 import { deskOf } from '../lib/sector-desk.js?v=20261221c';
 import { loadBest, knownFinder } from '../lib/sector-best.js?v=20261222e';
 import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261220g';

@@ -1,21 +1,28 @@
-/* node tools/upheaval/test.mjs — Umbrüche (ui/lib/upheaval.js). */
+/* node tools/upheaval/test.mjs — Umbrüche, Fassung 2 (ui/lib/upheaval.js, ui/components/upheaval-panel.js). */
 import assert from 'node:assert/strict';
-import { upheaval, cross200, UM } from '../../ui/lib/upheaval.js';
-import { upheavalHtml, upheavalHits } from '../../ui/components/upheaval-panel.js';
-const now = Date.parse('2026-12-29T14:00:00Z'), at = '2026-12-29T05:00:00Z';
-const E = (id, w, o = {}) => ({ id, bucket: o.bucket ?? 'archive', cand: { id, symbol: id, name: `${id} <AG>`, exchange: o.ex ?? 'NYSE', sub_sector: o.sub ?? null, watch_flag: !!o.eye, first_discovered_at: o.first ?? '2026-06-01T00:00:00Z',
-  tv_data: { perf_w: w, perf_1m: o.m ?? w, atrp: o.atrp ?? 3, fetched_at: o.at ?? at, ...o.tv } } });
+import { upheaval, cross200, pathOf, pickNews, seatOf, KINDS } from '../../ui/lib/upheaval.js';
+import { upheavalHtml, upheavalHits, shownPoints, loadNews } from '../../ui/components/upheaval-panel.js';
+const now = Date.parse('2026-12-29T14:00:00Z'), at = '2026-12-29T05:00:00Z', month = (b, w) => ((1 + b / 100) * (1 + w / 100) - 1) * 100;
+const E = (id, w, o = {}) => ({ id, bucket: o.bucket ?? 'archive', cand: { id, symbol: id, name: `${id} <AG>`, exchange: o.ex ?? 'NYSE', sub_sector: o.sub ?? null, watch_flag: !!o.eye, first_discovered_at: o.first ?? '2026-06-01T00:00:00Z', biz: o.biz,
+  tv_data: { perf_w: w, perf_1m: w == null ? null : month(o.b ?? 0, w), perf_3m: 5, atrp: o.atrp ?? 3, change_1d: 1, close: 10, sma200: 9, fetched_at: o.at ?? at, ...o.tv } } });
 const flat = Array.from({ length: 20 }, (_, i) => E(`F${i}`, i % 2 ? 0.2 : -0.2));
-const chips = [-9, -8, -7, -6, 1].map((w, i) => E(`C${i}`, w, { sub: 'Semiconductors', eye: i === 0, bucket: i === 0 ? 'watch' : 'archive', m: 8 }));
-const u = upheaval([...flat, ...chips, E('UP', 12, { tv: { volume: 300, average_volume_30d_calc: 100, change_1d: 8, earnings_last_date: now / 1000 - 86400 } }), E('WILD', 14, { atrp: 12 }), E('DEAL', 6, { atrp: 0.3 }),
-  E('OLD', 40, { at: '2026-12-10T05:00:00Z' }), E('NEU', 1, { first: '2026-12-27T00:00:00Z', bucket: 'inbox' }), E('NUL', null), E('EXP', 30, { bucket: 'export' }), E('F0', 50)], now);
-assert.deepEqual(u.up.map((p) => p.id), ['UP', 'WILD'], 'nach eigener Schwankung, ohne Übernahme, veraltet, Export, Dublette');
-assert.deepEqual(u.up[0].why, ['Quartalszahlen', 'Volumen 3,0-fach', 'letzter Tag +8,0 %']);
-assert.deepEqual(u.down.map((p) => p.id), ['C1', 'C2', 'C3'], 'Titel mit Auge fehlt');
-assert.deepEqual(u.down[0].why, ['mit Halbleiter']);
-assert.equal(u.groups.length, 1); assert.equal(u.groups[0].k, 4); assert.equal(u.groups[0].n, 5); assert.equal(u.groups[0].turned, true); assert.ok(u.groups[0].list.some((p) => p.eye));
-assert.deepEqual(u.fresh.map((p) => p.id), ['NEU']); assert.equal(u.noData, 2);
-assert.equal(cross200([['d', 1, 1, 1, 10, 11], ['c', 1, 1, 1, 10, 9]]), 1); assert.equal(cross200([['d', 1, 1, 1, 10, 9], ['c', 1, 1, 1, 10, 9]]), 0); assert.equal(cross200(null), 0);
-const h = upheavalHtml(u); assert.ok(h.includes('&lt;AG&gt;') && !h.includes('<AG>') && h.includes('davor stark')); assert.equal(upheavalHits(u, 'titles').length, 5); assert.equal(upheavalHits(u, 'fresh')[0].id, 'NEU');
-assert.equal(upheaval([], now).n, 0); upheavalHtml(upheaval([], now)); assert.ok(UM.per === 6);
+const chips = [-9, -8, -7, -6, 1].map((w, i) => E(`C${i}`, w, { sub: 'Semiconductors', eye: i === 0, bucket: i === 0 ? 'watch' : 'archive', b: 8 }));
+const u = upheaval([...flat, ...chips, E('TURN', 12, { b: -9, tv: { volume: 300, average_volume_30d_calc: 100, earnings_last_date: now / 1000 - 86400 } }), E('GO', 14, { b: 1 }), E('FALL', -9, { b: -4 }), E('DEAL', 6, { atrp: 0.3 }),
+  E('OLD', 40, { at: '2026-12-10T05:00:00Z' }), E('NEU', 9, { b: 3, first: '2026-12-27T00:00:00Z', bucket: 'inbox', biz: { de: 'Schrauben & Muttern', cc: 'NO' } }), E('NUL', null), E('EXP', 30, { bucket: 'export' }), E('F0', 50)], now);
+const ids = (k) => u.kinds[k].map((p) => p.id);
+assert.deepEqual(ids('up'), ['TURN']); assert.deepEqual(ids('run'), ['GO', 'NEU']); assert.deepEqual(ids('tip'), ['C1', 'C2', 'C3'], 'Titel mit Auge fehlt'); assert.deepEqual(ids('down'), ['FALL']);
+assert.equal(u.moving, 7); assert.equal(u.noData, 2); assert.deepEqual(u.fresh.map((p) => p.id), ['NEU']); assert.ok(Math.abs(u.kinds.up[0].before + 9) < 1e-9);
+assert.deepEqual(u.kinds.up[0].why, ['Quartalszahlen am 28.12.', 'Volumen 3,0-fach']);
+assert.equal(u.groups.length, 1); assert.equal(u.groups[0].k, 4); assert.equal(u.groups[0].n, 5);
+assert.equal(cross200([['d', 1, 1, 1, 10, 11], ['c', 1, 1, 1, 10, 9]]), 1); assert.equal(cross200(null), 0);
+assert.deepEqual(pathOf({ perf_w: 25, perf_3m: -100 }), [null, null, 80, null, 100]);
+assert.equal(seatOf({ isin: 'US6701002056', biz: { cc: 'DK' } }), 'DK'); assert.equal(seatOf({ isin: 'DE0007164600' }), 'DE');
+const c = { symbol: 'ABUS', name: 'Arbutus Biopharma Corp' }, N = (title, date) => ({ title, date, source_url: 'https://x.test/a?b=1&c=2' });
+assert.match(pickNews([N('Weekly Recap: Arbutus rises', '2026-12-29'), N('Biotech stocks to watch', '2026-12-29'), N('Moderna wins court ruling against Arbutus >MRNA', '2026-12-29'), N('Arbutus raises guidance', '2026-12-01')], c, now).title, /^Moderna wins court ruling against Arbutus$/);
+assert.equal(pickNews([N('REG - Form 8.3 - Arbutus', '2026-12-29')], c, now), null); assert.equal(pickNews(null, c), null);
+const st = { kind: '', open: 'NEU' }, news = new Map([['TURN', { title: 'A <b>', de: 'Ä <b>', date: '2026-12-29', url: 'https://x.test/?a="' }]]), h = upheavalHtml(u, st, news);
+assert.ok(h.includes('Schrauben &amp; Muttern') && h.includes('no.svg') && h.includes('Ä &lt;b&gt;') && !h.includes('<AG>') && h.includes('Details öffnen')); for (const k of KINDS) assert.ok(h.includes(`data-um-kind="${k.key}"`));
+assert.equal(shownPoints(u, { kind: 'tip' }).length, 3); assert.equal(upheavalHits(u, st, 'group', 0).length, 5); assert.equal(upheavalHits(u, st, 'fresh')[0].id, 'NEU');
+globalThis.localStorage ??= { getItem: () => null, setItem() {} }; let calls = 0; const m = new Map(); await loadNews(shownPoints(u, st), m, async () => { calls++; throw new Error('aus'); }, () => {}); await loadNews(shownPoints(u, st), m, async () => { calls++; }, () => {});
+assert.equal(calls, 7, 'Fehler kostet nur die Meldung, kein zweiter Abruf'); upheavalHtml(upheaval([], now), { kind: '', open: null });
 console.log('upheaval: ok');

@@ -49,6 +49,10 @@ const NAME = {
   'Electric Utilities': 'Stromversorger', 'Water Utilities': 'Wasserversorger', 'Alternative Power Generation': 'Erneuerbare Erzeuger',
   'Industrial Services': 'Bau & Entsorgung', 'Commercial Services': 'Firmendienste', 'Non-Energy Minerals': 'Metalle & Baustoffe', 'Process Industries': 'Chemie & Agrar', 'Energy Minerals': 'Energierohstoffe',
   Transportation: 'Transport', 'Distribution Services': 'Großhandel', 'Consumer Non-Durables': 'Verbrauchsgüter', 'Consumer Services': 'Medien & Freizeit', 'Retail Trade': 'Einzelhandel', 'Consumer Durables': 'Gebrauchsgüter',
+  Airlines: 'Fluglinien', 'Aerospace & Defense': 'Rüstung & Raumfahrt', 'Food: Meat/Fish/Dairy': 'Fleisch, Fisch & Milch', 'Publishing: Books/Magazines': 'Bücher & Zeitschriften', 'Department Stores': 'Warenhäuser',
+  'Home Improvement Chains': 'Baumärkte', 'Electronics/Appliances': 'Elektronik & Hausgeräte', 'Industrial Conglomerates': 'Mischkonzerne', 'Forest Products': 'Holzprodukte', 'Home Furnishings': 'Möbel & Einrichtung',
+  'Tools & Hardware': 'Werkzeuge & Beschläge', 'Investment Trusts/Mutual Funds': 'Fonds & Beteiligungen', 'Casinos/Gaming': 'Glücksspiel', 'Office Equipment/Supplies': 'Bürobedarf', Tobacco: 'Tabak', Textiles: 'Textilien',
+  'Automotive Aftermarket': 'Autoersatzteile', 'Other Consumer Specialties': 'Konsumgüter, übrige',
 };
 export const groupName = (s) => NAME[s] ?? s;
 
@@ -57,10 +61,10 @@ export const THEME_FIELDS = [
   { key: 'f-chips', label: 'Chips & Photonik', themes: ['chips', 'chip-equipment', 'power-semi', 'analog-rf', 'memory', 'photonics', 'pcb', 'ems'] },
   { key: 'f-soft', label: 'Cloud & Software', themes: ['saas', 'cloud', 'crm', 'erp', 'hr-software', 'fintech-software', 'data-analytics', 'devtools', 'observability', 'design-software', 'collaboration', 'it-services'] },
   { key: 'f-cyber', label: 'Cybersecurity', themes: ['cybersecurity', 'identity'] },
-  { key: 'f-net', label: 'Netze & Mobilfunk', themes: ['network-gear', 'fiber', 'mobile-telecom', 'towers', 'iot'] },
+  { key: 'f-net', label: 'Netze & Mobilfunk', themes: ['network-gear', 'fiber', 'telecom', 'mobile-telecom', 'towers', 'iot'] },
   { key: 'f-media', label: 'Internet & Medien', themes: ['adtech', 'social', 'ecommerce', 'gaming', 'streaming', 'broadcast', 'publishing', 'music-live'] },
   { key: 'f-def', label: 'Verteidigung & Raumfahrt', themes: ['defense', 'aerospace', 'drones', 'satellite', 'shipbuilding'] },
-  { key: 'f-grid', label: 'Strom & Netzausbau', themes: ['grid', 'utility-power', 'gas-power', 'nuclear'] },
+  { key: 'f-grid', label: 'Strom & Netzausbau', themes: ['grid', 'energy-networks', 'utility-power', 'gas-power', 'nuclear'] },
   { key: 'f-green', label: 'Erneuerbare & Speicher', themes: ['solar', 'wind', 'renewables', 'battery', 'hydrogen', 'ev-charging'] },
   { key: 'f-auto', label: 'Automatisierung & Sensorik', themes: ['robotics', 'sensors', '3d-print', 'machinery', 'pumps', 'testing'] },
   { key: 'f-build', label: 'Bau & Gebäudetechnik', themes: ['construction', 'building-mat', 'hvac', 'heavy-equip', 'homebuilding', 'security-services', 'facility'] },

@@ -29,7 +29,7 @@ for (const t of await fetchUniverse()) {
   if (!v && /^(NASDAQ|NYSE|AMEX):/.test(t.s)) { const c = bySym.get(t.s.split(':')[1].replace('.', '-')); if (c && key(c.n).split(' ')[0] === key(t.name).split(' ')[0]) v = c; }
   v ??= byName.get(key(t.name));
   if (!v) { none++; continue; }
-  const f = businessFocus({ name: t.name, sub_sector: t.sub, company_profile: { description: v.d } }).map((x) => x.key);
+  const f = businessFocus({ name: t.name, sector: t.sector, sub_sector: t.sub, company_profile: { description: v.d } }).map((x) => x.key);
   if (f.length) out[t.s] = f;
 }
 const s = Object.keys(out).sort();

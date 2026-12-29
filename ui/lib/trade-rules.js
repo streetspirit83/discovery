@@ -15,7 +15,7 @@
  */
 import { trend200, T200, T200_STATE } from './trend200.js?v=20261225c';
 import { newScores, sizeFactor } from './new-scores.js?v=20261225d';
-import { marketFit, FIT_STATE } from './market-fit.js?v=20261229b';
+import { marketFit, FIT_STATE } from './market-fit.js?v=20261229f';
 import { regionOf } from './score-neu.js?v=20261225d';
 
 export const TR = { knife: 30, momentum: 80, momentumMin: 67, over: T200.over, stop: 15 };

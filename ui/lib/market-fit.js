@@ -12,7 +12,7 @@
  * Schwellen gesetzt, nicht im Rückblick geprüft.
  */
 import { REGIME, GROUP_SEP } from './market-regime.js?v=20261226h';
-import { businessFocus } from './business-focus.js?v=20261222c';
+import { businessFocus } from './business-focus.js?v=20261229f';
 
 export const FIT = { weak: REGIME.breadth, ok: 50, themeMaxDays: 21 };
 export const FIT_WORD = { [-1]: 'Gegenwind', 0: 'gemischt', 1: 'Rückenwind' };

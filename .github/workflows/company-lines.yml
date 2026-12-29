@@ -1,0 +1,29 @@
+name: Firmentexte – kurzer deutscher Text, Schlagwörter, Firmensitz
+
+# Von Hand. Im Alltag läuft derselbe Schritt am Ende des Bucket-Refresh und ergänzt Neuzugänge.
+on:
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Probelauf: nur rechnen, nichts schreiben'
+        type: boolean
+        default: true
+
+# Gleiche Gruppe wie Rotation, Refresh und Monitor-Bericht: alle schreiben in dieselben Buckets.
+concurrency:
+  group: monitor-report
+  cancel-in-progress: false
+
+jobs:
+  lines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/company-lines/run.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          DRY: ${{ inputs.dry && '1' || '' }}

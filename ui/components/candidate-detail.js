@@ -20,7 +20,7 @@ import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../l
 import { regimeStats, detectDivergence, WARMUP as BIAS_WARMUP } from '../lib/tv-bias-history.js?v=20260807a';
 import { bollinger, supertrend, cci, smaSeries } from '../lib/chart-indicators.js?v=20260818a';
 import { transcriptLlmText } from '../lib/company-profile.js?v=20261101b';
-import { businessFocus } from '../lib/business-focus.js?v=20261222c';
+import { businessFocus } from '../lib/business-focus.js?v=20261229f';
 import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261226b';
 import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
@@ -38,8 +38,8 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
-import { tradeRule, TR } from '../lib/trade-rules.js?v=20261229b';
-import { FIT_WORD } from '../lib/market-fit.js?v=20261229b';
+import { tradeRule, TR } from '../lib/trade-rules.js?v=20261229f';
+import { FIT_WORD } from '../lib/market-fit.js?v=20261229f';
 import { entryZones } from '../lib/entry-zones.js?v=20261225l';
 import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225n';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';

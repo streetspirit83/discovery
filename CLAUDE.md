@@ -282,11 +282,15 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   gegen `perf_6m`, Linien = Median der gezeigten Titel). Rechnung `lib/trend-span.js` (`trendSpan`, `sma20Slope`), Reihe `trendSeries` aus `trend-light.js`; beginnt der Trend vor den Kerzen, gilt eine
   Mindestdauer (`min`, Umriss), ohne genug Historie kein Wert. Nicht dasselbe wie die Spalte „Dauer“ (Alter des Bias). **„S20 %“** (`sma20_slope`, hinter „200er“, in Standard und Live sichtbar): Änderung der
   SMA20 über 5, darunter über 20 Handelstage. Alles reine Anzeige, nicht im Rückblick geprüft. Test `node tools/trend-light/span.test.mjs`.
-- **Monitor › Umbrüche** (zweiter Reiter, Schlüssel `upheaval`, seit 29.12.2026, Vorgabe David; Rechnung `lib/upheaval.js`, Anzeige `components/upheaval-panel.js`): Überblick über Titel **ohne Auge**, wo sich in
-  rund 5 Handelstagen viel verändert hat. Unabhängig von Bucket und Filter (`loadPool` = `briefingCandidates`, Export zählt nicht), kein Zusatzabruf, ohne KI. Gruppen (Sub-Sektoren ab 5 Titeln, höchstens 5,
-  aufklappbar) · je 6 Titel aufwärts/abwärts nach `perf_w` gegen den Median der Region ÷ (ATRP × √5) · Neuzugänge (`first_discovered_at` ≤ 7 Tage) zugeklappt. Gründe (Ampel, SMA200, Volumen, Quartalszahlen,
-  letzter Tag, Gruppe) sind nur Erklärung, kein Filter: Im Rückblick brachte die Zwei-Signale-Regel keinen Vorsprung. ATRP unter 0,8 % = Übernahmetitel, fällt weg. Reine Anzeige, keine Prognose.
-  Deutsche Sub-Sektor-Namen in `groupName` (`dyn-groups.js`). Test `node tools/upheaval/test.mjs`.
+- **Monitor › Umbrüche** (zweiter Reiter, Schlüssel `upheaval`, Fassung 2 seit 29.12.2026, Vorgabe David: kompakt, klar was sich ändert, Firma und Flagge; Rechnung `lib/upheaval.js`, Anzeige
+  `components/upheaval-panel.js`): Titel **ohne Auge** aus Watchlist, Archiv und Inbox (`loadPool` = `briefingCandidates`, unabhängig von Bucket und Filter), geordnet nach Art der Veränderung (`KINDS`): Dreht hoch · Zieht an ·
+  Kippt · Fällt weiter. Maß = `perf_w` gegen den Median der Region ÷ (ATRP × √5), „davor“ = `perf_1m` ohne die letzte Woche. Oben vier Zähler als Filter, dann ganze Gruppen, je Art 4 Zeilen (`PER`, „Alle zeigen“): Flagge, Symbol,
+  Kurslinie (`pathOf`), davor/5 Tage/1 Tag, Firma mit Text und Börsenwert, darunter Meldung (`pickNews`, TV-Feed, je sichtbarer Zeile eine Proxy-Runde, höchstens `NEWS_MAX` = 16 beim Öffnen) oder ein Zeichen (Ampel, SMA200,
+  Volumen). ATRP unter 0,8 % = Übernahmetitel, fällt weg. Reine Anzeige, keine Prognose, ohne KI. Test `node tools/upheaval/test.mjs`.
+- **Firmentext `biz`** (seit 29.12.2026, ohne KI; `tools/company-lines/`, letzter Schritt des Bucket-Refresh, von Hand `company-lines.yml`): je Aktie {de, kw[], cc, v, at} am Kandidaten: knapper deutscher Text aus der
+  FinanceDatabase (MIT), Schlagwörter und Firmensitz (die ISIN nennt oft nur den Registersitz). Feste Texte in `overrides.json`; bei geänderter Rechnung `LINE.version` hochzählen, dann werden alle neu geschrieben.
+- **Übersetzung** (`ui/lib/translate.js`): Englisch → Deutsch ohne Schlüssel, direkt aus Browser und Node: Google-Endpunkt (inoffiziell, drosselt mit 429), ersatzweise MyMemory (5.000 Zeichen/Tag), sonst Original. Zwischenspeicher
+  `discovery_tr_de`. Nur öffentliche Texte übergeben, nie eigene Daten.
 - **Trend-Tab kompakt** (seit 25.12.2026): Handelsregel · vier Kacheln (Score, ME, TW, 200er) · aufklappbare Zeilen Richtung (Bias) · Einstieg (ME) · Warnzeichen (TW) ·
   Sektor · SMA-Linien · Technik und Stimmung (`trendSections`, `trendAcc`). Offene Zeilen merkt `TB_OPEN` für die Sitzung. Erklärtexte stehen hinter `explain()`. Neue Blöcke
   als Zeile ergänzen, nicht offen darunter. Trend-Ampel-Text und „Zusammenspiel“ stehen in den Details unten auf der Handelsregel-Karte. Das Dossier klappt die Zeilen für das Bild auf.
@@ -807,6 +811,8 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   umbenennen. Punkte nach Lage im Text, Gewicht und Wiederholung; Umfirmierung, Partnerschaften, Vertriebswege und Kundenbranchen zählen
   nicht. Zu wenig Belege = weniger als drei. Wird beim Zeichnen gerechnet (WeakMap-Cache), nichts im Blob; Titel ohne geladenes Profil haben
   keinen Focus. Neues Thema: Zeile in `T`.
+  Seit 29.12.2026: `USE` schneidet Kundenbranchen und Vertriebswege weg, `VETO` sperrt Themen je Sektor, `REL_MIN` 0,36; ohne Firmenprofil gilt `biz.kw`. Nach Katalogänderungen `build-focus-base.mjs` laufen lassen und
+  `LINE.version` hochzählen.
 - Schreiben: `storage-client.js` serialisiert `updateCandidate`/`bulkUpdateCandidates` je Blob
   (`#enqueue`) und fasst Aufgelaufenes zu einem Bulk zusammen, weil `update_candidate` ohne Sperre
   den ganzen Blob liest und schreibt. Parallele Einzelaufrufe überschrieben sich vorher gegenseitig.
@@ -1152,7 +1158,7 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   headline, date (Erscheinungstag JJJJ-MM-TT), source, url}], sources` – kein Rückblick mehr, das Artefakt „Marktbriefing“ bekommt keine Tagesbriefings mehr. Sie stösst
   den Monitor-Bericht an, wenn seit gestern 20 Uhr kein erfolgreicher Lauf da ist.
 - **Themen-Signal** (seit 23.12.2026, Viktor/Jonas/Greta; `tools/theme-signal/`, Workflow `theme-signal.yml` freitags früh, Reserve samstags; Methode und
-  Rückblick in `docs/THEMEN_SIGNAL.md`): misst wöchentlich je Thema aus Business Focus (187 Schlüssel) Kurs und Geschäft eines Titelkorbs gegen den Markt
+  Rückblick in `docs/THEMEN_SIGNAL.md`): misst wöchentlich je Thema aus Business Focus (216 Schlüssel) Kurs und Geschäft eines Titelkorbs gegen den Markt
   (USA + Europa ab 1 Mrd. USD, TV-Scanner direkt). Zeichen `up` · `down` · `biz` (Kurs schwach, Geschäft stark) · `px` (umgekehrt) · `flat`, dazu Stabilität
   aus 400 Stichproben. Körbe: ETF-Bestände (`ETFS` in `sources.mjs`, iShares-CSV und State-Street-XLSX, bei Ausfall gilt der letzte Bestand 60 Tage) voll,
   Textsuche halb; Themen je Titel aus `company_profile` der eigenen Titel, sonst `focus-base.json` (neu erzeugen mit `build-focus-base.mjs`, etwa alle drei

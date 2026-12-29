@@ -1,0 +1,22 @@
+/* node tools/company-lines/test.mjs — Firmentext, Schlagwörter, Übersetzungspakete. */
+import assert from 'node:assert/strict';
+import { countryCode, phraseOf, polishDe, usable } from './lib.mjs';
+import { buildBiz } from './run.mjs';
+import { businessFocus } from '../../ui/lib/business-focus.js';
+import { packs } from '../../ui/lib/translate.js';
+assert.equal(phraseOf('Smart Sand, Inc., together with its subsidiaries, an industrial sand company, engages in the excavation, processing, and sale of sands or proppant for use in hydraulic fracturing operations. More.'), phraseOf('Smart Sand, Inc. engages in the excavation, processing, and sale of sands or proppant for use in hydraulic fracturing operations.'));
+assert.equal(phraseOf('Demant A/S, a hearing healthcare company, develops, manufactures, and sells products and equipment to enhance people\'s hearing in Europe, North America, and internationally.'), "products and equipment to enhance people's hearing");
+assert.equal(phraseOf('Medistim ASA provides cardiac devices worldwide.'), 'cardiac devices');
+assert.equal(phraseOf('SailPoint Inc. is a company listed on the Nasdaq under the ticker SAIL and traded in USD.'), null); assert.equal(usable(null), false);
+assert.equal(polishDe('Bankholdinggesellschaft der First Bank, die Geschäfte anbietet'), 'Regionalbank (First Bank)'); assert.equal(polishDe(' '), null);
+assert.equal(countryCode('United Kingdom'), 'GB'); assert.equal(countryCode('Bermuda'), 'BM'); assert.equal(countryCode(''), null);
+assert.deepEqual(packs(['a'.repeat(900), 'b'.repeat(900), 'c']).map((p) => p.length), [1, 2]);
+const f = (d, o = {}) => businessFocus({ name: 'X', company_profile: { description: d }, ...o }).map((x) => x.key);
+assert.ok(!f('X provides banking services. It offers interest bearing accounts and checking accounts, and money market accounts.', { sector: 'Finance' }).includes('machinery'));
+assert.deepEqual(f('The X manufactures chocolate and confectionery. It sells its products to grocery stores, department stores, and dollar stores.', { sector: 'Consumer Non-Durables' }), ['snacks']);
+assert.ok(f('X, a hearing healthcare company, sells hearing aids.').includes('hearing'));
+assert.deepEqual(businessFocus({ biz: { kw: ['hearing', 'gibtsnicht'] } }).map((x) => x.label), ['Hörgeräte'], 'ohne Profil gelten die gespeicherten Schlüssel');
+const now = new Date('2026-12-29T10:00:00Z'), cand = { symbol: 'X', exchange: 'NYSE', name: 'X' }, find = () => ({ d: 'X provides cardiac devices and catheters for surgery worldwide.', cc: 'NO' });
+const [b] = await buildBiz([cand], find, { translate: async (l) => l.map(() => 'Herzgeräte.'), now }); assert.equal(b.de, 'Herzgeräte'); assert.equal(b.cc, 'NO'); assert.equal(b.at, '2026-12-29');
+assert.deepEqual(await buildBiz([cand], find, { translate: async (l) => l.map(() => null), now }), [null], 'Übersetzung aus = nächster Lauf');
+console.log('company-lines: ok');
