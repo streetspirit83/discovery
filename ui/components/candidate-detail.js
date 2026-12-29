@@ -47,6 +47,7 @@ import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261229c';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { mcapScale, mcPos, MC_ZONES } from '../lib/mcap-scale.js?v=20261228i';
+import { fundPanel } from './fund-panel.js?v=20261229d';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 // Lucide „minus“ für eine neutrale These (lokal, damit icons.js mit seinen vielen Importen unverändert bleibt).
@@ -126,8 +127,6 @@ function convertTv(tv, factor) {
 
 // Percent-unit fundamentals (already in %, e.g. 25.3 → "25.3%").
 function pctVal(v) { return v == null ? '—' : `${v.toFixed(1)}%`; }
-// Plain decimal ratios (e.g. debt/equity, EV/EBITDA).
-function ratioVal(v) { return v == null ? '—' : v.toFixed(2); }
 // Colour growth figures green/red.
 function growthCls(v) { return v == null ? '' : v >= 0 ? 'tv-pos' : 'tv-neg'; }
 
@@ -2309,84 +2308,23 @@ function renderFundamentalTab(c, disp, universe = []) {
       + renderFmpRow(c, null, disp, { standalone: true });
   }
 
-  const su = newScores(c).sub;
-  const fmtSigned = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`;
-
-  // Signierter Meter (Wachstum): Nulllinie in der Mitte, Balken nach rechts/links.
-  const meter = (label, v, max = 50) => {
-    if (v == null) return '';
-    const w = (Math.min(Math.abs(v), max) / max) * 50;
-    const dir = v >= 0 ? 'pos' : 'neg';
-    return `<div class="fm-row">
-      <span class="fm-label">${label}</span>
-      <span class="fm-bar fm-bar--signed"><i class="${dir}" style="${v >= 0 ? `left:50%` : `right:50%`};width:${w.toFixed(1)}%"></i></span>
-      <b class="fm-val ${dir}">${fmtSigned(v)}</b>
+  const lsF = lsDisplayFactor(disp);
+  const f = fairValue(tv, c.ls_quote?.price != null && lsF != null ? { price: c.ls_quote.price * lsF } : {});
+  const fairPct = !f.error && f.fair_price != null && f.upside != null ? f.upside * 100 : null;
+  const dayOf = (t) => new Date(t * 1000).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  const next = tv.earnings_next_date, tr = c.company_transcript;
+  const cap = mcapScale(c, universe);
+  const dcf = f.error === 'negative_fcf' ? 'FCF negativ' : fairPct == null ? 'nicht berechenbar' : `<b class="${fairPct >= 0 ? 'pos' : 'neg'}">${fairPct >= 0 ? '+' : '−'}${fmtNum(Math.abs(fairPct), 0)} %</b>`;
+  return `${fundPanel(c, universe, newScores(c).sub, {
+      open: (k) => TB_OPEN.has(k), fairPct,
+      earnings: next ? { label: next * 1000 >= Date.now() - 864e5 ? 'Zahlen am' : 'Zahlen zuletzt', day: dayOf(next) } : null,
+      foot: [tv.dividend_yield > 0 ? `Dividende ${fmtNum(tv.dividend_yield, 1)} %` : 'keine Dividende', tv.beta != null ? `Beta ${fmtNum(tv.beta, 2)}` : null, `Stand ${formatDate(tv.fetched_at) || '—'}`].filter(Boolean).join(' · '),
+    })}
+    <div class="tb-accs">
+      ${cap ? trendAcc('mcap', 'Börsenwert', `${String(c.currency ?? 'USD').toUpperCase() === 'USD' ? '' : '≈ '}${mcText(cap.usd)} $ · ${cap.cls} Cap${cap.rank ? ` · Platz ${cap.rank} von ${cap.n}` : ''}`, mcapBlock(c, universe)) : ''}
+      ${trendAcc('dcf', 'Fairer Kurs und Szenarien', dcf, renderReverseDcfBlock(c, tv, disp))}
+      ${trendAcc('call', 'Earnings Call', tr && !tr.error ? 'geladen' : 'auf Knopfdruck', transcriptHTML(c))}
     </div>`;
-  };
-  // Absoluter Meter (Margen): 0 → max, Farbe nach Güte.
-  const meterAbs = (label, v, { max = 50, good = 15 } = {}) => {
-    if (v == null) return '';
-    const cls = v < 0 ? 'neg' : v >= good ? 'pos' : 'mid';
-    const w = (Math.min(Math.max(v, 0), max) / max) * 100;
-    return `<div class="fm-row">
-      <span class="fm-label">${label}</span>
-      <span class="fm-bar"><i class="${cls}" style="left:0;width:${w.toFixed(1)}%"></i></span>
-      <b class="fm-val ${cls}">${v.toFixed(1)}%</b>
-    </div>`;
-  };
-  const stat = (v, label, cls = '') =>
-    `<div class="fund-stat"><b class="${cls}">${v ?? '—'}</b><span>${label}</span></div>`;
-  const band = (v, bands) => {           // [posMax, neutralMax, midMax] aufsteigend
-    if (v == null) return '';
-    return v < bands[0] ? 'pos' : v <= bands[1] ? '' : v <= bands[2] ? 'mid' : 'neg';
-  };
-  const roeCls = (v) => (v == null ? '' : v < 0 ? 'neg' : v >= 15 ? 'pos' : 'mid');
-
-  const meters = (rows) => rows.filter(Boolean).join('');
-  const growth = meters([
-    meter('Umsatz YoY', tv.total_revenue_yoy_growth_ttm),
-    meter('EBITDA YoY', tv.ebitda_yoy_growth_ttm),
-    meter('FCF YoY', tv.free_cash_flow_yoy_growth_ttm, 100),
-    meter('EPS YoY (dil.)', tv.earnings_per_share_diluted_yoy_growth_ttm, 100),
-  ]);
-  const margins = meters([
-    meterAbs('Brutto-Marge', tv.gross_margin, { max: 80, good: 40 }),
-    meterAbs('OP-Marge', tv.operating_margin, { max: 50, good: 15 }),
-    meterAbs('Netto-Marge', tv.after_tax_margin, { max: 40, good: 10 }),
-    meterAbs('FCF-Marge', tv.free_cash_flow_margin_ttm, { max: 40, good: 10 }),
-  ]);
-
-  return `
-    <div class="fund-head">
-      <div class="fund-head__info">
-        <div class="fund-head__title">Substanz${su.total != null ? ` ${su.total}` : ''}${su.level ? ` · <span class="fund-head__label">${su.level}</span>` : ''}</div>
-        <div class="fund-head__sub">${su.total == null ? su.why : `2 bis 3 Jahre · Firma ${su.firma} · Preis ${su.preis}${su.proxy ? ' · Zahlen des letzten Geschäftsjahres' : ''}`}</div>
-        ${tv.earnings_next_date ? `<div class="fund-head__meta"><span class="fund-earn" title="Nächste Earnings">📅 ${formatDate(new Date(tv.earnings_next_date * 1000).toISOString())}</span></div>` : ''}
-        <div class="fund-head__sub">Beta ${tv.beta != null ? tv.beta.toFixed(2) : '—'} · Stand ${formatDate(tv.fetched_at) || '—'}</div>
-      </div>
-    </div>
-    ${mcapBlock(c, universe)}
-
-    ${growth ? `<h4 class="pv-subhead">Wachstum YoY (TTM)</h4>${growth}` : ''}
-    ${margins ? `<h4 class="pv-subhead">Profitabilität</h4>${margins}` : ''}
-
-    <h4 class="pv-subhead">Bewertung &amp; Rendite</h4>
-    <div class="fund-stats">
-      ${stat(tv.pe_ttm != null ? tv.pe_ttm.toFixed(1) : null, 'KGV TTM', band(tv.pe_ttm, [15, 30, 50]))}
-      ${stat(tv.enterprise_value_ebitda_ttm != null ? tv.enterprise_value_ebitda_ttm.toFixed(1) : null, 'EV/EBITDA', band(tv.enterprise_value_ebitda_ttm, [10, 18, 25]))}
-      ${stat(tv.price_free_cash_flow_ttm != null ? tv.price_free_cash_flow_ttm.toFixed(1) : null, 'P/FCF', band(tv.price_free_cash_flow_ttm, [15, 30, 50]))}
-      ${stat(tv.dividend_yield != null ? tv.dividend_yield.toFixed(2) + '%' : null, 'Dividende')}
-      ${stat(tv.return_on_equity != null ? tv.return_on_equity.toFixed(1) + '%' : null, 'ROE', roeCls(tv.return_on_equity))}
-      ${stat(tv.return_on_invested_capital != null ? tv.return_on_invested_capital.toFixed(1) + '%' : null, 'ROIC', roeCls(tv.return_on_invested_capital))}
-      ${stat(ratioVal(tv.debt_to_equity), 'Debt/Eq', band(tv.debt_to_equity, [0.5, 1.5, 3]))}
-      ${stat(ratioVal(tv.total_debt_to_ebitda_fy), 'Debt/EBITDA', band(tv.total_debt_to_ebitda_fy, [2, 4, 6]))}
-    </div>
-
-    ${renderReverseDcfBlock(c, tv, disp)}
-
-    <h4 class="pv-subhead">Earnings Call</h4>
-    ${transcriptHTML(c)}
-  `;
 }
 
 /* Earnings-Call-Transcript (ROIC): Headline + Datum, Copy-Button kopiert
@@ -2534,6 +2472,7 @@ export class CandidateDetail {
     sheetEl.addEventListener('toggle', (e) => { const k = e.target.dataset?.tbAcc; if (k) TB_OPEN[e.target.open ? 'add' : 'delete'](k); }, true);
     // Trade › Position: Nachkauf-Rechner (delegiert, übersteht jedes Neuzeichnen)
     sheetEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-fund-info]')) this.onAction?.('glossary', { key: 'fund_check' });
       if (e.target.closest('[data-rule-info]')) this.onAction?.('glossary', { key: 'handelsregel' });
       if (e.target.closest('[data-nachkauf]') && this.candidate) this.onAction?.('openNachkauf', this.candidate);
     });

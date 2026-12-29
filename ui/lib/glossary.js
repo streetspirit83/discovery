@@ -20,6 +20,7 @@ import { DYN } from './live-dynamics.js?v=20261226e';
 import { FS } from './forecast-score.js?v=20261226k';
 import { NT } from './news-tone.js?v=20261226k';
 import { SCORE_NEU } from './score-neu.js?v=20261225d';
+import { FC } from './fund-check.js?v=20261229d';
 import { SCORE_REF } from './score-ref.js?v=20261225c';
 import { MD, MD_PARTS } from './market-day.js?v=20261229c';
 
@@ -220,6 +221,13 @@ export const GLOSSARY = [
       warn: 'Finanzwerte haben keinen Wert, weil die Kennzahlen dort nicht passen. Verglichen wird immer mit US-Firmen.',
       calc: ['Firma: ROIC · freier Cashflow zur Bilanzsumme · Aktienrückkäufe (neue Aktien zählen negativ)', 'Preis: Cashflow-, Gewinn- und Umsatzrendite', 'Beide Teile zählen gleich viel'],
       rel: ['score_neu', 'roic', 'health', 'fair'] }),
+  e('value', 'fund', ['fund_check'], 'Vier Fragen', 'Detail › Fund.: Wachstum, Ertrag, Bilanz, Preis',
+    'Fasst die Firmenzahlen in vier Urteilen zusammen und vergleicht sie mit der Branche.', {
+      read: `Balken 0 bis 100: ab ${FC.strong} stark (Preis: günstig), ab ${FC.weak} mittel, darunter schwach (teuer). Frage antippen zeigt jede Kennzahl gegen die Branche, rechts ist immer besser.`,
+      warn: 'Die Schwellen sind für alle Branchen gleich gesetzt und nicht im Rückblick geprüft. Niedrige Margen können in einer Branche normal sein, das zeigt erst der Vergleich. Reine Anzeige: zählt nicht in Substanz, Score oder Rotation.',
+      calc: ['Wächst sie: Umsatz und Gewinn je Aktie doppelt, EBITDA einfach', 'Verdient sie gut: ROIC doppelt, operative Marge und FCF-Marge einfach', 'Steht sie solide: Schulden zu EBITDA doppelt, Schulden zu Eigenkapital und Liquidität einfach',
+        'Preis: der Preis-Teil der Substanz, sonst KGV, EV/EBITDA und Kurs/FCF', `Branche: deine Titel im selben Sub-Sektor, unter ${FC.minPeers} der ganze Sektor. Mitte = Median`, 'Finanzwerte: Wachstum, ROE, Netto-Marge und KGV. GJ = Zahl des letzten Geschäftsjahres'],
+      rel: ['substanz', 'fair', 'roic'] }),
   e('value', 'prog', ['prog_score'], 'Prognose', 'Score im Detail › Prog.',
     'Fasst zusammen, wie viel Luft nach oben Modell, Analysten und fairer Kurs sehen.', {
       read: `Ab ${FS.strong} viel Luft, unter ${FS.weak} wenig. Die drei Teilwerte stehen oben im Reiter.`,

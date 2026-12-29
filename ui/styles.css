@@ -1763,13 +1763,6 @@ span.detail-star { cursor:default; }
 .detail-tabs .tab-btn + .tab-btn { border-left:1px solid var(--border); }
 .detail-tabs .tab-btn.active { color:var(--accent); background:var(--accent-weak); border-bottom-color:var(--accent); }
 /* Fundamental-Tab: Health-Kopf, Meter-Zeilen, Stat-Kacheln */
-.fund-head { display:flex; gap:12px; align-items:center; margin-bottom:10px; }
-.fund-head__info { min-width:0; }
-.fund-head__title { font-weight:var(--fw-bold); font-size:var(--fs-3); }
-.fund-head__label { font-weight:var(--fw-reg, 400); color:var(--muted); }
-.fund-head__meta { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:3px 0; }
-.fund-earn { font-size:var(--fs-1); color:var(--muted); }
-.fund-head__sub { font-size:var(--fs-1); color:var(--muted); }
 .fm-row { display:flex; align-items:center; gap:8px; padding:3px 0; }
 .fm-label { flex:0 0 96px; font-size:var(--fs-1); color:var(--muted); }
 .fm-bar { position:relative; flex:1; height:8px; background:var(--surface-2); border-radius:4px; overflow:hidden; }
@@ -1792,13 +1785,6 @@ span.detail-star { cursor:default; }
    Prozentzahl auf eine zweite Zeile und die Zeilenhöhen springen. */
 .dcf-ladder .fm-val { flex:0 0 62px; white-space:nowrap; }
 
-.fund-stats { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
-.fund-stat { display:flex; flex-direction:column; gap:1px; align-items:center; padding:7px 4px; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-1); text-align:center; }
-.fund-stat b { font-size:var(--fs-3); font-variant-numeric:tabular-nums; }
-.fund-stat b.pos { color:var(--pos); }
-.fund-stat b.neg { color:var(--neg); }
-.fund-stat b.mid { color:#d97706; }
-.fund-stat span { font-size:var(--fs-1); color:var(--muted); }
 .dash-sep { height:1px; background:var(--border); margin:4px 8px; }
 .dash-empty { padding:14px 10px; color:var(--muted); font-size:var(--fs-2); text-align:center; line-height:var(--lh); }
 
@@ -4780,3 +4766,37 @@ td.col-flag, th.col-flag { text-align:center; }
 /* Karten-Tabellen mit vier Spalten: am Handy auch die letzte Überschrift zeigen; neutrale Ecktexte */
 @media (max-width:520px) { .tm-head.am-head > :last-child { display:block; } }
 .sm-quad.tm-quad--mute { fill:var(--muted); }
+
+/* Detail › Fund.: vier Fragen mit Urteil, aufgeklappt der Branchenvergleich (seit 29.12.2026, components/fund-panel.js) */
+.fq-head { display:flex; align-items:flex-start; gap:var(--s-2); margin-bottom:var(--s-3); }
+.fq-head > div:first-child { flex:1 1 auto; min-width:0; }
+.fq-head__title { font-size:var(--fs-4); font-weight:var(--fw-bold); line-height:1.25; }
+.fq-head__sub { font-size:var(--fs-1); color:var(--muted); margin-top:2px; } .fq-head__sub b { color:var(--text); }
+.fq-head__earn { flex:0 0 auto; text-align:right; font-size:var(--fs-1); color:var(--muted); } .fq-head__earn b { display:block; font-size:var(--fs-2); color:var(--text); white-space:nowrap; }
+.fq-head__info { flex:0 0 auto; }
+.fq-list { border-top:1px solid var(--border); }
+.fq { --fq:var(--muted); border-bottom:1px solid var(--border); }
+.fq--good { --fq:var(--pos); } .fq--mid { --fq:var(--warn); } .fq--weak { --fq:var(--neg); }
+.fq > summary { display:block; padding:var(--s-2) 0; cursor:pointer; list-style:none; } .fq > summary::-webkit-details-marker { display:none; }
+.fq--off { padding:var(--s-2) 0; }
+.fq__top { display:flex; align-items:center; gap:var(--s-2); }
+.fq__title { flex:1 1 auto; font-size:var(--fs-2); font-weight:var(--fw-bold); }
+.fq__none { font-size:var(--fs-1); color:var(--muted); text-align:right; }
+.fq__pill { padding:1px 8px; border-radius:var(--r-1); font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--fq); background:color-mix(in srgb, var(--fq) 13%, transparent); }
+.fq__top > svg { flex:0 0 auto; width:16px; height:16px; color:var(--muted); transition:transform var(--t-fast); } .fq[open] .fq__top > svg { transform:rotate(180deg); }
+.fq__bar { display:block; height:6px; margin:6px 0; border-radius:3px; background:var(--surface-2); overflow:hidden; } .fq__bar i { display:block; height:100%; border-radius:3px; background:var(--fq); }
+.fq__facts { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px var(--s-3); font-size:var(--fs-1); color:var(--muted); } .fq__facts b { color:var(--text); font-variant-numeric:tabular-nums; }
+.fq__body { padding:0 0 var(--s-2); }
+.fq-row { display:grid; grid-template-columns:minmax(0, 104px) minmax(0, 1fr) 84px; align-items:center; gap:var(--s-2); min-height:36px; border-top:1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.fq-row__lbl { font-size:var(--fs-1); line-height:1.2; overflow-wrap:anywhere; } .fq-row small { color:var(--muted); font-size:11px; }
+.fq-row__val { text-align:right; line-height:1.2; } .fq-row__val b { display:block; font-size:var(--fs-2); font-variant-numeric:tabular-nums; } .fq-row__val small { white-space:nowrap; } .fq-row__val.is-text b { font-size:var(--fs-1); }
+.fq-strip { position:relative; display:block; height:22px; } .fq-strip::before { content:''; position:absolute; left:0; right:0; top:10px; height:2px; background:var(--border); }
+.fq-strip--none { height:auto; font-size:11px; color:var(--muted); } .fq-strip--none::before { display:none; }
+.fq-strip__peer { position:absolute; top:9px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:var(--muted); opacity:.55; }
+.fq-strip__med { position:absolute; top:3px; width:2px; height:16px; margin-left:-1px; background:var(--text); }
+.fq-strip__dot { position:absolute; top:5px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--surface); }
+.fq-legend { display:flex; flex-wrap:wrap; gap:2px var(--s-3); padding:var(--s-2) 0; font-size:11px; color:var(--muted); } .fq-list:not(:has(.fq[open])) + .fq-legend { display:none; } .fq-list + .fq-legend + .fq-foot { padding-top:var(--s-2); }
+.fq-legend span { display:inline-flex; align-items:center; gap:4px; }
+.fq-legend i { position:static; margin:0; } .fq-legend .fq-strip__med { height:12px; } .fq-legend .fq-strip__dot { width:9px; height:9px; box-shadow:none; }
+.fq-foot { padding-bottom:var(--s-3); font-size:var(--fs-1); color:var(--muted); }
+.tb-acc[data-tb-acc="mcap"] .mc { margin:0; }

@@ -211,6 +211,11 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
 - **Börsenwert im Detail › Fund.** (seit 28.12.2026, David; `lib/mcap-scale.js`, `mcapBlock`): Punkt auf logarithmischer Skala (100 Mio. bis 5 Bio. USD) mit den fünf Größenklassen, Striche =
   Titel desselben Sub-Sektors aus allen Buckets (unter 3 der Sektor, je Firma ein Listing), kräftiger Strich = Median, dazu Platz. Reine Anzeige.
   **Währung:** Der Scanner je Land liefert `market_cap_basic` in Heimatwährung (LSE: GBP), der Endpunkt `global` dagegen immer in USD. Nicht mischen.
+- **Reiter Fund., vier Fragen** (seit 29.12.2026, David; geht älteren Beschreibungen des Reiters vor): Fazit aus Substanz (Firma, Preis), dann Wächst sie? · Verdient sie gut? · Steht sie solide? · Ist der
+  Preis fair? je mit Urteil, Balken und drei Zahlen, aufgeklappt jede Kennzahl als Punkteband gegen die Branche (rechts = besser, Strich = Median). Rechnung `lib/fund-check.js` (`QUESTIONS`: Felder, Gewichte,
+  Stützstellen; Stufen 67/33), Anzeige `components/fund-panel.js`. Preis nimmt den Preis-Teil der Substanz. Vergleich: eigene Titel im Sub-Sektor, unter `FC.minPeers` = 5 der Sektor. Finanzwerte ohne Bilanz,
+  ROIC, FCF, EV/EBITDA. Börsenwert, fairer Kurs mit Szenarien und Earnings Call sind zugeklappte Zeilen. Schwellen gesetzt, nicht im Rückblick geprüft, reine Anzeige. Test `node tools/fund-check/test.mjs`.
+  Das Dossier klappt die Zeilen auf und liest „Fairer Kurs“ aus dem Text: Die Zeile muss anders heißen („Fairer Kurs und Szenarien“).
 - **Trend-Band im Detail** (Perf.-Tab, seit 09.12.2026 ohne Überschrift direkt unter der Kurszeile mit LS-Kurs und €/$-Knopf, `pv-hband-wrap--hero`; die Tabelle „Kurs-Daten“ steht seit 27.12.2026 als Zeile im Reiter Entry; `priceBandHorizontalSVG` in `lib/price-viz.js`, seit 08.12.2026 HTML statt SVG,
   feste Höhe ~70 px, Schiene 10 px): Schiene 52W-Tief → 52W-Hoch (+16 % ATH-Kappe), Bollinger-Fläche, Cluster-Zonen, Level-Striche, Kurs als Punkt.
   Interaktiv per Delegation im Modul (`hbandAt`): Maus = hover, Touch = tippen/ziehen (`.pv-hb` ist von der Sheet-Wischgeste ausgenommen);
