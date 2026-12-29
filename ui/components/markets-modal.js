@@ -12,7 +12,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { createSectorPanel } from './sector-panel.js?v=20261228f';
+import { createSectorPanel } from './sector-panel.js?v=20261229b';
 import { createLivePanel } from './live-panel.js?v=20261228f';
 import { mountGroupSelect } from './group-select.js?v=20261228f';
 import { aiIsNew, aiDot } from '../lib/ai-flag.js?v=20261228f';

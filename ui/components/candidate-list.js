@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261228h';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261229b';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261226n';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261226e';
@@ -48,7 +48,7 @@ import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib
 import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
 import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261226e';
-import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261226h';
+import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261229b';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
@@ -1617,7 +1617,7 @@ export class CandidateList {
       bias: () => this.thNum('bias', 'Bias', 'Markt-Bias \u2212100\u2026+100 aus drei Ebenen: Regime (SMA200 \u00b7 Golden/Death-Cross \u00b7 Weekly-EMA-Stack, 40%) \u00b7 Trend (Daily-EMA-Stack \u00b7 ADX\u00d7DI \u00b7 Aroon \u00b7 Perf.1M, 35%) \u00b7 Momentum (PerfW \u00b7 \u03941T \u00b7 MACD \u00b7 RSI, 25%) \u00b7 Volumen verst\u00e4rkt oder d\u00e4mpft, dreht aber nie \u00b7 Ring = ein Segment je Ebene, zweite Zeile = Trendalter'),
       sma200_trend: () => this.thNum('sma200_trend', SMA200_COL.label, SMA200_COL.title),
       trend_light: () => this.thNum('trend_light', 'Ampel', `Trend-Ampel · grün = Aufwärtstrend · grau = seitwärts · rot = Abwärtstrend · grünes Dreieck nach unten = droht zu kippen · rotes Dreieck nach oben = könnte nach oben drehen · lila Rand = Einstufung in den letzten ${TL.fresh} Handelstagen gewechselt`),
-      trade_rule: () => this.thNum('trade_rule', 'Regel', 'Urteil der Handelsregel · Punkte von links: Marktumfeld, Kursstabilität, Trendrichtung, Einstiegschance · sortiert: günstig zuerst · Tippen öffnet den Reiter Trend'),
+      trade_rule: () => this.thNum('trade_rule', 'Regel', 'Urteil der Handelsregel · Punkte von links: Kursstabilität, Trendrichtung, Einstiegschance · sortiert: günstig zuerst · Tippen öffnet den Reiter Entry'),
       trend200: () => this.thNum('trend200', '200er', `Trend an der SMA200: Steht der Kurs über der Linie, und steigt sie? · ▲ steigend · ▼ fallend · → flach (±${fmtNum(T200.band, 1)} % in 20 Handelstagen) · darunter die Änderung in 20 Tagen · braucht Tageskerzen oder 10 Tage TV-Historie · sortiert: Aufwärtstrend zuerst, darin nach Steigung`),
       s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),
       setup_mix: () => this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr'),

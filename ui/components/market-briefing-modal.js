@@ -34,7 +34,7 @@ import { marketStatus, statusLine } from '../lib/market-open.js?v=20261227k';
 import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
-import { regimeText } from '../lib/trade-rules.js?v=20261226h';
+import { regimeText } from '../lib/trade-rules.js?v=20261229b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -512,26 +512,6 @@ function worldBlock(res) {
     <p class="bf-foot pv-muted">${esc(ab ? ab.parts.map((p) => `${p.label} ${nf(0).format(p.points)}/${p.max}${p.key === 'news' ? ` (${p.text})` : ''}`).join(' · ') : 'Heute kein Handel in Asien und Europa.')}</p></section>`;
 }
 
-/* Rückenwind/Gegenwind: Sektoren des Tages, davor der Trendpfeil (Anteil der US-Aktien des Sektors über der SMA200, wie Handelsregel 1), darunter die These. */
-function windBlock(md, desk, isLive = false, day = null) {
-  const b = md?.breadth;
-  if (!b?.sector_best?.length) return '';
-  const secs = marketRegime('US')?.sectors ?? {};
-  const TH = { positiv: 'pos', negativ: 'neg', neutral: 'mb-muted' };
-  const it = (x) => {
-    const g = secs[x.sector], t = !g ? null : g[1] >= 50 ? ['pos', icons.trendingUp, 'aufwärts'] : g[1] < 40 ? ['neg', icons.trendingDown, 'abwärts'] : ['mb-muted', icons.arrowRight ?? icons.chevronRight, 'seitwärts'];
-    const h = deskBadge(desk, x.sector);
-    return `<li class="mt-wind"><span class="mt-wind__t ${t?.[0] ?? ''}"${t ? ` title="Trend ${t[2]}: ${Math.round(g[1])} % der ${g[0]} US-Aktien über SMA200"` : ''}>${t?.[1] ?? ''}</span>
-      <span class="mt-wind__n">${esc(x.sector)}<small class="${h ? TH[h.stance] ?? '' : 'mb-muted'}"${h?.thesis ? ` title="${esc(h.thesis)}"` : ''}>${h ? `These ${esc(h.stance)}${h.contra ? ', Trend widerspricht' : ''}${h.day ? ` · ${dmShort(h.day)}` : ''}` : 'keine These'}</small></span>
-      <span class="mb-num ${tone(x.median_chg)}">${esc(pct(x.median_chg))}</span></li>`;
-  };
-  const mini = (x) => `<span class="mt-mini"><span class="${tone(x.median_chg)}">${esc(pctT(x.median_chg))}</span> ${esc(x.sector)}</span>`;
-  return fold('wind', `<span class="mt-sec__t">Rückenwind und Gegenwind <span class="mb-tag">· ${esc(dm(day))}${isLive ? ', live' : ''}${b.sector_src === 'market' ? ', US-Markt' : ', eigener Bestand'}</span></span>
-      <span class="mt-minis">${mini(b.sector_best[0])}${b.sector_worst?.[0] ? mini(b.sector_worst[0]) : ''}</span>`,
-  `<div class="mb-secs"><div><div class="mb-sub">Rückenwind</div><ul class="mb-list">${b.sector_best.map(it).join('')}</ul></div><div><div class="mb-sub">Gegenwind</div><ul class="mb-list">${b.sector_worst.map(it).join('')}</ul></div></div>
-    <p class="bf-foot pv-muted">Pfeil = Trend des Sektors (Anteil der US-Aktien über SMA200), Datum = Tag der These.</p>`);
-}
-
 function newsRefRows(note, find) {
   const ns = (note?.news ?? []).filter((n) => n?.headline);
   const item = (n) => `<li class="mt-news">
@@ -637,16 +617,14 @@ function renderToday(x, find, desk) {
   const abroad = live?.phase === 'abroad';
   // Seit 27.12.2026 (David): am Wochenende und wenn USA, Europa und Asien geschlossen sind, keine Ampel; Datum von heute plus eine Statuszeile.
   const st = x.day === REGIME_DAY ? marketStatus() : null;
-  const liveWind = opened && !!live.res?.breadth?.sector_best?.length;
   const newest = x.day === DYN_DAY || x.day === REGIME_DAY;
-  /* Aufbau seit 25.12.2026 (David): A Ampel samt Marktüberblick · News · Marktregime · Rücken-/Gegenwind (zugeklappt), B Dynamik mit Trends zuerst. Alles Weitere klappt auf:
+  /* Aufbau seit 25.12.2026 (David): A Ampel samt Marktüberblick · News · Marktregime, B Dynamik mit Trends zuerst. Alles Weitere klappt auf:
      Rechnung, US-Marktdaten und VIX unter „Mehr zur Ampel“, Termine, Kandidaten und Rückblick unter „Termine und Rückblick“. */
   const vix = live?.res?.indices?.VIX ?? md?.indices?.VIX, vixHtml = vixBar(vix, vix?.day ?? x.day);
   const volRes = live?.res?.market?.vol_up_pct != null ? live.res : md;
   const volHtml = volBar(volRes?.market?.vol_up_pct, volRes === md || live?.phase === 'pre' ? dm(usBefore(x.day)) : live?.phase === 'live' ? `live ${timeOf(live.res.at)}` : dm(x.day), volRes !== md);
   const calc = abroad ? `${worldBlock(live.res)}${vixHtml}` : partsBlock(md, live?.res, `${newest && note?.lead ? `<p class="mt-lead">${aiFlag('Greta')} ${esc(note.lead)}</p>` : ''}${dataBlock(live)}${vixHtml}${volHtml}${live ? worldBlock(live.res) : ''}${newest ? regimeBlock() : ''}`);
   const prev = usBefore(x.day);   // Breite, Sektoren und Kandidaten beruhen vor der Eröffnung auf dem letzten US-Schluss
-  const wind = windBlock(live?.res?.breadth?.sector_best?.length ? live.res : base, desk, opened && live.phase === 'live' && liveWind, liveWind ? x.day : prev);
   const more = [agendaBlock(base, note, find, x.day),
     yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find, prev)].join('');
   const html = `
@@ -655,7 +633,6 @@ function renderToday(x, find, desk) {
     ${st?.paused ? overviewCard() : ampelCard(md, note, calc, newest)}
     ${newsFold(newest, dayNews(note, find, opened, newest), x.day)}
     ${newest ? trendBlock() : ''}
-    ${wind}
     ${x.day === DYN_DAY ? dynamicsSlot() : ''}
     ${more.trim() ? `<details class="mt-fold mt-fold--more" data-mt-more${MORE_OPEN || !newest ? ' open' : ''}><summary>Termine und Rückblick</summary><div class="mt-yday__body">${more}</div></details>` : ''}
     ${base ? '<p class="bf-foot pv-muted">Regelbasierte Einordnung des Marktumfelds, keine Kauf- oder Verkaufsempfehlung.</p>' : ''}`;

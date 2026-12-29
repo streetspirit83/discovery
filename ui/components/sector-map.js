@@ -21,7 +21,9 @@ import { BEST_HZ, bestRanking } from '../lib/sector-best.js?v=20261222e';
 import { firstSentence, mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { perfOf } from '../lib/market-scope.js?v=20261116d';
 import { hypothesisHtml, stanceTag } from './sector-hypothesis.js?v=20261228f';
-import { themeRadarHtml, themeRadarClick, defaultThemeState } from './theme-radar.js?v=20261228f';
+import { nodeFit, FIT_STATE } from '../lib/market-fit.js?v=20261229b';
+import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
+import { themeRadarHtml, themeRadarClick, defaultThemeState } from './theme-radar.js?v=20261229b';
 import { scoringPrompt, latestScores, historyOf, realizedSince, verdict, VERDICT_LABEL, sectorCode } from '../lib/sector-outlook.js?v=20261220g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -65,6 +67,22 @@ function scorePill(node, st) {
   const tip = `KI-Score ${l.score} · Zeitraum ${l.run.horizon} · vom ${DE(l.run.date ?? l.run.at)}`
     + (real ? ` · seitdem ${pct(real.pct)} (${real.src})${real.rel != null ? `, rel. MSCI World ${pct(real.rel)}` : ''}` : '') + (v ? ` · ${VERDICT_LABEL[v]}` : '');
   return `<span class="smap-score smap-score--${band(l.score)}${v ? ` is-${v}` : ''}" title="${esc(tip)}">${l.score}</span>`;
+}
+
+/* Rückenwind/Gegenwind der Branche je Region (seit 29.12.2026, David; Rechnung `nodeFit`, dieselbe wie im Detail › Entry). */
+const FIT_MARK = { ok: ['↗', 'pos'], warn: ['→', 'warn'], stop: ['↘', 'neg'] };
+const fitsOf = (node, st) => (NO_SECTOR.test(node.name) ? [] : REGIME_REGIONS.map((r) => { const m = marketRegime(r), f = m && nodeFit(node, m, { desk: st.desk, themes: st.themes.data }); return f && { ...f, region: r, label: m.label, name: m.name }; }).filter(Boolean));
+function fitTag(node, st) {
+  const f = fitsOf(node, st);
+  return f.length ? `<small class="smap-fit">${f.map((x) => `<span class="shy-tag shy-tag--${FIT_MARK[x.state][1]}" title="${esc(`${x.label}: ${FIT_STATE[x.state]}, ${NF0.format(x.breadth)} % von ${x.n} Aktien über SMA200`)}" aria-label="${x.label} ${FIT_STATE[x.state]}">${x.region} ${FIT_MARK[x.state][0]}</span>`).join('')}</small>` : '';
+}
+function fitHtml(node, st) {
+  const f = fitsOf(node, st);
+  if (!f.length) return '';
+  return `<section class="smap-out smap-fitbox"><h4>Rückenwind und Gegenwind</h4><div class="tb-envs" role="list">${f.map((x) => `<div role="listitem" class="tb-env tb-env--${x.state}"><span class="tb-env__kind">${x.label}</span>
+      <span class="tb-env__name"><b>${FIT_STATE[x.state]}</b>${[...x.why, x.capped ? 'Gesamtmarkt schwach' : null].filter(Boolean).map((w) => `<small>${esc(w)}</small>`).join('')}</span>
+      <span class="tb-env__val" title="Anteil der Aktien über SMA200"><b>${NF0.format(x.breadth)} %</b><i class="tb-env__bar"><i style="width:${Math.max(0, Math.min(100, x.breadth)).toFixed(0)}%"></i></i></span></div>`).join('')}</div>
+    <p class="md-note">Prozent = Aktien der Branche über ihrer SMA200 (${f.map((x) => `${x.label} ${x.n}`).join(', ')} Titel).</p></section>`;
 }
 
 /** Drei KI-Knöpfe für einen Prompt. */
@@ -143,7 +161,7 @@ function rowHtml(node, st) {
   return `<div class="smap-line">
     <div class="${cls.join(' ')}" data-sm-node="${esc(node.key)}" role="button" tabindex="0" title="${esc(tip)}" aria-expanded="${isSector ? open : st.panel === node.key}">
       <span class="smap-chev" aria-hidden="true">${isSector ? icons.chevronRight : ''}</span>
-      <span class="smap-name"><b>${esc(node.name)}</b><small>${meta}${stanceTag(st.desk, node.key)}</small></span>
+      <span class="smap-name"><b>${esc(node.name)}</b><small>${meta}${stanceTag(st.desk, node.key)}</small>${fitTag(node, st)}</span>
       <span class="smap-bar${node.perfSrc === 'own' ? ' is-own' : ''}" aria-hidden="true"><i class="${node.perf >= 0 ? 'pos' : 'neg'}" style="${node.perf >= 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%`}"></i></span>
       ${scorePill(node, st)}
       <span class="smap-val ${tone(node.perf)}">${pct(node.perf)}<small>${etf && ev != null ? `${esc(etf.sym)} ${pct(ev)}` : node.perfSrc === 'own' ? 'eigene' : ''}</small></span>
@@ -191,7 +209,7 @@ export function sectorMapHtml(cands, st, { wide = false, known = [], extra = '' 
       ${st.showAll ? '<button type="button" class="btn btn-sm btn-secondary" data-sm-all>Nur mit eigenen Titeln</button>' : ''}
     </div>
     <div class="smap-status">${marketStatusHtml(st)}<details class="smap-help"><summary title="So liest du den Baum" aria-label="So liest du den Baum">${icons.info}</summary>
-      <p class="md-note">Balken und Wert = Markt-Performance ${esc(hzOf(st.oh).label)} (alle Titel der Branche, TradingView), darunter der Branchen-ETF; Pille = KI-Score ${st.oh}. Tippen auf einen Sektor klappt die Sub-Sektoren auf, Tippen auf einen Sub-Sektor (oder der KI-Knopf) zeigt Details${wide ? ' rechts' : ' darunter'}.</p></details></div>
+      <p class="md-note">Balken und Wert = Markt-Performance ${esc(hzOf(st.oh).label)} (alle Titel der Branche, TradingView), darunter der Branchen-ETF; Pille = KI-Score ${st.oh}. US und EU = Rückenwind ↗, gemischt → oder Gegenwind ↘ der Branche nach dem Anteil der Aktien über SMA200, Thema und These. Tippen auf einen Sektor klappt die Sub-Sektoren auf, Tippen auf einen Sub-Sektor (oder der KI-Knopf) zeigt Details${wide ? ' rechts' : ' darunter'}.</p></details></div>
     ${themeRadarHtml(st.themes, { desk: st.desk, has: (key) => !!findNode(tree, key) })}
     ${outlookBarHtml(tree, st)}
     ${extra}
@@ -376,6 +394,7 @@ export function sectorPanelHtml(st, known = [], wide = false) {
     </div>
     <div class="smap-pb">
       <div class="smap-kpis">${kpi}</div>
+      ${fitHtml(node, st)}
       ${hypothesisHtml(node, st, known)}
       ${NO_SECTOR.test(node.name) ? '' : bestHtml(node, st)}
       ${scoreBlock}

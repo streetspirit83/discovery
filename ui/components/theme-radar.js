@@ -1,5 +1,5 @@
 /**
- * Themen-Radar – Karte im Reiter Sektor-Map (seit 23.12.2026, Mira/Viktor/Jonas). Zeigt den Block `theme_signal` aus dem market-Blob
+ * Themen-Radar (Titel in der App seit 29.12.2026: „Themen“) – Karte im Reiter Sektor-Map (seit 23.12.2026, Mira/Viktor/Jonas). Zeigt den Block `theme_signal` aus dem market-Blob
  * (Wochenlauf tools/theme-signal, `appBlock`): Prüfliste · Rückenwind · Gegenwind, nur stabile Themen.
  * Kurs = Abstand zum Markt in Punkten, Umsatz = Wachstum 12 Monate in %. Rein informativ, kein Einfluss auf Scores.
  * Ab `GROUP_MIN` Themen mit demselben Sub-Sektor in einer Liste stehen sie in einer Sammelzeile (Mediane).
@@ -86,7 +86,7 @@ export function themeRadarHtml(st, opts = {}) {
   if (!d?.lists) return '';
   const day = `${d.day.slice(8, 10)}.${d.day.slice(5, 7)}.`;
   const head = `<button type="button" class="crad-toggle" data-th-open aria-expanded="${st.open}">
-      <span class="dash-card__icon thr-icon">${icons.activity}</span><b>Themen-Radar</b>
+      <span class="dash-card__icon thr-icon">${icons.activity}</span><b>Themen</b>
       <span class="md-note">${day} · ${d.lists.check.length} prüfen</span><span class="crad-chev">${st.open ? icons.chevronDown : icons.chevronRight}</span></button>`;
   if (!st.open) return `<section class="dash-card crad smap-outcard is-closed">${head}</section>`;
   const [, , note] = LISTS.find(([k]) => k === st.tab);

@@ -265,6 +265,12 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   `node tools/backtest/trade-rules.mjs`. **Zwei Stufen** (26.12.2026, David): „günstig“ unverändert, dazu „möglich“ (`maybe`: Stärke 6–12M ab `TR.momentumMin` = 67, 3M obere
   Hälfte = `p3mid` der Marktlage, Woche weiter unteres Drittel; Zustand `near` = grüner Umriss). `mom`/`mid` messen seitdem gegen die lockere Schwelle. Karte ab „Einstiegskriterien“
   zugeklappt (`crit` in `TB_OPEN`).
+- **Branche statt Marktumfeld** (seit 29.12.2026, David; geht den Beschreibungen zu Marktumfeld, `market`, „Umfeld bremst“ und „Rückenwind/Gegenwind“ im Briefing vor): Die Handelsregel hat **drei**
+  Einstiegskriterien (Kursstabilität · Trendrichtung · Einstiegschance), das Urteil `market` ist entfallen, weil die Sperre im Rückblick nichts brachte. Rückenwind/Gegenwind steht als „Branche“ in der
+  Risikosteuerung (`risk.env`) und ändert weder Urteil noch Farbe, nur der Satz nennt bei günstig/möglich Gegenwind und schwachen Gesamtmarkt. Dieselbe Rechnung je Sektor und Sub-Sektor in
+  **Märkte › Sektoren** (`nodeFit` in `lib/market-fit.js`, `fitTag`/`fitHtml` in `sector-map.js`): Zeile „US ↗ EU →“, im Detail Kasten „Rückenwind und Gegenwind“; Themen zählen dort nur beim Sub-Sektor,
+  ohne 10 Titel in der Region kein Wert. Das Panel lädt die Marktlage (`loadMarketRegime`, höchstens alle 6 h). Der Abschnitt im Briefing (`windBlock`) ist gelöscht, `sector_best/worst` nutzt weiter die
+  Live-Zusammenfassung. Die Karte „Themen-Radar“ heißt „Themen“. Glossar: Eintrag `wind`.
 - **Trend-Tab kompakt** (seit 25.12.2026): Handelsregel · vier Kacheln (Score, ME, TW, 200er) · aufklappbare Zeilen Richtung (Bias) · Einstieg (ME) · Warnzeichen (TW) ·
   Sektor · SMA-Linien · Technik und Stimmung (`trendSections`, `trendAcc`). Offene Zeilen merkt `TB_OPEN` für die Sitzung. Erklärtexte stehen hinter `explain()`. Neue Blöcke
   als Zeile ergänzen, nicht offen darunter. Trend-Ampel-Text und „Zusammenspiel“ stehen in den Details unten auf der Handelsregel-Karte. Das Dossier klappt die Zeilen für das Bild auf.

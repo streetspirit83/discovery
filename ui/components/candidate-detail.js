@@ -38,8 +38,8 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
-import { tradeRule, TR } from '../lib/trade-rules.js?v=20261226h';
-import { FIT_WORD } from '../lib/market-fit.js?v=20261226h';
+import { tradeRule, TR } from '../lib/trade-rules.js?v=20261229b';
+import { FIT_WORD } from '../lib/market-fit.js?v=20261229b';
 import { entryZones } from '../lib/entry-zones.js?v=20261225l';
 import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225n';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
@@ -1409,13 +1409,13 @@ function trendTiles(c) {
   </div>`;
 }
 
-/* Handelsregel, Fassung 2 (lib/trade-rules.js, seit 26.12.2026, David; seit 27.12.2026 oben im Reiter Entry): Urteil · vier Einstiegskriterien · Überdehnung. Position und Stopp stehen in den Kacheln darunter. Keine Rechenwege auf der Karte, ab den Einstiegskriterien zugeklappt (`crit`),
-   die stehen im Glossar (i-Knopf). Marktumfeld weist Sektor, Sub-Sektor, jedes Thema, These und Gesamtmarkt einzeln aus. */
+/* Handelsregel, Fassung 2 (lib/trade-rules.js, seit 26.12.2026, David; seit 27.12.2026 oben im Reiter Entry): Urteil · drei Einstiegskriterien · Risikosteuerung (Branche, Überdehnung; seit 29.12.2026 ohne Einfluss auf das Urteil). Position und Stopp stehen in den Kacheln darunter. Keine Rechenwege auf der Karte, ab den Einstiegskriterien zugeklappt (`crit`),
+   die stehen im Glossar (i-Knopf). Branche weist Sektor, Sub-Sektor, jedes Thema, These und Gesamtmarkt einzeln aus. */
 // Lucide „triangle-alert“, lokal wie STANCE_FLAT.
 const WARN_TRI = STANCE_FLAT.replace('<path d="M5 12h14"/>', '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>');
 const RULE_ICON = { ok: () => icons.check, near: () => icons.check, stop: () => icons.xMark, warn: () => WARN_TRI, na: () => STANCE_FLAT };
 const VOTE_CLS = (v) => (v == null ? 'na' : v > 0 ? 'ok' : v < 0 ? 'stop' : 'warn');
-let ruleCtx = () => ({});   // { desk, themes } für Regel 1, gesetzt im Konstruktor
+let ruleCtx = () => ({});   // { desk, themes } für die Branche im Risikoteil, gesetzt im Konstruktor
 const pctD = (v, d = 0) => `${v < 0 ? '−' : '+'}${fmtN(Math.abs(v), d)} %`;
 function rulePart(p) {
   const st = VOTE_CLS(p.vote), val = p.breadth != null ? `${fmtN(p.breadth, 0)} %` : '';
@@ -1432,15 +1432,18 @@ function renderRuleBlock(c) {
   const cond = (q) => `<span class="tb-cond tb-cond--${q.ok == null ? 'na' : q.ok === 'near' ? 'near' : q.ok ? 'ok' : 'off'}"><small>${q.label}</small><b>${q.val ?? '—'}</b><small>${q.goal}</small></span>`;
   const row = (r) => `<li class="tb-rule tb-rule--${r.state}"><div class="tb-rule__top"><span class="tb-rule__ic" aria-hidden="true">${RULE_ICON[r.state]()}</span><b>${r.label}</b><span class="tb-rule__tag">${r.rating}</span></div>
       ${r.note ? `<p>${escProfile(r.note)}</p>` : ''}
-      ${r.parts ? `<ul class="tb-envs">${r.parts.map(rulePart).join('')}</ul>` : ''}
       ${r.conds ? `<div class="tb-conds">${r.conds.map(cond).join('')}</div>` : ''}</li>`;
-  const q = x.risk;
+  const q = x.risk, e = q.env;
+  const branch = `<div class="tb-rule tb-rule--${e.state}"><div class="tb-rule__top"><span class="tb-rule__ic" aria-hidden="true">${RULE_ICON[e.state]()}</span><b>Branche</b><span class="tb-rule__tag">${e.rating}</span></div>
+      <ul class="tb-envs">${e.parts.map(rulePart).join('')}</ul></div>`;
   return `<section class="tb-rulecard tb-rulecard--${x.tone}">
     <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}<button type="button" class="tb-rulecard__info" data-rule-info aria-label="Berechnung im Glossar" title="Berechnung im Glossar">${icons.info}</button></div>
     <div class="tb-rulecard__title ${TONE_CLS[x.tone]}">${x.title}</div>
     <p>${escProfile(x.text)}</p>
     <details class="tb-rulecard__crit" data-tb-acc="crit"${TB_OPEN.has('crit') ? ' open' : ''}><summary><span>Einstiegskriterien</span><span class="rl-cell__dots" role="img" aria-label="${x.rules.map((r) => `${r.label} ${r.rating}`).join(', ')}">${x.rules.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span>${icons.chevronDown}</summary>
     <ol class="tb-rules">${x.rules.map(row).join('')}</ol>
+    <h4 class="tb-rulecard__h">Risikosteuerung</h4>
+    ${branch}
     ${q.known ? `<p class="tb-hint"><b class="${q.over ? 'qe-warn' : ''}">Überdehnung ${q.over ? 'erhöht' : 'normal'}</b>${q.dist == null ? '' : `: ${pctD(q.dist)} zur ${q.line}`}${q.over ? ', kleiner einsteigen' : ''}</p>` : ''}
     ${k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''}
     </details></section>`;

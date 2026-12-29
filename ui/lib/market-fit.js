@@ -1,6 +1,6 @@
 /**
- * „Markt trägt“ je Titel (seit 25.12.2026, Vorgabe David): Regel 1 der Handelsregeln bewertet Branche und Thema des Titels statt nur USA/Europa.
- * Reine Logik, dieselben Einträge wie in Monitor › Sektor-Map (Sub-Sektor → Sektor, Themen-Radar, Investmenthypothese).
+ * Rückenwind oder Gegenwind der Branche (seit 25.12.2026, Vorgabe David). Seit 29.12.2026 an zwei Stellen mit derselben Rechnung: je Titel als Hinweis in der
+ * Risikosteuerung der Handelsregel (`marketFit`, sperrt nichts mehr) und je Sektor und Sub-Sektor in Märkte › Sektoren (`nodeFit`). Reine Logik.
  *
  *   1 Branche  Anteil der Aktien über ihrer SMA200 im Sub-Sektor der Region (`market-regime.js`), unter `minRows` Titeln im Sektor, sonst Gesamtmarkt:
  *              unter 40 % bremst · 40 bis 50 % gemischt · ab 50 % trägt
@@ -16,6 +16,7 @@ import { businessFocus } from './business-focus.js?v=20261222c';
 
 export const FIT = { weak: REGIME.breadth, ok: 50, themeMaxDays: 21 };
 export const FIT_WORD = { [-1]: 'Gegenwind', 0: 'gemischt', 1: 'Rückenwind' };
+export const FIT_STATE = { ok: 'Rückenwind', warn: 'gemischt', stop: 'Gegenwind', na: 'keine Daten' };
 const voteOf = (breadth) => (breadth < FIT.weak ? -1 : breadth < FIT.ok ? 0 : 1);
 
 function branchOf(c, m) {
@@ -69,10 +70,30 @@ function partsOf(c, m, b, t, h) {
  */
 export function marketFit(c, m, { desk = null, themes = null } = {}, now = Date.now()) {
   const b = branchOf(c, m), t = themesOf(c, themes, now), h = thesisOf(c, desk), parts = partsOf(c, m, b, t, h);
-  if (!b) return { state: 'na', parts, head: '', capped: false };
+  return { ...verdictOf(b, t, h, m), parts };
+}
+
+/** Breite entscheidet, Thema und These verschieben zusammen um höchstens eine Stufe, ein schwacher Gesamtmarkt deckelt auf „gemischt“. */
+function verdictOf(b, t, h, m) {
+  if (!b) return { state: 'na', head: '', why: [], capped: false };
   const why = [t.vote > 0 ? 'Thema mit Rückenwind' : t.vote < 0 ? 'Thema mit Gegenwind' : null, h?.vote > 0 ? 'These positiv' : h?.vote < 0 ? 'These negativ' : null].filter(Boolean);
   const head = [b.kind === 'Gesamtmarkt' ? `Gesamtmarkt ${m.label} ${b.vote < 0 ? 'schwach' : 'stabil'}` : `${b.name}: ${Math.round(b.breadth)} % der Aktien über SMA200`, ...why].join(', ');
   const shift = Math.sign(t.vote + (h?.vote ?? 0)), level = Math.max(-1, Math.min(1, b.vote + shift));
   const capped = level > 0 && !!m.weak;
-  return { state: level < 0 ? 'stop' : level === 0 || capped ? 'warn' : 'ok', parts, head, capped };
+  return { state: level < 0 ? 'stop' : level === 0 || capped ? 'warn' : 'ok', head, why, capped };
+}
+
+/**
+ * Dieselbe Rechnung für einen Knoten der Sektor-Map. Themen zählen beim Sub-Sektor, dem der Themen-Radar sie zuordnet, nicht beim ganzen Sektor.
+ * @param node { level: 'sector'|'sub', name, sector } · @param m Marktlage der Region oder null
+ * @returns null (Region hat hier zu wenige Titel) oder { state, why, capped, breadth, n }.
+ */
+export function nodeFit(node, m, { desk = null, themes = null } = {}, now = Date.now()) {
+  const sub = node.level === 'sub', c = sub ? { sector: node.sector, sub_sector: node.name } : { sector: node.name };
+  const b = branchOf(c, m);
+  if (!b || b.kind !== (sub ? 'Sub-Sektor' : 'Sektor')) return null;
+  const fresh = sub && themes?.lists && now - Date.parse(themes.day) <= FIT.themeMaxDays * 864e5;
+  const count = (list) => (fresh ? (themes.lists[list] ?? []).filter((x) => x.sector === c.sector && x.sub_sector === c.sub_sector).length : 0);
+  const v = verdictOf(b, { vote: Math.sign(count('up') - count('down')) }, thesisOf(c, desk), m);
+  return { state: v.state, why: v.why, capped: v.capped, breadth: b.breadth, n: b.n };
 }

@@ -3,14 +3,14 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
-import { openGlossary } from './components/glossary-modal.js?v=20261228i';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261228h';
+import { openGlossary } from './components/glossary-modal.js?v=20261229b';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261229b';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
-import { openColumnEditor } from './components/column-editor.js?v=20261228h';
+import { openColumnEditor } from './components/column-editor.js?v=20261229b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261228i';
+import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261229b';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -21,10 +21,10 @@ import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261222b';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
 import { openPeerImportModal } from './components/peer-import-modal.js?v=20261226b';
 import { triggeredCount } from './lib/alerts.js?v=20261103h';
-import { renderMarketsModal } from './components/markets-modal.js?v=20261228g';
+import { renderMarketsModal } from './components/markets-modal.js?v=20261229b';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261228g';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261229b';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -32,7 +32,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261226e';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261228g';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261229b';
 import { fetchTrends, fetchMarketRows } from './lib/market-day-data.js?v=20261226e';
 import { marketBreadthOf } from './lib/market-day.js?v=20261226e';
 import { newsMood } from './lib/market-world.js?v=20261222b';
@@ -40,7 +40,7 @@ import { fetchBulletData } from './lib/market-bullets.js?v=20261228f';
 import { THEME_FEEDS, feedItems, mergeFeeds, customThemes } from './lib/news-themes.js?v=20261228f';
 import { packStand, addStand, timeLabel, posIn, hasChange, currentOnly } from './lib/dyn-stands.js?v=20261226e';
 import { businessFocus } from './lib/business-focus.js?v=20261222c';
-import { tradeRule } from './lib/trade-rules.js?v=20261226h';
+import { tradeRule } from './lib/trade-rules.js?v=20261229b';
 import { regionOf } from './lib/score-neu.js?v=20261225d';
 import { loadOrder, withPosition, isStale, readMemory, nextMemory, saveMemory, beforeOf, fetchQuotes } from './lib/ls-dynamics.js?v=20261228f';
 import { sectorRowOf } from './lib/dyn-groups.js?v=20261226e';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261228h';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261229b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';

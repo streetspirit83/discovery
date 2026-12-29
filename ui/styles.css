@@ -2923,7 +2923,7 @@ button.link-chip.is-active { background:var(--accent-weak); border-color:var(--a
 .tb-rule__tag { flex:0 0 auto; padding:2px var(--s-2); border-radius:var(--r-pill); font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--st); background:color-mix(in srgb, var(--st) 14%, transparent); }
 .tb-rule--near .tb-rule__tag { background:none; box-shadow:inset 0 0 0 1.5px var(--st); }
 .tb-rule > p { margin:2px 0 0 26px; font-size:var(--fs-1); color:var(--muted); }
-/* Marktumfeld: Sektor, Sub-Sektor, Themen, These, Gesamtmarkt einzeln */
+/* Branche (Detail › Entry, Märkte › Sektoren): Sektor, Sub-Sektor, Themen, These, Gesamtmarkt einzeln */
 .tb-envs { margin-top:var(--s-1); }
 .tb-env { --st:var(--muted); display:grid; grid-template-columns:92px minmax(0,1fr) auto; align-items:center; gap:var(--s-2); padding:var(--s-1) 0; font-size:var(--fs-1); line-height:1.25; }
 .tb-env__kind { color:var(--muted); } .tb-env__name { overflow-wrap:anywhere; } .tb-env.is-lead .tb-env__name { font-weight:var(--fw-bold); }
@@ -4485,10 +4485,6 @@ a.mt-ext { text-decoration:none; }
 .dynm-st { margin-left:auto; background:var(--surface-3); color:var(--text); font-size:12px; } .dynm-st.pos { color:var(--pos); } .dynm-st.warn { color:var(--warn); }
 /* Markttag kompakt (25.12.2026) */
 .mt-more { display:flex; flex-direction:column; gap:var(--s-3); }
-.mt-wind { display:flex; align-items:flex-start; gap:6px; padding:var(--s-1) 0; font-size:var(--fs-1); line-height:1.25; }
-.mt-wind__t { flex:0 0 16px; } .mt-wind__t svg { width:16px; height:16px; margin-top:1px; }
-.mt-wind__n { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; } .mt-wind__n small { display:block; font-size:12px; }
-.mt-wind .mb-num { flex:0 0 auto; font-size:var(--fs-1); }
 /* Monitor › Handelsregel (score-map.js): Filter direkt unter der Karte */
 .mrl { margin-top:var(--s-1); } .mrl-head { display:flex; justify-content:space-between; align-items:baseline; gap:var(--s-2); margin-bottom:var(--s-1); font-size:var(--fs-2); } .mrl-head span { font-size:12px; color:var(--muted); text-align:right; }
 .mrl-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:var(--s-1); }
@@ -4505,12 +4501,11 @@ a.mt-ext { text-decoration:none; }
 .mt-sec__t::before { content:'▸'; color:var(--muted); } .mt-sec[open] > summary .mt-sec__t::before { content:'▾'; }
 .mt-sec__t .mb-tag { font-weight:var(--fw-reg); font-size:12px; }
 .mt-sec__body { display:flex; flex-direction:column; gap:var(--s-2); padding-bottom:var(--s-3); } .mt-sec__body .bf-h { margin:var(--s-2) 0 0; }
-.mt-sec[open] .mt-inds, .mt-sec[open] .mt-minis { display:none; }
+.mt-sec[open] .mt-inds { display:none; }
 .mt-inds { display:flex; gap:3px; margin-top:var(--s-2); }
 .mt-ind { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; padding:3px 0; border-radius:var(--r-1); background:var(--surface-3); font-size:12px; font-weight:var(--fw-bold); line-height:1.25; font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:-.02em; }
 .mt-ind small { font-size:11px; font-weight:var(--fw-reg); color:var(--text); }
 .mt-ind--pos { background:color-mix(in srgb, var(--pos) 20%, transparent); color:var(--pos); } .mt-ind--neg { background:color-mix(in srgb, var(--neg) 20%, transparent); color:var(--neg); } .mt-ind--warn { background:color-mix(in srgb, var(--warn) 20%, transparent); color:var(--warn); }
-.mt-minis { display:flex; flex-wrap:wrap; gap:2px var(--s-3); margin-top:var(--s-1); font-size:var(--fs-1); color:var(--muted); } .mt-mini > span { font-weight:var(--fw-bold); }
 .mt-rg { gap:1px; padding:var(--s-1) 2px; } .mt-rg__v { display:inline-flex; align-items:center; gap:4px; font-size:var(--fs-1); } .mt-rg__v svg { width:16px; height:16px; } .mt-ind.mt-rg .mt-rg__t { font-size:11px; letter-spacing:0; }
 .mt-tr { display:flex; align-items:center; gap:var(--s-2); min-height:44px; padding:var(--s-1) 0; border-top:1px solid var(--border); color:var(--text); text-decoration:none; font-size:var(--fs-1); }
 .mt-tr small { display:block; font-size:12px; font-weight:var(--fw-reg); } .mt-tr__n { flex:0 0 116px; } .mt-tr__n small { color:var(--muted); white-space:nowrap; } .mt-tr__r { flex:0 0 108px; text-align:right; } .mt-tr .tl { flex:0 0 20px; width:20px; height:20px; }
@@ -4780,3 +4775,5 @@ td.col-flag, th.col-flag { text-align:center; }
 /* Aktualisieren-Knopf der Kopfzeile dreht, bis die Seite neu lädt (lib/full-refresh.js). */
 #btn-refresh.is-busy svg { animation:spin 1s linear infinite; }
 @media (prefers-reduced-motion:reduce) { #btn-refresh.is-busy svg { animation:none; opacity:.5; } }
+/* Sektor-Map: Rückenwind/Gegenwind der Branche je Region (29.12.2026) */
+.smap-name small.smap-fit { display:flex; gap:var(--s-2); } .smap-fitbox .tb-env__name small + small { margin-top:0; }

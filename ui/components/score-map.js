@@ -57,7 +57,6 @@ export const RULES = [
   ['mid', 'Mittelfristig zu schwach', 'wait', '3-Monats-Entwicklung reicht nicht aus'],
   ['mom', 'Langfristig zu schwach', 'wait', 'Stärke über 6 bis 12 Monate fehlt'],
   ['wait', 'Trend unbestätigt', 'warn', 'Kurs und Trendlinie passen noch nicht zusammen'],
-  ['market', 'Umfeld bremst', 'neg', 'Branche oder Thema schwach'],
   ['trend', 'Kein Aufwärtstrend', 'neg', 'langfristiger Trend fehlt'],
   ['knife', 'Fallendes Messer', 'neg', 'starker Kursverlust ohne Trendwende'],
   ['na', 'Daten fehlen', 'muted', 'keine Bewertung möglich'],
@@ -66,9 +65,9 @@ export const RULES = [
 export function ruleListHtml(groups, sel, known = true) {
   const n = (k) => groups.get(k)?.length ?? 0, max = Math.max(1, ...RULES.map(([k]) => n(k)));
   if (!RULES.some(([k]) => n(k))) return '';
-  const mixed = (groups.get('go') ?? []).filter((x) => x.rules[0].state === 'warn').length;
+  const mixed = (groups.get('go') ?? []).filter((x) => x.risk.env.state === 'stop').length;
   return `<section class="mrl" aria-label="Nach Handelsregel"><header class="mrl-head"><b>Nach Handelsregel</b><span>${sel ? 'filtert alle Grafiken, nochmal tippen hebt auf' : `antippen filtert${known ? '' : ' · Marktlage lädt noch'}`}</span></header>
-    <div class="mrl-list">${RULES.map(([k, label, tone, text]) => `<button type="button" class="mrl-row${sel === k ? ' is-sel' : ''}" data-rule="${k}" aria-pressed="${sel === k}" title="${k === 'go' && mixed ? `${text}, davon ${mixed} mit gemischtem Umfeld` : text}"${n(k) || sel === k ? '' : ' disabled'}>
+    <div class="mrl-list">${RULES.map(([k, label, tone, text]) => `<button type="button" class="mrl-row${sel === k ? ' is-sel' : ''}" data-rule="${k}" aria-pressed="${sel === k}" title="${k === 'go' && mixed ? `${text}, davon ${mixed} mit Gegenwind der Branche` : text}"${n(k) || sel === k ? '' : ' disabled'}>
       <span class="mrl-name">${label}</span><b class="${tone}">${n(k)}</b>
       <span class="mrl-bar"><i style="width:${n(k) ? Math.max(2, (n(k) / max) * 100).toFixed(0) : 0}%;background:var(--${tone})"></i></span></button>`).join('')}</div></section>`;
 }

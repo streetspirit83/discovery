@@ -9,8 +9,8 @@
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
-import { TR } from './trade-rules.js?v=20261226h';
-import { FIT } from './market-fit.js?v=20261226h';
+import { TR } from './trade-rules.js?v=20261229b';
+import { FIT } from './market-fit.js?v=20261229b';
 import { REGIME } from './market-regime.js?v=20261226h';
 import { TL } from './trend-light.js?v=20261226e';
 import { T200 } from './trend200.js?v=20261225c';
@@ -57,23 +57,19 @@ export const GLOSSARY = [
         `Struktur, Momentum und Trendbruch zählen zusammen höchstens ${TW.capUnconfirmed}, wenn Volumen und Sektorvergleich sie nicht bestätigen`,
         `Fehlende Daten werden herausgerechnet, unter ${TW.minQuality} % gibt es keinen Wert`],
       rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
-  e('entry', 'regel', ['handelsregel', 'trade_rule'], 'Handelsregel', 'Vier Einstiegskriterien, zwei Risikoregeln',
+  e('entry', 'regel', ['handelsregel', 'trade_rule'], 'Handelsregel', 'Drei Einstiegskriterien, dazu die Risikosteuerung',
     'Fasst im Detail › Entry zusammen, ob jetzt ein guter Zeitpunkt für einen neuen Einstieg ist, worauf man sonst wartet und wie groß die Position sein darf.', {
-      read: 'Das oberste zutreffende Urteil gilt: Umfeld bremst · Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die vier Punkte darunter stehen für Marktumfeld, Kursstabilität, Trendrichtung und Einstiegschance.',
-      calc: [`1 Marktumfeld, Sektor und Sub-Sektor: Anteil der Aktien der Region über ihrer SMA200 (USA ab 2 Mrd. USD, Europa ab 1 Mrd.). Unter ${FIT.weak} % Gegenwind, bis unter ${FIT.ok} % gemischt, ab ${FIT.ok} % Rückenwind`,
-        `Maßgeblich ist der Sub-Sektor, unter ${REGIME.minGroup} Titeln der Sektor, sonst der Gesamtmarkt`,
-        `Themen: Business Focus des Titels gegen den Themen-Radar, höchstens ${FIT.themeMaxDays} Tage alt. These: Investmenthypothese des Sub-Sektors, sonst des Sektors; widerlegte oder vom Trend widersprochene zählen nicht`,
-        'Themen und These verschieben das Umfeld zusammen um höchstens eine Stufe',
-        `Gesamtmarkt schwach = Index (S&P 500, STOXX 600) unter der SMA200 oder unter ${REGIME.breadth} % der Aktien darüber. Das Umfeld ist dann höchstens gemischt`,
-        `2 Kursstabilität: kritisch ab ${TR.knife} % unter dem 52-Wochen-Hoch, wenn der Kurs zugleich unter der SMA200 liegt`,
-        `3 Trendrichtung: Kurs gegen SMA200 und Änderung der SMA200 über ${T200.fast} Handelstage, bis ±${de(T200.band)} % seitwärts. Bestätigt = darüber und steigend, negativ = darunter und nicht steigend. Bei kurzer Historie zählt eine kürzere Linie`,
-        `4 Einstiegschance „günstig“, alle drei nötig: Stärke 6–12M ab ${TR.momentum}, 3 Monate im besten Drittel, Woche im schwächsten Drittel der Region`,
+      read: 'Das oberste zutreffende Urteil gilt: Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die drei Punkte darunter stehen für Kursstabilität, Trendrichtung und Einstiegschance.',
+      calc: [`1 Kursstabilität: kritisch ab ${TR.knife} % unter dem 52-Wochen-Hoch, wenn der Kurs zugleich unter der SMA200 liegt`,
+        `2 Trendrichtung: Kurs gegen SMA200 und Änderung der SMA200 über ${T200.fast} Handelstage, bis ±${de(T200.band)} % seitwärts. Bestätigt = darüber und steigend, negativ = darunter und nicht steigend. Bei kurzer Historie zählt eine kürzere Linie`,
+        `3 Einstiegschance „günstig“, alle drei nötig: Stärke 6–12M ab ${TR.momentum}, 3 Monate im besten Drittel, Woche im schwächsten Drittel der Region`,
         `Stufe „möglich“: Stärke 6–12M ab ${TR.momentumMin} und 3 Monate in der oberen Hälfte, die schwache Woche bleibt Pflicht`,
         'Stärke 6–12M = Kursplus über 12 und 6 Monate ohne den letzten Monat ÷ ATRP, als Rang in der Region. Derselbe Wert macht 75 % der Spalte „Score“ aus. Der ME ist etwas anderes: Er bewertet, ob ein Rücksetzer gerade dreht',
+        'Risikosteuerung ändert das Urteil nicht. Branche: Rückenwind, gemischt oder Gegenwind, Rechnung unter „Rückenwind und Gegenwind“',
         `Überdehnung: erhöht ab mehr als ${TR.over} % über der SMA200. Ändert das Urteil nicht, nur die Größe`,
         'Position = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach',
         `Verlustgrenze: feste Vorgabe −${TR.stop} % unter dem Einstieg`],
-      rel: ['me', 'tw', 'trend200', 'atrp'] }),
+      rel: ['wind', 'me', 'tw', 'trend200', 'atrp'] }),
   e('entry', 'crv', ['crv'], 'CRV', 'Chance-Risiko-Verhältnis',
     'Vergleicht die Luft bis zum nächsten Widerstand mit dem Abstand zum Stopp.', {
       read: `Ab ${de(ME.crvFull)} grün: Die Chance ist mindestens ${de(ME.crvFull)}-mal so groß wie das Risiko. Unter ${ME.crvZero} rot.`,
@@ -312,6 +308,16 @@ export const GLOSSARY = [
       calc: ['Korrelation der Tagesrenditen über 60 Handelstage', 'Antippen wechselt: eng · lose · Leader · Nachzügler'], rel: ['relstark'] }),
   e('market', 'relstark', [], 'Relative Stärke', 'Besser als die Vergleichsgruppe?',
     'Performance eines Titels minus Performance von Sektor, ETF oder Bestand.', { read: 'Positiv = läuft besser als der Vergleich.', warn: 'Nicht mit dem RSI verwechseln.', rel: ['sekr', 'me', 'rsi'] }),
+  e('market', 'wind', ['branche'], 'Rückenwind und Gegenwind', 'Trägt die Branche?',
+    'Zeigt je Sektor und Sub-Sektor, ob die meisten Aktien der Branche im Aufwärtstrend sind. Zu finden unter Märkte › Sektoren und als „Branche“ im Detail › Entry.', {
+      read: 'In der Sektor-Map getrennt für USA und Europa: ↗ Rückenwind · → gemischt · ↘ Gegenwind. Ohne Pfeil gibt es dort zu wenige Titel.',
+      warn: 'Ein Hinweis auf das Umfeld, kein Kauf- oder Verkaufssignal. Im Rückblick brachte es nichts, Einstiege bei Gegenwind zu sperren.',
+      calc: [`Anteil der Aktien der Region über ihrer SMA200 (USA ab 2 Mrd. USD, Europa ab 1 Mrd.): unter ${FIT.weak} % Gegenwind, bis unter ${FIT.ok} % gemischt, ab ${FIT.ok} % Rückenwind`,
+        `Je Titel zählt der Sub-Sektor, unter ${REGIME.minGroup} Titeln der Sektor, sonst der Gesamtmarkt`,
+        `Thema und These verschieben zusammen um höchstens eine Stufe. Themen aus der Karte „Themen“, höchstens ${FIT.themeMaxDays} Tage alt; in der Sektor-Map zählen sie nur beim zugehörigen Sub-Sektor`,
+        'These des Sub-Sektors, sonst des Sektors; widerlegte oder vom Trend widersprochene zählen nicht',
+        `Schwacher Gesamtmarkt = Index (S&P 500, STOXX 600) unter der SMA200 oder unter ${REGIME.breadth} % der Aktien darüber. Dann höchstens gemischt`],
+      rel: ['regel', 'these', 'breite'] }),
   e('market', 'these', [], 'Sektor-These', 'Gretas Investmenthypothese',
     'Begründete Erwartung für einen Sektor oder Sub-Sektor, zu finden unter Märkte › Sektoren.', {
       read: 'Positiv, neutral oder negativ. Der Zustand zeigt, ob sie intakt, schwächer oder widerlegt ist.', warn: 'Eine negative These schließt einen Einstieg im ME aus.', rel: ['me'] }),
