@@ -12,6 +12,7 @@ import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { TR } from './trade-rules.js?v=20261229b';
 import { FIT } from './market-fit.js?v=20261229b';
 import { REGIME } from './market-regime.js?v=20261226h';
+import { UM } from './upheaval.js?v=20261229e';
 import { SPAN, S20 } from './trend-span.js?v=20261229c';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
@@ -136,6 +137,14 @@ export const GLOSSARY = [
       warn: 'Wie lange ein Trend noch hält, sagt die Dauer nicht. Im Rückblick nicht geprüft.',
       calc: ['Beginn = letzte Kreuzung von SMA20 und SMA50, darüber aufwärts, darunter abwärts', 'Entwicklung = Schlusskurs jetzt gegen den Schluss am Tag der Kreuzung',
         `Je Monat = dieselbe Entwicklung auf ${SPAN.month} Handelstage umgerechnet`, 'Die Spalte „Dauer“ misst etwas anderes: das Alter der Bias-Richtung'], rel: ['dauer', 'cross', 's20'] }),
+  e('trend', 'umbruch', [], 'Umbrüche', 'Zweiter Reiter im Monitor',
+    'Zeigt, in welchen Gruppen und bei welchen Titeln ohne Auge sich in den letzten 5 Handelstagen am meisten verändert hat.', {
+      read: 'Oben Sub-Sektoren, die sich geschlossen bewegen, darunter je sechs Titel aufwärts und abwärts mit Grund. „davor schwach“ heißt: Die Gruppe lief in den Wochen davor entgegengesetzt.',
+      warn: 'Übersicht, keine Prognose: Im Rückblick liefen weniger als die Hälfte der Bewegungen danach in dieselbe Richtung weiter.',
+      calc: ['Bewegung = Kurs über eine Woche minus Median der Region (USA oder Europa). Bei Titeln steht die eigene Kursentwicklung, bei Gruppen der Median gegen den Markt',
+        `Reihenfolge der Titel nach Bewegung ÷ eigene Schwankung (ATRP), ab ${UM.min} Prozentpunkten`,
+        `Gruppe ab ${UM.groupN} Titeln, wenn sich mindestens ${UM.share * 100} % spürbar in dieselbe Richtung bewegen und der Median ab ${UM.groupMin} Prozentpunkten liegt`,
+        `Titel mit ATRP unter ${de(UM.minAtr)} % fehlen, meist läuft dort ein Übernahmeangebot`], rel: ['spanne', 'atrp', 'vol'] }),
   e('trend', 's200', ['sma200_trend'], 'S200Ø', 'Wachstum der SMA200',
     'Wie stark die 200-Tage-Linie im Schnitt pro Monat steigt oder fällt.', {
       read: '▲ steigend · ▼ fallend · → seitwärts, bezogen auf die letzten rund 21 Handelstage.', warn: 'Braucht geladene Tageskerzen, sonst leer.', rel: ['sma', 's200dist'] }),

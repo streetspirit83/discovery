@@ -282,6 +282,11 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   gegen `perf_6m`, Linien = Median der gezeigten Titel). Rechnung `lib/trend-span.js` (`trendSpan`, `sma20Slope`), Reihe `trendSeries` aus `trend-light.js`; beginnt der Trend vor den Kerzen, gilt eine
   Mindestdauer (`min`, Umriss), ohne genug Historie kein Wert. Nicht dasselbe wie die Spalte „Dauer“ (Alter des Bias). **„S20 %“** (`sma20_slope`, hinter „200er“, in Standard und Live sichtbar): Änderung der
   SMA20 über 5, darunter über 20 Handelstage. Alles reine Anzeige, nicht im Rückblick geprüft. Test `node tools/trend-light/span.test.mjs`.
+- **Monitor › Umbrüche** (zweiter Reiter, Schlüssel `upheaval`, seit 29.12.2026, Vorgabe David; Rechnung `lib/upheaval.js`, Anzeige `components/upheaval-panel.js`): Überblick über Titel **ohne Auge**, wo sich in
+  rund 5 Handelstagen viel verändert hat. Unabhängig von Bucket und Filter (`loadPool` = `briefingCandidates`, Export zählt nicht), kein Zusatzabruf, ohne KI. Gruppen (Sub-Sektoren ab 5 Titeln, höchstens 5,
+  aufklappbar) · je 6 Titel aufwärts/abwärts nach `perf_w` gegen den Median der Region ÷ (ATRP × √5) · Neuzugänge (`first_discovered_at` ≤ 7 Tage) zugeklappt. Gründe (Ampel, SMA200, Volumen, Quartalszahlen,
+  letzter Tag, Gruppe) sind nur Erklärung, kein Filter: Im Rückblick brachte die Zwei-Signale-Regel keinen Vorsprung. ATRP unter 0,8 % = Übernahmetitel, fällt weg. Reine Anzeige, keine Prognose.
+  Deutsche Sub-Sektor-Namen in `groupName` (`dyn-groups.js`). Test `node tools/upheaval/test.mjs`.
 - **Trend-Tab kompakt** (seit 25.12.2026): Handelsregel · vier Kacheln (Score, ME, TW, 200er) · aufklappbare Zeilen Richtung (Bias) · Einstieg (ME) · Warnzeichen (TW) ·
   Sektor · SMA-Linien · Technik und Stimmung (`trendSections`, `trendAcc`). Offene Zeilen merkt `TB_OPEN` für die Sitzung. Erklärtexte stehen hinter `explain()`. Neue Blöcke
   als Zeile ergänzen, nicht offen darunter. Trend-Ampel-Text und „Zusammenspiel“ stehen in den Details unten auf der Handelsregel-Karte. Das Dossier klappt die Zeilen für das Bild auf.
@@ -500,7 +505,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   (`indices-panel.js`, `setGroup` folgt dem Schalter Sektoren | Länder; eigener Reiter „Indices“ und Index-Kacheln entfallen). *Sektoren* = frühere Monitor › Sektor-Map
   (`sector-panel.js`, die Heatmap `sector-heatmap.js` ist gelöscht), *Live* = früherer Monitor-Reiter (`live-panel.js`). Beide zeigen den Ausschnitt `currentScope()`
   (gefilterte Liste, sonst Bucket) und nennen ihn oben. Gruppen-Auswahl geteilt in `group-select.js`.
-  **Monitor** (`dashboard-modal.js`): Dynamik (Karte „Landkarte“ heißt „Score“) · Rankings (Titel der Matrix zugeklappt, Unteransichten Live · Kandidaten · KI-Ranking ·
+  **Monitor** (`dashboard-modal.js`): Dynamik (Karte „Landkarte“ heißt „Score“) · Umbrüche (seit 29.12.2026) · Rankings (Titel der Matrix zugeklappt, Unteransichten Live · Kandidaten · KI-Ranking ·
   Tagessieger; Kandidaten = Watchlist-Titel mit ME stark/gut, `watchSetups`) · Scout (`scout-panel.js`, unabhängig von Bucket und Filter) · Rotation.
   **Briefing** (`market-briefing-modal.js`): Ampel (Schlüssel bleibt `daily`; Marktlage startet offen, ohne Mini-Indizes; Dynamik heißt dort „Tagesbewegung“) · Woche · Watch · Team.
   **Detail:** Handelsregel-Karte oben in *Entry*, ohne Trend-Ampel; Position und Stopp nur noch in den Kacheln. *Trend* = Bias-Karte mit Verlauf, Trend Score

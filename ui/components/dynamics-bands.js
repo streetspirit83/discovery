@@ -12,7 +12,7 @@
  */
 import { icons } from '../lib/icons.js?v=20261123a';
 import { posIn, windowsOf, trendsOf, timeLabel } from '../lib/dyn-stands.js?v=20261226e';
-import { groupRows, scaleOf } from '../lib/dyn-groups.js?v=20261226e';
+import { groupRows, scaleOf } from '../lib/dyn-groups.js?v=20261229e';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));

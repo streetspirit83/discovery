@@ -4800,3 +4800,18 @@ td.col-flag, th.col-flag { text-align:center; }
 .fq-legend i { position:static; margin:0; } .fq-legend .fq-strip__med { height:12px; } .fq-legend .fq-strip__dot { width:9px; height:9px; box-shadow:none; }
 .fq-foot { padding-bottom:var(--s-3); font-size:var(--fs-1); color:var(--muted); }
 .tb-acc[data-tb-acc="mcap"] .mc { margin:0; }
+
+/* Monitor › Umbrüche (components/upheaval-panel.js) */
+.um-wrap { display:flex; flex-direction:column; gap:var(--s-3); }
+.um-main { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; } .um-top { display:flex; align-items:baseline; gap:6px; min-width:0; }
+.um-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .um-sub { font-size:var(--fs-1); color:var(--muted); line-height:1.3; }
+.um-row .dash-num, .um-group > summary .dash-num { flex:0 0 auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.um-new, .um-turn { flex:0 0 auto; padding:0 6px; border-radius:var(--r-1); font-size:12px; background:var(--accent-weak); color:var(--accent); } .um-turn { background:var(--surface-3); color:var(--muted); }
+.um-group + .um-group { border-top:1px solid var(--border); }
+.um-group > summary { display:flex; align-items:center; gap:var(--s-2); min-height:44px; padding:var(--s-2); cursor:pointer; list-style:none; } .um-fresh > summary { cursor:pointer; list-style:none; }
+.um-group > summary::-webkit-details-marker, .um-fresh > summary::-webkit-details-marker { display:none; }
+.um-group > summary::before, .um-fresh > summary::before { content:'›'; width:10px; color:var(--muted); transition:transform .15s; } .um-group[open] > summary::before, .um-fresh[open] > summary::before { transform:rotate(90deg); }
+.um-group .um-row { padding-left:26px; } .um-fresh:not([open]) > summary { border-bottom:0; } .um-by { padding:var(--s-1) var(--s-2); }
+.um-h { margin:var(--s-2) var(--s-2) 0; font-size:var(--fs-1); font-weight:var(--fw-bold); } .um-h.pos { color:var(--pos); } .um-h.neg { color:var(--neg); }
+.um-show { flex:0 0 auto; }
+@media (min-width:760px) { .um-cols { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--s-3); } }

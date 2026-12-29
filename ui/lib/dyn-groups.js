@@ -28,6 +28,15 @@ const BY_SECTOR = new Map(SECTOR_ROWS.flatMap((r) => (r.sectors ?? []).map((s) =
 export const sectorRowOf = (p) => BY_SUB.get(p.sub) ?? BY_SECTOR.get(p.sector) ?? null;
 
 const NAME = {
+  'Marine Shipping': 'Schifffahrt', 'Broadcasting': 'TV- & Radiosender', 'Cable/Satellite TV': 'Kabel- & Satelliten-TV', 'Movies/Entertainment': 'Film & Unterhaltung', 'Publishing: Newspapers': 'Zeitungen', 'Construction Materials': 'Baustoffe',
+  'Steel': 'Stahl', 'Aluminum': 'Aluminium', 'Precious Metals': 'Edelmetalle', 'Other Metals/Minerals': 'Metalle & Mineralien', 'Chemicals: Specialty': 'Spezialchemie', 'Chemicals: Major Diversified': 'Chemie',
+  'Chemicals: Agricultural': 'Agrarchemie', 'Containers/Packaging': 'Verpackungen', 'Industrial Specialties': 'Industriespezialitäten', 'Agricultural Commodities/Milling': 'Agrarrohstoffe', 'Engineering & Construction': 'Bau & Anlagenbau', 'Environmental Services': 'Entsorgung',
+  'Oilfield Services/Equipment': 'Öldienstleister', 'Contract Drilling': 'Bohrdienstleister', 'Miscellaneous Commercial Services': 'Firmendienste', 'Personnel Services': 'Personaldienstleister', 'Advertising/Marketing Services': 'Werbung', 'Air Freight/Couriers': 'Luftfracht & Kuriere',
+  'Airlines': 'Airlines', 'Railroads': 'Bahnen', 'Trucking': 'Speditionen', 'Other Transportation': 'Transport, übrige', 'Wholesale Distributors': 'Großhändler', 'Electronics Distributors': 'Elektronikgroßhandel',
+  'Medical Distributors': 'Pharmagroßhandel', 'Food Distributors': 'Lebensmittelgroßhandel', 'Household/Personal Care': 'Haushalt & Körperpflege', 'Food: Specialty/Candy': 'Süßwaren & Spezialitäten', 'Food: Major Diversified': 'Lebensmittel', 'Beverages: Non-Alcoholic': 'Alkoholfreie Getränke',
+  'Apparel/Footwear': 'Bekleidung & Schuhe', 'Apparel/Footwear Retail': 'Modehandel', 'Specialty Stores': 'Fachhandel', 'Discount Stores': 'Discounter', 'Internet Retail': 'Onlinehandel', 'Food Retail': 'Lebensmittelhandel',
+  'Restaurants': 'Restaurants', 'Homebuilding': 'Hausbau', 'Motor Vehicles': 'Autohersteller', 'Recreational Products': 'Freizeitprodukte', 'Other Consumer Services': 'Verbraucherdienste', 'Major Telecommunications': 'Telekomkonzerne',
+  'Specialty Telecommunications': 'Telekom, übrige', 'Wireless Telecommunications': 'Mobilfunk', 'Gas Distributors': 'Gasversorger', 'Metal Fabrication': 'Metallverarbeitung',
   'Packaged Software': 'Standardsoftware', 'Information Technology Services': 'IT-Dienste', 'Internet Software/Services': 'Internet-Dienste', 'Data Processing Services': 'Datenverarbeitung',
   Semiconductors: 'Halbleiter', 'Electronic Components': 'Elektronikbauteile', 'Electronic Equipment/Instruments': 'Messgeräte & Instrumente', 'Computer Processing Hardware': 'Computer & Server',
   'Computer Peripherals': 'Speicher & Zubehör', 'Telecommunications Equipment': 'Netzausrüster', 'Electronic Production Equipment': 'Chip-Ausrüster', 'Computer Communications': 'Netzwerktechnik',

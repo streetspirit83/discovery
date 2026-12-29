@@ -1,6 +1,6 @@
 /**
- * Dashboard / Monitor modal (bottom-nav slot "Monitor"), vier Reiter
- * (seit 27.12.2026, David: Monitor (bis 29.12.2026 „Dynamik“, Schlüssel bleibt `dynamics`) · Rankings · Scout · Rotation, Monitor öffnet zuerst; Live und Sektor-Map liegen in Märkte). Dynamik und Rankings zeigen den *aktiven Bucket*:
+ * Dashboard / Monitor modal (bottom-nav slot "Monitor"), fünf Reiter
+ * (seit 27.12.2026, David: Monitor (bis 29.12.2026 „Dynamik“, Schlüssel bleibt `dynamics`) · Umbrüche (seit 29.12.2026) · Rankings · Scout · Rotation, Monitor öffnet zuerst; Live und Sektor-Map liegen in Märkte). Dynamik und Rankings zeigen den *aktiven Bucket*:
  *
  *   Monitor   – Signal-Matrix (components/signal-matrix.js): Zeilen = Mega-Cluster, Spalten =
  *               Signale (seit 25.12.2026 Score, Substanz, ME, TW, 200er; dazu MACD-Dreher, SMA-Kreuzungen,
@@ -19,6 +19,7 @@
  *               (= Drill-down auf den Cluster, nochmal tippen = alle). Ganz unten die
  *               Sub-Sektor-Heatmap (components/subsector-heatmap.js) über denselben Ausschnitt,
  *               mit KI-Lookup branchenführender Titel (Claude · ChatGPT · Perplexity → Inbox).
+ *   Umbrüche  – components/upheaval-panel.js: starke Veränderungen in Gruppen und Titeln ohne Auge, Neuzugänge; unabhängig von Bucket und Filter.
  *   Rankings  – ganz oben die Ranking-Matrix (RSI gegen Score 0–100 je Liste, Zoom + Tabelle,
  *               components/zoom-scatter.js), darunter Umschalter Live (fünf technische Listen) ·
  *               KI-Ranking (Sonntag) · Kandidaten (Momentum-Einstieg stark/gut der Watchlist) · Tagessieger. Titel der Matrix zugeklappt.
@@ -47,8 +48,10 @@ import { monitorRankings, MR_LISTS } from '../lib/monitor-rankings.js?v=20261225
 import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261229b';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261228f';
 import { mountGroupSelect } from './group-select.js?v=20261228f';
-import { createScoutPanel } from './scout-panel.js?v=20261229c';
-import { setupRows, addToc } from './market-briefing-modal.js?v=20261229c';
+import { upheavalHtml, upheavalHits } from './upheaval-panel.js?v=20261229e';
+import { upheaval } from '../lib/upheaval.js?v=20261229e';
+import { createScoutPanel } from './scout-panel.js?v=20261229e';
+import { setupRows, addToc } from './market-briefing-modal.js?v=20261229e';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225k';
 import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261228f';
@@ -101,7 +104,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, loadPool = null, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -387,6 +390,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       </div>
       <div class="tab-bar dash-tabs" role="tablist">
         <button class="tab-btn active" data-dash-tab="dynamics" role="tab" aria-selected="true">Monitor</button>
+        <button class="tab-btn" data-dash-tab="upheaval" role="tab" aria-selected="false">Umbrüche</button>
         <button class="tab-btn" data-dash-tab="rankings" role="tab" aria-selected="false">Rankings</button>
         <button class="tab-btn" data-dash-tab="scout" role="tab" aria-selected="false">Scout</button>
         <button class="tab-btn" data-dash-tab="rotation" role="tab" aria-selected="false">Rotation</button>
@@ -418,6 +422,22 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     bodyEl.innerHTML = rankTabHtml();
     bodyEl.scrollTop = top;
   };
+  /* Reiter Umbrüche: Watchlist, Archiv und Inbox zusammen, je Öffnen einmal gerechnet. */
+  const um = { data: null, err: null, loading: false };
+  const renderUpheaval = () => {
+    if (rk.tab !== 'upheaval' || closed) return;
+    bodyEl.innerHTML = um.err ? `<p class="dash-muted">Umbrüche konnten nicht geladen werden: ${esc(um.err)}</p>`
+      : !um.data ? '<p class="dash-muted"><span class="ls-loading"></span> Lade alle Titel …</p>'
+      : um.data.n ? upheavalHtml(um.data) : '<p class="dash-empty">Keine Titel in Watchlist, Archiv und Inbox.</p>';
+  };
+  async function showUpheaval() {
+    renderUpheaval();
+    if (um.data || um.loading || !loadPool) return;
+    um.loading = true; um.err = null;
+    try { um.data = upheaval(await loadPool()); } catch (err) { um.err = err.message; }
+    um.loading = false;
+    renderUpheaval();
+  }
   const renderTab = () => (rk.tab === 'dynamics' ? renderDynamics() : rk.tab === 'scout' ? renderScout() : renderRankings());
   async function loadData() {
     if (rk.data || rk.loading || !loadRankings) return;
@@ -510,6 +530,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (rk.tab === 'rankings') showRankings();
     else if (rk.tab === 'rotation') showRotation();
     else if (rk.tab === 'dynamics') renderDynamics();
+    else if (rk.tab === 'upheaval') showUpheaval();
     else showScout();
   }));
   bindZoomScatter(bodyEl, {
@@ -529,6 +550,12 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     const go = e.target.closest('[data-goto]');
     if (go) { bodyEl.querySelector(`#${go.dataset.goto}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (rk.tab === 'scout') { scout.click(e); return; }
+    if (rk.tab === 'upheaval') {
+      const all = e.target.closest('[data-um-show]'), one = e.target.closest('[data-um-id]');
+      if (all) { e.preventDefault(); onShowHits?.(upheavalHits(um.data, all.dataset.umShow), ctrl); }   // preventDefault: der Knopf liegt auch in einer Aufklapp-Zeile
+      else if (one) onOpenHit?.([...um.data.groups.flatMap((g) => g.list), ...um.data.up, ...um.data.down, ...um.data.fresh].find((p) => p.id === one.dataset.umId)?.hit, ctrl);
+      return;
+    }
     if (e.target.closest('[data-setups-show]')) { onShowHits?.((state.setups?.rows ?? []).map((x) => rk.data?.find(x.symbol, x.exchange)).filter(Boolean), ctrl); return; }
     const sym = e.target.closest('.mb-sym[data-id]');
     if (sym) { onOpenHit?.(rk.data?.byId?.get(sym.dataset.id), ctrl); return; }

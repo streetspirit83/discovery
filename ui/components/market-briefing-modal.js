@@ -25,7 +25,7 @@ import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
-import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261228f';
+import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261229e';
 import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261229c';
 import { trendLightSVG } from '../lib/trend-light.js?v=20261229c';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228f';

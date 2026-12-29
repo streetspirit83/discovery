@@ -3,7 +3,7 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
-import { openGlossary } from './components/glossary-modal.js?v=20261229d';
+import { openGlossary } from './components/glossary-modal.js?v=20261229e';
 import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261229c';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
@@ -24,7 +24,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261229b';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261229c';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261229e';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261219a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -32,7 +32,7 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261229c';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261229c';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261229e';
 import { fetchTrends, fetchMarketRows } from './lib/market-day-data.js?v=20261229c';
 import { marketBreadthOf } from './lib/market-day.js?v=20261229c';
 import { newsMood } from './lib/market-world.js?v=20261222b';
@@ -43,7 +43,7 @@ import { businessFocus } from './lib/business-focus.js?v=20261222c';
 import { tradeRule } from './lib/trade-rules.js?v=20261229b';
 import { regionOf } from './lib/score-neu.js?v=20261225d';
 import { loadOrder, withPosition, isStale, readMemory, nextMemory, saveMemory, beforeOf, fetchQuotes } from './lib/ls-dynamics.js?v=20261228f';
-import { sectorRowOf } from './lib/dyn-groups.js?v=20261226e';
+import { sectorRowOf } from './lib/dyn-groups.js?v=20261229e';
 import { mcapUsd } from './lib/compare-data.js?v=20261213d';
 import { loadDynamics, dynOf, dynKey } from './lib/live-dynamics.js?v=20261226e';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
@@ -3864,6 +3864,7 @@ function openMonitor({ tab = 'dynamics', map = null, unfiltered = false } = {}) 
       loadScout: async () => (useMock ? null : storageClient.readBlob('scout')),
       onScoutAdd: openScoutImport,
       onShowHits: (hits, ctrl) => showBriefingHitsInList(hits, ctrl),
+      loadPool: briefingCandidates,          // Reiter Umbrüche: Watch, Archiv und Inbox zusammen
       loadSetups: async () => watchSetups((await ensureBlob('watch'))?.candidates ?? []),
       getDesk: () => sectorDesk,
       ruleOf: ruleOfCandidate,
