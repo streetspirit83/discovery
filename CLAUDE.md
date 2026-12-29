@@ -271,6 +271,12 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   **Märkte › Sektoren** (`nodeFit` in `lib/market-fit.js`, `fitTag`/`fitHtml` in `sector-map.js`): Zeile „US ↗ EU →“, im Detail Kasten „Rückenwind und Gegenwind“; Themen zählen dort nur beim Sub-Sektor,
   ohne 10 Titel in der Region kein Wert. Das Panel lädt die Marktlage (`loadMarketRegime`, höchstens alle 6 h). Der Abschnitt im Briefing (`windBlock`) ist gelöscht, `sector_best/worst` nutzt weiter die
   Live-Zusammenfassung. Die Karte „Themen-Radar“ heißt „Themen“. Glossar: Eintrag `wind`.
+- **Monitor-Reiter, zwei neue Karten, Spalte „S20 %“** (seit 29.12.2026, Vorgabe David): Der erste Reiter im Monitor-Modal heißt **„Monitor“** (vorher „Dynamik“, Schlüssel `dynamics` und ältere
+  Ortsangaben hier unverändert). Neue Karten im Umschalter, verknüpft wie die übrigen: **Trenddauer** (`components/span-map.js`, Schlüssel `dur`: Handelstage seit der letzten Kreuzung SMA20/SMA50 gegen
+  Kursentwicklung seitdem, Farbe = Trend-Ampel, Schalter Alle | Aufwärts | Abwärts) und **Wachstum · 6M** (`components/growth-map.js`, Schlüssel `gro`: Umsatz | Gewinn gegen Vorjahr, 12 Monate | Quartal,
+  gegen `perf_6m`, Linien = Median der gezeigten Titel). Rechnung `lib/trend-span.js` (`trendSpan`, `sma20Slope`), Reihe `trendSeries` aus `trend-light.js`; beginnt der Trend vor den Kerzen, gilt eine
+  Mindestdauer (`min`, Umriss), ohne genug Historie kein Wert. Nicht dasselbe wie die Spalte „Dauer“ (Alter des Bias). **„S20 %“** (`sma20_slope`, hinter „200er“, in Standard und Live sichtbar): Änderung der
+  SMA20 über 5, darunter über 20 Handelstage. Alles reine Anzeige, nicht im Rückblick geprüft. Test `node tools/trend-light/span.test.mjs`.
 - **Trend-Tab kompakt** (seit 25.12.2026): Handelsregel · vier Kacheln (Score, ME, TW, 200er) · aufklappbare Zeilen Richtung (Bias) · Einstieg (ME) · Warnzeichen (TW) ·
   Sektor · SMA-Linien · Technik und Stimmung (`trendSections`, `trendAcc`). Offene Zeilen merkt `TB_OPEN` für die Sitzung. Erklärtexte stehen hinter `explain()`. Neue Blöcke
   als Zeile ergänzen, nicht offen darunter. Trend-Ampel-Text und „Zusammenspiel“ stehen in den Details unten auf der Handelsregel-Karte. Das Dossier klappt die Zeilen für das Bild auf.

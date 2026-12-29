@@ -11,7 +11,7 @@
  * `soft` = Vorstufe: noch in Richtung des Regimes, der Kurs steht aber schon auf der falschen Seite (Dreieck der Ampel).
  * Markttag-Ampel: Drehen S&P 500 und Nasdaq 100 beide nach unten, ist sie höchstens gelb (`turnCap`). Rückblick `tools/backtest/market-trend.mjs`.
  */
-import { lightAt, pointsOf, TL } from './trend-light.js?v=20261226e';
+import { lightAt, pointsOf, TL } from './trend-light.js?v=20261229c';
 
 export const MT = { band: 0.4, slope: 20, flat: 0.5, spark: 130, minDays: 221 };
 export const REGIME_OF = {

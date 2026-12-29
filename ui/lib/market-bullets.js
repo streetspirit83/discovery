@@ -8,7 +8,7 @@
  * Eingabe `d` = { at, q: {Code → {close, change, day, open, hi52, m1}}, trends, us: {adv, dec, vol}, above200: {us, eu}, mood, themes, fresh }.
  * `themes` und `fresh` rechnet `digestNews` gleich nach dem Abruf; gespeichert wird nur dieses Ergebnis, nicht die rund 2.000 Schlagzeilen.
  */
-import { MT_REGIONS, regionTrend } from './market-trend.js?v=20261226e';
+import { MT_REGIONS, regionTrend } from './market-trend.js?v=20261229c';
 import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes } from './news-themes.js?v=20261228f';
 
 export const MB = { day: 0.3, broad: 60, thin: 40, mood: 0.34, themes: 3 };

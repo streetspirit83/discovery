@@ -19,15 +19,15 @@
  */
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
-import { MD_TICKERS } from '../lib/market-day-data.js?v=20261226e';
-import { liveSummary } from '../lib/market-summary.js?v=20261228f';
-import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v=20261228f';
+import { MD_TICKERS } from '../lib/market-day-data.js?v=20261229c';
+import { liveSummary } from '../lib/market-summary.js?v=20261229c';
+import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v=20261229c';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
 import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261228f';
-import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261226e';
-import { trendLightSVG } from '../lib/trend-light.js?v=20261226e';
+import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261229c';
+import { trendLightSVG } from '../lib/trend-light.js?v=20261229c';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228f';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
 import { marketStatus, statusLine } from '../lib/market-open.js?v=20261227k';

@@ -4406,8 +4406,8 @@ a.mt-ext { text-decoration:none; }
 .md-ctl--src { margin-bottom: 6px; }
 .tm-filter { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .tm-filter select { font: inherit; font-size: 12px; padding: 2px 6px; border-radius: var(--radius-sm, 6px); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
-.tm-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
-.tm-row:last-of-type { border-bottom: 0; }
+.tm-row:not(.dash-row) { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.tm-row:not(.dash-row):last-of-type { border-bottom: 0; }
 .tm-row__main { display: flex; align-items: baseline; gap: 8px; min-width: 0; background: none; border: 0; padding: 0; color: inherit; text-align: left; cursor: pointer; }
 .tm-row__name { color: var(--text-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-row__meta { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
@@ -4417,7 +4417,7 @@ a.mt-ext { text-decoration:none; }
 .tm-selbar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0 2px; background: var(--surface); }
 .tm-selbar span { margin-right: auto; font-size: 13px; }
 .md-tile.is-sel { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (max-width: 480px) { .tm-row__meta { display: none; } .tm-row { grid-template-columns: 22px minmax(0, 1fr) auto; } }
+@media (max-width: 480px) { .tm-row__meta { display: none; } .tm-row:not(.dash-row) { grid-template-columns: 22px minmax(0, 1fr) auto; } }
 
 /* Live-Dynamik (seit 23.12.2026): Spalte „Dyn“ und Matrix im Briefing › Heute */
 .dync { display:flex; align-items:center; gap:var(--s-1); min-width:92px; color:var(--muted); font-variant-numeric:tabular-nums; }
@@ -4777,3 +4777,6 @@ td.col-flag, th.col-flag { text-align:center; }
 @media (prefers-reduced-motion:reduce) { #btn-refresh.is-busy svg { animation:none; opacity:.5; } }
 /* Sektor-Map: Rückenwind/Gegenwind der Branche je Region (29.12.2026) */
 .smap-name small.smap-fit { display:flex; gap:var(--s-2); } .smap-fitbox .tb-env__name small + small { margin-top:0; }
+/* Karten-Tabellen mit vier Spalten: am Handy auch die letzte Überschrift zeigen; neutrale Ecktexte */
+@media (max-width:520px) { .tm-head.am-head > :last-child { display:block; } }
+.sm-quad.tm-quad--mute { fill:var(--muted); }

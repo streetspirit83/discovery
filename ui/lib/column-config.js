@@ -40,6 +40,7 @@ export const STD_COLUMNS = [
   { id: 'bias',             label: 'Bias',    group: 'quality',   desc: 'Markt-Bias −100…+100' },
   { id: 'sma200_trend',     label: 'S200Ø',   group: 'quality',   desc: 'Ø-Wachstum der SMA200 je Monat' },
   { id: 'trend200',         label: '200er',   group: 'quality',   desc: 'Kurs zur SMA200 und Richtung der Linie', after: 'sma200_trend' },
+  { id: 'sma20_slope',      label: 'S20 %',   group: 'quality',   desc: 'Steigung der SMA20 in 5 Handelstagen, darunter in 20', after: 'trend200' },
   { id: 's200_dist',        label: '%S200',   group: 'quality',   desc: 'Abstand zur SMA200' },
   { id: 'setup_mix',        label: 'Setup',   group: 'quality',   desc: 'Setup und SMA-Trendumkehr' },
   { id: 'q_entry',          label: 'ME',      group: 'quality',   desc: 'Momentum-Einstieg 0–100' },

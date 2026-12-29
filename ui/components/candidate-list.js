@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261229b';
+import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261229c';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261226n';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261226e';
@@ -47,8 +47,9 @@ import { viewInfo, seenState, STALE_DAYS } from '../lib/view-tracker.js?v=202612
 import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
-import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261226e';
+import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261229c';
 import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261229b';
+import { sma20Slope, S20 } from '../lib/trend-span.js?v=20261229c';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
@@ -462,6 +463,7 @@ function sortValue(c, col) {
     case 'trend_light': return trendLightSort(c);
     case 'trade_rule':  return ruleSort(ruleOf(c));
     case 'trend200':    return trend200Sort(c);
+    case 'sma20_slope': return sma20Slope(c)?.p5 ?? null;
     case 'crv':         return momentumEntry(c)?.crv ?? null;
     // Nähe zählt, nicht die Richtung: gebrochene Levels stehen ebenfalls oben.
     case 'range_sup':   return rangeOf(c)?.distSup != null ? Math.abs(rangeOf(c).distSup) : null;
@@ -758,7 +760,7 @@ const DETAIL_CHART_KEYS = new Set(['range_sup', 'range_pos', 'range_res']);
 const DETAIL_TAB_BY_KEY = {
   ls_price: 'performance', ls_chg: 'performance', dyn: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
-  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend', tw: 'trend', trend200: 'trend', trend_light: 'trend', trade_rule: 'trade', tv_rating: 'trend',
+  bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend', tw: 'trend', trend200: 'trend', sma20_slope: 'trend', trend_light: 'trend', trade_rule: 'trade', tv_rating: 'trend',
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental', pt_drift: 'forecast', odds_up: 'trade', odds_down: 'trade',
   tv_pt: 'forecast', tv_fair: 'forecast', prog_score: 'forecast',
   setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
@@ -903,6 +905,14 @@ function trend200Cell(c) {
   const tip = [...(t.proxy ? [shortNote(c)] : []), `${s.label}: ${s.text.replace('SMA200', line)}`, `${t.s20 == null ? `${line}: Richtung aus der Lage der Linien` : `${line} ${ch(t.s20)} in 20 Tagen`}${t.s50 == null ? '' : `, ${ch(t.s50)} in 50 Tagen`} · Kurs ${ch(t.dist)} zur Linie`,
     ...(t.fading ? ['Die Linie flacht ab'] : []), ...(t.over ? [`Mehr als ${T200.over} % über der Linie: große Ausschläge in beide Richtungen`] : [])].join('\n');
   return `<span class="smts${t.proxy ? ' is-proxy' : ''}" style="--smts-c:var(${T200_TONE[s.tone]})" title="${tip}"><span class="smts__v">${SMA_DIR_GLYPH[t.dir]} ${s.short}</span><span class="smts__s">${t.proxy ? line : ch(t.s20)}${t.fading ? ' ↘' : t.over ? ' !' : ''}</span></span>`;
+}
+
+/* Standard-Spalte „S20 %“ (lib/trend-span.js, seit 29.12.2026, David): Änderung der SMA20 in 5 Handelstagen, darunter in 20. */
+function sma20Cell(c) {
+  const s = sma20Slope(c);
+  if (!s) return '<span class="muted-dash" title="Braucht mindestens 6 Handelstage SMA20-Historie">—</span>';
+  const ch = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), 1)}%`);
+  return `<span class="smts" style="--smts-c:var(${{ up: '--pos', down: '--neg', side: '--warn' }[s.dir]})" title="SMA20: ${ch(s.p5)} in ${S20.fast} Handelstagen, ${ch(s.p20)} in ${S20.slow}"><span class="smts__v">${SMA_DIR_GLYPH[s.dir]} ${ch(s.p5)}</span><span class="smts__s">${ch(s.p20)}</span></span>`;
 }
 
 /* Standard-Spalte „CRV“ (seit 22.12.2026, wählbar): Chance-Risiko aus dem Momentum-Einstieg = Luft bis zum nächsten Widerstand ÷
@@ -1619,6 +1629,7 @@ export class CandidateList {
       trend_light: () => this.thNum('trend_light', 'Ampel', `Trend-Ampel · grün = Aufwärtstrend · grau = seitwärts · rot = Abwärtstrend · grünes Dreieck nach unten = droht zu kippen · rotes Dreieck nach oben = könnte nach oben drehen · lila Rand = Einstufung in den letzten ${TL.fresh} Handelstagen gewechselt`),
       trade_rule: () => this.thNum('trade_rule', 'Regel', 'Urteil der Handelsregel · Punkte von links: Kursstabilität, Trendrichtung, Einstiegschance · sortiert: günstig zuerst · Tippen öffnet den Reiter Entry'),
       trend200: () => this.thNum('trend200', '200er', `Trend an der SMA200: Steht der Kurs über der Linie, und steigt sie? · ▲ steigend · ▼ fallend · → flach (±${fmtNum(T200.band, 1)} % in 20 Handelstagen) · darunter die Änderung in 20 Tagen · braucht Tageskerzen oder 10 Tage TV-Historie · sortiert: Aufwärtstrend zuerst, darin nach Steigung`),
+      sma20_slope: () => this.thNum('sma20_slope', 'S20 %', `Steigung der SMA20 in % über ${S20.fast} Handelstage, darunter über ${S20.slow} · ▲ steigend · ▼ fallend · → flach (±${fmtNum(S20.flat, 1)} %)`),
       s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),
       setup_mix: () => this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr'),
       q_entry: () => this.thNum('q_entry', 'ME', `Momentum-Einstieg 0–100: Rücksetzer im Aufwärtstrend, der gerade dreht und Luft nach oben hat · ${ME_PARTS.map((p) => `${p.label} ${p.max}`).join(' · ')} · Pflicht: über SMA200 und EMA20, Chance-Risiko ≥ 1:1, Sektor-These nicht negativ, keine bärische Struktur · Stufen stark ≥ ${ME.levels.strong} · gut ≥ ${ME.levels.good} · nahe ≥ ${ME.levels.near} · lauert = ruhiger Rücksetzer, noch nicht gedreht (gestrichelt) · Punkt = Earnings ≤ 7 Tage · sortiert: Stufen zuerst`),
@@ -1942,6 +1953,7 @@ export class CandidateList {
           trend_light: () => `<td class="num tl-td">${trendLightCell(c)}</td>`,
           trade_rule: () => `<td class="num rl-td">${ruleCell(c)}</td>`,
           trend200: () => `<td class="num">${trend200Cell(c)}</td>`,
+          sma20_slope: () => `<td class="num">${sma20Cell(c)}</td>`,
           crv: () => `<td class="num">${crvCell(c)}</td>`,
           trend_age: () => `<td class="num">${renderTrendAge(c)}</td>`,
           analyst_net: () => `<td class="num">${analystNetCell(c)}</td>`,

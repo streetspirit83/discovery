@@ -1,8 +1,8 @@
 /**
  * Dashboard / Monitor modal (bottom-nav slot "Monitor"), vier Reiter
- * (seit 27.12.2026, David: Dynamik · Rankings · Scout · Rotation, Dynamik öffnet zuerst; Live und Sektor-Map liegen in Märkte). Dynamik und Rankings zeigen den *aktiven Bucket*:
+ * (seit 27.12.2026, David: Monitor (bis 29.12.2026 „Dynamik“, Schlüssel bleibt `dynamics`) · Rankings · Scout · Rotation, Monitor öffnet zuerst; Live und Sektor-Map liegen in Märkte). Dynamik und Rankings zeigen den *aktiven Bucket*:
  *
- *   Dynamik   – Signal-Matrix (components/signal-matrix.js): Zeilen = Mega-Cluster, Spalten =
+ *   Monitor   – Signal-Matrix (components/signal-matrix.js): Zeilen = Mega-Cluster, Spalten =
  *               Signale (seit 25.12.2026 Score, Substanz, ME, TW, 200er; dazu MACD-Dreher, SMA-Kreuzungen,
  *               RSI- und SMA200-Extreme). Davor die Karte „Score“ (Score × Substanz und die Titel je Handelsregel (score-map.js). Ein Klick auf eine Zeile geht tiefer
  *               (Cluster → Sektor → Sub-Sektor → Titel), eine Zelle zeigt ihre Titel.
@@ -47,8 +47,8 @@ import { monitorRankings, MR_LISTS } from '../lib/monitor-rankings.js?v=20261225
 import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261229b';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261228f';
 import { mountGroupSelect } from './group-select.js?v=20261228f';
-import { createScoutPanel } from './scout-panel.js?v=20261229b';
-import { setupRows, addToc } from './market-briefing-modal.js?v=20261229b';
+import { createScoutPanel } from './scout-panel.js?v=20261229c';
+import { setupRows, addToc } from './market-briefing-modal.js?v=20261229c';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225k';
 import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261228f';
@@ -58,6 +58,8 @@ import { trendMapHtml, trendMapClick, trendShowIds, defaultTrendState } from './
 import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-map.js?v=20261228f';
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261228f';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261228f';
+import { growthMapHtml, growthMapClick, growthVisibleIds, defaultGrowthState } from './growth-map.js?v=20261229c';
+import { spanMapHtml, spanMapClick, spanVisibleIds, defaultSpanState } from './span-map.js?v=20261229c';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261228f';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261228f';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
@@ -93,7 +95,7 @@ function stamp(iso) {
 const DYN_SIDE_KEY = 'discovery_dyn_side';
 const MAP_VIEW_KEY = 'discovery_dyn_map2';   // seit 25.12.2026 neu, damit die Karte „Score“ zuerst erscheint
 /* Karten im Umschalter ganz oben (Reihenfolge der Knöpfe). */
-const MAP_VIEWS = [['score', 'Score'], ['rsm', 'RSI · Sentiment'], ['ath', 'ATH-Map'], ['trend', 'Trend'], ['eps', 'EPS/Wachstum'], ['umk', 'Umkehr'], ['pt', 'Kursziele'], ['scr', 'Sektor-Korr.']];
+const MAP_VIEWS = [['score', 'Score'], ['rsm', 'RSI · Sentiment'], ['ath', 'ATH-Map'], ['trend', 'Trend'], ['dur', 'Trenddauer'], ['gro', 'Wachstum · 6M'], ['eps', 'EPS/Wachstum'], ['umk', 'Umkehr'], ['pt', 'Kursziele'], ['scr', 'Sektor-Korr.']];
 function storedMapView() {
   try { const v = localStorage.getItem(MAP_VIEW_KEY); return MAP_VIEWS.some(([k]) => k === v) ? v : 'score'; } catch { return 'score'; }
 }
@@ -105,7 +107,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const filtered = !!universe && universe.length !== candidates.length;
   const all = universe ?? candidates;
   const state = { rkOpen: false, setups: null, rkList: 'both', rule: null, score: defaultScoreState(), rkSub: 'live', sig: null,
-    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), scr: defaultScrState(), rev: defaultRevState(), mapView: MAP_VIEWS.some(([k]) => k === map) ? map : storedMapView() };
+    setup: { cell: null, q: null, brush: null }, side: storedSide(), heat: defaultHeatState(), trend: defaultTrendState(), ath: defaultAthState(), rsm: defaultRsmState(), umk: defaultUmkState(), pt: defaultPtState(), gro: defaultGrowthState(), dur: defaultSpanState(), scr: defaultScrState(), rev: defaultRevState(), mapView: MAP_VIEWS.some(([k]) => k === map) ? map : storedMapView() };
   const rk = { tab: 'dynamics', data: null, err: null, loading: false };
   // Dynamik: Drill-down-Pfad über die Perspektive `cluster` (Mega-Cluster → Sektor → Sub-Sektor).
   const base = withData(candidates);
@@ -183,6 +185,10 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       html: (l) => umkMapHtml(l, state.umk), clear: () => clearZs(state.umk.zs) },
     pt: { label: 'Kursziel-Map', active: () => zsOn(state.pt.zs), ids: (sc) => ptVisibleIds(sc, state.pt),
       html: (l) => ptMapHtml(l, state.pt), clear: () => clearZs(state.pt.zs) },
+    gro: { label: 'Wachstum · 6M', active: () => zsOn(state.gro.zs), ids: (sc) => growthVisibleIds(sc, state.gro),
+      html: (l) => growthMapHtml(l, state.gro), clear: () => clearZs(state.gro.zs) },
+    dur: { label: 'Trenddauer', active: () => zsOn(state.dur.zs) || state.dur.dir !== 'all', ids: (sc) => spanVisibleIds(sc, state.dur),
+      html: (l) => spanMapHtml(l, state.dur), clear: () => { clearZs(state.dur.zs); state.dur.dir = 'all'; } },
     scr: { label: 'Sektor-Korrelation', active: () => zsOn(state.scr.zs), ids: (sc) => scrVisibleIds(sc, state.scr),
       html: (l) => scrMapHtml(l, state.scr), clear: () => clearZs(state.scr.zs) },
   };
@@ -306,7 +312,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
      Farbe = Liste. Rechteck ziehen zoomt, die Tabelle darunter zeigt den Ausschnitt. */
   const RK_TONE = { score: '--series-1', substance: '--series-3', entry: '--series-2' };
   const RK_SHORT = Object.fromEntries(MR_LISTS.map((l) => [l.key, l.label]));
-  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs, umk: state.umk.zs, pt: state.pt.zs, scr: state.scr.zs, score: state.score.zs, map: null };
+  const zs = { rank: { zoom: [], off: new Set() }, trend: state.trend.zs, ath: state.ath.zs, rsm: state.rsm.zs, rev: state.rev.zs, umk: state.umk.zs, pt: state.pt.zs, gro: state.gro.zs, dur: state.dur.zs, scr: state.scr.zs, score: state.score.zs, map: null };
   let rkPts = null;
   function rankPoints() {
     if (rkPts) return rkPts;
@@ -380,7 +386,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
         <button class="modal-close" id="dash-close" aria-label="Schließen">✕</button>
       </div>
       <div class="tab-bar dash-tabs" role="tablist">
-        <button class="tab-btn active" data-dash-tab="dynamics" role="tab" aria-selected="true">Dynamik</button>
+        <button class="tab-btn active" data-dash-tab="dynamics" role="tab" aria-selected="true">Monitor</button>
         <button class="tab-btn" data-dash-tab="rankings" role="tab" aria-selected="false">Rankings</button>
         <button class="tab-btn" data-dash-tab="scout" role="tab" aria-selected="false">Scout</button>
         <button class="tab-btn" data-dash-tab="rotation" role="tab" aria-selected="false">Rotation</button>
@@ -531,6 +537,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (athMapClick(e, state.ath)) { renderDynamics(); return; }
     if (umkMapClick(e, state.umk)) { renderDynamics(); return; }
     if (ptMapClick(e, state.pt)) { renderDynamics(); return; }
+    if (growthMapClick(e, state.gro) || spanMapClick(e, state.dur)) { renderDynamics(); return; }
     if (scrMapClick(e, state.scr)) { renderDynamics(); return; }
     const rl = e.target.closest('[data-rule]');
     if (rl) { state.rule = state.rule === rl.dataset.rule ? null : rl.dataset.rule; renderDynamics(); return; }

@@ -12,7 +12,8 @@ import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { TR } from './trade-rules.js?v=20261229b';
 import { FIT } from './market-fit.js?v=20261229b';
 import { REGIME } from './market-regime.js?v=20261226h';
-import { TL } from './trend-light.js?v=20261226e';
+import { SPAN, S20 } from './trend-span.js?v=20261229c';
+import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
 import { DYN } from './live-dynamics.js?v=20261226e';
@@ -20,7 +21,7 @@ import { FS } from './forecast-score.js?v=20261226k';
 import { NT } from './news-tone.js?v=20261226k';
 import { SCORE_NEU } from './score-neu.js?v=20261225d';
 import { SCORE_REF } from './score-ref.js?v=20261225c';
-import { MD, MD_PARTS } from './market-day.js?v=20261226e';
+import { MD, MD_PARTS } from './market-day.js?v=20261229c';
 
 const de = (n) => String(n).replace('.', ',');
 const mePts = Object.fromEntries(ME_PARTS.map((p) => [p.key, p.max]));
@@ -124,6 +125,16 @@ export const GLOSSARY = [
     'Durchschnittskurs der letzten Tage. SMA gewichtet alle Tage gleich, EMA die jüngsten stärker.', {
       read: 'SMA20 kurzfristig, SMA50 mittelfristig, SMA200 langfristig. Kurs über der Linie = Aufwärtstrend in diesem Zeitraum. Grün in der Tabelle: Kurs liegt darüber.',
       warn: 'Durchschnitte laufen dem Kurs hinterher.', rel: ['s200', 's200dist', 'smat', 'cross'] }),
+  e('trend', 's20', ['sma20_slope'], 'S20 %', 'Steigung der SMA20',
+    'Wie stark die 20-Tage-Linie gerade steigt oder fällt, in Prozent.', {
+      read: `Groß = Änderung über ${S20.fast} Handelstage, klein darunter über ${S20.slow}. ▲ steigend · ▼ fallend · → flach bis ±${de(S20.flat)} %. Ist der große Wert kleiner als ein Viertel des kleinen, lässt der Schwung nach.`,
+      warn: 'Dreht früh und deshalb oft. Kein Einstiegssignal.', rel: ['sma', 'spanne', 's200'] }),
+  e('trend', 'spanne', [], 'Trenddauer', 'Karte im Monitor: Dauer gegen Entwicklung',
+    'Zeigt, wie lange ein Trend schon läuft und was der Kurs seitdem gemacht hat.', {
+      read: 'Links junge, rechts reife Trends, oben im Plus. Gelb oben rechts = gut gelaufen, droht laut Trend-Ampel aber zu kippen.',
+      warn: 'Wie lange ein Trend noch hält, sagt die Dauer nicht. Im Rückblick nicht geprüft.',
+      calc: ['Beginn = letzte Kreuzung von SMA20 und SMA50, darüber aufwärts, darunter abwärts', 'Entwicklung = Schlusskurs jetzt gegen den Schluss am Tag der Kreuzung',
+        `Je Monat = dieselbe Entwicklung auf ${SPAN.month} Handelstage umgerechnet`, 'Die Spalte „Dauer“ misst etwas anderes: das Alter der Bias-Richtung'], rel: ['dauer', 'cross', 's20'] }),
   e('trend', 's200', ['sma200_trend'], 'S200Ø', 'Wachstum der SMA200',
     'Wie stark die 200-Tage-Linie im Schnitt pro Monat steigt oder fällt.', {
       read: '▲ steigend · ▼ fallend · → seitwärts, bezogen auf die letzten rund 21 Handelstage.', warn: 'Braucht geladene Tageskerzen, sonst leer.', rel: ['sma', 's200dist'] }),

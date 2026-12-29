@@ -39,7 +39,7 @@
  * (vorläufig wie gemessen) und US-Börse vergleichbar.
  */
 import { WORLD, WORLD_RAMP, regionMean } from './market-world.js?v=20261222b';
-import { turnCap } from './market-trend.js?v=20261226e';
+import { turnCap } from './market-trend.js?v=20261229c';
 
 export const MD = {
   green: 65, yellow: 45,

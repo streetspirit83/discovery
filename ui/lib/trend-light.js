@@ -43,7 +43,8 @@ export function pointsOf(closes, days = []) {
     return { day: days[i] ?? null, c, s20: i >= 19 ? a / 20 : null, s50: i >= 49 ? b / 50 : null };
   });
 }
-function series(c, tv, now) {
+/** Tagesreihe [{day, c, s20, s50}], älteste zuerst; auch für Trenddauer und SMA20-Steigung (`trend-span.js`). */
+export function trendSeries(c, tv, now) {
   const rows = (Array.isArray(tv.sma_hist) ? tv.sma_hist : []).filter((r) => num(r?.[1]) && num(r[2])), snap = Array.isArray(tv.snapshot) ? tv.snapshot : [];
   const close = num(tv.close) ?? num(tv.close_1m);
   // Schlusskurs älterer Zeilen über gleiche SMA-Werte im Schnappschuss: der Tag allein passt an Wochenenden und Feiertagen nicht.
@@ -65,7 +66,7 @@ export function trendLight(c, now = Date.now()) {
   if (!tv) return null;
   const hit = cache.get(c);
   if (hit && hit.tv === tv && hit.sw === c.swing_analysis) return hit.r;
-  const p = series(c, tv, now), n = p.length - 1, cur = lightAt(p, n);
+  const p = trendSeries(c, tv, now), n = p.length - 1, cur = lightAt(p, n);
   let r = null;
   if (cur) {
     r = { ...cur, fresh: false, since: null, prev: null };
