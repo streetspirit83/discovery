@@ -4776,3 +4776,7 @@ td.col-flag, th.col-flag { text-align:center; }
   .modal-overlay > .modal > .modal-header { padding:4px var(--s-2) 4px var(--s-4); min-height:52px; }
   .modal-header .modal-close { width:44px; height:44px; }
 }
+
+/* Aktualisieren-Knopf der Kopfzeile dreht, bis die Seite neu lädt (lib/full-refresh.js). */
+#btn-refresh.is-busy svg { animation:spin 1s linear infinite; }
+@media (prefers-reduced-motion:reduce) { #btn-refresh.is-busy svg { animation:none; opacity:.5; } }

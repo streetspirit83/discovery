@@ -83,6 +83,7 @@ import { icons } from './lib/icons.js?v=20261204b';
 import { marketStatus } from './lib/market-open.js?v=20261227k';
 import { aiStamps, aiIsNew, BRIEFING_SLOTS } from './lib/ai-flag.js?v=20261228f';
 import { initTapGuard } from './lib/tap-guard.js?v=20261228i';
+import { fullRefresh, refreshNotice } from './lib/full-refresh.js?v=20261229a';
 import { initFullscreen } from './lib/fullscreen.js?v=20261223a';
 import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { newScores } from './lib/new-scores.js?v=20261225d';
@@ -3580,16 +3581,23 @@ async function init() {
   });
 
   // ── Topbar buttons ───────────────────────────────────────────────────────────
-  document.getElementById('btn-refresh').addEventListener('pointerup', async () => {
-    allBlobs[currentBlobType] = null;
-    if (currentBlobType === 'all') { allBlobs.watch = null; allBlobs.archive = null; }
-    await switchBlob(currentBlobType);
-    await loadMerklisteEntries(true); // re-pull merkliste Einstand prices
-    await loadLsHistory(true);        // re-pull the 10-day LS history (Trade view)
-    await loadAnalystEvents(true);
-    loadDailyPicks(true);
-    toast('Aktualisiert', 'info', 1500);
+  // Ganze App neu laden (neue Fassung nach einem Deploy und frische Daten), siehe lib/full-refresh.js.
+  document.getElementById('btn-refresh').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    try {
+      await fullRefresh({ settled: () => storageClient?.writesSettled?.() });
+    } catch (err) {
+      console.warn('[refresh]', err.message);
+      btn.disabled = false;
+      btn.classList.remove('is-busy');
+      toast('Neu laden nicht möglich, keine Verbindung', 'error', 4000);
+    }
   });
+  const refreshed = refreshNotice();
+  if (refreshed) toast(refreshed, 'info', 2500);
 
   document.getElementById('btn-run').addEventListener('pointerup', openRunSheet);
 

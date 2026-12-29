@@ -75,6 +75,9 @@ Seitenaufruf Netz zuerst (4 s, sonst Cache), Dateien Cache zuerst mit Auffrische
 fliegen raus. Backend-Aufrufe gehen unberührt ans Netz, Offline-Daten kommen aus `lib/blob-cache.js`. Die
 Cache-Busting-Regel gilt unverändert. Ändert sich die Cache-Logik, `CACHE` in `sw.js` hochzählen. ntfy bleibt der
 Push-Kanal: Der Knopf „🔍 Discovery“ (`#c=<id>`) öffnet die installierte App.
+**Aktualisieren-Knopf der Kopfzeile** (`#btn-refresh`, seit 29.12.2026, David; `lib/full-refresh.js`): lädt die ganze Seite neu statt nur die Daten. Holt
+index.html am Cache vorbei, wartet auf laufende Speichervorgänge, ersetzt die Startseite in `discovery-shell-*` (nicht leeren, sonst fehlen Dateien offline), dann `location.reload()`; der Hinweis danach nennt eine neue Fassung
+(`?v=` von app.js). Ohne Verbindung passiert nichts, die Offline-Fassung bleibt.
 
 **Android-App (APK, `android-app/`):** Capacitor-Hülle, die `ui/` in die App einpackt (läuft unter
 `https://localhost`, also mit eigenen Einstellungen und eigenem Cache, getrennt von der Web-App). Das Android-Projekt
