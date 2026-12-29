@@ -19,7 +19,7 @@
  *               (= Drill-down auf den Cluster, nochmal tippen = alle). Ganz unten die
  *               Sub-Sektor-Heatmap (components/subsector-heatmap.js) über denselben Ausschnitt,
  *               mit KI-Lookup branchenführender Titel (Claude · ChatGPT · Perplexity → Inbox).
- *   Umbrüche  – components/upheaval-panel.js: starke Veränderungen in Gruppen und Titeln ohne Auge, Neuzugänge; unabhängig von Bucket und Filter.
+ *   Umbrüche  – components/upheaval-panel.js: Titel ohne Auge nach Art der Veränderung, mit Firmentext und Meldung; unabhängig von Bucket und Filter.
  *   Rankings  – ganz oben die Ranking-Matrix (RSI gegen Score 0–100 je Liste, Zoom + Tabelle,
  *               components/zoom-scatter.js), darunter Umschalter Live (fünf technische Listen) ·
  *               KI-Ranking (Sonntag) · Kandidaten (Momentum-Einstieg stark/gut der Watchlist) · Tagessieger. Titel der Matrix zugeklappt.
@@ -48,10 +48,10 @@ import { monitorRankings, MR_LISTS } from '../lib/monitor-rankings.js?v=20261225
 import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261229b';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261228f';
 import { mountGroupSelect } from './group-select.js?v=20261228f';
-import { upheavalHtml, upheavalHits } from './upheaval-panel.js?v=20261229e';
-import { upheaval } from '../lib/upheaval.js?v=20261229e';
-import { createScoutPanel } from './scout-panel.js?v=20261229e';
-import { setupRows, addToc } from './market-briefing-modal.js?v=20261229e';
+import { upheavalHtml, upheavalHits, shownPoints, loadNews } from './upheaval-panel.js?v=20261229f';
+import { upheaval } from '../lib/upheaval.js?v=20261229f';
+import { createScoutPanel } from './scout-panel.js?v=20261229f';
+import { setupRows, addToc } from './market-briefing-modal.js?v=20261229f';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225k';
 import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261228f';
@@ -104,7 +104,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, loadPool = null, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, loadPool = null, loadTitleNews = null, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -422,14 +422,17 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     bodyEl.innerHTML = rankTabHtml();
     bodyEl.scrollTop = top;
   };
-  /* Reiter Umbrüche: Watchlist, Archiv und Inbox zusammen, je Öffnen einmal gerechnet. */
-  const um = { data: null, err: null, loading: false };
+  /* Reiter Umbrüche: Watchlist, Archiv und Inbox zusammen, je Öffnen einmal gerechnet; Meldungen nur für die gezeigten Titel. */
+  const um = { data: null, err: null, loading: false, st: { kind: '', open: null }, news: new Map() };
   const renderUpheaval = () => {
     if (rk.tab !== 'upheaval' || closed) return;
+    const top = bodyEl.scrollTop;
     bodyEl.innerHTML = um.err ? `<p class="dash-muted">Umbrüche konnten nicht geladen werden: ${esc(um.err)}</p>`
       : !um.data ? '<p class="dash-muted"><span class="ls-loading"></span> Lade alle Titel …</p>'
-      : um.data.n ? upheavalHtml(um.data) : '<p class="dash-empty">Keine Titel in Watchlist, Archiv und Inbox.</p>';
+      : um.data.n ? upheavalHtml(um.data, um.st, um.news) : '<p class="dash-empty">Keine Titel in Watchlist, Archiv und Inbox.</p>';
+    bodyEl.scrollTop = top;
   };
+  const umNews = () => { if (um.data && loadTitleNews) loadNews(shownPoints(um.data, um.st), um.news, loadTitleNews, renderUpheaval); };
   async function showUpheaval() {
     renderUpheaval();
     if (um.data || um.loading || !loadPool) return;
@@ -437,6 +440,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     try { um.data = upheaval(await loadPool()); } catch (err) { um.err = err.message; }
     um.loading = false;
     renderUpheaval();
+    umNews();
   }
   const renderTab = () => (rk.tab === 'dynamics' ? renderDynamics() : rk.tab === 'scout' ? renderScout() : renderRankings());
   async function loadData() {
@@ -551,9 +555,12 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (go) { bodyEl.querySelector(`#${go.dataset.goto}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (rk.tab === 'scout') { scout.click(e); return; }
     if (rk.tab === 'upheaval') {
-      const all = e.target.closest('[data-um-show]'), one = e.target.closest('[data-um-id]');
-      if (all) { e.preventDefault(); onShowHits?.(upheavalHits(um.data, all.dataset.umShow), ctrl); }   // preventDefault: der Knopf liegt auch in einer Aufklapp-Zeile
-      else if (one) onOpenHit?.([...um.data.groups.flatMap((g) => g.list), ...um.data.up, ...um.data.down, ...um.data.fresh].find((p) => p.id === one.dataset.umId)?.hit, ctrl);
+      const q = (k) => e.target.closest(`[data-um-${k}]`), kind = q('kind'), row = q('open'), one = q('id'), show = q('show'), grp = q('group');
+      if (kind) { const k = kind.dataset.umKind; um.st = { kind: um.st.kind === k ? '' : k, open: null }; bodyEl.scrollTop = 0; renderUpheaval(); umNews(); }
+      else if (row) { um.st.open = um.st.open === row.dataset.umOpen ? null : row.dataset.umOpen; renderUpheaval(); }
+      else if (one) onOpenHit?.(shownPoints(um.data, um.st).find((p) => p.id === one.dataset.umId)?.hit, ctrl);
+      else if (show) onShowHits?.(upheavalHits(um.data, um.st, show.dataset.umShow), ctrl);
+      else if (grp) onShowHits?.(upheavalHits(um.data, um.st, 'group', Number(grp.dataset.umGroup)), ctrl);
       return;
     }
     if (e.target.closest('[data-setups-show]')) { onShowHits?.((state.setups?.rows ?? []).map((x) => rk.data?.find(x.symbol, x.exchange)).filter(Boolean), ctrl); return; }

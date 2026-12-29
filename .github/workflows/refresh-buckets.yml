@@ -38,3 +38,10 @@ jobs:
           DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}
           BUCKETS: ${{ github.event_name == 'workflow_dispatch' && inputs.buckets || 'watch,archive' }}
+      # Firmentext für Neuzugänge (tools/company-lines). Ein Fehler hier darf den Refresh nicht rot färben.
+      - run: node tools/company-lines/run.mjs
+        continue-on-error: true
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}

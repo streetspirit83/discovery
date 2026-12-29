@@ -9,10 +9,10 @@
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
-import { TR } from './trade-rules.js?v=20261229b';
-import { FIT } from './market-fit.js?v=20261229b';
+import { TR } from './trade-rules.js?v=20261229f';
+import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
-import { UM } from './upheaval.js?v=20261229e';
+import { UM } from './upheaval.js?v=20261229f';
 import { SPAN, S20 } from './trend-span.js?v=20261229c';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
@@ -138,13 +138,14 @@ export const GLOSSARY = [
       calc: ['Beginn = letzte Kreuzung von SMA20 und SMA50, darüber aufwärts, darunter abwärts', 'Entwicklung = Schlusskurs jetzt gegen den Schluss am Tag der Kreuzung',
         `Je Monat = dieselbe Entwicklung auf ${SPAN.month} Handelstage umgerechnet`, 'Die Spalte „Dauer“ misst etwas anderes: das Alter der Bias-Richtung'], rel: ['dauer', 'cross', 's20'] }),
   e('trend', 'umbruch', [], 'Umbrüche', 'Zweiter Reiter im Monitor',
-    'Zeigt, in welchen Gruppen und bei welchen Titeln ohne Auge sich in den letzten 5 Handelstagen am meisten verändert hat.', {
-      read: 'Oben Sub-Sektoren, die sich geschlossen bewegen, darunter je sechs Titel aufwärts und abwärts mit Grund. „davor schwach“ heißt: Die Gruppe lief in den Wochen davor entgegengesetzt.',
-      warn: 'Übersicht, keine Prognose: Im Rückblick liefen weniger als die Hälfte der Bewegungen danach in dieselbe Richtung weiter.',
-      calc: ['Bewegung = Kurs über eine Woche minus Median der Region (USA oder Europa). Bei Titeln steht die eigene Kursentwicklung, bei Gruppen der Median gegen den Markt',
-        `Reihenfolge der Titel nach Bewegung ÷ eigene Schwankung (ATRP), ab ${UM.min} Prozentpunkten`,
-        `Gruppe ab ${UM.groupN} Titeln, wenn sich mindestens ${UM.share * 100} % spürbar in dieselbe Richtung bewegen und der Median ab ${UM.groupMin} Prozentpunkten liegt`,
-        `Titel mit ATRP unter ${de(UM.minAtr)} % fehlen, meist läuft dort ein Übernahmeangebot`], rel: ['spanne', 'atrp', 'vol'] }),
+    'Zeigt Aktien ohne Auge, bei denen sich in den letzten 5 Handelstagen ungewöhnlich viel verändert hat, geordnet nach der Art der Veränderung.', {
+      read: 'Dreht hoch = davor schwach, jetzt aufwärts · Zieht an = davor stabil oder stark, jetzt aufwärts · Kippt = davor stark, jetzt abwärts · Fällt weiter = davor schwach oder stabil, jetzt abwärts. „davor“ sind die gut drei Wochen vor den letzten 5 Tagen.',
+      warn: 'Übersicht, keine Prognose: Im Rückblick liefen weniger als die Hälfte der Bewegungen danach in dieselbe Richtung weiter. Eine Meldung kann die Ursache sein, muss es aber nicht.',
+      calc: [`Aufgenommen ab ${UM.min} Prozentpunkten Abstand zum Median der Region (USA oder Europa), der mindestens ${de(UM.z)}-mal so groß ist wie die übliche Schwankung über 5 Tage (ATRP × √5)`,
+        `„davor“ gilt ab ±${UM.flat} % als stark oder schwach`, 'Reihenfolge nach Bewegung ÷ eigene Schwankung, bei Wechseln zählt die Bewegung davor mit',
+        'Kurslinie aus fünf Punkten: vor 3 Monaten, 1 Monat, 1 Woche, 1 Tag und jetzt',
+        `Gruppe ab ${UM.groupN} Titeln, wenn sich mindestens ${UM.share * 100} % in dieselbe Richtung bewegen und der Median ab ${UM.groupMin} Prozentpunkten gegen den Markt liegt`,
+        `Titel mit ATRP unter ${de(UM.minAtr)} % fehlen, meist läuft dort ein Übernahmeangebot`, 'Firmentext und Meldungen sind maschinell übersetzt'], rel: ['spanne', 'atrp', 'vol'] }),
   e('trend', 's200', ['sma200_trend'], 'S200Ø', 'Wachstum der SMA200',
     'Wie stark die 200-Tage-Linie im Schnitt pro Monat steigt oder fällt.', {
       read: '▲ steigend · ▼ fallend · → seitwärts, bezogen auf die letzten rund 21 Handelstage.', warn: 'Braucht geladene Tageskerzen, sonst leer.', rel: ['sma', 's200dist'] }),

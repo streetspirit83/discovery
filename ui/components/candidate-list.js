@@ -48,7 +48,7 @@ import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib
 import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
 import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261229c';
-import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261229b';
+import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261229f';
 import { sma20Slope, S20 } from '../lib/trend-span.js?v=20261229c';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 

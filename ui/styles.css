@@ -4801,17 +4801,24 @@ td.col-flag, th.col-flag { text-align:center; }
 .fq-foot { padding-bottom:var(--s-3); font-size:var(--fs-1); color:var(--muted); }
 .tb-acc[data-tb-acc="mcap"] .mc { margin:0; }
 
-/* Monitor › Umbrüche (components/upheaval-panel.js) */
-.um-wrap { display:flex; flex-direction:column; gap:var(--s-3); }
-.um-main { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; } .um-top { display:flex; align-items:baseline; gap:6px; min-width:0; }
-.um-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .um-sub { font-size:var(--fs-1); color:var(--muted); line-height:1.3; }
-.um-row .dash-num, .um-group > summary .dash-num { flex:0 0 auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.um-new, .um-turn { flex:0 0 auto; padding:0 6px; border-radius:var(--r-1); font-size:12px; background:var(--accent-weak); color:var(--accent); } .um-turn { background:var(--surface-3); color:var(--muted); }
-.um-group + .um-group { border-top:1px solid var(--border); }
-.um-group > summary { display:flex; align-items:center; gap:var(--s-2); min-height:44px; padding:var(--s-2); cursor:pointer; list-style:none; } .um-fresh > summary { cursor:pointer; list-style:none; }
-.um-group > summary::-webkit-details-marker, .um-fresh > summary::-webkit-details-marker { display:none; }
-.um-group > summary::before, .um-fresh > summary::before { content:'›'; width:10px; color:var(--muted); transition:transform .15s; } .um-group[open] > summary::before, .um-fresh[open] > summary::before { transform:rotate(90deg); }
-.um-group .um-row { padding-left:26px; } .um-fresh:not([open]) > summary { border-bottom:0; } .um-by { padding:var(--s-1) var(--s-2); }
-.um-h { margin:var(--s-2) var(--s-2) 0; font-size:var(--fs-1); font-weight:var(--fw-bold); } .um-h.pos { color:var(--pos); } .um-h.neg { color:var(--neg); }
-.um-show { flex:0 0 auto; }
-@media (min-width:760px) { .um-cols { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--s-3); } }
+/* Monitor › Umbrüche, Fassung 2 (components/upheaval-panel.js) */
+.um-wrap { display:flex; flex-direction:column; gap:var(--s-2); }
+.um-chips { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
+.um-chip { display:flex; align-items:center; gap:6px; min-height:44px; padding:0 10px; border:1px solid var(--border); border-radius:var(--r-2); background:var(--surface-2); color:var(--text); font:inherit; font-size:var(--fs-1); cursor:pointer; }
+.um-chip span { flex:1; text-align:left; } .um-chip svg { width:16px; height:16px; color:var(--pos); } .um-chip--tip svg, .um-chip--down svg { color:var(--neg); } .um-chip.is-active { border-color:var(--accent); background:var(--accent-weak); }
+.um-grps, .um-list { border:1px solid var(--border); border-radius:var(--r-2); overflow:hidden; background:var(--surface); flex-shrink:0; }
+.um-head { display:grid; grid-template-columns:minmax(0, 1fr) repeat(3, 46px); align-items:baseline; padding:5px 10px; background:var(--surface-3); font-size:12px; color:var(--muted); text-align:right; } .um-head--g, .um-grp { grid-template-columns:minmax(0, 1fr) repeat(2, 46px); }
+.um-head h3 { margin:0; text-align:left; font-size:var(--fs-1); font-weight:var(--fw-bold); color:var(--text); } .um-sec + .um-sec .um-head { border-top:1px solid var(--border); }
+.um-grp { display:grid; align-items:center; width:100%; min-height:40px; padding:4px 10px; border:0; border-top:1px solid var(--border); background:none; color:var(--muted); font:inherit; font-size:13px; text-align:left; cursor:pointer; } .um-grp b { color:var(--text); font-size:var(--fs-1); }
+.um-item { border-top:1px solid var(--border); } .um-item.is-open { background:var(--surface-2); }
+.um-row { display:block; width:100%; padding:7px 10px; border:0; background:none; color:var(--text); font:inherit; font-size:13px; line-height:1.35; text-align:left; cursor:pointer; }
+.um-row:hover, .um-grp:hover, .um-all:hover { background:var(--accent-weak); }
+.um-line { display:grid; grid-template-columns:16px auto minmax(68px, 1fr) repeat(3, 46px); align-items:center; } .um-sym { margin-left:6px; font-size:var(--fs-2); font-weight:var(--fw-bold); }
+.um-num { text-align:right; font-variant-numeric:tabular-nums; font-size:13px; color:var(--muted); } .um-num.pos { color:var(--pos); } .um-num.neg { color:var(--neg); } .um-num--w { font-size:var(--fs-1); font-weight:var(--fw-bold); }
+.um-spark { display:block; margin:0 auto; } .um-spark polyline { fill:none; stroke:var(--muted); stroke-width:1.5; opacity:.6; } .um-spark .pos, .um-spark .neg { stroke-width:2.5; opacity:1; stroke:var(--pos); } .um-spark .neg { stroke:var(--neg); }
+.um-firm { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .um-item.is-open .um-firm { -webkit-line-clamp:none; } .um-firm b { font-weight:var(--fw-med); } .um-firm span { color:var(--muted); } .um-new { padding:0 5px; border-radius:var(--r-1); background:var(--accent-weak); color:var(--accent); font-size:11px; font-style:normal; }
+.um-why { display:flex; gap:5px; margin-top:1px; font-size:12.5px; } .um-why svg { flex:none; width:13px; height:13px; margin-top:2px; color:var(--muted); } .um-why small { color:var(--muted); font-size:11px; white-space:nowrap; }
+.um-more { padding:0 10px 10px; font-size:13px; } .um-more p { margin:4px 0 0; color:var(--muted); } .um-tags { display:flex; flex-wrap:wrap; gap:4px; } .um-orig { font-size:12px; font-style:italic; } .um-acts, .um-foot { display:flex; flex-wrap:wrap; gap:var(--s-2); margin-top:var(--s-2); } .um-foot { margin-top:0; } .um-acts svg { width:14px; height:14px; margin-left:4px; }
+.um-all { display:block; width:100%; min-height:40px; border:0; border-top:1px solid var(--border); background:none; color:var(--accent); font:inherit; font-size:13px; cursor:pointer; } .um-none { padding:var(--s-2) 10px; }
+@media (min-width:760px) { .um-chips { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+@media (min-width:1000px) { .um-list:has(.um-sec + .um-sec) { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); } .um-list .um-sec:nth-child(2n) { border-left:1px solid var(--border); } .um-sec:nth-child(2) .um-head { border-top:0; } }

@@ -25,7 +25,7 @@ import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
-import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261229e';
+import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261229f';
 import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261229c';
 import { trendLightSVG } from '../lib/trend-light.js?v=20261229c';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228f';
@@ -34,7 +34,7 @@ import { marketStatus, statusLine } from '../lib/market-open.js?v=20261227k';
 import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
-import { regimeText } from '../lib/trade-rules.js?v=20261229b';
+import { regimeText } from '../lib/trade-rules.js?v=20261229f';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
