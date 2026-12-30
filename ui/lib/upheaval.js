@@ -44,13 +44,23 @@ const LIGHT = { up: 'Trend jetzt aufwärts', up_risk: 'Aufwärtstrend droht zu k
 const RANK = (k) => TL_STATE[k]?.rank ?? 0;
 /** Zeichen im Kurs, Klartext, nur was zur Richtung passt; höchstens drei. */
 function reasons(p, now) {
-  const t = p.c.tv_data, out = [], earn = num(t.earnings_last_date), age = earn ? (now - earn * 1000) / DAY : null;
+  const t = p.c.tv_data ?? {}, out = [], earn = num(t.earnings_last_date), age = earn ? (now - earn * 1000) / DAY : null;
   if (age != null && age >= 0 && age <= UM.earnDays) out.push(`Quartalszahlen am ${new Date(earn * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}`);
   const l = trendLight(p.c, now);
-  if (l?.fresh && Math.sign(RANK(l.key) - RANK(l.prev)) === p.dir) out.push(LIGHT[l.key] ?? (p.dir > 0 ? 'Abwärtstrend beendet' : 'Aufwärtstrend beendet'));
-  if (cross200(t.sma_hist) === p.dir) out.push(p.dir > 0 ? 'jetzt über SMA200' : 'jetzt unter SMA200');
+  const turn = l?.fresh ? Math.sign(RANK(l.key) - RANK(l.prev)) : 0;
+  if (turn && (!p.dir || turn === p.dir)) out.push(LIGHT[l.key] ?? (turn > 0 ? 'Abwärtstrend beendet' : 'Aufwärtstrend beendet'));
+  const x = cross200(t.sma_hist);
+  if (x && (!p.dir || x === p.dir)) out.push(x > 0 ? 'jetzt über SMA200' : 'jetzt unter SMA200');
   if (p.vol >= UM.vol) out.push(`Volumen ${de(p.vol)}-fach`);
   return out.slice(0, 3);
+}
+const SIG = new WeakMap();
+/** Dieselben Zeichen für einen beliebigen Titel, ohne Richtung (Kartenansicht der Liste); je Datenstand einmal gerechnet. */
+export function signalsOf(c, now = Date.now()) {
+  const t = c.tv_data;
+  if (!t) return [];
+  if (!SIG.has(t)) { const v = num(t.volume), a = num(t.average_volume_30d_calc); SIG.set(t, reasons({ c, dir: 0, vol: v && a ? v / a : null }, now)); }
+  return SIG.get(t);
 }
 
 /**
