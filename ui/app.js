@@ -4,11 +4,11 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
 import { openGlossary } from './components/glossary-modal.js?v=20261230b';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230b';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230c';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
-import { openColumnEditor } from './components/column-editor.js?v=20261230b';
+import { openColumnEditor } from './components/column-editor.js?v=20261230c';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
 import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261229f';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230b';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230c';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -931,15 +931,14 @@ function updateMockBadge() {
   badge.textContent = useMock ? 'Mock' : 'Live';
   badge.className = `mode-badge ${useMock ? 'mode-badge--mock' : 'mode-badge--live'}${on ? ' is-active' : ''}`;
   badge.setAttribute('aria-pressed', String(on));
-  badge.title = on ? 'Live-Spalten ausblenden (LS · LSΔ · ATRP)' : 'Live-Spalten einblenden: LS-Kurs, LSΔ und ATRP in der Standard-Ansicht';
+  badge.title = on ? 'Live-Werte ausblenden' : 'Live-Werte einblenden: LS-Kurs, LSΔ und ATRP, in der Standard-Tabelle und auf den Karten';
   candidateList?.setLiveCols(on);
   if (!badge.dataset.bound) {
     badge.dataset.bound = '1';
     badge.addEventListener('click', () => {
       uiState.liveCols = !uiState.liveCols;
       saveUiState();
-      if (uiState.liveCols && uiState.cards) toast('LS-Kurse laden jetzt automatisch, die Werte der Karten wählst du über das Regler-Symbol', 'info', 3500);
-      else if (uiState.liveCols && uiState.view !== 'standard') toast('Live-Spalten erscheinen in der Standard-Ansicht', 'info', 2500);
+      if (uiState.liveCols && !uiState.cards && uiState.view !== 'standard') toast('Live-Spalten erscheinen in der Standard-Ansicht', 'info', 2500);
       updateMockBadge();
       if (uiState.liveCols) scheduleFilteredLs();   // eingeschaltet: gefilterte Liste gleich holen
     });
@@ -1012,7 +1011,7 @@ function renderSubbar() {
       colsBtn.dataset.wired = '1';
       colsBtn.innerHTML = icons.sliders;
       colsBtn.addEventListener('click', () => openColumnEditor({
-        layout: uiState.cards ? 'cards' : uiState.liveCols ? 'live' : 'standard',
+        layout: uiState.cards ? (uiState.liveCols ? 'cards_live' : 'cards') : uiState.liveCols ? 'live' : 'standard',
         onChange: () => candidateList.refreshColumns(),
       }));
     }

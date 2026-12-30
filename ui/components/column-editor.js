@@ -7,7 +7,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout, CARD_MAX, CARD_LABEL } from '../lib/column-config.js?v=20261230b';
+import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout, CARD_MAX, CARD_LABEL, isCardLayout } from '../lib/column-config.js?v=20261230c';
 
 // Lucide „grip-vertical“ (lokal, damit icons.js samt Import-Kaskade unverändert bleibt).
 const GRIP = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>';
@@ -16,11 +16,11 @@ const HINT = 'Symbol, ★ und Aktion bleiben fest · gilt auf diesem Gerät';
 const GROUP_LABEL = { move: 'Bewegung', range: 'Range', quality: 'Qualität', substance: 'Substanz', portfolio: 'Portfolio', extra: 'Andere Ansicht' };
 
 /**
- * @param {{ layout?: 'standard'|'live'|'cards', onChange?: () => void }} opts
+ * @param {{ layout?: 'standard'|'live'|'cards'|'cards_live', onChange?: () => void }} opts
  */
 export function openColumnEditor({ layout = 'standard', onChange } = {}) {
   if (document.getElementById('col-editor-overlay')) return;
-  let tab = ['live', 'cards'].includes(layout) ? layout : 'standard';
+  let tab = ['live', 'cards', 'cards_live'].includes(layout) ? layout : 'standard';
   let state = resolveLayout(tab);
 
   const overlay = document.createElement('div');
@@ -36,6 +36,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
         <button class="seg-btn" data-tab="standard" role="tab">Standard</button>
         <button class="seg-btn" data-tab="live" role="tab">Live</button>
         <button class="seg-btn" data-tab="cards" role="tab">Karten</button>
+        <button class="seg-btn" data-tab="cards_live" role="tab">Karten live</button>
       </div>
       <div class="modal-body ce-body"><ul class="ce-list" id="ce-list"></ul></div>
       <div class="modal-footer ce-foot">
@@ -49,7 +50,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
   const body = overlay.querySelector('.ce-body');
 
   const hint = overlay.querySelector('.ce-hint');
-  const hintOf = () => (tab === 'cards' ? `${state.order.length - state.off.length} von ${CARD_MAX} Werten gewählt · gilt auf diesem Gerät` : HINT);
+  const hintOf = () => (isCardLayout(tab) ? `${state.order.length - state.off.length} von ${CARD_MAX} Werten gewählt · gilt auf diesem Gerät` : HINT);
   const warn = (text) => { hint.textContent = text; hint.classList.add('is-warn'); };
   const saved = (ok) => {
     hint.textContent = ok ? hintOf() : 'Browser-Speicher voll: Auswahl gilt nur bis zum Neuladen';
@@ -58,7 +59,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
   // Karten: gewählte Werte stehen immer oben, der Rest in fester Reihenfolge darunter.
   const commit = () => {
     const ok = saveLayout(tab, state);
-    if (tab === 'cards') { state = resolveLayout(tab, state); render(); }
+    if (isCardLayout(tab)) { state = resolveLayout(tab, state); render(); }
     saved(ok); onChange?.(tab);
   };
 
@@ -69,15 +70,15 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
       b.setAttribute('aria-selected', String(on));
     });
     const off = new Set(state.off);
-    list.classList.toggle('ce-list--cards', tab === 'cards');
+    list.classList.toggle('ce-list--cards', isCardLayout(tab));
     list.innerHTML = state.order.map((id, i) => {
       const col = COLUMN_BY_ID.get(id);
       const vis = !off.has(id);
       return `<li class="ce-row${vis ? '' : ' is-off'}" data-id="${id}">
         <span class="ce-grip" aria-label="Ziehen zum Verschieben" title="Ziehen zum Verschieben">${GRIP}</span>
-        <span class="ce-txt"><b>${(tab === 'cards' && CARD_LABEL[id]) || col.label}</b><small>${GROUP_LABEL[col.group] ?? ''} · ${col.desc}</small></span>
+        <span class="ce-txt"><b>${(isCardLayout(tab) && CARD_LABEL[id]) || col.label}</b><small>${GROUP_LABEL[col.group] ?? ''} · ${col.desc}</small></span>
         <button class="icon-btn ce-mv" data-mv="-1" aria-label="${col.label} nach oben"${i === 0 ? ' disabled' : ''}>${icons.arrowUp}</button>
-        <button class="icon-btn ce-mv" data-mv="1" aria-label="${col.label} nach unten"${i === (tab === 'cards' ? state.order.length - state.off.length : state.order.length) - 1 ? ' disabled' : ''}>${icons.arrowDown}</button>
+        <button class="icon-btn ce-mv" data-mv="1" aria-label="${col.label} nach unten"${i === (isCardLayout(tab) ? state.order.length - state.off.length : state.order.length) - 1 ? ' disabled' : ''}>${icons.arrowDown}</button>
         <label class="ce-sw" title="${vis ? 'Ausblenden' : 'Einblenden'}"><input type="checkbox" ${vis ? 'checked' : ''} aria-label="${col.label} anzeigen"><i></i></label>
       </li>`;
     }).join('');
@@ -116,7 +117,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
     const row = e.target.closest('.ce-row');
     if (!row) return;
     const id = row.dataset.id;
-    if (tab === 'cards') {
+    if (isCardLayout(tab)) {
       const n = state.order.length - state.off.length;
       if (e.target.checked ? n >= CARD_MAX : n <= 1) {
         warn(e.target.checked ? `Höchstens ${CARD_MAX} Werte: erst einen abwählen` : 'Mindestens ein Wert bleibt');
@@ -176,7 +177,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
       row.classList.remove('is-drag');
       const next = [...list.children].map((r) => r.dataset.id);
       if (next.join() !== state.order.join()) { state.order = next; commit(); }
-      if (tab !== 'cards') render(); else if (list.firstChild) { state = resolveLayout(tab, state); render(); }
+      if (!isCardLayout(tab)) render(); else if (list.firstChild) { state = resolveLayout(tab, state); render(); }
     };
     // Am Dokument statt am Griff: Das Umhängen der Zeile im DOM hebt eine Pointer-Capture auf.
     document.addEventListener('pointermove', onMove);
