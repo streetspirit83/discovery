@@ -53,6 +53,10 @@ import { currentDesk, thesisTriggers, capState, deskOf } from '../../ui/lib/sect
 import { momentumEntry, setMomentumContext, ME } from '../../ui/lib/momentum-entry.js';
 import { nyseTradingDaysBetween } from '../../ui/lib/market-calendar.js';
 import { journalEntry, journalAdd, journalMeasure, journalSummary, sjKey } from '../../ui/lib/signal-journal.js';
+import { loadMarketRegime, marketRegime } from '../../ui/lib/market-regime.js';
+import { tradeRule } from '../../ui/lib/trade-rules.js';
+import { regionOf } from '../../ui/lib/score-neu.js';
+import { ET, etKey, stagesOf, earlyGroups, earlySummary } from '../../ui/lib/early-turn.js';
 import { sectorStats, hypoReview } from './sector-stats.mjs';
 import { themeCheck } from '../theme-signal/lib.mjs';
 import { loadSectorMarket } from './sector-market.mjs';
@@ -240,8 +244,9 @@ async function main() {
   await publish(fresh, stale.filter((c) => fresh.includes(c)), indices, async (snapshots, urls, extra = {}) => {
     await storage(auth, { op: 'write', blob_type: 'monitor', blob: { schema_version: 'discovery-monitor-1.0', snapshot_label: SNAP_LABEL, report_day: urls.day, doc_url: urls.doc, json_url: urls.json, snapshots,
       journal: extra.journal ?? state.journal ?? [],
+      ...(extra.early ?? state.early ? { early: extra.early ?? state.early } : {}),   // Journal „Frühe Drehung“
       ...(state.themes ? { themes: state.themes } : {}) } });   // Themen-Signal (Wochenlauf) unverändert durchreichen
-  }, auth, state.journal ?? [], state.themes ?? null);
+  }, auth, state.journal ?? [], state.themes ?? null, state.early ?? null);
 }
 
 const NET_BATCH = 6;
@@ -308,7 +313,7 @@ async function collectAnalyst(report, fresh, auth, now = new Date()) {
 }
 
 /* Bericht bauen und ausliefern. `saveState` schreibt den Vortagszustand erst nach erfolgreichem Upload. */
-async function publish(fresh, stale, indices, saveState, auth, prevJournal = [], themes = null) {
+async function publish(fresh, stale, indices, saveState, auth, prevJournal = [], themes = null, prevEarly = null) {
   const report = buildReport(fresh, stale, new Date(), indices);
   const timing = report.price_timing;
   const day = report.trading_day;
@@ -353,6 +358,12 @@ async function publish(fresh, stale, indices, saveState, auth, prevJournal = [],
   if (timing.ok) {
     try { sj = await signalJournal(fresh, report, prevJournal, auth); }
     catch (e) { console.warn(`Signal-Journal nicht gerechnet (${e.message}).`); }
+  }
+  // Frühe Drehung (seit 30.12.2026): Stufen fortschreiben und messen, ebenfalls nur mit sauberen Schlusskursen.
+  let early = null;
+  if (timing.ok) {
+    try { early = await earlyJournal(fresh, day, prevEarly, auth); }
+    catch (e) { console.warn(`Frühe Drehung nicht gerechnet (${e.message}).`); }
   }
   const rkObj = buildRankings(fresh, { tradingDay: report.trading_day, stale, depotChecked,
     pickWeights: picks.method.weights, pickMethodVersion: picks.method.version });
@@ -440,7 +451,7 @@ async function publish(fresh, stale, indices, saveState, auth, prevJournal = [],
   // Nur aktuelle Titel → Blob bleibt klein.
   const snapshots = {};
   for (const c of fresh) { const s = stateSeries(c.tv_data?.snapshot, day); if (s) snapshots[c.id] = s; }
-  await saveState(snapshots, { day, doc: doc.webViewLink, json: js.webViewLink }, sj ? { journal: sj.journal } : {});
+  await saveState(snapshots, { day, doc: doc.webViewLink, json: js.webViewLink }, { ...(sj ? { journal: sj.journal } : {}), ...(early ? { early: early.state } : {}) });
   console.log(`✓ Vortagszustand: ${Object.keys(snapshots).length} Titel`);
   await picks.save().catch((e) => console.warn(`Tagessieger-Check nicht gespeichert (${e.message}).`));
   // Zustand der Thesen (seit 21.12.2026) und Auswertung des Signal-Journals (AP6) für die App: klein, frisch gelesen,
@@ -452,6 +463,7 @@ async function publish(fresh, stale, indices, saveState, auth, prevJournal = [],
     patch.desk_review = { day, at: new Date().toISOString(), items, triggers: sectorDesk.triggers, caps: sectorDesk.caps };
   }
   if (sj) patch.signal_measure = sj.summary;
+  if (early) patch.early_turn = early.app;
   if (Object.keys(patch).length) {
     try {
       const cur = (await storage(auth, { op: 'read', blob_type: 'market' })) ?? {};
@@ -465,6 +477,27 @@ async function publish(fresh, stale, indices, saveState, auth, prevJournal = [],
     console.log(`✓ Analysten: ${report.analyst.actions_total} neue Aktionen, ${report.analyst.consensus_shifts.length} Konsens-Änderungen`);
   }
   return report;
+}
+
+/**
+ * Frühe Drehung: Stufen aller Titel des Tages (für „aufgestiegen“ in der App) und ein Stichtag je `ET.every` Handelstage, gemessen nach 5/21/63 Handelstagen
+ * mit derselben Rechnung wie das Signal-Journal. Stand im monitor-Blob (`early`), die App liest `early_turn` im market-Blob.
+ */
+async function earlyJournal(fresh, day, prev, auth) {
+  await loadMarketRegime(auth);
+  if (!marketRegime('US')?.p3hi || !marketRegime('EU')?.p3hi) throw new Error('Marktlage nicht verfügbar');
+  const stages = stagesOf(fresh, marketRegime, day, prev?.stages);
+  let journal = prev?.journal ?? [];
+  const last = journal[0]?.day ?? null;
+  if (!last || (last < day && nyseTradingDaysBetween(last, day) >= ET.every)) {
+    const groups = earlyGroups(fresh, marketRegime, (c) => tradeRule(c, marketRegime(regionOf(c.exchange)))?.tone === 'pos');
+    journal = [{ day, spx: null, spx_prev: null, ampel: null, groups, m: {} }, ...journal].slice(0, ET.keep);
+  }
+  const closes = new Map(fresh.filter((c) => c.tv_data?.close > 0).map((c) => [etKey(c), Number(c.tv_data.close)]));
+  journal = journalMeasure(journal, { day, closes, spx: null, daysBetween: nyseTradingDaysBetween }).journal;
+  const n = [0, 1, 2, 3].map((s) => Object.values(stages).filter((x) => x[0] === s).length);
+  console.log(`Frühe Drehung ${day}: fällt noch ${n[0]} · erstes Zeichen ${n[1]} · dreht ${n[2]} · Frühchance ${n[3]} · ${journal.length} Stichtage`);
+  return { state: { stages, journal }, app: { day, stages, measure: earlySummary(journal) } };
 }
 
 /* Liegt im Archiv schon ein Bericht dieses Handelstags mit sauberen Schlusskursen?

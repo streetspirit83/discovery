@@ -13,6 +13,7 @@ import { TR } from './trade-rules.js?v=20261230k';
 import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
 import { UM } from './upheaval.js?v=20261230b';
+import { ET } from './early-turn.js?v=20261230m';
 import { SPAN, S20 } from './trend-span.js?v=20261229c';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
@@ -138,6 +139,13 @@ export const GLOSSARY = [
       warn: 'Wie lange ein Trend noch hält, sagt die Dauer nicht. Im Rückblick nicht geprüft.',
       calc: ['Beginn = letzte Kreuzung von SMA20 und SMA50, darüber aufwärts, darunter abwärts', 'Entwicklung = Schlusskurs jetzt gegen den Schluss am Tag der Kreuzung',
         `Je Monat = dieselbe Entwicklung auf ${SPAN.month} Handelstage umgerechnet`, 'Die Spalte „Dauer“ misst etwas anderes: das Alter der Bias-Richtung'], rel: ['dauer', 'cross', 's20'] }),
+  e('entry', 'frueh', ['frueh'], 'Frühe Drehung', 'Kachel in Monitor › Umbrüche',
+    'Zeigt Aktien ohne bestätigten Aufwärtstrend, die sich zu fangen beginnen, in vier Stufen, und nennt den Kurs, ab dem die nächste Stufe erreicht wäre.', {
+      read: 'Fällt noch → Erstes Zeichen → Dreht → Frühchance. „Gerade aufgestiegen“ sind Titel, die in den letzten 7 Tagen eine Stufe höher gekommen sind. „Messer“ = mindestens 30 % unter dem 52-Wochen-Hoch und unter der SMA200.',
+      warn: 'Zum Beobachten, kein Kaufsignal. Im Rückblick brachten frühe Einstiege keine gesicherte Mehrrendite, und bei fallenden Messern kam in 35 bis 44 % der Fälle binnen 6 Monaten ein neues Tief.',
+      calc: ['Erstes Zeichen: Kurs über der SMA50', 'Dreht: dazu 3-Monats-Entwicklung im besten Drittel der Region (USA oder Europa)', 'Frühchance: dazu Woche im schwächsten Drittel der Region',
+        'Kursmarken gelten für heute. SMA50, SMA200 und die Vergleichskurse von vor 3 Monaten und einer Woche wandern täglich mit',
+        `Nicht dabei: ETFs, kurze Historie, Titel mit ATRP unter ${de(ET.minAtr)} % (meist Übernahmeangebote)`, 'Der Monitor-Lauf misst jede Stufe nach 21 und 63 Handelstagen gegen alle Titel der Region'], rel: ['regel', 'umbruch', 'trend200'] }),
   e('trend', 'umbruch', [], 'Umbrüche', 'Zweiter Reiter im Monitor',
     'Zeigt Aktien ohne Auge, bei denen sich in den letzten 5 Handelstagen ungewöhnlich viel verändert hat, geordnet nach der Art der Veränderung.', {
       read: 'Dreht hoch = davor schwach, jetzt aufwärts · Zieht an = davor stabil oder stark, jetzt aufwärts · Kippt = davor stark, jetzt abwärts · Fällt weiter = davor schwach oder stabil, jetzt abwärts. „davor“ sind die gut drei Wochen vor den letzten 5 Tagen.',
