@@ -7,13 +7,13 @@
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
+import { BZ, BZ_KIND } from './buy-zone.js?v=20261230p';
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { TR } from './trade-rules.js?v=20261230k';
 import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
 import { UM } from './upheaval.js?v=20261230b';
-import { ET } from './early-turn.js?v=20261230m';
 import { SPAN, S20 } from './trend-span.js?v=20261229c';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
@@ -63,18 +63,32 @@ export const GLOSSARY = [
       rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
   e('entry', 'regel', ['handelsregel', 'trade_rule'], 'Handelsregel', 'Drei Einstiegskriterien, dazu die Risikosteuerung',
     'Fasst im Detail › Entry zusammen, ob jetzt ein guter Zeitpunkt für einen neuen Einstieg ist, worauf man sonst wartet und wie groß die Position sein darf.', {
-      read: 'Das oberste zutreffende Urteil gilt: Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die fünf Punkte darunter stehen für Kursstabilität, Trendrichtung, Stärke 6–12M, Stärke 3M und Woche. Der Ring im Detail › Entry zählt dieselben fünf, 5/5 heißt günstig oder möglich. Der Einstiegsbereich nennt die Preise, zu denen das Urteil mit den Werten vom letzten Schluss Ja lautet. Er ist die Regel in Preisform, kein zusätzliches Signal, verschiebt sich täglich, und die Untergrenze ist kein Stopp.',
+      read: 'Das oberste zutreffende Urteil gilt: Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die fünf Punkte darunter stehen für Kursstabilität, Trendrichtung, Stärke 6–12M, Stärke 3M und Woche. Der Ring im Detail › Entry zählt dieselben fünf, 5/5 heißt günstig oder möglich. Zu welchem Preis, sagt die Kaufzone.',
       calc: [`1 Kursstabilität: kritisch ab ${TR.knife} % unter dem 52-Wochen-Hoch, wenn der Kurs zugleich unter der SMA200 liegt`,
         `2 Trendrichtung: Kurs gegen SMA200 und Änderung der SMA200 über ${T200.fast} Handelstage, bis ±${de(T200.band)} % seitwärts. Bestätigt = darüber und steigend, negativ = darunter und nicht steigend. Bei kurzer Historie zählt eine kürzere Linie`,
         `3 Einstiegschance „günstig“, alle drei nötig: Stärke 6–12M ab ${TR.momentum}, 3 Monate im besten Drittel, Woche im schwächsten Drittel der Region`,
         `Stufe „möglich“: Stärke 6–12M ab ${TR.momentumMin} und 3 Monate in der oberen Hälfte, die schwache Woche bleibt Pflicht`,
         'Stärke 6–12M = Kursplus über 12 und 6 Monate ohne den letzten Monat ÷ ATRP, als Rang in der Region. Derselbe Wert macht 75 % der Spalte „Score“ aus. Der ME ist etwas anderes: Er bewertet, ob ein Rücksetzer gerade dreht',
-        'Einstiegsbereich: Obergrenze = Kurs vor einer Woche plus Wochengrenze der Region. Untergrenze = SMA200 oder Kurs vor 3 Monaten plus 3-Monats-Mitte der Region, der höhere Wert',
+        'Erlaubter Preisbereich für die Kaufzone: höchstens Kurs vor einer Woche plus Wochengrenze der Region, mindestens SMA200 und Kurs vor 3 Monaten plus 3-Monats-Mitte der Region',
         'Risikosteuerung ändert das Urteil nicht. Branche: Rückenwind, gemischt oder Gegenwind, Rechnung unter „Rückenwind und Gegenwind“',
         `Überdehnung: erhöht ab mehr als ${TR.over} % über der SMA200. Ändert das Urteil nicht, nur die Größe`,
         'Position = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach',
         `Verlustgrenze: feste Vorgabe −${TR.stop} % unter dem Einstieg`],
-      rel: ['wind', 'me', 'tw', 'trend200', 'atrp'] }),
+      rel: ['kaufzone', 'wind', 'me', 'tw', 'trend200', 'atrp'] }),
+  e('entry', 'kaufzone', ['kaufzone'], 'Kaufzone', 'Schmales Preisband im Detail › Entry',
+    'Nennt den Preis für einen Einstieg: das schmale Band unter oder am Kurs, in dem sich die meisten Unterstützungen treffen. Ob ein Einstieg passt, entscheidet weiter die Handelsregel.', {
+      read: `Grün = die Handelsregel erlaubt den Einstieg, grau = vorgemerkt, die Regel ist noch nicht erfüllt. Bei fallendem Messer und ohne Aufwärtstrend gibt es keine Zone. Gut belegt ab 4 von 6 Methoden, mäßig bei 3, schwach bei 2. Schließt der Kurs unter „hinfällig“, trägt die Zone nicht mehr.`,
+      warn: 'Eine Kaufzone ist eine Orientierung für Limit und Abstand, keine Prognose. Unterstützungen halten nicht zuverlässig.',
+      calc: ['1 Wendepunkte: Tiefs und überschrittene Hochs der letzten 120 Handelstage, jüngere und mehrfach berührte zählen stärker',
+        '2 Trendlinien: SMA20, 50, 100 und 200, nur solange die Linie steigt',
+        '3 Volumen: Preise, zu denen in 120 Tagen überdurchschnittlich viel gehandelt wurde',
+        '4 Ø-Kaufpreis: volumengewichteter Durchschnittspreis seit Beginn des letzten Anstiegs (Anchored VWAP)',
+        '5 Üblicher Rücksetzer: mittlere Tiefe früherer Rücksetzer dieses Titels, vom letzten Hoch gerechnet',
+        '6 Rücksetzer-Marken: 38,2, 50 und 61,8 % des letzten Anstiegs (Fibonacci)',
+        `Breite: höchstens ${de(BZ.wide)} übliche Tagesspannen (ATR) und nie über ${BZ.maxPct} %, danach auf die getroffenen Marken zugeschnitten`,
+        `Suche: bis ${de(BZ.reach)} ATR, höchstens ${BZ.maxDist} % unter dem Kurs. Es gewinnt das Band mit den meisten Punkten (${Object.entries(BZ.w).map(([k, v]) => `${BZ_KIND[k]} ${de(v)}`).join(' · ')}), weiter entfernte werden abgewertet`,
+        `Hinfällig: Schluss mehr als ${de(BZ.breakAtr)} ATR unter der Zone`],
+      rel: ['regel', 'atrp'] }),
   e('entry', 'crv', ['crv'], 'CRV', 'Chance-Risiko-Verhältnis',
     'Vergleicht die Luft bis zum nächsten Widerstand mit dem Abstand zum Stopp.', {
       read: `Ab ${de(ME.crvFull)} grün: Die Chance ist mindestens ${de(ME.crvFull)}-mal so groß wie das Risiko. Unter ${ME.crvZero} rot.`,
@@ -139,13 +153,6 @@ export const GLOSSARY = [
       warn: 'Wie lange ein Trend noch hält, sagt die Dauer nicht. Im Rückblick nicht geprüft.',
       calc: ['Beginn = letzte Kreuzung von SMA20 und SMA50, darüber aufwärts, darunter abwärts', 'Entwicklung = Schlusskurs jetzt gegen den Schluss am Tag der Kreuzung',
         `Je Monat = dieselbe Entwicklung auf ${SPAN.month} Handelstage umgerechnet`, 'Die Spalte „Dauer“ misst etwas anderes: das Alter der Bias-Richtung'], rel: ['dauer', 'cross', 's20'] }),
-  e('entry', 'frueh', ['frueh'], 'Frühe Drehung', 'Kachel in Monitor › Umbrüche',
-    'Zeigt Aktien ohne bestätigten Aufwärtstrend, die sich zu fangen beginnen, in vier Stufen, und nennt den Kurs, ab dem die nächste Stufe erreicht wäre.', {
-      read: 'Fällt noch → Erstes Zeichen → Dreht → Frühchance. „Gerade aufgestiegen“ sind Titel, die in den letzten 7 Tagen eine Stufe höher gekommen sind. „Messer“ = mindestens 30 % unter dem 52-Wochen-Hoch und unter der SMA200.',
-      warn: 'Zum Beobachten, kein Kaufsignal. Im Rückblick brachten frühe Einstiege keine gesicherte Mehrrendite, und bei fallenden Messern kam in 35 bis 44 % der Fälle binnen 6 Monaten ein neues Tief.',
-      calc: ['Erstes Zeichen: Kurs über der SMA50', 'Dreht: dazu 3-Monats-Entwicklung im besten Drittel der Region (USA oder Europa)', 'Frühchance: dazu Woche im schwächsten Drittel der Region',
-        'Kursmarken gelten für heute. SMA50, SMA200 und die Vergleichskurse von vor 3 Monaten und einer Woche wandern täglich mit',
-        `Nicht dabei: ETFs, kurze Historie, Titel mit ATRP unter ${de(ET.minAtr)} % (meist Übernahmeangebote)`, 'Der Monitor-Lauf misst jede Stufe nach 21 und 63 Handelstagen gegen alle Titel der Region'], rel: ['regel', 'umbruch', 'trend200'] }),
   e('trend', 'umbruch', [], 'Umbrüche', 'Zweiter Reiter im Monitor',
     'Zeigt Aktien ohne Auge, bei denen sich in den letzten 5 Handelstagen ungewöhnlich viel verändert hat, geordnet nach der Art der Veränderung.', {
       read: 'Dreht hoch = davor schwach, jetzt aufwärts · Zieht an = davor stabil oder stark, jetzt aufwärts · Kippt = davor stark, jetzt abwärts · Fällt weiter = davor schwach oder stabil, jetzt abwärts. „davor“ sind die gut drei Wochen vor den letzten 5 Tagen.',

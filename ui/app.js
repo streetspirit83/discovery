@@ -3,14 +3,14 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
-import { openGlossary } from './components/glossary-modal.js?v=20261230m';
+import { openGlossary } from './components/glossary-modal.js?v=20261230p';
 import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230k';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261230k';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261230k';
+import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261230p';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -24,7 +24,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261229f';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261230n';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261230p';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261230a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -2025,12 +2025,6 @@ function openMarketBriefing(kind = null) {
   });
 }
 
-/** Kurs aus TV-Währung für die Anzeige: in EUR wie im Detail-Sheet, ohne Umrechnung in der Währung des Titels. */
-function earlyPrice(c, v) {
-  const fx = resolveFxRate(), cur = String(c.currency ?? '').toUpperCase(), f = eurBasisFactor(c) ?? (cur === 'EUR' ? 1 : cur === 'USD' && fx ? 1 / fx : null), x = v * (f ?? 1);
-  return `${x.toLocaleString('de-DE', { minimumFractionDigits: x >= 1000 ? 0 : 2, maximumFractionDigits: x >= 1000 ? 0 : 2 })} ${f == null ? cur : '€'}`;
-}
-
 /* Monitor › Rankings › Kandidaten (seit 30.12.2026, David): Watchlist-Titel, bei denen die Handelsregel „günstig“ oder „möglich“ sagt, wie im Detail › Entry. */
 async function ruleSetups() {
   await loadMarketRegime(regimeAuth());   // höchstens alle 6 h; ohne Marktlage kein Urteil
@@ -2225,7 +2219,7 @@ async function loadRankings() {
     return list.find((c) => String(c.exchange ?? '').toUpperCase() === String(exchange ?? '').toUpperCase()) ?? list[0] ?? null;
   };
   return { ranking: latest('ranking'), auto: market?.auto_rotation ?? null, find, byId,
-    briefings: market?.briefings ?? [], method: market?.picks_method ?? null, deskReview: market?.desk_review ?? null, early: market?.early_turn ?? null, themes: market?.theme_signal ?? null };
+    briefings: market?.briefings ?? [], method: market?.picks_method ?? null, deskReview: market?.desk_review ?? null, themes: market?.theme_signal ?? null };
 }
 
 /** Scout-Titel: dasselbe Prüffenster wie die Alternativen aus dem Chat. */
@@ -3927,8 +3921,6 @@ function openMonitor({ tab = 'dynamics', map = null, unfiltered = false } = {}) 
       loadTitleNews: useMock ? null : (c) => fetchTvNews(c, { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') }),
       loadPool: briefingCandidates,          // Reiter Umbrüche: Watch, Archiv und Inbox zusammen
       loadSetups: useMock ? null : ruleSetups,
-      regimeOfRegion: useMock ? null : marketRegime, priceText: earlyPrice,      // Kachel „Frühe Drehung“ in Umbrüche
-      onGlossary: (key) => openGlossary({ columns: glossaryColumns(), column: { key } }),
       getDesk: () => sectorDesk,
       ruleOf: ruleOfCandidate,
       loadRegime: () => (useMock ? Promise.resolve(false) : loadMarketRegime(regimeAuth())),

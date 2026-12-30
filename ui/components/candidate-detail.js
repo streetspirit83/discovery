@@ -40,7 +40,8 @@ import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=2026122
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
 import { tradeRule, TR } from '../lib/trade-rules.js?v=20261230k';
 import { FIT_WORD } from '../lib/market-fit.js?v=20261229f';
-import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261230k';
+import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261230p';
+import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261230p';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261229c';
@@ -904,7 +905,7 @@ function probBar(label, r, pctKey, codeMap, hist, dir) {
   </div>`;
 }
 
-/* Aufbau seit 30.12.2026 (David, „ein Urteil“): Die Handelsregel führt. Karte mit Urteil und Einstiegsbereich, Chart, Kacheln, alles Weitere zum Aufklappen.
+/* Aufbau seit 30.12.2026 (David, „ein Urteil“): Die Handelsregel führt. Karte mit Urteil und Kaufzone, Chart, Kacheln, alles Weitere zum Aufklappen.
    Kauf-/Verkaufszonen, ME, CRV, Order-Marken und Swing-Zonen sind hier entfallen, weil sie unabhängig von der Regel rechneten. */
 function renderTradeTab(c, disp, pc, tl, archived = false) {
   if (!disp.tv || !tl) return `<p class="pv-empty">Keine TV-Daten – „TV Daten“ in der Tabelle laden.</p>${renderRuleBlock(c)}`;
@@ -925,38 +926,45 @@ function renderTradeTab(c, disp, pc, tl, archived = false) {
 }
 
 const ruleFor = (c) => tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
-/* Einstiegsbereich der Handelsregel in Anzeige-Währung, dazu die Lage des angezeigten Kurses (LS, sonst Schluss). Das Urteil gilt für den Schlusskurs:
-   Hat sich der LS-Kurs seitdem hinein- oder herausbewegt, sagt `live` das, statt ein zweites Urteil zu fällen. */
-function entryRange(x, disp, kurs) {
-  const r = x?.range;
-  if (!r || !disp) return null;
-  if (r.empty) return { empty: true };
-  const lo = r.lo * disp.factor, hi = r.hi * disp.factor, now = x.tone === 'pos', p = kurs > 0 ? kurs : null;
-  const at = p == null ? null : p > hi ? 'above' : p < lo ? 'below' : 'in';
-  return { lo, hi, now, dist: p == null ? null : (hi / p - 1) * 100, at, live: at != null && now !== (at === 'in'), entry: p == null ? hi : at === 'above' ? hi : p };
+/* Kaufzone (lib/buy-zone.js, seit 30.12.2026) in Anzeige-Währung, dazu die Lage des angezeigten Kurses. Die Handelsregel sagt ob, die Zone zu welchem Preis:
+   go/maybe/early → im erlaubten Preisbereich der Regel (`active`), wait/mid/mom → nur vorgemerkt (grau), Messer und kein Trend → keine Zone. */
+function entryZone(c, x, disp, kurs) {
+  const active = ['go', 'maybe', 'early'].includes(x?.key), plan = ['wait', 'mid', 'mom'].includes(x?.key);
+  if (!disp || !(active || plan)) return null;
+  if (active && x.range?.empty) return { miss: 'Heute kein passender Preis' };
+  const z = buyZoneOf(c, active ? x.range : null), f = z ? barsDisplayFactor(disp, c.swing_analysis) : null;
+  if (!z || f == null) return active ? { miss: 'Kaufzone folgt mit den Tageskerzen' } : null;
+  if (z.none) return active ? { miss: 'Keine klare Kaufzone', none: true } : null;
+  const lo = z.lo * f, hi = z.hi * f, broken = z.broken * f, p = kurs > 0 ? kurs : null;
+  const at = p == null ? null : p > hi ? 'above' : p >= lo ? 'in' : p >= broken ? 'below' : 'broken';
+  return { z, lo, hi, broken, active, at, gap: at === 'above' ? (1 - hi / p) * 100 : null, entry: !active || at === 'broken' ? null : at === 'in' || at === 'below' ? p : hi };
 }
+const ZONE_ALL = Object.keys(BZ_KIND);
+/* Herleitung unter dem Chart: alle sechs Methoden, getroffene mit ihrer Marke. */
+const zoneWhy = (z) => `<div class="ez-why"><p><b>${z.n} von ${z.of} Methoden</b> treffen sich in der Zone</p><ul>${ZONE_ALL.map((k) => { const h = z.kinds.find((q) => q.key === k); return `<li class="${h ? 'is-hit' : ''}">${h ? icons.check : '<i></i>'}<span>${BZ_KIND[k]}</span><small>${h ? h.text : 'keine Marke'}</small></li>`; }).join('')}</ul></div>`;
 
-/* Chart und Kacheln: Einstiegsbereich der Handelsregel, dazu Unterstützung und Widerstand als neutrale Linien (dieselben Levels wie Liste und 1J-Chart). */
+/* Chart und Kacheln: Kaufzone samt Herleitung, dazu Unterstützung und Widerstand als neutrale Linien (dieselben Levels wie Liste und 1J-Chart). */
 function renderEntryBlock(c, disp, pc, tl, archived = false) {
   const kurs = tl.kurs, rule = ruleFor(c);
   if (!(kurs > 0)) return '';
   const a = c.swing_analysis, bf = Array.isArray(a?.ohlc) ? barsDisplayFactor(disp, a) : null;
   const closes = bf != null ? a.ohlc.slice(-60).map((b) => b.c * bf) : tl.lsF != null && Array.isArray(c.ls_history) ? c.ls_history.map((h) => h.close * tl.lsF).filter((v) => v > 0) : [];
   if (closes.length) closes.push(kurs);
-  const rg = chartRange(c, disp), rng = entryRange(rule, disp, kurs), band = rng && !rng.empty ? rng : null;
+  const rg = chartRange(c, disp), zn = entryZone(c, rule, disp, kurs), band = zn?.z ? { lo: zn.lo, hi: zn.hi, plan: !zn.active } : null;
   const levels = rg ? ['res', 'sup'].filter((side) => rg.v[side] > 0).map((side) => {
     const { state: st, thr } = levelAlarm(c, side, rg.v[side], rg.v.p, { archived });
     return { side, price: rg.v[side] * rg.k, alarm: st === 'armed' || st === 'fired' ? st : '', alarmAt: st === 'moved' ? thr * rg.k : null };
   }) : [['res', pc?.nearestRes?.mid], ['sup', pc?.nearestSup?.mid]].filter(([, v]) => v > 0).map(([side, price]) => ({ side, price, alarm: '', alarmAt: null }));
-  const size = sizeFactor(c), stop = band ? band.entry * (1 - TR.stop / 100) : null;
+  const size = sizeFactor(c), from = zn?.entry ?? (zn?.none && rule.tone === 'pos' ? kurs : null), stop = from ? from * (1 - TR.stop / 100) : null;
   const res = levels.find((l) => l.side === 'res')?.price ?? null, room = res == null ? null : (res / kurs - 1) * 100;
   const tile = (label, val, sub, cls = '', tip = '') => `<div class="tb-tile"${tip ? ` title="${tip}"` : ''}><span class="tb-tile__lbl">${label}</span><span class="tb-tile__val ${cls}">${val}</span><span class="tb-tile__sub">${sub}</span></div>`;
   return `<section class="ez-card">
     <div class="ez-head"><div class="ez-where">${c.ls_quote?.price != null && tl.lsF != null ? 'LS-Kurs' : 'Schlusskurs'} ${zonePrice(kurs)}</div>${curToggle(disp, 'trade-head__cur')}</div>
     ${entryChartSVG({ kurs, band, stop, closes, entry: mkEntryDisp(c, disp), levels })}
+    ${zn?.z ? zoneWhy(zn.z) : ''}
   </section>
   <div class="tb-tiles">
-    ${tile(`Stopp −${TR.stop} %`, stop ? zonePrice(stop) : '—', !stop ? 'kein Einstieg' : band.entry === kurs ? 'ab Kurs' : `ab ${zonePrice(band.entry)}`)}
+    ${tile(`Stopp −${TR.stop} %`, stop ? zonePrice(stop) : '—', !stop ? 'kein Einstieg' : from === kurs ? 'ab Kurs' : `ab ${zonePrice(from)}`)}
     ${tile('Größe', size ? `${fmtN(size.factor, 2)}×` : '—', !size ? 'kein Wert' : rule?.risk?.over ? 'überdehnt, kleiner' : `ATRP ${fmtN(size.atrp, 1)} %`, rule?.risk?.over ? 'qe-warn' : '', 'Faktor auf eine übliche Position nach der Schwankung des Titels')}
     ${tile('Luft', room == null ? '—' : pctD(room, 1), room == null ? 'kein Widerstand' : room < 0 ? 'über Widerstand' : 'bis Widerstand', '', 'Abstand vom Kurs zum nächsten Widerstand')}
   </div>`;
@@ -1335,9 +1343,10 @@ function rulePart(p) {
 function renderRuleBlock(c, disp = null, tl = null) {
   const x = ruleFor(c);
   if (!x) return '';
-  const s = newScores(c).score, rng = entryRange(x, disp, tl?.kurs), hiP = rng?.hi ? zonePrice(rng.hi) : '', loP = rng?.lo ? zonePrice(rng.lo) : '';
-  const price = !rng ? '' : rng.empty ? 'Heute kein passender Preis' : rng.now ? `Einstieg <b>${loP} bis ${hiP}</b>` : rng.at === 'above' ? `Einstieg ab <b>${hiP}</b> (${pctD(rng.dist, 1)})` : `Einstiegsbereich <b>${loP} bis ${hiP}</b>`;
-  const live = !rng?.live ? '' : rng.now ? `Der LS-Kurs liegt inzwischen ${rng.at === 'above' ? 'über' : 'unter'} dem Bereich.` : rng.at === 'in' ? 'Der LS-Kurs liegt inzwischen im Bereich, das Urteil gilt für den letzten Schluss.' : '';
+  const s = newScores(c).score, zn = entryZone(c, x, disp, tl?.kurs), span = zn?.z ? `<b>${zonePrice(zn.lo)} bis ${zonePrice(zn.hi)}</b>` : '';
+  const price = !zn ? '' : zn.miss ?? `${zn.active ? 'Kaufzone' : 'Vorgemerkte Zone'} ${span}`;
+  const where = !zn?.z ? '' : !zn.active ? 'Gilt erst, wenn die Handelsregel erfüllt ist.' : { above: zn.gap < 0.5 ? 'Der Kurs steht knapp darüber.' : `Bis dorthin fehlen ${fmtN(zn.gap, 1)} % Rücksetzer.`, in: 'Der Kurs liegt in der Zone.', below: 'Der Kurs testet die Unterkante.', broken: 'Der Kurs ist unter die Zone gefallen, sie trägt nicht mehr.' }[zn.at] ?? '';
+  const live = !zn?.z ? '' : `${where} ${zn.active && zn.at !== 'broken' ? `Hinfällig bei Schluss unter ${zonePrice(zn.broken)}. ` : ''}<small>Zone ${zn.z.grade}.</small>`;
   const cond = (q) => `<span class="tb-cond tb-cond--${q.ok == null ? 'na' : q.ok === 'near' ? 'near' : q.ok ? 'ok' : 'off'}"><small>${q.label}</small><b>${q.val ?? '—'}</b><small>${q.goal}</small></span>`;
   const row = (r) => `<li class="tb-rule tb-rule--${r.state}"><div class="tb-rule__top"><span class="tb-rule__ic" aria-hidden="true">${RULE_ICON[r.state]()}</span><b>${r.label}</b><span class="tb-rule__tag">${r.rating}</span></div>
       ${r.note ? `<p>${escProfile(r.note)}</p>` : ''}
@@ -1348,9 +1357,9 @@ function renderRuleBlock(c, disp = null, tl = null) {
   return `<section class="tb-rulecard tb-rulecard--${x.tone}">
     <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}<button type="button" class="tb-rulecard__info" data-rule-info aria-label="Berechnung im Glossar" title="Berechnung im Glossar">${icons.info}</button></div>
     <div class="tb-rulecard__title ${TONE_CLS[x.tone]}">${x.title}</div>
-    ${price ? `<p class="tb-rulecard__price">${price}</p>` : ''}
     <p>${escProfile(x.text)}</p>
-    ${live ? `<p class="tb-rulecard__live">${live}</p>` : ''}
+    ${price ? `<p class="tb-rulecard__price">${price}</p>` : ''}
+    ${live ? `<p class="tb-rulecard__live${zn.at === 'broken' ? ' is-broken' : ''}">${live}</p>` : ''}
     ${s?.total == null ? '' : `<p class="tb-rulecard__score"><span>Titel</span><span>Score <b>${s.total}</b> · ${s.level}</span></p>`}
     <details class="tb-rulecard__crit" data-tb-acc="crit"${TB_OPEN.has('crit') ? ' open' : ''}><summary><span>Einstiegskriterien</span><span class="rl-cell__dots" role="img" aria-label="${x.met} von ${x.dots.length} erfüllt">${x.dots.map((r) => `<i class="is-${r.state}" title="${r.label}"></i>`).join('')}</span>${icons.chevronDown}</summary>
     <ol class="tb-rules">${x.rules.map(row).join('')}</ol>

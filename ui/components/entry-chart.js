@@ -1,6 +1,6 @@
 /**
- * Schematischer Chart im Detail-Sheet › Entry (Fassung 2 seit 30.12.2026, David: ein Einstiegsbereich statt Kauf- und Verkaufszonen). Reine Darstellung.
- * Links die letzten Schlusskurse, grün der Einstiegsbereich der Handelsregel (`band` { lo, hi } aus trade-rules.js, null = kein Einstieg), neutrale Linien für
+ * Schematischer Chart im Detail-Sheet › Entry (Fassung 3 seit 30.12.2026, David: schmale Kaufzone aus lib/buy-zone.js). Reine Darstellung.
+ * Links die letzten Schlusskurse, grün die Kaufzone (`band` { lo, hi, plan }, `plan` = nur vorgemerkt, grau; null = keine), neutrale Linien für
  * Unterstützung und Widerstand (`levels` aus Watch Ranges, wie Liste und 1J-Chart; scharfer Alarm = kräftig gestrichelt, sonst fein gepunktet), dazu Stopp und Einstand.
  * Liegt ein Level weit ausserhalb des Ausschnitts, steht es ohne Linie mit Pfeil am Rand.
  */
@@ -11,15 +11,16 @@ const pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${nf(Math.abs(v), Math.
 
 export function entryChartSVG({ kurs, band = null, stop = null, closes = [], entry = null, levels = [] }) {
   const at = (v) => pct((v / kurs - 1) * 100), cs = closes.filter((v) => v > 0);
-  levels = levels.filter((l) => l.price > 0);
+  // Eine Unterstützung ohne Alarm innerhalb der Zone steckt schon darin.
+  levels = levels.filter((l) => l.price > 0 && !(band && l.side === 'sup' && !l.alarm && !l.alarmAt && l.price >= band.lo && l.price <= band.hi));
   const n = levels.length + 2 + (band ? 1 : 0) + (stop ? 1 : 0) + (entry ? 1 : 0), H = Math.max(H0, n * 32 + 14), B = H - 14;
-  // Achse um Kurs und Bereich; ein weit nach unten reichender Bereich wird abgeschnitten, sonst wird der Rest zu flach.
-  const key = [kurs, ...(band ? [band.hi, Math.max(band.lo, Math.min(kurs, band.hi) * (1 - REACH))] : [])];
+  const key = [kurs, ...(band ? [band.hi, band.lo] : [])];
   for (const l of levels) if (Math.abs(l.price / kurs - 1) <= REACH) key.push(l.price);
   let lo = Math.min(...key), hi = Math.max(...key);
   if (hi / lo < 1.04) { const m = (hi + lo) / 2; lo = m * 0.98; hi = m * 1.02; }
   const span = hi - lo;
-  if (cs.length) { lo = Math.min(lo, Math.max(Math.min(...cs), lo - span * 0.3)); hi = Math.max(hi, Math.min(Math.max(...cs), hi + span * 0.3)); }
+  // Der ganze Kursverlauf bleibt sichtbar, damit die Zone im richtigen Größenverhältnis steht.
+  if (cs.length) { lo = Math.min(lo, Math.max(Math.min(...cs), kurs * 0.65)); hi = Math.max(hi, Math.min(Math.max(...cs), kurs * 1.4)); }
   const inside = (v) => v > 0 && v >= lo - span * 0.12 && v <= hi + span * 0.12;
   for (const v of [entry, stop]) if (inside(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   const Y = (v) => B - ((v - lo) / (hi - lo)) * (B - T), f = (v) => v.toFixed(1);
@@ -30,8 +31,8 @@ export function entryChartSVG({ kurs, band = null, stop = null, closes = [], ent
   };
   if (band) {
     const y = Y(band.hi), h = Math.max(4, Math.min(H + 4, Y(band.lo)) - y);
-    parts.push(`<rect x="${X0}" y="${f(y)}" width="${XR - X0}" height="${f(h)}" class="ez-band"/>`);
-    labels.push({ y: y + h / 2, name: 'Einstiegsbereich', val: `${zonePrice(band.lo)}–${zonePrice(band.hi)}`, tone: 'pos' });
+    parts.push(`<rect x="${X0}" y="${f(y)}" width="${XR - X0}" height="${f(h)}" class="ez-band${band.plan ? ' is-plan' : ''}"/>`);
+    labels.push({ y: y + h / 2, name: band.plan ? 'Vorgemerkte Zone' : 'Kaufzone', val: `${zonePrice(band.lo)}–${zonePrice(band.hi)}`, tone: band.plan ? 'muted' : 'pos' });
   }
   if (inside(stop)) line(stop, 'stop', 'Stopp −15 %', 'warn');
   if (inside(entry)) line(entry, 'own', '★ Einstand', 'own', `${zonePrice(entry)} · P/L ${pct((kurs / entry - 1) * 100)}`);
