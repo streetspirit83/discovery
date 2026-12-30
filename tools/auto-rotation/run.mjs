@@ -112,11 +112,12 @@ async function main() {
     const u = updates.get(c.id);
     return u ? { ...c, ...u, _bucket: c._bucket, ls_history: c.ls_history, tv_data: u.tv_data, mk_entry: c.mk_entry, mk_shares: c.mk_shares } : { ...c, _stale: true };
   });
-  const etfs = cands.filter(isEtf);
-  cands = cands.filter((c) => !isEtf(c));   // ETFs bleiben, wo sie sind, zählen aber zu den Obergrenzen
+  const excl = loadExclusions(), focus = loadFocus();
+  const etfs = cands.filter((c) => isEtf(c) && (!excludedBy(c, excl) || protectionOf(c).length));   // gesperrte Fonds (z. B. Erdgas) laufen durch die harten Kriterien
+  const etfIds = new Set(etfs.map((c) => c.id));
+  cands = cands.filter((c) => !etfIds.has(c.id));   // ETFs bleiben, wo sie sind, zählen aber zu den Obergrenzen
 
   /* Harte Kriterien (hard-filter.mjs). Geschützte Titel (Stern/Auge/Alarm) werden nie gelöscht, nur gemeldet. */
-  const excl = loadExclusions(), focus = loadFocus();
   const ageDays = (c) => { const t = Date.parse(c.first_discovered_at ?? c.created_at ?? ''); return Number.isFinite(t) ? (startedAt - t) / 864e5 : Infinity; };
   const drop = [], waiting = [];   // drop: { c, why, blocked } · waiting: { c, why } bleibt in der Inbox
   const exclProtected = [];

@@ -1301,6 +1301,10 @@ Trend-Radar, Ausbruch-Setup und die Inbox-Pflichten ATH/Monatsplus/Finanzlage si
   Von Hand entfernt (`watch_off_at`) = 30 Tage kein automatisches. Automatische Augen schützen nicht, zählen aber in Briefing und Wochenranking als „Watch“.
 - **Inbox, harte Prüfung:** TradingView-Daten samt Score · Fokus (Mega-Cluster in `focus.json`, ohne Sub-Sektoren aus `exclusions.json`) · LS per ISIN bestätigt. Unklares wartet
   in der Inbox, nach 5 Tagen Papierkorb. Bestanden → Watchlist oder Archiv. `exclusions.json` gilt für alle Buckets, geschützte werden nur gemeldet.
+- **Sperrliste** (`exclusions.json`, seit 30.12.2026 erweitert, Vorgabe David: keine Titel zu Schifffahrt, Raffinerie, Öl und Gas, kein Fox): `groups` = Sub-Sektoren, `names` = Muster auf den Firmennamen (falsch
+  einsortierte Firmen wie Saipem, Rohstofffonds, einzeln gesperrte Firmen), `symbols` = Kürzel ohne TV-Daten. Gilt auch für ETFs und schon am Eingang: `tools/lib/exclusion-gate.mjs` prüft alle Adapter, `ai-scout` und
+  `upgrade-scout` filtern selbst. Von Hand Hinzugefügtes entfernt der nächste Lauf, ausser es ist geschützt. Sofort anwenden: `purge-excluded.yml` (ohne `confirm=1` nur Anzeige). Bewusst nicht nach Business-Focus-Themen gesperrt
+  (träfe WD-40, FUCHS u. a.). Test `node tools/auto-rotation/exclusions.test.mjs`.
 - **Über 600:** Der schwächste Titel ausserhalb der Watchlist geht (gemessen am besseren der beiden Werte), nicht aber heute Abgestiegene, Titel ohne Daten und Zurückgeholte (30 Tage).
 - **Papierkorb → Friedhof** (`netlify/functions/lib/trash.js`, Ops `trash_candidates`, `restore_candidates`, `bury_trash`): Alles Gelöschte, auch von Hand in der App, liegt 14 Tage im
   Blob `trash` (Monitor › Rotation, „Zurückholen“), danach nur mit minimalen Daten im Blob `graveyard`, den die App nicht zeigt. `append_candidates` überspringt Papierkorb und Friedhof

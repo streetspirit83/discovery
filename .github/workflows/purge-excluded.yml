@@ -1,0 +1,29 @@
+name: Sperrliste sofort anwenden
+
+# Entfernt alle Titel der Sperrliste (tools/auto-rotation/exclusions.json) aus allen Buckets. Ohne confirm = 1 nur Anzeige.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: '1 = wirklich in den Papierkorb'
+        required: false
+        type: string
+
+# Gleiche Gruppe wie Auto-Rotation und Monitor-Bericht: keine gleichzeitigen Schreibzugriffe.
+concurrency:
+  group: monitor-report
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/maintenance/purge-excluded.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          CONFIRM: ${{ inputs.confirm }}

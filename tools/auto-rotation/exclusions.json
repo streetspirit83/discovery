@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Ausgeschlossene Sub-Sektoren (TradingView-Feld industry = sub_sector am Titel). Gilt für alle Buckets: Treffer werden gelöscht und gesperrt (Tombstone), geschützte Titel (Stern/Auge/Alarm) nur im Bericht markiert. Namen exakt wie bei TradingView (Gross-/Kleinschreibung egal). Liste einfach ergänzen.",
+  "_hinweis": "Sperrliste der App, gilt für alle Buckets und schon am Eingang der Inbox (tools/lib/exclusion-gate.mjs). groups = Sub-Sektoren (TradingView-Feld industry = sub_sector am Titel, Namen exakt wie dort). names = Muster (Regex, Gross-/Kleinschreibung egal) auf den Firmennamen, für Firmen, die TradingView in einer anderen Branche führt, für Rohstofffonds und für einzeln gesperrte Firmen. symbols = Kürzel, nur für Titel ohne TradingView-Daten, deren Name fehlt. Treffer kommen in den Papierkorb und bleiben gesperrt, geschützte Titel (Stern/Auge von Hand/Alarm) stehen nur im Bericht. Liste einfach ergänzen, danach node tools/auto-rotation/exclusions.test.mjs.",
   "groups": {
     "Fossile Energien": [
       "Integrated Oil",
@@ -11,12 +11,59 @@
       "Gas Distributors",
       "Coal"
     ],
+    "Schifffahrt": [
+      "Marine Shipping"
+    ],
     "Alkohol": [
       "Beverages: Alcoholic"
     ],
     "Hotel- und Gastgewerbe": [
       "Hotels/Resorts/Cruise lines",
       "Restaurants"
+    ]
+  },
+  "names": {
+    "Schifffahrt": [
+      "\\btankers?\\b",
+      "\\bshipping\\b"
+    ],
+    "Fossile Energien": [
+      "\\bpetroleum\\b",
+      "\\bnatural gas\\b",
+      "\\bcrude oil\\b",
+      "\\boil (?:&|and) gas\\b",
+      "\\boil (?:fund|refiners|services|royalty)\\b",
+      "\\b(?:brent|wti) oil\\b",
+      "^saipem\\b",
+      "^t[eé]cnicas reunidas\\b",
+      "^technip energies\\b",
+      "^world kinect\\b",
+      "^enerflex\\b",
+      "^smart sand\\b",
+      "^sunoco",
+      "^global partners lp\\b",
+      "^ugi corp",
+      "^rubis\\b",
+      "^(?:royal|koninklijke) vopak\\b",
+      "^gaztransport\\b",
+      "^genesis energy\\b",
+      "^viper energy\\b",
+      "^kimbell royalty\\b",
+      "^dorchester minerals\\b",
+      "^black stone minerals\\b",
+      "^drilling tools\\b",
+      "^nord gas\\b",
+      "^energy transfer\\b",
+      "^ngl energy\\b"
+    ],
+    "Einzeln gesperrt": [
+      "^fox corp"
+    ]
+  },
+  "symbols": {
+    "Fossile Energien": [
+      "NGL",
+      "UNG"
     ]
   }
 }

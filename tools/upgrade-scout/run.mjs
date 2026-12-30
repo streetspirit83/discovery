@@ -23,6 +23,7 @@ import { normalizeExchange } from '../../ui/lib/exchange-map.js';
 import { isEtf } from '../../ui/lib/instrument-type.js';
 import { metricsOf } from '../../ui/lib/rankings-filter.js';
 import { rowOf } from '../auto-rotation/select.mjs';
+import { loadExclusions, excludedBy } from '../auto-rotation/hard-filter.mjs';
 import { SCOUT_RULES, SCOUT_FEEDS, feedUrl, eventsFromFeed, mergeEvents, signalsOf, yahooStats, verdictOf, KIND_LABEL, knownUpdates, targetGap } from '../../ui/lib/upgrade-scout.js';
 import { fetchMerklisteEntries } from '../../ui/lib/merkliste-import.js';
 import { buildLinks } from '../../adapters/_shared/link-builder.js';
@@ -198,12 +199,13 @@ async function main() {
   log(`TV-Daten: ${updates.size}/${pseudo.length}`);
 
   const cutoff = rotationCutoff(market);
-  const items = [];
+  const items = [], excl = loadExclusions();
   for (const s of signals) {
     const base = pseudo.find((p) => p.id === s.key);
     const u = updates.get(s.key);
     const c = u ? { ...base, ...u, tv_data: u.tv_data } : base;
     if (u && isEtf(c)) continue;
+    if (excludedBy({ ...c, name: c.name ?? s.name }, excl)) continue;   // Sperrliste: weder Bericht noch Inbox
     const row = u ? rowOf(c) : null;
     const m = u ? metricsOf(c) : null;
     const verdict = verdictOf(row, m?.cap_usd ?? null, cutoff);

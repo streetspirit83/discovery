@@ -1,7 +1,7 @@
 /**
  * Harte Kriterien der Auto-Rotation – reine Logik ohne I/O (Version 2 seit 25.12.2026, Vorgabe David).
  *
- * 1. Ausgeschlossene Sub-Sektoren (exclusions.json) – alle Buckets. Geschützte Titel (Stern/Auge/Alarm) bleiben und
+ * 1. Sperrliste (exclusions.json: Sub-Sektoren, Firmennamen, Kürzel) – alle Buckets, auch ETFs. Geschützte Titel (Stern/Auge/Alarm) bleiben und
  *    stehen nur im Bericht.
  * 2. Nur Inbox, alle drei müssen bestätigt sein:
  *    - TradingView: Der Titel liefert Daten und einen Score. Sonst wartet er in der Inbox, nach `waitDays` Tagen Papierkorb.
@@ -23,16 +23,21 @@ export const inFocus = (c, focus) => focus.has(megaClusterOf(c.sector ?? c.tv_da
 
 export function loadExclusions(url = new URL('./exclusions.json', import.meta.url)) {
   const j = JSON.parse(readFileSync(url, 'utf8'));
-  const map = new Map();
-  for (const [group, list] of Object.entries(j.groups ?? {})) for (const s of list) map.set(String(s).trim().toLowerCase(), group);
-  return map;
+  const flat = (o, f) => Object.entries(o ?? {}).flatMap(([group, list]) => list.map((s) => [f(String(s).trim()), group]));
+  return { subs: new Map(flat(j.groups, (s) => s.toLowerCase())), names: flat(j.names, (s) => new RegExp(s, 'i')), symbols: new Map(flat(j.symbols, (s) => s.toUpperCase())) };
 }
 
-/** → { group, sub_sector } | null */
+/** Gesperrt nach Sub-Sektor, Firmenname oder (nur ohne Sub-Sektor) Kürzel → { group, sub_sector } | null; `sub_sector` = Fundstelle für den Bericht. */
 export function excludedBy(c, excl) {
   const sub = String(c.sub_sector ?? c.tv_data?.industry ?? '').trim();
-  const group = sub ? excl.get(sub.toLowerCase()) : null;
-  return group ? { group, sub_sector: sub } : null;
+  const bySub = sub ? excl.subs.get(sub.toLowerCase()) : null;
+  if (bySub) return { group: bySub, sub_sector: sub };
+  for (const n of [c.name, c.company_name, c.tv_data?.description]) {
+    const hit = n ? excl.names.find(([re]) => re.test(String(n).trim())) : null;
+    if (hit) return { group: hit[1], sub_sector: String(n).trim() };
+  }
+  const sym = String(c.symbol ?? '').toUpperCase(), bySym = !sub ? excl.symbols.get(sym) : null;
+  return bySym ? { group: bySym, sub_sector: `Kürzel ${sym}` } : null;
 }
 
 const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;

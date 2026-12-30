@@ -15,6 +15,7 @@ import { normalizeExchange } from '../../ui/lib/exchange-map.js';
 import { TV_PREFIX_MAP, EXCHANGE_CURRENCY } from '../../ui/lib/tv-enrichment.js';
 import { megaClusterOf, megaClusterLabel } from '../../ui/lib/sector-clusters.js?v=20260807a';
 import { buildLinks } from '../../adapters/_shared/link-builder.js';
+import { loadExclusions, excludedBy } from '../auto-rotation/hard-filter.mjs';
 
 export const POOL_PRESETS = [
   'builtin-minervini-us', 'builtin-minervini-eu', 'builtin-growth-momentum-us', 'builtin-growth-momentum-eu',
@@ -29,7 +30,7 @@ const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
 /** Vorauswahl für den Scout. `known` = Set der Symbole im Workspace. */
 export async function buildScoutPool(known, auth, { max = 120, perScreen = 60 } = {}) {
   const byKey = new Map();
-  const failed = [];
+  const failed = [], excl = loadExclusions();
   for (const id of POOL_PRESETS) {
     const p = DEFAULT_PRESETS.find((x) => x.id === id);
     if (!p) continue;
@@ -43,6 +44,7 @@ export async function buildScoutPool(known, auth, { max = 120, perScreen = 60 } 
       if (!symbol || known.has(symbol)) return;
       const key = `${symbol}:${exchange}`;
       const g = (c) => row.d?.[idx[c]] ?? null;
+      if (excludedBy({ symbol, name: g('description'), sub_sector: g('industry') }, excl)) return;
       const hit = byKey.get(key);
       if (hit) { hit.screens.push(p.label); hit.best_rank = Math.min(hit.best_rank, rank + 1); return; }
       byKey.set(key, {
@@ -71,7 +73,7 @@ async function proxyScan(auth, tickers) {
     headers: { 'Content-Type': 'application/json', 'x-discovery-secret': auth.secret },
     body: JSON.stringify({
       url: 'https://scanner.tradingview.com/global/scan', method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: { symbols: { tickers }, columns: ['description', 'type', 'sector', 'close'] },
+      body: { symbols: { tickers }, columns: ['description', 'type', 'sector', 'close', 'industry'] },
     }),
   });
   const w = await res.json();
@@ -95,11 +97,12 @@ export async function verifyAndAppend(items, { auth, storage, day, title }) {
   const found = new Map((await proxyScan(auth, all)).filter((r) => r.d?.[1] === 'stock' || r.d?.[1] === 'dr').map((r) => [r.s, r]));
   const now = new Date().toISOString();
   const cands = [];
-  const missing = [];
+  const missing = [], blocked = [], excl = loadExclusions();
   for (const x of wanted) {
     const tv = tickersFor(x).find((t) => found.has(t));
     if (!tv) { missing.push(`${x.symbol}${x.exchange ? `:${x.exchange}` : ''}`); continue; }
     const [tvEx, symbol] = tv.split(':');
+    if (excludedBy({ symbol, name: found.get(tv).d?.[0], sub_sector: found.get(tv).d?.[4] }, excl)) { blocked.push(tv); continue; }
     const exchange = normalizeExchange(tvEx) || tvEx;
     const yahoo = US.includes(exchange) ? symbol : YAHOO_SUFFIX[exchange] ? `${symbol}${YAHOO_SUFFIX[exchange]}` : null;
     cands.push({
@@ -113,7 +116,7 @@ export async function verifyAndAppend(items, { auth, storage, day, title }) {
       links: buildLinks({ exchange, symbol, yahooSymbol: yahoo }), workspace_state: 'new', notes: '', enrichment: null, first_discovered_at: now, last_updated_at: now,
     });
   }
-  const out = { at: now, added: [], merged: [], skipped: [], missing };
+  const out = { at: now, added: [], merged: [], skipped: [], missing, blocked };
   if (cands.length) {
     const res = await storage({ op: 'append_candidates', candidates: cands });
     (res?.results ?? []).forEach((r, i) => { const k = `${cands[i].symbol}:${cands[i].exchange}`; (out[r.action] ?? out.skipped).push(k); });

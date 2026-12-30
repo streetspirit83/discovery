@@ -6,6 +6,7 @@
  */
 
 import { createStorageClientFromEnv } from './_shared/storage-client.js';
+import { gateCandidates } from '../tools/lib/exclusion-gate.mjs';
 
 const log = (level, msg, data = {}) =>
   process.stdout.write(
@@ -81,6 +82,13 @@ async function main() {
     log('info', 'adapter: complete', { adapter: adapterName, total: 0, added: 0, merged: 0, skipped: 0, errors: 0 });
     return;   // das Backend lehnt leere Listen ab (400) – ein Lauf ohne Treffer ist kein Fehler
   }
+
+  // Sperrliste (tools/auto-rotation/exclusions.json) schon vor der Inbox anwenden.
+  const gate = await gateCandidates(candidates, { backendUrl: process.env.DISCOVERY_BACKEND_URL, secret: process.env.DISCOVERY_SECRET });
+  if (gate.error) log('warn', 'adapter: Sperrliste ohne TradingView-Branchen geprüft', { adapter: adapterName, error: gate.error });
+  for (const b of gate.blocked) log('info', 'adapter: gesperrt', { adapter: adapterName, symbol: b.c.symbol, why: b.why });
+  candidates = gate.keep;
+  if (!candidates.length) { log('info', 'adapter: complete', { adapter: adapterName, total: 0, blocked: gate.blocked.length }); return; }
 
   let bulkResults;
   try {
