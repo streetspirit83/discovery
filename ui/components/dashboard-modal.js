@@ -22,7 +22,7 @@
  *   Umbrüche  – components/upheaval-panel.js: Titel ohne Auge nach Art der Veränderung, mit Firmentext und Meldung; unabhängig von Bucket und Filter.
  *   Rankings  – ganz oben die Ranking-Matrix (RSI gegen Score 0–100 je Liste, Zoom + Tabelle,
  *               components/zoom-scatter.js), darunter Umschalter Live (fünf technische Listen) ·
- *               KI-Ranking (Sonntag) · Kandidaten (Momentum-Einstieg stark/gut der Watchlist) · Tagessieger. Titel der Matrix zugeklappt.
+ *               KI-Ranking (Sonntag) · Kandidaten (Handelsregel günstig/möglich, Watchlist) · Tagessieger. Titel der Matrix zugeklappt.
  *   Scout     – components/scout-panel.js, unabhängig von Bucket und Filter.
  *
  * Ausschnitt (seit 23.11.2026): Ist die Hauptliste gefiltert, beziehen sich alle Grafiken auf die
@@ -50,8 +50,8 @@ import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-sca
 import { mountGroupSelect } from './group-select.js?v=20261228f';
 import { upheavalHtml, upheavalHits, shownPoints, loadNews } from './upheaval-panel.js?v=20261230b';
 import { upheaval } from '../lib/upheaval.js?v=20261230b';
-import { createScoutPanel } from './scout-panel.js?v=20261230d';
-import { setupRows, addToc } from './market-briefing-modal.js?v=20261230d';
+import { createScoutPanel } from './scout-panel.js?v=20261230k';
+import { setupRows, addToc } from './market-briefing-modal.js?v=20261230k';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261230a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225k';
 import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261228f';
@@ -353,19 +353,19 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   const blobHtml = (what, fn) => (rk.err ? `<p class="dash-muted">${what} konnte nicht geladen werden: ${esc(rk.err)}</p>`
     : rk.data ? fn(rk.data)
     : `<p class="dash-muted"><span class="ls-loading"></span> Lade ${what} …</p>`);
-  /* Einstiegskandidaten (seit 27.12.2026 hier statt im Briefing): Watchlist-Titel mit Momentum-Einstieg stark oder gut, unabhängig von Bucket und Filter. */
+  /* Einstiegskandidaten (seit 27.12.2026 hier statt im Briefing): Watchlist-Titel, bei denen die Handelsregel „günstig“ oder „möglich“ sagt (seit 30.12.2026, vorher ME), unabhängig von Bucket und Filter. */
   function setupsHtml(data) {
     const s = state.setups;
     if (!s) return '<p class="dash-muted"><span class="ls-loading"></span> Lade Einstiegskandidaten …</p>';
     if (s.err) return `<p class="dash-muted">Einstiegskandidaten konnten nicht geladen werden: ${esc(s.err)}</p>`;
     return `<section class="dash-card"><header class="dash-card__head"><span class="dash-card__icon">${icons.trophy}</span><h3>Einstiegskandidaten</h3>
         ${s.rows.length ? '<button type="button" class="btn btn-sm btn-secondary rk-setshow" data-setups-show>In Tabelle öffnen</button>' : ''}</header>
-      <div class="dash-card__body">${s.rows.length ? setupRows(s.rows, data.find, getDesk?.() ?? null) : '<p class="dash-muted">Zurzeit kein Watchlist-Titel mit Momentum-Einstieg stark oder gut.</p>'}
-        <p class="rk-stand">Watchlist · Momentum-Einstieg stark oder gut · ${s.rows.length} Titel · ohne KI</p></div></section>`;
+      <div class="dash-card__body">${s.rows.length ? setupRows(s.rows, data.find, getDesk?.() ?? null) : '<p class="dash-muted">Zurzeit sagt die Handelsregel bei keinem Watchlist-Titel „günstig“ oder „möglich“.</p>'}
+        <p class="rk-stand">Watchlist · Handelsregel günstig oder möglich, dann nach Score · ${s.rows.length} Titel · ohne KI</p></div></section>`;
   }
   async function loadSetupRows() {
     if (state.setups || !loadSetups) return;
-    try { state.setups = { rows: [...await loadSetups()].sort((a, b) => b.score - a.score) }; } catch (e) { state.setups = { rows: [], err: e.message }; }
+    try { state.setups = { rows: await loadSetups() }; } catch (e) { state.setups = { rows: [], err: e.message }; }
     renderRankings();
   }
   function rankTabHtml() {

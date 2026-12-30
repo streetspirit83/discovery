@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID, CARD_LABEL } from '../lib/column-config.js?v=20261230c';
+import { visibleColumns, COLUMN_BY_ID, CARD_LABEL } from '../lib/column-config.js?v=20261230k';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261226n';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
@@ -48,7 +48,7 @@ import { momentumEntry, momentumEntrySort, ME, ME_LEVEL, ME_PARTS } from '../lib
 import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
 import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261229c';
-import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261229f';
+import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261230k';
 import { sma20Slope, S20 } from '../lib/trend-span.js?v=20261229c';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
@@ -922,7 +922,7 @@ function trendLightCell(c) {
   const tip = trendLightText(t);
   return `<span class="tl-cell" role="img" aria-label="${tip.join(' ')}" title="${tip.join('\n')}">${trendLightSVG(t)}</span>`;
 }
-/* Standard-Spalte „Regel“ (lib/trade-rules.js, seit 26.12.2026): Urteil der Handelsregel in Kurzform, darunter ein Punkt je Einstiegskriterium.
+/* Standard-Spalte „Regel“ (lib/trade-rules.js, seit 26.12.2026): Urteil der Handelsregel in Kurzform, darunter ein Punkt je Bedingung (fünf, wie der Ring „4/5“ im Detail › Entry).
    Rechnung samt Marktlage, Thesen und Themen kommt aus app.js (`ruleOf`), damit Tabelle, Detail und Monitor dasselbe zeigen. */
 let ruleOf = () => null;
 /* Prognose-Score: Rechnung aus dem Detail-Sheet (`prognoseOf` in candidate-detail.js), damit Tabelle und Ring dieselbe Zahl zeigen. */
@@ -931,7 +931,7 @@ function ruleCell(c) {
   const x = ruleOf(c);
   if (!x) return '<span class="muted-dash">—</span>';
   const tip = [x.title, x.text, ...x.rules.map((r) => `${r.label}: ${r.rating}`)].join('\n').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
-  return `<span class="rl-cell rl-cell--${x.tone} is-${x.key}" title="${tip}"><b>${RULE_SHORT[x.key][0]}</b><span class="rl-cell__dots" role="img" aria-label="${x.rules.map((r) => `${r.label} ${r.rating}`).join(', ')}">${x.rules.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span></span>`;
+  return `<span class="rl-cell rl-cell--${x.tone} is-${x.key}" title="${tip}"><b>${RULE_SHORT[x.key][0]}</b><span class="rl-cell__dots" role="img" aria-label="${x.met} von ${x.dots.length} erfüllt">${x.dots.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span></span>`;
 }
 /* Standard-Spalte „200er“ (lib/trend200.js, seit 25.12.2026): Pfeil = Richtung der Linie, Text = Zustand, darunter die Änderung in 20 Tagen. */
 const T200_TONE = { pos: '--pos', warn: '--warn', neg: '--neg' };
@@ -1135,7 +1135,7 @@ VIEWS.score = [
   { key:'score_neu', label:'Score', title:'Trade bis etwa 3 Monate, 0–100: 75 % Momentum, 25 % Zahlen', num:true, fmt:c=>newScoreCell(c, 'score') },
   { key:'sma_ts',    label:'SMA-T', title:'Trend: SMA Trend Strength 0–100, wie im Detail › Trend · ~ = kürzere Historie', num:true, fmt:smaTsCell },
   { key:'prog_score', label:'Prog', title:'Prognose 0–100, wie im Detail › Prog.: Modell 40 %, Analystenziel 35 %, fairer Kurs 25 % · nicht im Rückblick geprüft', num:true, fmt:prognoseCell },
-  { key:'q_entry',   label:'ME',    title:'Einstieg: Momentum-Einstieg 0–100, wie im Detail › Entry · grau = Pflicht verfehlt · sortiert: bestandene zuerst', num:true, fmt:qEntryCell },
+  { key:'trade_rule', label:'Regel', title:'Einstieg: Urteil der Handelsregel wie im Detail › Entry · Punkte: Kursstabilität, Trend, Stärke 6–12M, Stärke 3M, Woche · sortiert: günstig zuerst', num:true, fmt:(c)=>ruleCell(c) },
   { key:'substanz',  label:'Subst',  title:'Substanz: Anlage 2 bis 3 Jahre, 0–100: Firma und Preis', num:true, fmt:c=>newScoreCell(c, 'sub') },
   { key:'tv_overall_score', label:'Score alt', title:'Bisheriger Score 0–100', num:true, groupStart:true, fmt:c=>renderOverallScore(liveOverallScore(c.tv_data)) },
   { key:'pt_drift',  label:'ZielΔ',     title:'Zieländerung der Analysten minus Kursänderung in Prozentpunkten, über 4 bis 14 Wochen · positiv = die Ziele steigen schneller als der Kurs · Zusatzinfo, zählt in keinem Score · füllt sich ab etwa 4 Wochen Aufzeichnung', num:true, fmt:ptDriftCell },
@@ -1764,7 +1764,7 @@ export class CandidateList {
       bias: () => this.thNum('bias', 'Bias', 'Markt-Bias \u2212100\u2026+100 aus drei Ebenen: Regime (SMA200 \u00b7 Golden/Death-Cross \u00b7 Weekly-EMA-Stack, 40%) \u00b7 Trend (Daily-EMA-Stack \u00b7 ADX\u00d7DI \u00b7 Aroon \u00b7 Perf.1M, 35%) \u00b7 Momentum (PerfW \u00b7 \u03941T \u00b7 MACD \u00b7 RSI, 25%) \u00b7 Volumen verst\u00e4rkt oder d\u00e4mpft, dreht aber nie \u00b7 Ring = ein Segment je Ebene, zweite Zeile = Trendalter'),
       sma200_trend: () => this.thNum('sma200_trend', SMA200_COL.label, SMA200_COL.title),
       trend_light: () => this.thNum('trend_light', 'Ampel', `Trend-Ampel · grün = Aufwärtstrend · grau = seitwärts · rot = Abwärtstrend · grünes Dreieck nach unten = droht zu kippen · rotes Dreieck nach oben = könnte nach oben drehen · lila Rand = Einstufung in den letzten ${TL.fresh} Handelstagen gewechselt`),
-      trade_rule: () => this.thNum('trade_rule', 'Regel', 'Urteil der Handelsregel · Punkte von links: Kursstabilität, Trendrichtung, Einstiegschance · sortiert: günstig zuerst · Tippen öffnet den Reiter Entry'),
+      trade_rule: () => this.thNum('trade_rule', 'Regel', 'Urteil der Handelsregel · Punkte von links: Kursstabilität, Trendrichtung, Stärke 6–12M, Stärke 3M, Woche · sortiert: günstig zuerst · Tippen öffnet den Reiter Entry'),
       trend200: () => this.thNum('trend200', '200er', `Trend an der SMA200: Steht der Kurs über der Linie, und steigt sie? · ▲ steigend · ▼ fallend · → flach (±${fmtNum(T200.band, 1)} % in 20 Handelstagen) · darunter die Änderung in 20 Tagen · braucht Tageskerzen oder 10 Tage TV-Historie · sortiert: Aufwärtstrend zuerst, darin nach Steigung`),
       sma20_slope: () => this.thNum('sma20_slope', 'S20 %', `Steigung der SMA20 in % über ${S20.fast} Handelstage, darunter über ${S20.slow} · ▲ steigend · ▼ fallend · → flach (±${fmtNum(S20.flat, 1)} %)`),
       s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),

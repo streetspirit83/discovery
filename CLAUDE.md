@@ -201,7 +201,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   `lib/range-alarm.js`, gemeinsam mit Modal und Server). Manuelle Levels setzt das Alert-Fenster. Im Archiv gibt es keinen Alarm, dort prüft
   `check-alerts` nicht. Geänderte Levels zieht `check-alerts` bei jedem Lauf nach.
 - **Reiter-Score** (seit 26.12.2026, Vorgabe David): Ring oben rechts im Detail-Sheet = Wert des offenen Reiters (`TAB_SCORES` in `candidate-detail.js`, `setTab` tauscht ihn ohne
-  Neuzeichnen, Antippen öffnet den Glossar-Eintrag): Perf. Score · Trend SMA Trend Strength · Prog. **Prognose** · Entry ME · Fund. Substanz · News **Tonalität**. Prognose
+  Neuzeichnen, Antippen öffnet den Glossar-Eintrag): Perf. Score · Trend SMA Trend Strength · Prog. **Prognose** · Entry erfüllte Bedingungen der Handelsregel (seit 30.12.2026, vorher ME) · Fund. Substanz · News **Tonalität**. Prognose
   (`lib/forecast-score.js`): Modell-Wahrscheinlichkeit über heute 40 · Analystenziel 35 · fairer Kurs 25, Teilwerte oben im Reiter, nicht im Rückblick geprüft. Tonalität (`lib/news-tone.js`):
   Wortregeln Deutsch/Englisch ohne KI über die Schlagzeilen der letzten 30 Tage, die die Firma nennen, Halbwertszeit 7 Tage; Punkt je Schlagzeile zeigt die Wertung. Neue Wörter in `POS`/`NEG`
   bzw. `FLIP`, danach `node tools/news-tone/test.mjs`. Beide sind **reine Anzeige**. News laden jetzt auch beim Blättern im offenen Reiter (`maybeLoadNews`).
@@ -1243,10 +1243,12 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   **News und Datum (seit 26.12.2026):** Die Markt-Schlagzeilen laden eigenständig (`runNews`, Zustand `NEWS`), nicht mehr nur mit der Live-Ampel, also auch am
   Wochenende und an Feiertagen: höchstens alle 15 min, ⟳ lädt am 30-min-Zwischenspeicher vorbei (`loadLiveIndexNews({force})`, die jüngsten 8 der letzten
   3 Tage statt „heute nach UTC“). Kopf „News · geladen …“. Liegt der jüngste Eintrag vor heute, nennt die Datumszeile den heutigen Tag und dahinter den Stand.
-- **Detail-Sheet › Entry** (seit 25.12.2026, vorher „Trade“, Schlüssel bleibt `trade`): oben Handelsregel, schematischer Chart (`components/entry-chart.js`) und Kacheln
-  ME · CRV · Stopp −15 % · Größe, Rest als aufklappbare Zeilen. Kauf- und Verkaufszonen aus `lib/entry-zones.js` (`EZ`, Preiszonen von `price-cluster.js`). Sagt die
-  Handelsregel „kein Einstieg“, sind die Kaufzonen gesperrt (Umriss). Zonen haben im Rückblick keine Prellwirkung, nur Abstand, CRV und Stopp. Reine Anzeige.
-  Der Chart zeigt auch die aktiven Sup-/Res-Levels (`chartRange`, wie Liste und 1J-Chart; kräftig gestrichelt = Range-Alarm scharf, weit entfernte nur als Marke mit Pfeil am Rand).
+- **Detail-Sheet › Entry, ein Urteil** (seit 30.12.2026, Vorgabe David; Schlüssel bleibt `trade`; geht allen älteren Beschreibungen von Entry/„Trade“, Reiter-Score und Kandidaten vor): Die Handelsregel führt, nichts
+  anderes im Reiter fällt ein eigenes Urteil. Karte: Urteil · Einstiegsbereich · Satz · Zeile „Titel“ mit Score · Kriterien. **Einstiegsbereich** = `range` {lo, hi, empty} aus `tradeRule` (nur go/maybe/early): dieselben Schwellen als Preis
+  (oben Wochengrenze, unten SMA200 bzw. 3M-Mitte), kein neues Signal. **Ring** = `met`/5 der Bedingungen (`dots`), Farbe vom Urteil; Karte und Spalte „Regel“ zeigen dieselben fünf Punkte. Das Urteil gilt für den TV-Schluss; weicht der
+  LS-Kurs ab, sagt das ein Hinweis (`entryRange().live`), kein zweites Urteil. Chart `components/entry-chart.js`: ein grüner Bereich, Unterstützung/Widerstand (`chartRange`, samt Alarm) neutral grau. Kacheln: Stopp −15 % (ab Kurs, sonst
+  ab Obergrenze) · Größe · Luft. **Entfallen:** Kauf-/Verkaufszonen (`lib/entry-zones.js` gelöscht), ME, CRV, Order-Marken, Swing-Zonen; „Score, ME und TW“ steht im Reiter Trend unter „Rücksetzer (ME)“. Ansicht „Score“: Regel statt ME (ME bleibt im
+  Spalten-Editor wählbar). **Monitor › Rankings › Kandidaten** = `ruleSetups` in `app.js` (günstig/möglich, dann Score); `watchSetups` (ME) nur noch für die Markttag-Ampel. Ranking-Matrix und Live-Liste „Einstieg“ nutzen weiter den ME.
 - **Börsenfeiertage im Monitor-Bericht** (seit 26.12.2026): `tv_data.bar_day` (Scanner-Spalte 151 `time_business_day`, Handelstag des letzten Kurses). Liegt er vor
   dem Handelstag, war die Heimatbörse zu: `chg_1d` zählt als 0, der Titel fehlt unter den Tages- und Volumen-Movers (`closed` in `buildReport`), `breadth.exchange_closed`
   zählt sie, `stocks[].exchange_closed` markiert sie. Anlass: 24.12.2026, 89 Europa-Titel trugen die Bewegung vom 23.12. doppelt.
