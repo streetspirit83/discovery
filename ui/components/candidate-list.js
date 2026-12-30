@@ -54,8 +54,8 @@ import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=2
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
 import { esc, spark, about, capText, tagsOf } from './title-bits.js?v=20261230b';
-import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230h';
-import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261230h';
+import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230i';
+import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261230i';
 import { loadNews } from './upheaval-panel.js?v=20261230b';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
@@ -1481,7 +1481,7 @@ export class CandidateList {
   toggleCard(c) {
     const prev = this.cardOpen, box = this.thead.closest('.content'), rowTop = () => this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"]`)?.getBoundingClientRect().top, y0 = rowTop();
     this.cardOpen = prev === c.id ? null : c.id;
-    this.cardOff = 0;   // Zeitfenster der Grafik beginnt bei heute
+    if (this.cardWin) this.cardWin = { a: this.cardWin.a - this.cardWin.b, b: 0 };   // gewählte Länge bleibt, jede Karte beginnt bei heute
     if (prev && prev !== c.id) this.redrawRow(prev);
     this.redrawRow(c.id);
     if (box && y0 != null) { box.dispatchEvent(new Event('discovery:hold')); box.scrollTop += rowTop() - y0; }   // klappt darüber eine Karte zu, bleibt die angetippte unter dem Finger
@@ -1506,7 +1506,7 @@ export class CandidateList {
     this.redrawRow(c.id);
   }
 
-  /** Kursgrafik der aufgeklappten Karte: Levels wie Sup · Range · Res, Preise in der Anzeigewährung. → { model(off), opts } | null */
+  /** Kursgrafik der aufgeklappten Karte: Levels wie Sup · Range · Res, Preise in der Anzeigewährung. → { model(win), opts } | null */
   cardChartCtx(c) {
     const tv = c.tv_data, berlin = (d, o) => new Date(d).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin', ...o }), today = berlin(Date.now()).slice(0, 10);
     try {
@@ -1521,9 +1521,10 @@ export class CandidateList {
         hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
         intraday: it.conv ? new Map((c.ls_history ?? []).filter((x) => x?.series?.length > 1).map((x) => [x.date, x.series])) : null,
         ath: tv?.high_all > 0 ? Math.max(tv.high_all, tv.close ?? 0) * it.fE : null,
+        entry: it.conv && c.mk_entry > 0 ? +c.mk_entry : null,
       };
       return {
-        model: (off) => cardChart({ ...base, off: off ?? this.cardOff }),
+        model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
         opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 44), alarms: { sup: al('sup'), res: al('res') }, today },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
@@ -2189,7 +2190,7 @@ export class CandidateList {
         });
       }
 
-      if (this.cards && this.cardOpen === c.id && this._cc) bindCardChart(tr.querySelector('.cc'), { ...this._cc, onOff: (off) => { this.cardOff = off; } });
+      if (this.cards && this.cardOpen === c.id && this._cc) bindCardChart(tr.querySelector('.cc'), { ...this._cc, onWin: (win) => { this.cardWin = win; } });
       tr.querySelector('.cc-open')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });
       tr.querySelector('.cd-exp')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleCard(c); });
 
