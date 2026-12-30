@@ -54,8 +54,8 @@ import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=2
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
 import { esc, spark, about, capText, tagsOf } from './title-bits.js?v=20261230b';
-import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230f';
-import { cardChartHTML } from './card-chart.js?v=20261230f';
+import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230g';
+import { cardChartHTML } from './card-chart.js?v=20261230g';
 import { loadNews } from './upheaval-panel.js?v=20261230b';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
@@ -1479,10 +1479,11 @@ export class CandidateList {
 
   /** Karte auf- oder zuklappen; nur die betroffenen Zeilen werden neu gezeichnet. Die Meldung lädt erst jetzt. */
   toggleCard(c) {
-    const prev = this.cardOpen;
+    const prev = this.cardOpen, box = this.thead.closest('.content'), rowTop = () => this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"]`)?.getBoundingClientRect().top, y0 = rowTop();
     this.cardOpen = prev === c.id ? null : c.id;
     if (prev && prev !== c.id) this.redrawRow(prev);
     this.redrawRow(c.id);
+    if (box && y0 != null) { box.dispatchEvent(new Event('discovery:hold')); box.scrollTop += rowTop() - y0; }   // klappt darüber eine Karte zu, bleibt die angetippte unter dem Finger
     this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"] .cd-exp`)?.focus({ preventScroll: true });
     if (this.cardOpen && this.loadTitleNews && !this.cardNews.has(c.id)) {
       const p = { id: c.id, c };
@@ -1510,7 +1511,7 @@ export class CandidateList {
     let m = null, k = 1, r = null, p = null, conv = false;
     try {
       const { it, ov, hist } = rangeInputs(c, fxEurUsd), q = it.conv ? c.ls_quote : null, h = (it.conv && cleanHistory(this.cardHistory?.(c))) || cleanHistory(hist);
-      const quote = q?.price > 0 ? { price: +q.price, series: q.series, day: new Date(q.checked_at ?? Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) } : null;
+      const quote = q?.price > 0 ? { price: +q.price, series: q.series, high: q.day_high, day: new Date(q.checked_at ?? Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) } : null;
       conv = it.conv; p = cardPrice(h, quote, this.liveCols);
       if (p > 0) r = rangeView(it, ov, { p }, hist);
       k = it.conv ? convFromEur() : 1;
@@ -2087,7 +2088,7 @@ export class CandidateList {
               ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>`
                 : this.loadTitleNews ? `<p class="cd-none">${busy ? 'Meldung wird geladen …' : 'Keine passende Meldung in den letzten 7 Tagen.'}</p>` : ''}
               <div class="um-tags">${tagsOf(c).map((x) => `<span class="tag tag--focus">${esc(x)}</span>`).join('')}</div><p class="cd-none">${esc(facts)}</p>
-              <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}</div></div>` : '';
+              <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div></div>` : '';
           dataCols = `${cells}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b> <span>${[about(c), size].filter(Boolean).map(esc).join(' · ')}</span></span>
             ${sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
             <button type="button" class="cd-exp${open ? ' is-open' : ''}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} zu ${esc(c.symbol)}">${icons.chevronDown}</button>${more}</td>`;
@@ -2137,15 +2138,22 @@ export class CandidateList {
       // Row click → open detail. closest() (not tagName) so taps on children of
       // buttons/links (SVGs, score spans, .cell-tip popover triggers) never
       // open the detail sheet.
+      // Karten: Antippen klappt auf und zu, das Detail-Sheet öffnet nur der Knopf „Details“ (David, 30.12.2026).
+      if (this.cards) tr.addEventListener('click', (e) => {
+        if (e.target.closest('input, label, button, a, .cd-more')) return;
+        if (this._longPressed) { this._longPressed = false; return; }
+        this.toggleCard(c);
+      });
+      tr.querySelector('.cd-detail')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c); });
       tr.addEventListener('pointerup', (e) => {
-        if (e.target.closest('input, label, button, a, .tr-check')) return;
+        if (this.cards || e.target.closest('input, label, button, a, .tr-check')) return;
         if (this._longPressed) { this._longPressed = false; return; }
         // Seit 06.12.2026: die Spalte entscheidet, welcher Reiter im Detail-Sheet aufgeht
         // (Sup · Range · Res → großer Chart mit Levels und Alerts).
         this.onSelect?.(c, this.detailTargetFor(e.target));
       });
       tr.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onSelect?.(c); }
+        if (e.key === 'Enter' || e.key === ' ') { if (this.cards && e.target !== tr) return; e.preventDefault(); if (this.cards) this.toggleCard(c); else this.onSelect?.(c); }
       });
 
       // Farbmarkierung: lange auf die Symbolzelle drücken (Handy) bzw. Rechtsklick (Desktop).

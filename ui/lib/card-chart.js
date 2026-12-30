@@ -5,7 +5,7 @@
  */
 import { isWeekend } from './market-calendar.js?v=20261230a';
 
-export const CC = { days: 9, extra: 2, same: 0.015, near: 0.35, strip: 1.15, athPad: 0.15, jump: 1.6 };
+export const CC = { days: 9, extra: 2, same: 0.015, athSame: 0.003, near: 0.35, strip: 1.15, athPad: 0.15, jump: 1.6 };
 
 /** Wochenendwerte und einzelne Ausreisser weg: LS führt vor manchen Splits (z. B. Amazon 2022) einzelne unbereinigte Kurse. */
 export function cleanHistory(h) {
@@ -39,6 +39,8 @@ export function cardChart({ hist, quote = null, live = false, range = {}, cluste
   const useLive = live && ser.length > 1 && hist.length > 1;
   const fresh = newer(hist, quote, live);
   if (hist.length + (fresh ? 1 : 0) < 2) return null;
+  // Allzeithoch: Der TV-Stand kann Stunden alt sein oder erst später beginnen, deshalb zählen auch LS-Historie und heutiger Verlauf.
+  ath = Math.max(ath > 0 ? ath : 0, ...hist.map((x) => x[1]), ...(quote?.price > 0 ? [quote.price, quote.high ?? 0, ...ser] : []));
   const all = fresh ? [...hist.filter(([t]) => t < day), [day, quote.price]] : hist;
   const kurs = useLive ? quote.price : all.at(-1)[1], end = all.at(-1)[0];
   const year = all.filter(([t]) => t >= back(end, 12));
@@ -55,11 +57,11 @@ export function cardChart({ hist, quote = null, live = false, range = {}, cluste
   }
   if (strip.length < 20 || win > 1 / CC.strip) strip = null;
 
-  // Linien: nächster Support/Resistance, höchstens zwei weitere Zonen je Seite, Allzeithoch. Fallen zwei zusammen, bleibt die wichtigere.
+  // Linien: nächster Support/Resistance, höchstens zwei weitere Zonen je Seite, Allzeithoch immer mit seinem genauen Wert.
   const same = (a, b) => Math.abs(a / b - 1) < CC.same, L = [];
   for (const side of ['sup', 'res']) if (range[side] > 0) L.push({ v: range[side], side, kind: 'main' });
-  const hi0 = L.find((l) => ath > 0 && same(l.v, ath));
-  if (hi0) hi0.ath = true; else if (ath > 0) L.push({ v: ath, side: 'ath', kind: 'ath' });
+  const twin = L.find((l) => Math.abs(l.v / ath - 1) < CC.athSame);
+  if (twin) { twin.ath = true; twin.v = ath; } else L.push({ v: ath, side: 'ath', kind: 'ath' });
   const vs = main.map((q) => q[1]);
   let lo = Math.min(...vs), hi = Math.max(...vs);
   for (const l of L) if (l.kind === 'main' && Math.abs(l.v / kurs - 1) <= CC.near) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
@@ -70,5 +72,5 @@ export function cardChart({ hist, quote = null, live = false, range = {}, cluste
     for (const v of c.slice(0, CC.extra)) L.push({ v, side: dir > 0 ? 'res' : 'sup', kind: 'zone' });
   }
   for (const l of L) { l.pct = (l.v / kurs - 1) * 100; l.out = l.v > hi ? 1 : l.v < lo ? -1 : 0; }
-  return { mode: useLive ? 'live' : 'year', from, end, day, main, split, strip: strip && thin(strip, 130), stripFrom: strip?.[0][0] ?? null, win, kurs, ath: ath > 0 ? ath : null, lo, hi, levels: L.sort((a, b) => b.v - a.v) };
+  return { mode: useLive ? 'live' : 'year', from, end, day, main, split, strip: strip && thin(strip, 130), stripFrom: strip?.[0][0] ?? null, win, kurs, ath, lo, hi, levels: L.sort((a, b) => b.v - a.v) };
 }

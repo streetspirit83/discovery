@@ -14,8 +14,11 @@ assert.equal(m.mode, 'year'); assert(m.strip && m.stripFrom < '2023-01-01'); ass
 assert.equal(m.levels.find((l) => l.kind === 'ath').out, 1); assert.equal(m.levels.filter((l) => l.kind === 'main').length, 2);
 assert(!m.levels.some((l) => l.kind === 'zone' && [90.5, 104.5].includes(l.v)), 'Dubletten zum Hauptlevel');
 assert(m.levels.filter((l) => l.kind === 'zone').length <= 2 * CC.extra);
-// ATH = Resistance → eine Linie
-m = cardChart({ ...base, ath: 105.3 }); assert(!m.levels.some((l) => l.kind === 'ath')); assert(m.levels.some((l) => l.ath));
+// ATH fast gleich der Resistance → eine Linie mit dem genauen ATH-Wert, sonst zwei
+m = cardChart({ ...base, ath: 105.2 }); assert(!m.levels.some((l) => l.kind === 'ath')); assert.equal(m.levels.find((l) => l.ath).v, 105.2);
+m = cardChart({ ...base, ath: 106.2 }); assert.equal(m.levels.find((l) => l.kind === 'ath').v, 106.2); assert(!m.levels.some((l) => l.ath));
+// Neues Hoch nach dem TV-Stand (CY4, 30.12.2026): ATH folgt Kurs und Tageshoch
+m = cardChart({ ...base, ath: 99, live: true, quote: { price: 101, high: 102.5, series: [100, 101], day: '2026-12-30' } }); assert.equal(m.ath, 102.5);
 // Live
 m = cardChart({ ...base, live: true, quote: { price: 101, series: [100, 100.5, 101], day: '2026-12-30' } });
 assert.equal(m.mode, 'live'); assert.equal(m.kurs, 101); assert.equal(m.main.length, 12); assert(m.main.every(([x]) => x >= 0 && x <= 1));

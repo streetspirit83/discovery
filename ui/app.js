@@ -4,7 +4,7 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
 import { openGlossary } from './components/glossary-modal.js?v=20261230b';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230f';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230g';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230f';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230g';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -3758,6 +3758,8 @@ async function init() {
   const SETTLE_MS = 350;   // > Grid-Transition (--t-fast = 120 ms) + Klemm-Nachlauf
   const DEAD_ZONE = 6;     // Mindestbewegung, damit Mikro-Deltas nichts auslösen
   let lastScrollY = 0, scrollTicking = false, settleUntil = 0;
+  // Scrollt die Liste selbst nach (Karte auf/zu), sollen die Kopfleisten stehen bleiben.
+  contentEl.addEventListener('discovery:hold', () => { settleUntil = performance.now() + SETTLE_MS; });
   contentEl.addEventListener('scroll', () => {
     if (scrollTicking) return;
     scrollTicking = true;

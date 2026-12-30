@@ -4869,3 +4869,4 @@ td.col-flag, th.col-flag { text-align:center; }
 .cc-foot { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:12px; align-items:center; margin-top:4px; } .act-btn.cc-full { width:44px; height:40px; color:var(--text); border:1px solid var(--border); }
 .cc-strip svg { height:30px; } .cc-strip rect { fill:var(--accent-weak); } .cc-strip polyline { fill:none; stroke:var(--muted); stroke-width:1.5; vector-effect:non-scaling-stroke; } .cc-strip small { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); }
 .cc-al { display:flex; align-items:center; gap:6px; margin-top:4px !important; color:var(--muted); } .cc-al svg { width:14px; height:14px; flex:none; }
+.cd-acts .cd-detail { margin-left:auto; height:36px; } .cd-detail svg { width:16px; height:16px; } .is-cards .candidate-row { cursor:pointer; }
