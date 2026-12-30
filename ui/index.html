@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261230b">
+  <link rel="stylesheet" href="styles.css?v=20261230c">
 </head>
 <body>
 <div id="app">
@@ -38,7 +38,7 @@
   </header>
 
   <nav class="subbar" aria-label="Spaltenansicht">
-    <button type="button" id="cols-btn" class="icon-btn cols-btn" aria-label="Spalten anpassen" title="Spalten anpassen: Reihenfolge, ein- und ausblenden (Standard, Live und Karten getrennt)" hidden></button>
+    <button type="button" id="cols-btn" class="icon-btn cols-btn" aria-label="Spalten anpassen" title="Spalten anpassen: Reihenfolge, ein- und ausblenden (Standard, Live, Karten und Karten live getrennt)" hidden></button>
     <div class="layout-switch" id="layout-switch" role="group" aria-label="Darstellung"></div>
     <button class="subnav-alert" id="subnav-alert" aria-label="Alert-Übersicht" title="Alert-Übersicht">
       <span id="subnav-alert-icon"></span>
@@ -111,6 +111,6 @@
   (() => { const m = document.querySelector('meta[name="theme-color"]'), r = document.documentElement; const f = () => { m.content = r.getAttribute('data-theme') === 'dark' ? '#0f172a' : '#f1f5f9'; }; new MutationObserver(f).observe(r, { attributes: true, attributeFilter: ['data-theme'] }); f(); })();
 </script>
 <!-- TradingView Lightweight Charts (vendor/) lädt lazy über lib/lwc-loader.js. -->
-<script type="module" src="app.js?v=20261230b"></script>
+<script type="module" src="app.js?v=20261230c"></script>
 </body>
 </html>

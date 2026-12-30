@@ -96,16 +96,19 @@ export const DEFAULT_LAYOUTS = {
 export const CARD_MAX = 3;
 const CARD_SKIP = ['name', 'isin_cc', 'range_pos', 'range52', 'trade_rule', 'setup_mix'];
 const CARD_ON = ['tv_perfw', 'tv_perf1m', 'score_neu'];
+/** Zweites Set mit aktivem Live-Schalter (Layout `cards_live`, Vorgabe David), wie „Live“ bei der Tabelle. */
+const CARD_LIVE_ON = ['ls_price', 'ls_chg', 'atrp'];
+export const isCardLayout = (name) => name === 'cards' || name === 'cards_live';
 /** Klartext im Kartenkopf statt der Tabellenkürzel. */
-export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt' };
+export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt', ls_chg: 'LS heute' };
 const CARD_IDS = [...CARD_ON, ...ALL_IDS.filter((id) => !CARD_ON.includes(id) && !CARD_SKIP.includes(id))];
 DEFAULT_LAYOUTS.cards = { order: CARD_IDS, off: CARD_IDS.slice(CARD_MAX) };
 /** Gewählte Werte vorn, höchstens `CARD_MAX`, mindestens einer. */
-function cardLayout(stored) {
+function cardLayout(stored, def = CARD_ON) {
   const known = (l) => [...new Set(l ?? [])].filter((id) => CARD_IDS.includes(id));
   const off = new Set(stored?.off ?? []);
-  let on = stored ? known(stored.order).filter((id) => !off.has(id)).slice(0, CARD_MAX) : CARD_ON;
-  if (!on.length) on = CARD_ON;
+  let on = stored ? known(stored.order).filter((id) => !off.has(id)).slice(0, CARD_MAX) : def;
+  if (!on.length) on = def;
   const rest = CARD_IDS.filter((id) => !on.includes(id));
   return { order: [...on, ...rest], off: rest };
 }
@@ -117,7 +120,7 @@ function loadAll() {
 
 /** Gespeichertes Layout bereinigt: { order, off } mit allen bekannten IDs genau einmal. */
 export function resolveLayout(name, stored = loadAll()[name]) {
-  if (name === 'cards') return cardLayout(stored);
+  if (isCardLayout(name)) return cardLayout(stored, name === 'cards_live' ? CARD_LIVE_ON : CARD_ON);
   const def = DEFAULT_LAYOUTS[name] ?? DEFAULT_LAYOUTS.standard;
   if (!stored || !Array.isArray(stored.order)) return { order: [...def.order], off: [...def.off] };
   const seen = new Set();

@@ -4857,3 +4857,6 @@ td.col-flag, th.col-flag { text-align:center; }
 .cd-acts, .cd-acts .row-actions { display:flex; gap:8px; } .cd-acts .act-btn { width:40px; height:36px; }
 @media (max-width:767px) { .subbar { gap:var(--s-2); padding-inline:var(--s-2); } .cols-btn { margin-right:0; width:36px; min-width:36px; } .subbar .view-select { flex:0 1 96px; min-width:64px; margin-left:0; padding-left:10px; padding-right:20px; background-position:right 6px center; } .sector-btns[hidden] { display:none; } .subbar .seg-btn--currency { padding-inline:6px; font-size:var(--fs-1); } .layout-switch button { width:34px; } }
 .is-cards .candidate-row td.cd-v--sma20_slope, .is-cards .candidate-row td.cd-v--sma20_slope * { font-size:12px; }
+/* Vier Reiter im Spalten-Editor; auf der Karte ist kein Platz für den Volumenbalken der Spalte „Dyn“. */
+.ce-tabs .seg-btn { padding-inline:6px; } @media (max-width:767px) { .ce-tabs { padding-inline:var(--s-2); } .ce-tabs .seg-btn { font-size:var(--fs-1); } }
+.is-cards .dync__b { display:none; }

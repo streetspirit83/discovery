@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID, CARD_LABEL } from '../lib/column-config.js?v=20261230b';
+import { visibleColumns, COLUMN_BY_ID, CARD_LABEL } from '../lib/column-config.js?v=20261230c';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261226n';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
@@ -1505,7 +1505,7 @@ export class CandidateList {
   /** Sektor-Leiste (Watch + Archiv): '' = alle, sonst Mega-Cluster-Key oder 'none'. */
   /** Live-Spalten (LS · LSΔ · ATRP) in der Standard-Ansicht ein/aus — Schalter „Live“ in der Subleiste. */
   /** Sichtbare Spalten der Standard-Ansicht in Reihenfolge — Layout „live“ mit aktivem Live-Schalter, sonst „standard“. */
-  stdCols() { return visibleColumns(this.cards ? 'cards' : this.liveCols ? 'live' : 'standard'); }
+  stdCols() { return visibleColumns(this.cards ? (this.liveCols ? 'cards_live' : 'cards') : this.liveCols ? 'live' : 'standard'); }
 
   /** Spalten-Editor hat das Layout geändert → neu zeichnen. */
   refreshColumns() {
@@ -2034,6 +2034,9 @@ export class CandidateList {
           const cells = stdIds.map((id) => {
             const f = CARD_PCT[id];
             if (f) return `<td class="num cd-v"><span class="${posNegClass(tv?.[f])}">${signed(tv?.[f])}</span></td>`;
+            // LS auf der Karte: ohne Währungszeichen, ab 1.000 ohne Nachkommastellen, Veränderung wie die übrigen Prozentwerte
+            if (id === 'ls_price' && c.ls_quote?.price != null) { const v = c.ls_quote.price * convFromEur(); return `<td class="num cd-v">${lsPriceCell(c).replace(/>[^<]*</, `>${fmtNum(v, v >= 1000 ? 0 : 2)}<`)}</td>`; }
+            if (id === 'ls_chg' && c.ls_quote?.change_pct != null) return `<td class="num cd-v">${lsChgCell(c).replace(/>[^<]*</, `>${signed(c.ls_quote.change_pct)}<`)}</td>`;
             if (id === 'atrp') return `<td class="num cd-v">${tv?.atrp != null ? fmtNum(tv.atrp, 1) : '—'}</td>`;   // ohne Balken, der passt nicht
             if (id === 'tv_earnings') return `<td class="num cd-v">${tv?.earnings_next_date ? dm(tv.earnings_next_date * 1000) : '—'}</td>`;
             return (C[id] ? C[id]() : extraTd(id)).replace(/^\s*<td(?: class="([^"]*)")?/, (_, k) => `<td class="${k ?? ''} cd-v cd-v--${id}"`);

@@ -368,6 +368,7 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   bleibt eine `<tr>`, per CSS (`.is-cards`, Ende von `styles.css`) als Karte gesetzt, deshalb gelten Filter, Sortierung, Farbstreifen, lange drücken und Spalte → Reiter unverändert. Zellen in Kopfreihenfolge: Flagge (antippen =
   auswählen) · Symbol mit Kurslinie · 1 bis 3 Werte, danach Firma, Firmentext, Börsenwert und Zeichen (`signalsOf` in `upheaval.js`). Pfeil klappt auf (`toggleCard`): erst dann lädt die Meldung (eine Proxy-Runde), dazu Themen, Eckdaten,
   Stern, Auge, Alarm. Werte wählt der Spalten-Editor, Reiter „Karten“ (Layout `cards` in `column-config.js`: `CARD_MAX`, `CARD_ON`, `CARD_LABEL`; zu breite Spalten in `CARD_SKIP`, eine neue Spalte dort auf 60 px prüfen).
+  **Live-Schalter:** eigenes zweites Set wie bei der Tabelle (Layout `cards_live`, Reiter „Karten live“, ausgeliefert LS · LSΔ · ATRP, `CARD_LIVE_ON`; Prüfung auf Kartenlayouts über `isCardLayout`).
   In den Karten ruht die Tabellenansicht (`_tableMode`), `viewMode` ist „standard“. Gemeinsame Bausteine mit Umbrüche: `components/title-bits.js`.
 - **Browser-Speicher** (seit 25.12.2026, `lib/safe-storage.js`): Einstellungen immer über `setItemSafe` schreiben, nie über ein `localStorage.setItem` mit
   leerem `catch` (bei vollem Speicher wirkte die Spaltenauswahl sonst still nicht). Bei vollem Speicher opfert es die Zwischenspeicher aus `CACHES`, älteste
