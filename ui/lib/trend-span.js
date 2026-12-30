@@ -42,14 +42,18 @@ export function slope20Of(p) {
   return p5 == null ? null : { p5, p20: chg(S20.slow), dir: p5 > S20.flat ? 'up' : p5 < -S20.flat ? 'down' : 'side' };
 }
 
+/** Länge der Kurslinie auf der Karte: 3 Monate. */
+export const LINE_DAYS = 63;
 const cache = new WeakMap();
 function both(c, now) {
   if (!c?.tv_data) return null;
   const hit = cache.get(c);
   if (hit && hit.tv === c.tv_data && hit.sw === c.swing_analysis) return hit;
-  const p = points(c, now), r = { tv: c.tv_data, sw: c.swing_analysis, span: p.length ? spanOf(p) : null, s20: p.length ? slope20Of(p) : null };
+  const p = points(c, now), r = { line: p.slice(-LINE_DAYS - 1).map((x) => num(x.c)), tv: c.tv_data, sw: c.swing_analysis, span: p.length ? spanOf(p) : null, s20: p.length ? slope20Of(p) : null };
   cache.set(c, r);
   return r;
 }
 export const trendSpan = (c, now = Date.now()) => both(c, now)?.span ?? null;
+/** Schlusskurse der letzten 3 Monate, älteste zuerst (null = Tag ohne Schluss); [] ohne Daten. */
+export const trendLine = (c, now = Date.now()) => both(c, now)?.line ?? [];
 export const sma20Slope = (c, now = Date.now()) => both(c, now)?.s20 ?? null;

@@ -95,12 +95,18 @@ export const DEFAULT_LAYOUTS = {
 /** Kartenansicht (seit 30.12.2026, Vorgabe David): 1 bis `CARD_MAX` Werte je Karte. Breite Spalten passen dort nicht und sind nicht wählbar. */
 export const CARD_MAX = 3;
 const CARD_SKIP = ['name', 'isin_cc', 'range_pos', 'range52', 'trade_rule', 'setup_mix'];
-const CARD_ON = ['tv_perfw', 'tv_perf1m', 'score_neu'];
+/** Ohne Live-Schalter die Grundwerte (Vorgabe David, 30.12.2026 abends); Trenddauer steckt in der Kurslinie, Börsenwert im Ring der Substanz. */
+const CARD_ON = ['tv_rsi', 'substanz', 'score_neu'];
+/** Fassung der Voreinstellung „Karten“: ältere gespeicherte Auswahl gilt nicht mehr, danach bleibt jede eigene Wahl. */
+const CARD_REV = 2;
 /** Zweites Set mit aktivem Live-Schalter (Layout `cards_live`, Vorgabe David), wie „Live“ bei der Tabelle. */
 const CARD_LIVE_ON = ['ls_price', 'ls_chg', 'atrp'];
 export const isCardLayout = (name) => name === 'cards' || name === 'cards_live';
 /** Klartext im Kartenkopf statt der Tabellenkürzel. */
-export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt', ls_chg: 'LS heute' };
+export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt', ls_chg: 'LS heute', substanz: 'Substanz' };
+/** Schmale Spalten der Karte in px, alle übrigen 62. */
+const CARD_W = { tv_rsi: 52, substanz: 60, score_neu: 42 };
+export const cardWidths = (ids) => ids.map((id) => `${CARD_W[id] ?? 62}px`).join(' ');
 const CARD_IDS = [...CARD_ON, ...ALL_IDS.filter((id) => !CARD_ON.includes(id) && !CARD_SKIP.includes(id))];
 DEFAULT_LAYOUTS.cards = { order: CARD_IDS, off: CARD_IDS.slice(CARD_MAX) };
 /** Gewählte Werte vorn, höchstens `CARD_MAX`, mindestens einer. */
@@ -113,6 +119,9 @@ function cardLayout(stored, def = CARD_ON) {
   return { order: [...on, ...rest], off: rest };
 }
 
+/** Ungespeicherte Auswahl des Spalten-Editors ordnen (gewählte Werte nach vorn). */
+export const cardLayoutOf = (name, state) => cardLayout(state, name === 'cards_live' ? CARD_LIVE_ON : CARD_ON);
+
 function loadAll() {
   if (memAll) return structuredClone(memAll);
   try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; }
@@ -120,6 +129,7 @@ function loadAll() {
 
 /** Gespeichertes Layout bereinigt: { order, off } mit allen bekannten IDs genau einmal. */
 export function resolveLayout(name, stored = loadAll()[name]) {
+  if (name === 'cards' && stored && stored.rev !== CARD_REV) stored = undefined;
   if (isCardLayout(name)) return cardLayout(stored, name === 'cards_live' ? CARD_LIVE_ON : CARD_ON);
   const def = DEFAULT_LAYOUTS[name] ?? DEFAULT_LAYOUTS.standard;
   if (!stored || !Array.isArray(stored.order)) return { order: [...def.order], off: [...def.off] };
@@ -151,7 +161,7 @@ function storeAll(all) {
 
 export function saveLayout(name, layout) {
   const all = loadAll();
-  all[name] = { order: [...layout.order], off: [...layout.off] };
+  all[name] = { order: [...layout.order], off: [...layout.off], ...(name === 'cards' && { rev: CARD_REV }) };
   return storeAll(all);
 }
 

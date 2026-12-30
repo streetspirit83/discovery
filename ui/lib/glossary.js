@@ -14,7 +14,7 @@ import { TR } from './trade-rules.js?v=20261230k';
 import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
 import { UM } from './upheaval.js?v=20261230b';
-import { SPAN, S20 } from './trend-span.js?v=20261229c';
+import { SPAN, S20 } from './trend-span.js?v=20261230q';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
@@ -147,7 +147,7 @@ export const GLOSSARY = [
     'Wie stark die 20-Tage-Linie gerade steigt oder fällt, in Prozent.', {
       read: `Groß = Änderung über ${S20.fast} Handelstage, klein darunter über ${S20.slow}. ▲ steigend · ▼ fallend · → flach bis ±${de(S20.flat)} %. Ist der große Wert kleiner als ein Viertel des kleinen, lässt der Schwung nach.`,
       warn: 'Dreht früh und deshalb oft. Kein Einstiegssignal.', rel: ['sma', 'spanne', 's200'] }),
-  e('trend', 'spanne', [], 'Trenddauer', 'Karte im Monitor: Dauer gegen Entwicklung',
+  e('trend', 'spanne', ['trend_span', 'trend_fresh'], 'Trenddauer', 'Karten der Liste und Karte im Monitor',
     'Zeigt, wie lange ein Trend schon läuft und was der Kurs seitdem gemacht hat.', {
       read: 'Links junge, rechts reife Trends, oben im Plus. Gelb oben rechts = gut gelaufen, droht laut Trend-Ampel aber zu kippen.',
       warn: 'Wie lange ein Trend noch hält, sagt die Dauer nicht. Im Rückblick nicht geprüft.',
@@ -306,7 +306,7 @@ export const GLOSSARY = [
       read: 'Die Tönung zeigt das Wachstum zum Vorjahr, voll bei ±25 %. Rot auch bei negativem EBITDA.', rel: ['health'] }),
   e('value', 'div', ['tv_div'], 'Div%', 'Dividendenrendite',
     'Jährliche Dividende im Verhältnis zum Kurs.', { read: 'Volle Tönung ab 5 %.', warn: 'Eine sehr hohe Rendite kann an einem gefallenen Kurs liegen.' }),
-  e('value', 'mcap', ['tv_mcap'], 'MCap', 'Börsenwert', 'Alle Aktien mal Kurs, in der Währung der Börse.', { read: 'Im Detail › Fund. steht er als Punkt auf einer Größenskala, grob in US-Dollar. Kleine Striche = übrige Titel deines Bestands aus demselben Sub-Sektor (unter drei Titeln aus dem Sektor), kräftiger Strich = deren Median.', calc: ['Micro unter 300 Mio. · Small unter 2 Mrd. · Mid unter 10 Mrd. · Large unter 200 Mrd. · Mega darüber', 'Die Skala ist logarithmisch: gleicher Abstand = gleiches Vielfaches'], rel: ['cluster'] }),
+  e('value', 'mcap', ['tv_mcap', 'mcap_usd'], 'MCap', 'Börsenwert', 'Alle Aktien mal Kurs, in der Währung der Börse.', { read: 'Im Detail › Fund. steht er als Punkt auf einer Größenskala, grob in US-Dollar. Kleine Striche = übrige Titel deines Bestands aus demselben Sub-Sektor (unter drei Titeln aus dem Sektor), kräftiger Strich = deren Median.', calc: ['Micro unter 300 Mio. · Small unter 2 Mrd. · Mid unter 10 Mrd. · Large unter 200 Mrd. · Mega darüber', 'Die Skala ist logarithmisch: gleicher Abstand = gleiches Vielfaches'], rel: ['cluster'] }),
   e('value', 'cluster', ['trade_cluster'], 'Cluster', 'Trade-Cluster',
     'Teilt Titel nach Schwankung und Größe ein.', {
       read: 'Stable · Moderate · Momentum · Hyper, von ruhig und groß bis stark schwankend und klein.',

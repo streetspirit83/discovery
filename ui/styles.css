@@ -4839,7 +4839,7 @@ td.col-flag, th.col-flag { text-align:center; }
 .content:has(> .is-cards) { background:var(--surface-3); } .is-cards { --cd-face:var(--surface); --cd-line:transparent; --cd-shadow:0 1px 3px rgba(15,23,42,.18), 0 7px 16px rgba(15,23,42,.17); }
 [data-theme="dark"] .content:has(> .is-cards) { background:#060b14; } [data-theme="dark"] .is-cards { --cd-face:#182234; --cd-line:#2b3850; --cd-shadow:0 1px 2px rgba(0,0,0,.6), 0 6px 16px rgba(0,0,0,.5); }
 .is-cards tbody { padding:10px 8px 4px; } .is-cards thead tr { padding-inline:9px; }
-.is-cards tr { display:grid; grid-template-columns:34px minmax(60px, 1fr) minmax(34px, 58px) repeat(var(--cd-n, 3), 62px); align-items:center; padding-right:10px; }
+.is-cards tr { display:grid; grid-template-columns:34px minmax(60px, 1fr) minmax(34px, 58px) var(--cd-cols, 62px 62px 62px); align-items:center; padding-right:10px; }
 .is-cards.candidate-table th { position:static; box-shadow:none; background:none; padding:0; min-width:0; max-width:none; text-transform:none; letter-spacing:0; font-size:12px; }
 .is-cards th .sort-btn { min-height:40px; margin:0; padding:0; gap:2px; } .is-cards th.num .sort-btn { width:100%; justify-content:flex-start; } .is-cards th .sort-glyph { font-size:9px; } .is-cards th:not([aria-sort="none"]) .sort-btn { color:var(--accent); }
 .is-cards th.col-check { text-align:center; }
@@ -4884,6 +4884,18 @@ td.col-flag, th.col-flag { text-align:center; }
 .cc-grip { cursor:ew-resize; outline:none; } .cc-grip rect { fill:var(--accent); } .cc-grip path { stroke:var(--surface); stroke-width:1.5; stroke-linecap:round; } .cc-grip:focus-visible rect { stroke:var(--text); stroke-width:2; }
 .cc-al { display:flex; align-items:center; gap:6px; margin-top:4px !important; color:var(--muted); } .cc-al svg { width:14px; height:14px; flex:none; }
 .cd-acts .cd-detail { margin-left:auto; height:36px; } .cd-detail svg { width:16px; height:16px; } .is-cards .candidate-row { cursor:pointer; }
+/* Karten ohne Live-Schalter (30.12.2026, David): Trend in der Kurslinie, RSI-Farbfeld, Ring Börsenwert mit Substanz */
+.is-cards.is-basis tr { grid-template-columns:34px minmax(52px, 1fr) minmax(64px, 1.7fr) var(--cd-cols, 62px 62px 62px); column-gap:4px; }
+.is-cards th.cd-line--trend { display:flex; justify-content:space-evenly; } .is-cards th.cd-line--trend .sort-btn { width:auto; min-width:28px; color:var(--muted); } .is-cards th.cd-line--trend .sort-btn:has(.sort-glyph) { color:var(--accent); }
+.is-cards.is-basis th:has([data-sort="tv_rsi"], [data-sort="substanz"], [data-sort="mcap_usd"]) .sort-btn { justify-content:center; }
+.is-basis td.cd-line { text-align:center; } .ts-line { display:block; width:100%; max-width:150px; margin:0 auto; } .ts-line polyline { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; opacity:.6; }
+.ts-line .pos, .ts-line .neg { stroke:var(--pos); stroke-width:2.25; opacity:1; } .ts-line .neg { stroke:var(--neg); } .ts-line circle { fill:var(--cd-face); }
+.ts-cap { display:block; font-size:12px; line-height:1.3; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; } .ts-cap svg { display:inline-block; margin-right:3px; fill:var(--pos); } .ts-cap svg.neg { fill:var(--neg); } .ts-cap b { font-weight:var(--fw-med); }
+.is-cards .candidate-row td.cd-v--mid { text-align:center; } .rsi-t { display:block; border-radius:8px; padding:5px 0; background:var(--surface-3); line-height:1.2; } .rsi-t b, .rsi-t small { display:block; } .rsi-t b { font-weight:var(--fw-med); } .rsi-t small, .sr small { font-size:11px; font-weight:400; }
+.rsi-t--hot { background:color-mix(in srgb, var(--warn) 18%, transparent); color:var(--warn); } .rsi-t--cool { background:color-mix(in srgb, var(--accent) 18%, transparent); color:color-mix(in srgb, var(--accent) 65%, var(--text)); }
+.sr { display:block; line-height:1.1; } .sr svg { display:block; margin:0 auto; } .sr circle { fill:none; stroke-width:5; stroke-linecap:round; } .sr-bg { stroke:color-mix(in srgb, var(--muted) 18%, transparent); } .sr-fg { stroke:var(--series-7); } .sr--mid .sr-fg { stroke:color-mix(in srgb, var(--series-7) 50%, var(--cd-face)); } .sr--weak .sr-fg, .sr--none .sr-fg { stroke:color-mix(in srgb, var(--muted) 60%, var(--cd-face)); }
+.sr text { font-size:14px; font-weight:var(--fw-med); fill:var(--text); } .sr small { color:var(--muted); }
+@media (max-width:399px) { .is-cards.is-basis tr { grid-template-columns:32px minmax(46px, 1fr) minmax(78px, 1.2fr) var(--cd-cols, 62px 62px 62px); column-gap:1px; } .is-basis .cd-sym { font-size:14px; } .is-basis .ts-cap { font-size:11px; letter-spacing:-.01em; } }
 /* Entry: vorgemerkte Zone und Herleitung der Kaufzone (30.12.2026) */
 .ez-band.is-plan { fill:var(--muted); fill-opacity:.14; stroke:var(--muted); stroke-dasharray:4 3; }
 .ez-why { border-top:1px solid var(--border); margin-top:var(--s-1); padding-top:var(--s-2); font-size:var(--fs-1); } .ez-why p { margin:0 0 var(--s-1); }

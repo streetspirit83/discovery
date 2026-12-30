@@ -5,6 +5,11 @@ import { pathOf } from '../lib/upheaval.js?v=20261230b';
 import { groupName } from '../lib/dyn-groups.js?v=20261229f';
 import { businessFocus } from '../lib/business-focus.js?v=20261229f';
 import { mcapUsd } from '../lib/compare-data.js?v=20261213d';
+import { mcapClass } from '../lib/mcap-scale.js?v=20261230q';
+import { trendSpan, trendLine, LINE_DAYS } from '../lib/trend-span.js?v=20261230q';
+import { trendLight } from '../lib/trend-light.js?v=20261229c';
+import { newScores } from '../lib/new-scores.js?v=20261225d';
+import { SCORE_NEU } from '../lib/score-neu.js?v=20261225d';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
@@ -14,6 +19,45 @@ export function spark(tv, dir) {
   if (pts.length < 3) return '<span></span>';
   const lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1])), P = (l) => l.map(([x, y]) => `${x},${(20 - ((y - lo) / (hi - lo || 1)) * 17).toFixed(1)}`).join(' ');
   return `<svg class="um-spark" viewBox="0 0 68 22" width="68" height="22" aria-hidden="true"><polyline points="${P(pts.filter((p) => p[0] <= 46))}"/><polyline class="${dir > 0 ? 'pos' : 'neg'}" points="${P(pts.filter((p) => p[0] >= 46))}"/></svg>`;
+}
+/* ── Karten ohne Live-Schalter (30.12.2026, Vorgabe David) ── */
+/**
+ * Kurslinie über 3 Monate, ab Trendbeginn (Kreuzung SMA20/SMA50) farbig mit Ring, darunter Trenddauer und Entwicklung seitdem.
+ * Tagesschlüsse, bei zu kurzer Reihe die fünf Punkte aus den Performance-Werten. Dreieck = Trend-Ampel sieht eine mögliche Wende.
+ */
+export function trendSpark(c) {
+  const W = 120, H = 38, s = trendSpan(c), day = trendLine(c), x = (ago) => 5 + (1 - ago / LINE_DAYS) * 110;
+  let pts = day.map((v, i) => [day.length - 1 - i, v]).filter((p) => p[1] != null);
+  if (pts.length < 40) pts = pathOf(c.tv_data ?? {}).map((v, i) => [[63, 21, 5, 1, 0][i], v]).filter((p) => p[1] != null);
+  const cls = s ? (s.dir > 0 ? 'pos' : 'neg') : '';
+  let svg = '';
+  if (pts.length >= 3) {
+    const v = pts.map((p) => p[1]), lo = Math.min(...v), hi = Math.max(...v), P = pts.map(([a, y]) => [x(a), H - 5 - ((y - lo) / (hi - lo || 1)) * (H - 10), a]);
+    const line = (l, k) => `<polyline class="${k}" points="${l.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}"/>`;
+    // Trendbeginn auf der Linie; liegt er zwischen zwei Punkten (kurze Reihe), dazwischen einsetzen.
+    const inside = s && !s.min && s.days < P[0][2];
+    let cut = inside ? P.findIndex((p) => p[2] <= s.days) : 0;
+    if (inside && P[cut][2] !== s.days) { const [a, b] = [P[cut - 1], P[cut]], f = (a[2] - s.days) / (a[2] - b[2]); P.splice(cut, 0, [x(s.days), a[1] + (b[1] - a[1]) * f, s.days]); }
+    svg = `<svg class="ts-line" viewBox="0 0 ${W} ${H}" aria-hidden="true">${!s ? line(P, '') : `${cut > 0 ? line(P.slice(0, cut + 1), '') : ''}${line(P.slice(cut), cls)}${cut > 0 ? `<circle class="${cls}" cx="${P[cut][0].toFixed(1)}" cy="${P[cut][1].toFixed(1)}" r="3.5"/>` : ''}`}</svg>`;
+  }
+  if (!s) return `${svg}<span class="ts-cap" title="Zu wenig Kurshistorie für die Trenddauer">Trend —</span>`;
+  const k = trendLight(c)?.key, turn = (s.dir > 0 && k === 'up_risk') || (s.dir < 0 && k === 'down_turn');
+  const mark = `<svg class="${cls}" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true">${turn ? `<path d="${s.dir > 0 ? 'M0 1h10L5 10z' : 'M0 9h10L5 0z'}"/>` : '<circle cx="5" cy="5" r="4.5"/>'}</svg>`;
+  const pf = `${s.perf > 0 ? '+' : s.perf < 0 ? '−' : ''}${Math.abs(s.perf).toFixed(0)}\u202f%`;
+  const tip = `${s.dir > 0 ? 'Aufwärtstrend' : 'Abwärtstrend'} seit ${s.min ? 'mindestens ' : ''}${s.days} Handelstagen (Kreuzung SMA20/SMA50), Kurs seitdem ${pf}${turn ? ' · mögliche Wende laut Trend-Ampel' : ''}`;
+  return `${svg}<span class="ts-cap" title="${tip}">${mark}<b class="${cls}">${s.min ? '&gt;' : ''}${s.days} T</b> ${pf}</span>`;
+}
+/** RSI als Farbfeld. Blau und Gelb statt Grün und Rot: Im Rückblick sagte er die spätere Kursentwicklung nicht verlässlich voraus. */
+export function rsiTile(v) {
+  if (v == null || !Number.isFinite(+v)) return '—';
+  const [k, t] = v >= 70 ? ['hot', 'heiß'] : v <= 30 ? ['cool', 'kühl'] : ['mid', 'neutral'];
+  return `<span class="rsi-t rsi-t--${k}" title="RSI ${Math.round(v)}: ab 70 heiß gelaufen, bis 30 ausverkauft"><b>${Math.round(v)}</b><small>${t}</small></span>`;
+}
+/** Ring: Füllung = Börsenwert (logarithmisch, 100 Mio. bis 5 Bio. USD), Zahl und Kräftigkeit = Substanz, darunter die Größenklasse. */
+export function sizeRing(c) {
+  const m = mcapClass(c), sub = newScores(c).sub, q = sub.total, k = q == null ? 'none' : q >= SCORE_NEU.strong ? 'strong' : q >= SCORE_NEU.weak ? 'mid' : 'weak', C = 2 * Math.PI * 18;
+  const tip = [q == null ? `Substanz: ${sub.why ?? 'kein Wert'}` : `Substanz ${q} (${sub.level})`, m ? `Börsenwert ${capText(c)} (${m.cls})` : 'Börsenwert unbekannt'].join(' · ');
+  return `<span class="sr sr--${k}" title="${esc(tip)}" role="img" aria-label="${esc(tip)}"><svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true"><circle class="sr-bg" cx="22" cy="22" r="18"/>${m ? `<circle class="sr-fg" cx="22" cy="22" r="18" stroke-dasharray="${(C * Math.max(4, m.pos) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 22 22)"/>` : ''}<text x="22" y="27" text-anchor="middle"${sub.proxy ? ' class="is-proxy"' : ''}>${q ?? '—'}</text></svg><small>${m?.cls ?? '—'}</small></span>`;
 }
 /** Was die Firma macht: Firmentext, sonst Schlagwörter, sonst Branche. */
 export const about = (c) => c.biz?.de ?? (businessFocus(c).map((f) => f.label).join(', ') || (c.sub_sector ? groupName(c.sub_sector) : ''));

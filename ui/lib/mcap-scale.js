@@ -16,6 +16,12 @@ export const MC_ZONES = MC_CLASSES.map(([label, to], i) => {
   return { label, from: a, width: b - a };
 });
 
+/** Größenklasse und Lage auf der Skala: { usd, cls, pos } oder null. */
+export function mcapClass(c) {
+  const usd = mcapUsd(c);
+  return usd ? { usd, cls: MC_CLASSES.find(([, to]) => usd < to)[0], pos: mcPos(usd) } : null;
+}
+
 /** { usd, cls, group, level: 'sub'|'sec', peers:[{sym, usd}], median, rank, n } oder null ohne Börsenwert. Je Firma zählt ein Listing. */
 export function mcapScale(c, universe = []) {
   const usd = mcapUsd(c);
