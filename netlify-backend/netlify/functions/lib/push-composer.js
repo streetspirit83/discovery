@@ -80,6 +80,7 @@ export function triggerLine(a, q) {
     case 'ma20_below':  return `📉 Kurs unter EMA20: ${px} ≤ ${fmtEur(q.ma20)}`;
     case 'ma50_below':  return `📉 Kurs unter EMA50: ${px} ≤ ${fmtEur(q.ma50)}`;
     case 'ma200_below': return `📉 Kurs unter EMA200: ${px} ≤ ${fmtEur(q.ma200)}`;
+    case 'ma_cross':    return `${a.from < 0 ? '📈' : '📉'} ${a.label}: ${a.fast === 'price' ? px : fmtEur(q[`sma${a.fast}`])}, SMA${a.slow} ${fmtEur(q[`sma${a.slow}`])}`;
     case 'rsi_above':   return `📊 RSI ${q.rsi != null ? round0(q.rsi) : '—'} ≥ ${a.threshold} (überkauft)`;
     case 'rsi_below':   return `📊 RSI ${q.rsi != null ? round0(q.rsi) : '—'} ≤ ${a.threshold} (überverkauft)`;
     case 'macd_bullish':return '📊 MACD dreht bullish';

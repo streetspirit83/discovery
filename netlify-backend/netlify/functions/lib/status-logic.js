@@ -18,6 +18,8 @@ export const ALERT_NO_THRESHOLD = new Set([
   // Dynamic cluster alerts: the level (q.sup / q.res) is recomputed from the
   // current price clusters on every evaluation, so there is no stored threshold.
   "cross_below_sup", "cross_above_res",
+  // GD-Kreuzung (seit 30.12.2026): Levels sind die aktuellen SMAs.
+  "ma_cross",
 ]);
 
 export const ALERT_DEFAULT_DIR = {
@@ -43,6 +45,16 @@ export function alertEnabled(a) {
   return a && a.enabled !== false;
 }
 
+/* GD-Kreuzung: Lage von `fast` ('price' | 20 | 50) gegen die SMA `slow`, 1 darüber, −1 darunter, null = Daten fehlen.
+   Bei Kursen gilt ein Band von MA_BAND %, damit ein Pendeln um die Linie nicht feuert (0). */
+export const MA_BAND = 1;
+export function maSide(fast, slow, q, band = fast === "price" ? MA_BAND : 0) {
+  const f = fast === "price" ? q.price : q[`sma${fast}`], s = q[`sma${slow}`];
+  if (!(f > 0) || !(s > 0)) return null;
+  const d = (f / s - 1) * 100;
+  return d > band ? 1 : d < -band ? -1 : 0;
+}
+
 /* ── Alert evaluation ───────────────────────────────────────────────── */
 
 export function evalAlert(alert, q) {
@@ -62,6 +74,8 @@ export function evalAlert(alert, q) {
     case "macd_bearish": return q.macd_histogram != null && q.macd_histogram < 0;
     case "cross_below_sup": return q.price != null && q.sup != null && q.price <= q.sup;
     case "cross_above_res": return q.price != null && q.res != null && q.price >= q.res;
+    // Feuert, sobald die Seite gegenüber der Anlage (`from`) gewechselt hat.
+    case "ma_cross": { const side = maSide(alert.fast, alert.slow, q); return !!side && !!alert.from && side === -alert.from; }
     case "ma_below_pct": { const mv = alert.ma ? q[alert.ma] : null; return mv != null && q.price != null && alert.threshold != null && q.price <= +(mv * (1 - alert.threshold / 100)).toFixed(4); }
     case "ma_above_pct": { const mv = alert.ma ? q[alert.ma] : null; return mv != null && q.price != null && alert.threshold != null && q.price >= +(mv * (1 + alert.threshold / 100)).toFixed(4); }
     case "reversal_up_short":
