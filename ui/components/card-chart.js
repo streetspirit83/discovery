@@ -35,7 +35,7 @@ export function cardChartHTML(m, { k = 1, cur = '', width = 340, alarms = {}, to
   const months = Math.max(1, Math.round((Date.parse(m.end) - Date.parse(m.from)) / 2629800000));
   const title = live ? `Seit ${dm(m.from)}, rechts ${isToday ? 'heute' : dm(m.day)}` : months >= 12 ? 'Letzte 12 Monate' : `Letzte ${months === 1 ? '4 Wochen' : `${months} Monate`}`;
   const athPct = m.ath > 0 ? (m.kurs / m.ath - 1) * 100 : null;
-  const ath = athPct == null ? '' : athPct > 0.5 ? 'über dem alten Allzeithoch' : athPct > -0.5 ? 'am Allzeithoch' : `${nf(-athPct, -athPct >= 9.95 ? 0 : 1)} % unter Allzeithoch`;
+  const ath = athPct == null ? '' : athPct > -0.5 ? 'am Allzeithoch' : `${nf(-athPct, -athPct >= 9.95 ? 0 : 1)} % unter Allzeithoch`;
   let strip = '';
   if (m.strip) {
     const ls = m.strip.map(([, v]) => Math.log(v)), a = Math.min(...ls), b = Math.max(...ls), w = Math.max(5, Math.min(1, m.win) * SW);
