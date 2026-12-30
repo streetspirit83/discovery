@@ -19,7 +19,7 @@
  *               (= Drill-down auf den Cluster, nochmal tippen = alle). Ganz unten die
  *               Sub-Sektor-Heatmap (components/subsector-heatmap.js) über denselben Ausschnitt,
  *               mit KI-Lookup branchenführender Titel (Claude · ChatGPT · Perplexity → Inbox).
- *   Umbrüche  – oben Kachel „Frühe Drehung“ (components/early-turn-card.js), darunter components/upheaval-panel.js: Titel ohne Auge nach Art der Veränderung, mit Firmentext und Meldung; unabhängig von Bucket und Filter.
+ *   Umbrüche  – components/upheaval-panel.js: Titel ohne Auge nach Art der Veränderung, mit Firmentext und Meldung; unabhängig von Bucket und Filter.
  *   Rankings  – ganz oben die Ranking-Matrix (RSI gegen Score 0–100 je Liste, Zoom + Tabelle,
  *               components/zoom-scatter.js), darunter Umschalter Live (fünf technische Listen) ·
  *               KI-Ranking (Sonntag) · Kandidaten (Handelsregel günstig/möglich, Watchlist) · Tagessieger. Titel der Matrix zugeklappt.
@@ -50,8 +50,6 @@ import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-sca
 import { mountGroupSelect } from './group-select.js?v=20261228f';
 import { upheavalHtml, upheavalHits, shownPoints, loadNews } from './upheaval-panel.js?v=20261230b';
 import { upheaval } from '../lib/upheaval.js?v=20261230b';
-import { earlyOverview } from '../lib/early-turn.js?v=20261230m';
-import { earlyHtml, earlyShown, earlyHits } from './early-turn-card.js?v=20261230m';
 import { createScoutPanel } from './scout-panel.js?v=20261230k';
 import { setupRows, addToc } from './market-briefing-modal.js?v=20261230k';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261230a';
@@ -106,7 +104,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, loadPool = null, loadTitleNews = null, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null, regimeOfRegion = null, priceText = null, onGlossary = null } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, loadPool = null, loadTitleNews = null, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -426,17 +424,12 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
   };
   /* Reiter Umbrüche: Watchlist, Archiv und Inbox zusammen, je Öffnen einmal gerechnet; Meldungen nur für die gezeigten Titel. */
   const um = { data: null, err: null, loading: false, st: { kind: '', open: null }, news: new Map() };
-  /* Kachel „Frühe Drehung“: braucht die Marktlage der Regionen (`loadRegime`) und den Stand des Monitor-Laufs (`rk.data.early`, für „neu“ und die Messung). */
-  const et = { pool: null, data: null, ready: false, st: { stage: null, open: null, all: false } };
-  const earlyCalc = () => { et.data = et.pool && regimeOfRegion ? earlyOverview(et.pool, regimeOfRegion, rk.data?.early ?? null) : null; };
-  const earlyCard = () => (!regimeOfRegion || !priceText ? '' : !et.ready ? '<section class="et-card"><p class="dash-muted"><span class="ls-loading"></span> Lade Frühe Drehung …</p></section>'
-    : !regimeOfRegion('US') && !regimeOfRegion('EU') ? '<section class="et-card"><p class="dash-muted">Frühe Drehung: Marktlage nicht verfügbar.</p></section>' : earlyHtml(et.data, et.st, priceText));
   const renderUpheaval = () => {
     if (rk.tab !== 'upheaval' || closed) return;
     const top = bodyEl.scrollTop;
     bodyEl.innerHTML = um.err ? `<p class="dash-muted">Umbrüche konnten nicht geladen werden: ${esc(um.err)}</p>`
       : !um.data ? '<p class="dash-muted"><span class="ls-loading"></span> Lade alle Titel …</p>'
-      : um.data.n ? earlyCard() + upheavalHtml(um.data, um.st, um.news) : '<p class="dash-empty">Keine Titel in Watchlist, Archiv und Inbox.</p>';
+      : um.data.n ? upheavalHtml(um.data, um.st, um.news) : '<p class="dash-empty">Keine Titel in Watchlist, Archiv und Inbox.</p>';
     bodyEl.scrollTop = top;
   };
   const umNews = () => { if (um.data && loadTitleNews) loadNews(shownPoints(um.data, um.st), um.news, loadTitleNews, renderUpheaval); };
@@ -444,19 +437,13 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     renderUpheaval();
     if (um.data || um.loading || !loadPool) return;
     um.loading = true; um.err = null;
-    try { et.pool = await loadPool(); um.data = upheaval(et.pool); } catch (err) { um.err = err.message; }
+    try { um.data = upheaval(await loadPool()); } catch (err) { um.err = err.message; }
     um.loading = false;
     renderUpheaval();
     umNews();
-    if (!um.data || !regimeOfRegion) return;
-    await Promise.all([loadRegime?.().catch(() => false), loadData()]);
-    earlyCalc(); et.ready = true;
-    renderUpheaval();
   }
   const renderTab = () => (rk.tab === 'dynamics' ? renderDynamics() : rk.tab === 'scout' ? renderScout() : renderRankings());
-  let dataRun = null;
-  const loadData = () => (dataRun ??= loadDataOnce().finally(() => { dataRun = null; }));   // parallele Aufrufe warten auf denselben Abruf
-  async function loadDataOnce() {
+  async function loadData() {
     if (rk.data || rk.loading || !loadRankings) return;
     rk.loading = true;
     try { rk.data = await loadRankings(); } catch (err) { rk.err = err.message; }
@@ -568,17 +555,6 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (go) { bodyEl.querySelector(`#${go.dataset.goto}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (rk.tab === 'scout') { scout.click(e); return; }
     if (rk.tab === 'upheaval') {
-      const t = (k) => e.target.closest(`[data-et-${k}]`), step = t('stage'), er = t('open'), eid = t('id');
-      if (step || er || eid || t('all') || t('show') || t('info')) {
-        if (step) { const k = Number(step.dataset.etStage); et.st = { stage: et.st.stage === k ? null : k, open: null, all: false }; }
-        else if (er) et.st.open = et.st.open === er.dataset.etOpen ? null : er.dataset.etOpen;
-        else if (t('all')) et.st.all = !et.st.all;
-        else if (eid) { onOpenHit?.(earlyShown(et.data, et.st).find((p) => p.id === eid.dataset.etId)?.hit, ctrl); return; }
-        else if (t('show')) { onShowHits?.(earlyHits(et.data, et.st), ctrl); return; }
-        else { onGlossary?.('frueh'); return; }
-        renderUpheaval();
-        return;
-      }
       const q = (k) => e.target.closest(`[data-um-${k}]`), kind = q('kind'), row = q('open'), one = q('id'), show = q('show'), grp = q('group');
       if (kind) { const k = kind.dataset.umKind; um.st = { kind: um.st.kind === k ? '' : k, open: null }; bodyEl.scrollTop = 0; renderUpheaval(); umNews(); }
       else if (row) { um.st.open = um.st.open === row.dataset.umOpen ? null : row.dataset.umOpen; renderUpheaval(); }
