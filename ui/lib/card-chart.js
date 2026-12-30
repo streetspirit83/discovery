@@ -1,13 +1,14 @@
 /**
- * Schematische Kursgrafik der aufgeklappten Karte (seit 30.12.2026, Vorgabe David). Reine Rechnung, Zeichnung in components/card-chart.js.
- * Oben immer 10 Handelstage, jeder Tag gleich breit (heute anteilig nach Uhrzeit); unten die ganze LS-Historie, darin wählt ein verschiebbares Fenster die 10 Tage.
- * Tagesverläufe kommen aus den Nacht-Snapshots (`ls_history`) und dem heutigen LS-Verlauf, ältere Tage haben nur den Schlusskurs.
+ * Kursgrafik der aufgeklappten Karte (Fassung „Zeitraum frei ziehen“, 30.12.2026, Vorgabe David). Reine Rechnung, Zeichnung in components/card-chart.js.
+ * Oben der gewählte Zeitraum, unten die ganze LS-Historie, darin legen zwei Griffe Anfang und Ende fest.
+ * Auflösung: im ganzen Ausschnitt gleich fein, nie gemischt (sonst wirkt die Linie teils glatt, teils gezackt). Je kürzer der Ausschnitt, desto feiner:
+ * Schlusskurse alle 42 … 3, 2, 1 Handelstage, bis 10 Tage Tagesverläufe, sofern sie für jeden Tag vorliegen (`ls_history` + heutiger LS-Verlauf).
  * Alle Preise in EUR, sonst in der Heimatwährung (dann nur gespeicherte Kerzen). Linien aus `rangeView`/`buildRangeItem`, wie Liste und grosser Chart.
  */
 import { isWeekend } from './market-calendar.js?v=20261230a';
 
-/** `grow`: Linien dürfen die Preisachse höchstens auf das 2,5-Fache der Kursspanne dehnen, sonst wirkt der Kurs wie ein Strich; weiter entfernte stehen am Rand. */
-export const CC = { days: 10, extra: 2, same: 0.015, athSame: 0.003, grow: 2.5, minSpan: 0.02, jump: 1.6, open: 450, close: 1380 };
+/** `grow`: Linien dürfen die Preisachse höchstens auf das 4-Fache der Kursspanne dehnen, sonst wirkt der Kurs wie ein Strich; weitere Zonen und ATH nur auf das 2-Fache; weiter entfernte stehen am Rand. */
+export const CC = { span: 126, min: 5, points: 130, steps: [1, 2, 3, 5, 7, 10, 15, 21, 30, 42], intraday: 10, res: 2, sup: 1, same: 0.015, athSame: 0.003, grow: 4, minSpan: 0.03, jump: 1.6, open: 450, close: 1380 };
 
 /** Wochenendwerte und einzelne Ausreisser weg: LS führt vor manchen Splits (z. B. Amazon 2022) einzelne unbereinigte Kurse. */
 export function cleanHistory(h) {
@@ -21,59 +22,92 @@ export function cleanHistory(h) {
   }
   return out;
 }
-/** Höchstens n Punkte, erster und letzter bleiben. */
-export const thin = (a, n) => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))]));
-
 /** Zählt der LS-Kurs? Ja, sobald er mindestens so jung ist wie die Historie. */
 const useQuote = (hist, q) => q?.price > 0 && (!hist?.length || (q.day && q.day >= hist.at(-1)[0]));
 /** Kurs, den die Grafik zeigt: damit rechnet die Karte auch Support und Resistance. */
 export const cardPrice = (hist, quote) => (useQuote(hist, quote) ? quote.price : hist?.at(-1)?.[1] ?? null);
-/** Wie weit das Fenster zurückgeschoben werden kann (Handelstage). */
-export const maxOffset = (days) => Math.max(0, days - CC.days - 1);
+
+/** Zeitraum in Handelstagen vor heute, a = Anfang, b = Ende, auf die Historie begrenzt. */
+export function clampWin({ a = CC.span - 1, b = 0 } = {}, n) {
+  const min = Math.min(CC.min, n) - 1;
+  b = Math.max(0, Math.min(n - 1 - min, Math.round(b)));
+  return { a: Math.max(b + min, Math.min(n - 1, Math.round(a))), b };
+}
 
 /**
- * → { from, to, day, off, maxOff, main:[[x 0…1, Preis]], ticks:[x], chg, last, strip, stripFrom, kurs, ath, lo, hi, levels:[{v, side, kind, ath?, out, pct}] } | null.
+ * → { from, to, n, a, b, step (Handelstage je Punkt, 0 = Tagesverläufe), main:[[x 0…1, Preis]], ticks:[[x, Tag]], last, chg, all, kurs, kursOut, ath, lo, hi,
+ *     levels:[{v, side, kind 'main'|'zone'|'ath'|'entry', ath?, out −1/0/1, pct}] } | null.
  * `hist` [[Tag, Preis]], `quote` {price, series, high, day, min = Berliner Minuten des Abrufs}, `intraday` Map Tag → Kurse,
- * `off` = Handelstage, die das Fenster vor heute endet, `range` {sup, res}, `clusters` [Preis], `ath` Preis.
+ * `win` {a, b}, `range` {sup, res}, `clusters` [Preis], `ath` und `entry` (Einstand) Preis.
  */
-export function cardChart({ hist, quote = null, intraday = null, off = 0, range = {}, clusters = [], ath = null }) {
+export function cardChart({ hist, quote = null, intraday = null, win = {}, range = {}, clusters = [], ath = null, entry = null }) {
   hist = hist ?? [];
   const q = useQuote(hist, quote) ? quote : null, ser = (q?.series ?? []).filter((v) => v > 0);
-  const all = q ? [...hist.filter(([t]) => t < q.day), [q.day, q.price]] : hist;
-  if (all.length < 2) return null;
+  const all = q ? [...hist.filter(([t]) => t < q.day), [q.day, q.price]] : hist, n = all.length;
+  if (n < 2) return null;
   // Allzeithoch: Der TV-Stand kann Stunden alt sein oder erst später beginnen, deshalb zählen auch LS-Historie und heutiger Verlauf.
   ath = Math.max(ath > 0 ? ath : 0, ...all.map((x) => x[1]), ...(q ? [q.high ?? 0, ...ser] : []));
-  const kurs = all.at(-1)[1], maxOff = maxOffset(all.length);
-  off = Math.max(0, Math.min(maxOff, Math.round(off)));
-  const end = all.length - off, days = all.slice(Math.max(1, end - CC.days), end), prev = all[Math.max(1, end - CC.days) - 1];
-  // Laufender Tag nur so breit, wie er schon gehandelt wurde: vor der US-Eröffnung stehen viele Kurse still und zögen sonst eine lange gerade Linie.
-  const part = q && off === 0 && q.min != null ? Math.max(0.15, Math.min(1, (q.min - CC.open) / (CC.close - CC.open))) : 1;
-  const total = days.length - 1 + part, main = [[0, prev[1]]], ticks = [];
-  days.forEach(([t, v], i) => {
-    const today = q && t === q.day, w = i === days.length - 1 ? part : 1, s = today ? ser : (intraday?.get(t) ?? []).filter((x) => x > 0);
-    if (i) ticks.push(i / total);
-    if (s.length > 1) s.forEach((x, j) => main.push([(i + ((j + 1) / s.length) * w) / total, x]));
-    if (s.length > 1) main[main.length - 1][1] = v; else main.push([(i + w) / total, v]);
-  });
+  const { a, b } = clampWin(win, n), i0 = n - 1 - a, i1 = n - 1 - b, days = i1 - i0 + 1, kurs = all[n - 1][1], main = [], ticks = [];
+  const seriesOf = (i) => (q && all[i][0] === q.day ? ser : (intraday?.get(all[i][0]) ?? []).filter((v) => v > 0));
+  const fine = days <= CC.intraday && Array.from({ length: days }, (_, k) => seriesOf(i0 + k)).every((x) => x.length > 1);
+  let step = 0;
+  if (fine) {
+    // Laufender Tag nur so breit, wie er schon gehandelt wurde: vor der US-Eröffnung stehen viele Kurse still und zögen sonst eine lange gerade Linie.
+    const part = q && b === 0 && q.min != null ? Math.max(0.15, Math.min(1, (q.min - CC.open) / (CC.close - CC.open))) : 1, total = days - 1 + part, per = days <= 5 ? 20 : 12;
+    for (let i = i0; i <= i1; i++) {
+      const s = seriesOf(i), w = i === n - 1 ? part : 1, m = Math.max(2, Math.min(s.length, Math.round(per * w)));
+      for (let k = 0; k < m; k++) main.push([(i - i0 + (k / m) * w) / total, k === m - 1 ? all[i][1] : s[Math.round((k * (s.length - 1)) / (m - 1))]]);
+      ticks.push([(i - i0 + w / 2) / total, all[i][0]]);
+    }
+    main.push([1, all[i1][1]]);
+  } else {
+    // Raster vom jüngsten Tag aus, damit die Linie beim Verschieben nicht flackert; Randpunkte ersetzen zu nahe Nachbarn.
+    step = CC.steps.find((s) => days / s <= CC.points) ?? Math.ceil(days / CC.points);
+    const idx = [i0];
+    for (let i = i0 + 1; i < i1; i++) if ((n - 1 - i) % step === 0 && i - i0 >= step / 2 && i1 - i >= step / 2) idx.push(i);
+    idx.push(i1);
+    for (const i of idx) main.push([(i - i0) / (days - 1), all[i][1]]);
+    for (let i = i0; i <= i1; i++) ticks.push([(i - i0) / (days - 1), all[i][0]]);
+  }
 
-  // Linien: nächster Support/Resistance, höchstens zwei weitere Zonen je Seite, Allzeithoch immer mit seinem genauen Wert.
-  const same = (a, b) => Math.abs(a / b - 1) < CC.same, L = [];
+  // Linien: nächster Support/Resistance, weitere Zonen, Einstand, Allzeithoch immer mit seinem genauen Wert.
+  const same = (x, y) => Math.abs(x / y - 1) < CC.same, L = [];
   for (const side of ['sup', 'res']) if (range[side] > 0) L.push({ v: range[side], side, kind: 'main' });
   const twin = L.find((l) => Math.abs(l.v / ath - 1) < CC.athSame);
   if (twin) { twin.ath = true; twin.v = ath; } else L.push({ v: ath, side: 'ath', kind: 'ath' });
+  for (const [side, count] of [['res', CC.res], ['sup', CC.sup]]) {
+    const near = L.find((l) => l.side === side && l.kind === 'main')?.v ?? kurs;
+    const c = clusters.filter((v) => (side === 'res' ? v > near : v < near) && !L.some((l) => same(l.v, v))).sort((x, y) => Math.abs(x - kurs) - Math.abs(y - kurs));
+    for (const v of c.slice(0, count)) L.push({ v, side, kind: 'zone' });
+  }
+  if (entry > 0) L.push({ v: entry, side: 'entry', kind: 'entry' });
   const vs = main.map((x) => x[1]);
   let lo = Math.min(...vs), hi = Math.max(...vs);
   const pad = Math.max(0, (vs.at(-1) * CC.minSpan - (hi - lo)) / 2); lo -= pad; hi += pad;
-  const room = (hi - lo) * CC.grow, dist = (v) => Math.max(v - hi, lo - v, 0);
-  for (const l of [...L].sort((a, b) => dist(a.v) - dist(b.v))) if (Math.max(hi, l.v) - Math.min(lo, l.v) <= room) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
-  for (const dir of [-1, 1]) {
-    const c = clusters.filter((v) => (dir > 0 ? v > kurs : v < kurs) && v >= lo && v <= hi && !L.some((l) => same(l.v, v))).sort((a, b) => Math.abs(a - kurs) - Math.abs(b - kurs));
-    for (const v of c.slice(0, CC.extra)) L.push({ v, side: dir > 0 ? 'res' : 'sup', kind: 'zone' });
-  }
+  const room = (hi - lo) * CC.grow, dist = (v) => Math.max(v - hi, lo - v, 0), rank = { main: 0, entry: 1, zone: 2, ath: 2 };
+  for (const l of [{ v: kurs, kind: 'main' }, ...L].sort((x, y) => rank[x.kind] - rank[y.kind] || dist(x.v) - dist(y.v))) if (Math.max(hi, l.v) - Math.min(lo, l.v) <= room * (rank[l.kind] === 2 ? 0.5 : 1)) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
   const out = (v) => (v > hi ? 1 : v < lo ? -1 : 0);
   for (const l of L) { l.pct = (l.v / kurs - 1) * 100; l.out = out(l.v); }
   return {
-    from: days[0][0], to: days.at(-1)[0], off, maxOff, n: all.length, main, ticks, last: days.at(-1)[1], chg: (days.at(-1)[1] / prev[1] - 1) * 100,
-    strip: maxOff >= CC.days ? thin(all, 150) : null, stripFrom: all[0][0], kurs, kursOut: out(kurs), ath, lo, hi, levels: L.sort((a, b) => b.v - a.v),
+    from: all[i0][0], to: all[i1][0], n, a, b, step, main, ticks, last: all[i1][1], chg: (main.at(-1)[1] / main[0][1] - 1) * 100,
+    all, kurs, kursOut: out(kurs), ath, lo, hi, levels: L.sort((x, y) => y.v - x.v),
   };
+}
+
+/**
+ * Zeitleiste: jüngere Zeit bekommt mehr Platz (Potenz 0,6), sonst wären 6 Monate bei 15 Jahren Historie nur 10 px breit.
+ * → x(back) in 0…1 und back(x) in Handelstagen vor heute.
+ */
+export const POW = 0.6;
+export const stripX = (back, n) => 1 - (Math.max(0, back) / Math.max(1, n - 1)) ** POW;
+export const stripBack = (x, n) => (1 - Math.max(0, Math.min(1, x))) ** (1 / POW) * (n - 1);
+/** Graue Linie in m gleich breiten Schritten: Mittelwert je Schritt, wo mehrere Tage hineinfallen, sonst zwischen zwei Tagen verbunden. → [Preis] */
+export function stripLine(all, m) {
+  const n = all.length, at = (i) => { const k = Math.max(0, Math.min(n - 1, i)), f = Math.floor(k), g = Math.min(n - 1, f + 1); return all[f][1] + (all[g][1] - all[f][1]) * (k - f); };
+  return Array.from({ length: m }, (_, k) => {
+    const i = n - 1 - stripBack(k / (m - 1), n), l = n - 1 - stripBack((k - 0.5) / (m - 1), n), r = n - 1 - stripBack((k + 0.5) / (m - 1), n);
+    if (k === 0 || k === m - 1 || r - l < 2) return at(i);
+    let s = 0, c = 0; for (let d = Math.ceil(l); d <= r; d++) if (all[d]) { s += all[d][1]; c++; }
+    return c ? s / c : at(i);
+  });
 }

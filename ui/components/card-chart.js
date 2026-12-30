@@ -1,107 +1,139 @@
 /**
- * Zeichnung der Kursgrafik in der aufgeklappten Karte (Rechnung lib/card-chart.js). Kräftig = nächster Support/Resistance, gestrichelt = Alarm,
- * fein gepunktet = weitere Zonen, grau = Allzeithoch. Linien ausserhalb des Bilds stehen mit Pfeil am Rand.
- * Antippen der Grafik öffnet das Vollbild (`.cc-open`), das Fenster in der grauen Linie wählt die 10 Tage (`bindCardChart`).
+ * Zeichnung der Kursgrafik in der aufgeklappten Karte (Rechnung lib/card-chart.js). Kräftig = nächster Support/Resistance, gestrichelt = Alarm scharf,
+ * gepunktet = weitere Zonen, gold = Einstand, grau = Allzeithoch. Linien ausserhalb des Bilds stehen mit Pfeil am Rand.
+ * Antippen der Grafik öffnet das Vollbild (`.cc-open`); in der Zeitleiste ziehen zwei Griffe Anfang und Ende, die Fläche dazwischen verschiebt (`bindCardChart`).
  */
 import { icons } from '../lib/icons.js?v=20261107a';
+import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20261230i';
 
-const PH = 172, T = 10, B = 162, GAP = 14, SH = 44, WIN = 56;
+const PH = 226, T = 10, B = 200, GAP = 14, SH = 46, PAD = 18, MINW = 26;
 const nf = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const ccPrice = (v) => nf(v, v >= 100 ? 0 : v >= 1 ? 2 : 4);
 const pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${nf(Math.abs(v), Math.abs(v) >= 9.95 ? 0 : 1)} %`;
 const f = (v) => v.toFixed(1);
-const dm = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`, dmy = (d) => `${dm(d)}${d.slice(0, 4)}`, my = (d) => `${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const dm = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`, dmy = (d) => `${dm(d)}${d.slice(2, 4)}`, my = (d) => `${d.slice(5, 7)}/${d.slice(2, 4)}`;
 const arrow = (o) => (o > 0 ? '↑ ' : o < 0 ? '↓ ' : '');
 const wide = (width) => Math.max(260, Math.round(width));
+const NAME = { sup: 'Sup', res: 'Res', ath: 'ATH', entry: 'Einstand' }, LONG = { sup: 'Support', res: 'Resistance', ath: 'Allzeithoch', entry: 'Einstand' };
 
-const titleOf = (m, today) => (m.off === 0 ? `${dm(m.from)} bis ${m.to === today ? 'heute' : dm(m.to)}` : `${dm(m.from)} bis ${dmy(m.to)}`);
+const titleOf = (m, today) => `${dmy(m.from)} bis ${m.to === today ? 'heute' : dmy(m.to)}`;
 function headHTML(m, today) {
   const a = (m.kurs / m.ath - 1) * 100;
-  return `<span>${titleOf(m, today)} · <b class="${m.chg > 0 ? 'pos' : m.chg < 0 ? 'neg' : ''}">${pct(m.chg)}</b></span><span>${m.off ? (a > -0.5 ? 'heute am ATH' : `heute ${pct(a)} zum ATH`) : a > -0.5 ? 'am Allzeithoch' : `${nf(-a, -a >= 9.95 ? 0 : 1)} % unter Allzeithoch`}</span>`;
+  return `<span>${titleOf(m, today)} · <b class="${m.chg > 0 ? 'pos' : m.chg < 0 ? 'neg' : ''}">${pct(m.chg)}</b></span><span>${a > -0.5 ? 'am ATH' : `${nf(-a, -a >= 9.95 ? 0 : 1)} % unter ATH`}</span>`;
 }
 function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null }) {
-  const texts = m.levels.map((l) => ({ l, t: `${arrow(l.out)}${l.kind === 'ath' || l.ath ? 'ATH ' : ''}${ccPrice(l.v * k)} · ${pct(l.pct)}` }));
-  const kt = `${arrow(m.kursOut)}${ccPrice(m.kurs * k)} Kurs${m.off ? ' heute' : ''}`;
+  const texts = m.levels.map((l) => ({ l, t: `${arrow(l.out)}${l.ath ? 'ATH' : NAME[l.side]} ${ccPrice(l.v * k)}${l.kind === 'entry' ? '' : ` ${pct(l.pct)}`}` }));
+  const kt = `${arrow(m.kursOut)}Kurs ${ccPrice(m.kurs * k)}`;
   // Platz rechts nach der längsten Beschriftung
   const W = wide(width), X = W - 14 - Math.ceil(Math.max(12, kt.length, ...texts.map((x) => x.t.length)) * 6), Y = (v) => B - ((v - m.lo) / (m.hi - m.lo || 1)) * (B - T);
-  const parts = m.ticks.map((x) => `<line x1="${f(x * X)}" x2="${f(x * X)}" y1="${B - 4}" y2="${B + 2}" class="cc-tick"/>`), lab = [];
-  const put = (v, o, cls, t) => lab.push({ y: o > 0 ? T : o < 0 ? B : Y(v), v, cls, t });
+  const parts = [], lab = [], put = (v, o, cls, t) => lab.push({ y: o > 0 ? T : o < 0 ? B : Y(v), v, cls, t });
+  const long = m.a - m.b > 130, count = m.ticks.length <= 5 ? m.ticks.length : 4;
+  for (let i = count - 1, free = Infinity; i >= 0; i--) {
+    const [x, d] = m.ticks[Math.round(((i + 0.5) / count) * m.ticks.length - 0.5)], tx = Math.max(16, Math.min(X - 16, x * X));
+    if (free - tx < 36) continue;
+    free = tx; parts.push(`<text x="${f(tx)}" y="${PH - 6}" text-anchor="middle" class="cc-t">${long ? my(d) : dm(d)}</text>`);
+  }
   for (const { l, t } of texts) {
     const al = l.kind === 'main' ? alarms[l.side] : null, cls = `cc-${l.side} cc-${l.kind}${al === 'armed' || al === 'fired' ? ' is-alarm' : ''}`;
     if (!l.out) parts.push(`<line x1="0" x2="${X}" y1="${f(Y(l.v))}" y2="${f(Y(l.v))}" class="cc-line ${cls}"/>`);
     put(l.v, l.out, cls, t);
   }
   put(m.kurs, m.kursOut, 'cc-now', kt);
-  if (m.off) put(m.last, 0, 'cc-then', ccPrice(m.last * k));
+  if (m.b && !m.kursOut) parts.push(`<line x1="0" x2="${X}" y1="${f(Y(m.kurs))}" y2="${f(Y(m.kurs))}" class="cc-line cc-zone cc-kurs"/>`);
   // Beschriftungen nach Preis ordnen und auf Mindestabstand bringen
   lab.sort((a, b) => b.v - a.v);
   lab.forEach((l, i) => { l.t0 = Math.max(l.y, i ? lab[i - 1].t0 + GAP : T); });
-  for (let i = lab.length - 1, max = B + 4; i >= 0; i--) { lab[i].t0 = Math.min(lab[i].t0, max); max = lab[i].t0 - GAP; }
-  parts.push(`<polyline points="${m.main.map(([x, v]) => `${f(x * X)},${f(Y(v))}`).join(' ')}" class="cc-price"/><circle cx="${X}" cy="${f(Y(m.last))}" r="4" class="cc-dot${m.off ? ' is-then' : ''}"/>`);
-  parts.push(...lab.map((l) => `<text x="${X + 9}" y="${f(l.t0 + 4)}" class="cc-t ${l.cls}">${l.t}</text>`));
-  const alt = `${titleOf(m, today)}. Kurs ${ccPrice(m.kurs * k)}. ${m.levels.map((l) => `${l.kind === 'ath' ? 'Allzeithoch' : l.side === 'sup' ? 'Support' : 'Resistance'} ${ccPrice(l.v * k)}, ${pct(l.pct)}`).join('. ')}`;
+  for (let i = lab.length - 1, max = B; i >= 0; i--) { lab[i].t0 = Math.min(lab[i].t0, max); max = lab[i].t0 - GAP; }
+  parts.push(`<polyline points="${m.main.map(([x, v]) => `${f(x * X)},${f(Y(v))}`).join(' ')}" class="cc-price"/><circle cx="${X}" cy="${f(Y(m.last))}" r="4" class="cc-dot${m.b ? ' is-then' : ''}"/>`);
+  parts.push(...lab.map((l) => `<text x="${X + 10}" y="${f(l.t0 + 4)}" class="cc-t ${l.cls}">${l.t}</text>`));
+  const alt = `${titleOf(m, today)}. Kurs ${ccPrice(m.kurs * k)}. ${m.levels.map((l) => `${LONG[l.side]} ${ccPrice(l.v * k)}, ${pct(l.pct)}`).join('. ')}`;
   return `<svg class="cc-plot" viewBox="0 0 ${W} ${PH}" role="img" aria-label="${alt}">${parts.join('')}</svg>`;
 }
-/** Lage des Fensters: breiter gezeichnet als 10 Tage, damit man es greifen kann; der Strich darin zeigt die wahre Stelle. */
-const winAt = (m, off, W) => { const g = m.maxOff ? 1 - off / m.maxOff : 1; return { x: g * (W - WIN), tick: Math.min(W - 1.5, Math.max(1.5, g * W)) }; };
+
+/** Lage des Zeitraums in der Zeitleiste; sehr kurze Zeiträume bekommen eine Mindestbreite, damit man sie greifen kann. */
+function winPx(m, W) {
+  const px = (back) => PAD + stripX(back, m.n) * (W - 2 * PAD);
+  let l = px(m.a), r = px(m.b);
+  if (r - l < MINW) { const c = Math.max(PAD + MINW / 2, Math.min(W - PAD - MINW / 2, (l + r) / 2)); l = c - MINW / 2; r = c + MINW / 2; }
+  return { l, r };
+}
+const grip = (cls, name) => `<g class="cc-grip ${cls}" tabindex="0" role="slider" aria-label="${name}" aria-valuemin="0"><rect y="6" width="12" height="${SH - 12}" rx="4"/><path d="M4.5 ${SH / 2 - 5}v10M7.5 ${SH / 2 - 5}v10"/></g>`;
+function place(svg, m, W, today) {
+  const { l, r } = winPx(m, W), w = svg.querySelector('.cc-win');
+  w.setAttribute('x', f(l)); w.setAttribute('width', f(r - l));
+  for (const [c, x, back, day] of [['a', l - 12, m.a, m.from], ['b', r, m.b, m.to]]) {
+    const g = svg.querySelector(`.cc-grip--${c}`);
+    g.setAttribute('transform', `translate(${f(x)} 0)`); g.setAttribute('aria-valuemax', m.n - 1); g.setAttribute('aria-valuenow', m.n - 1 - back); g.setAttribute('aria-valuetext', day === today ? 'heute' : dmy(day));
+  }
+}
 
 /** `k` Umrechnung in die Anzeigewährung, `width` Platz in px, `alarms` {sup, res} = Zustand, `today` JJJJ-MM-TT. */
 export function cardChartHTML(m, o = {}) {
   const { width = 340, alarms = {}, today = null, sym = '' } = o, W = wide(width);
   let strip = '';
-  if (m.strip) {
-    const ls = m.strip.map(([, v]) => Math.log(v)), a = Math.min(...ls), b = Math.max(...ls), p = winAt(m, m.off, W);
-    strip = `<div class="cc-strip" role="slider" tabindex="0" aria-label="Zeitfenster von 10 Handelstagen verschieben" aria-valuemin="0" aria-valuemax="${m.maxOff}" aria-valuenow="${m.maxOff - m.off}" aria-valuetext="${titleOf(m, today)}">
-      <svg viewBox="0 0 ${W} ${SH}" aria-hidden="true"><rect class="cc-win" x="${f(p.x)}" y="1" width="${WIN}" height="${SH - 2}" rx="4"/><line class="cc-at" x1="${f(p.tick)}" x2="${f(p.tick)}" y1="1" y2="${SH - 1}"/><polyline points="${ls.map((v, i) => `${f((i * W) / (ls.length - 1))},${f(SH - 5 - ((v - a) / (b - a || 1)) * (SH - 10))}`).join(' ')}"/></svg>
-      <small><span>seit ${my(m.stripFrom)}</span><span>heute</span></small></div>`;
+  if (m.n > 2 * CC.min) {
+    const v = stripLine(m.all, Math.round((W - 2 * PAD) / 3)).map(Math.log), a = Math.min(...v), b = Math.max(...v);
+    strip = `<div class="cc-strip"><svg viewBox="0 0 ${W} ${SH}" role="group" aria-label="Zeitraum wählen"><rect class="cc-win" y="1" height="${SH - 2}"/>
+      <polyline points="${v.map((x, i) => `${f(PAD + (i * (W - 2 * PAD)) / (v.length - 1))},${f(SH - 6 - ((x - a) / (b - a || 1)) * (SH - 12))}`).join(' ')}"/>${grip('cc-grip--a', 'Anfang')}${grip('cc-grip--b', 'Ende')}</svg>
+      <small><span>seit ${my(m.all[0][0])}</span><span>heute</span></small></div>`;
   }
   const AL = { armed: 'Alarm scharf', fired: 'Alarm ausgelöst', moved: 'Alarm steht noch auf dem alten Level', dead: 'Alarm ruht im Archiv' };
-  const al = ['sup', 'res'].filter((s) => alarms[s]).map((s) => `${s === 'sup' ? 'Support' : 'Resistance'}: ${AL[alarms[s]] ?? 'Alarm'}`).join(' · ');
+  const al = ['sup', 'res'].filter((s) => alarms[s]).map((s) => `${LONG[s]}: ${AL[alarms[s]] ?? 'Alarm'}`).join(' · ');
   return `<div class="cc"><div class="cc-head">${headHTML(m, today)}</div>
     <button type="button" class="cc-open" title="Großer Chart: Support, Resistance und Alarme einstellen" aria-label="Großen Chart zu ${sym} öffnen">${plotSVG(m, o)}</button>
     ${strip}${al ? `<p class="cc-al">${icons.bell}<span>${al}</span></p>` : ''}</div>`;
 }
 
-/** Fenster ziehen, Leiste antippen oder Pfeiltasten. `model(off)` rechnet den Ausschnitt, `onOff` merkt ihn. */
-export function bindCardChart(root, { model, opts, onOff }) {
+/** Griffe und Fläche ziehen, daneben tippen oder Pfeiltasten. `model(win)` rechnet den Ausschnitt, `onWin` merkt ihn. */
+export function bindCardChart(root, { model, opts, onWin }) {
   const strip = root?.querySelector('.cc-strip');
   if (!strip) return;
-  const svg = strip.querySelector('svg'), W = wide(opts.width);
-  let cur = model(null), drag = null, raf = 0, want = null;
-  const show = (off) => {
-    want = Math.max(0, Math.min(cur.maxOff, Math.round(off)));
+  const svg = strip.querySelector('svg'), W = wide(opts.width), IN = W - 2 * PAD;
+  let cur = model(null), drag = null, raf = 0, want = { a: cur.a, b: cur.b };
+  place(svg, cur, W, opts.today);
+  const show = (win) => {
+    want = clampWin(win, cur.n);
     raf ||= requestAnimationFrame(() => {
       raf = 0;
-      if (want === cur.off) return;
-      cur = model(want); onOff(cur.off);
+      if (want.a === cur.a && want.b === cur.b) return;
+      cur = model(want); onWin({ a: cur.a, b: cur.b });
       root.querySelector('.cc-head').innerHTML = headHTML(cur, opts.today);
       root.querySelector('.cc-open').innerHTML = plotSVG(cur, opts);
-      const p = winAt(cur, cur.off, W);
-      svg.querySelector('.cc-win').setAttribute('x', f(p.x));
-      for (const a of ['x1', 'x2']) svg.querySelector('.cc-at').setAttribute(a, f(p.tick));
-      strip.setAttribute('aria-valuenow', cur.maxOff - cur.off); strip.setAttribute('aria-valuetext', titleOf(cur, opts.today));
+      place(svg, cur, W, opts.today);
     });
   };
   const px = (e) => { const r = svg.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * W; };
-  const toOff = (x) => cur.maxOff * (1 - Math.max(0, Math.min(1, x / (W - WIN))));
+  /** Rand `back` um dx Pixel verschoben → Handelstage vor heute. */
+  const moved = (back, dx) => stripBack(stripX(back, cur.n) + dx / IN, cur.n);
+  const slide = (w, b) => { const s = w.a - w.b; b = Math.max(0, Math.min(cur.n - 1 - s, b)); show({ a: b + s, b }); };
   strip.addEventListener('pointerdown', (e) => {
-    if (e.button) return;
-    const x = px(e), w = winAt(cur, cur.off, W).x, inside = x >= w - 8 && x <= w + WIN + 8;
-    drag = { x0: e.clientX, grab: inside ? x - w : WIN / 2, inside, moved: false };
+    if (e.button || drag) return;
+    const x = px(e), { l, r } = winPx(cur, W), edge = r - l > 60 ? 12 : 0;
+    const mode = x < l - 30 || x > r + 30 ? 'tap' : x < l + edge ? 'a' : x > r - edge ? 'b' : 'move';
+    drag = { id: e.pointerId, x, mode, w: { ...want } };
     strip.setPointerCapture(e.pointerId);
   });
   strip.addEventListener('pointermove', (e) => {
-    if (!drag || (!drag.moved && Math.abs(e.clientX - drag.x0) < 4)) return;
-    drag.moved = true; strip.classList.add('is-drag');
-    show(toOff(px(e) - drag.grab));
+    if (drag?.id !== e.pointerId) return;
+    const dx = px(e) - drag.x, { mode, w } = drag;
+    if (!drag.on && Math.abs(dx) < 3) return;
+    drag.on = true;
+    if (mode === 'a') show({ a: Math.max(w.b + CC.min - 1, moved(w.a, dx)), b: w.b });
+    else if (mode === 'b') show({ a: w.a, b: Math.min(w.a - CC.min + 1, moved(w.b, dx)) });
+    else if (mode === 'move') slide(w, moved(w.b, dx));
   });
-  const stop = (e) => { if (drag && !drag.moved && !drag.inside && e.type === 'pointerup') show(toOff(px(e) - WIN / 2)); drag = null; strip.classList.remove('is-drag'); };
+  const stop = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    if (drag.mode === 'tap' && !drag.on && e.type === 'pointerup') slide(want, stripBack((drag.x - PAD) / IN, cur.n) - (want.a - want.b) / 2);
+    drag = null;
+  };
   strip.addEventListener('pointerup', stop);
   strip.addEventListener('pointercancel', stop);
-  strip.addEventListener('keydown', (e) => {
-    const d = { ArrowLeft: 10, ArrowDown: 10, ArrowRight: -10, ArrowUp: -10, PageDown: 250, PageUp: -250 }[e.key];
-    const to = e.key === 'Home' ? cur.maxOff : e.key === 'End' ? 0 : d ? (want ?? cur.off) + d : null;
-    if (to == null) return;
-    e.preventDefault(); e.stopPropagation(); show(to);
+  svg.addEventListener('keydown', (e) => {
+    const g = e.target.closest('.cc-grip'), dir = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[e.key];
+    if (!g || !dir) return;
+    e.preventDefault(); e.stopPropagation();
+    const d = dir * Math.max(1, Math.round((want.a - want.b) / 20));
+    show(g.classList.contains('cc-grip--a') ? { a: Math.max(want.b + CC.min - 1, want.a + d), b: want.b } : { a: want.a, b: Math.min(want.a - CC.min + 1, want.b + d) });
   });
 }
