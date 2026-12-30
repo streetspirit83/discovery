@@ -54,8 +54,8 @@ import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=2
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
 import { esc, spark, about, capText, tagsOf } from './title-bits.js?v=20261230b';
-import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230g';
-import { cardChartHTML } from './card-chart.js?v=20261230g';
+import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230h';
+import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261230h';
 import { loadNews } from './upheaval-panel.js?v=20261230b';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
@@ -1160,7 +1160,7 @@ VIEWS.meta = [
 
 export class CandidateList {
   constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, loadTitleNews, loadCardData, cardHistory }) {
-    this.loadCardData      = loadCardData ?? null;    // Kurse der aufgeklappten Karte: LS-Historie, mit Live auch der heutige Verlauf
+    this.loadCardData      = loadCardData ?? null;    // Kurse der aufgeklappten Karte: LS-Historie und heutiger Verlauf
     this.cardHistory       = cardHistory ?? null;     // schon geladene LS-Historie (synchron)
     this.loadTitleNews     = loadTitleNews ?? null;   // Meldungen der aufgeklappten Karte
     this.cards             = false;                   // Kartenansicht statt Tabelle
@@ -1481,6 +1481,7 @@ export class CandidateList {
   toggleCard(c) {
     const prev = this.cardOpen, box = this.thead.closest('.content'), rowTop = () => this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"]`)?.getBoundingClientRect().top, y0 = rowTop();
     this.cardOpen = prev === c.id ? null : c.id;
+    this.cardOff = 0;   // Zeitfenster der Grafik beginnt bei heute
     if (prev && prev !== c.id) this.redrawRow(prev);
     this.redrawRow(c.id);
     if (box && y0 != null) { box.dispatchEvent(new Event('discovery:hold')); box.scrollTop += rowTop() - y0; }   // klappt darüber eine Karte zu, bleibt die angetippte unter dem Finger
@@ -1494,36 +1495,43 @@ export class CandidateList {
     if (this.cardOpen) this.loadCard(c);
   }
 
-  /** Kurse der aufgeklappten Karte nachladen (eine Abfrage für die Historie, mit Live eine zweite für heute). */
+  /** Kurse der aufgeklappten Karte nachladen (eine Abfrage für die Historie, eine für den heutigen Verlauf). */
   loadCard(c) {
     if (!this.loadCardData || !c) return;
-    const key = `${c.id}|${this.liveCols}`;
+    const key = c.id;
     if (this._cardBusy === key) return;
     this._cardBusy = key;
-    Promise.resolve(this.loadCardData(c, this.liveCols)).catch((err) => console.warn('[Karte]', c.symbol, err.message))
+    Promise.resolve(this.loadCardData(c)).catch((err) => console.warn('[Karte]', c.symbol, err.message))
       .finally(() => { if (this._cardBusy === key) this._cardBusy = null; if (this.cardOpen === c.id) this.redrawRow(c.id); });
     this.redrawRow(c.id);
   }
 
-  /** Kursgrafik der aufgeklappten Karte: Levels wie Sup · Range · Res, Preise in der Anzeigewährung. */
-  cardChartFor(c) {
-    const busy = !!this._cardBusy?.startsWith(`${c.id}|`), tv = c.tv_data;
-    let m = null, k = 1, r = null, p = null, conv = false;
+  /** Kursgrafik der aufgeklappten Karte: Levels wie Sup · Range · Res, Preise in der Anzeigewährung. → { model(off), opts } | null */
+  cardChartCtx(c) {
+    const tv = c.tv_data, berlin = (d, o) => new Date(d).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin', ...o }), today = berlin(Date.now()).slice(0, 10);
     try {
       const { it, ov, hist } = rangeInputs(c, fxEurUsd), q = it.conv ? c.ls_quote : null, h = (it.conv && cleanHistory(this.cardHistory?.(c))) || cleanHistory(hist);
-      const quote = q?.price > 0 ? { price: +q.price, series: q.series, high: q.day_high, day: new Date(q.checked_at ?? Date.now()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) } : null;
-      conv = it.conv; p = cardPrice(h, quote, this.liveCols);
-      if (p > 0) r = rangeView(it, ov, { p }, hist);
-      k = it.conv ? convFromEur() : 1;
-      m = r && cardChart({
-        hist: h, quote, live: this.liveCols, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
+      let quote = null;
+      if (q?.price > 0) { const at = berlin(q.checked_at ?? Date.now()); quote = { price: +q.price, series: q.series, high: q.day_high, day: at.slice(0, 10), min: at.slice(0, 10) === today ? +at.slice(11, 13) * 60 + +at.slice(14, 16) : null }; }
+      const p = cardPrice(h, quote);
+      if (!(p > 0)) return null;
+      const r = rangeView(it, ov, { p }, hist), archived = this.bucket === 'archive' || c._bucket === 'archive';
+      const al = (s) => (it.conv && r[s] > 0 ? levelAlarm(c, s, r[s], p, { archived }).state || null : null);
+      const base = {
+        hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
+        intraday: it.conv ? new Map((c.ls_history ?? []).filter((x) => x?.series?.length > 1).map((x) => [x.date, x.series])) : null,
         ath: tv?.high_all > 0 ? Math.max(tv.high_all, tv.close ?? 0) * it.fE : null,
-      });
-    } catch (err) { console.warn('[Karte]', c.symbol, err.message); }
-    if (!m) return `<div class="cc cc--empty"><p class="cd-none">${busy ? 'Kurse werden geladen …' : 'Keine Kursdaten verfügbar.'}</p></div>`;
-    const archived = this.bucket === 'archive' || c._bucket === 'archive', al = (s) => (conv && r[s] > 0 ? levelAlarm(c, s, r[s], p, { archived }).state || null : null);
-    const box = this.thead.closest('table').clientWidth;
-    return cardChartHTML(m, { k, sym: esc(c.symbol), width: Math.min(560, (box || 380) - 44), alarms: { sup: al('sup'), res: al('res') }, today: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) });
+      };
+      return {
+        model: (off) => cardChart({ ...base, off: off ?? this.cardOff }),
+        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 44), alarms: { sup: al('sup'), res: al('res') }, today },
+      };
+    } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
+  }
+  cardChartFor(c) {
+    const ctx = this._cc = this.cardChartCtx(c), m = ctx?.model(null);
+    if (!m) this._cc = null;
+    return m ? cardChartHTML(m, ctx.opts) : `<div class="cc cc--empty"><p class="cd-none">${this._cardBusy === c.id ? 'Kurse werden geladen …' : 'Keine Kursdaten verfügbar.'}</p></div>`;
   }
 
   redrawRow(id) {
@@ -1555,7 +1563,6 @@ export class CandidateList {
     if (this.liveCols === on) return;
     this.liveCols = on;
     if (this.viewMode === 'standard') { this.renderThead(); this.renderRows(); }
-    if (this.cards && this.cardOpen) this.loadCard(this.candidates.find((c) => c.id === this.cardOpen));
   }
 
   setSegment(key) {
@@ -2182,7 +2189,8 @@ export class CandidateList {
         });
       }
 
-      tr.querySelector('.cc-full')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });
+      if (this.cards && this.cardOpen === c.id && this._cc) bindCardChart(tr.querySelector('.cc'), { ...this._cc, onOff: (off) => { this.cardOff = off; } });
+      tr.querySelector('.cc-open')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });
       tr.querySelector('.cd-exp')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleCard(c); });
 
       // Checkbox

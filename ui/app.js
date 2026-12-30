@@ -4,7 +4,7 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
 import { openGlossary } from './components/glossary-modal.js?v=20261230b';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230g';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230h';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230g';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230h';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -421,12 +421,12 @@ async function runFilteredLs() {
    `onProgress({id, retry:true})` vor einem zweiten Anlauf. null = kein Backend (Demo-Modus). */
 const lsIsinTried = new Set();
 const LS_WAVE = 6;                              // wie NET_BATCH in candidate-list.js
-/* Aufgeklappte Karte: LS-Historie einmal je Sitzung, mit Live der heutige Verlauf (höchstens alle 2 min). */
-async function loadCardData(c, live) {
+/* Aufgeklappte Karte: LS-Historie einmal je Sitzung und heutiger Verlauf (höchstens alle 5 min), unabhängig vom Live-Schalter. */
+async function loadCardData(c) {
   const auth = { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') };
   if (!auth.backendUrl || !auth.secret) return;
   const age = Date.now() - Date.parse(c.ls_quote?.checked_at ?? 0);
-  const due = live && !(c.ls_quote?.series?.length > 1 && (age < 2 * 60e3 || (isMarketWeekend() && age < 12 * 3600e3)));
+  const due = !(c.ls_quote?.series?.length > 1 && (age < 5 * 60e3 || (isMarketWeekend() && age < 12 * 3600e3)));
   await Promise.all([fetchLsHistory(c, auth), due ? refreshLsFor([c.id]) : null]);
 }
 
