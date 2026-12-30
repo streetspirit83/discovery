@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261230q';
+import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261230r';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261226n';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
@@ -53,11 +53,11 @@ import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261230q';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, rsiTile, sizeRing, about, capText, tagsOf } from './title-bits.js?v=20261230q';
+import { esc, spark, trendSpark, rsiTile, sizeRing, scoreRing, about, capText, tagsOf } from './title-bits.js?v=20261230r';
 import { mcapUsd } from '../lib/compare-data.js?v=20261213d';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230i';
 import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261230i';
-import { loadNews } from './upheaval-panel.js?v=20261230q';
+import { loadNews } from './upheaval-panel.js?v=20261230r';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
    Zweite Darstellung derselben Liste: Jede Zeile bleibt eine <tr> (Filter, Sortierung, Farbstreifen, lange drücken und Spalte → Reiter gelten
@@ -1776,7 +1776,7 @@ export class CandidateList {
       range_res: () => this.thNum('range_res', 'Res', 'N\u00e4chste Resistance wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he', 'rg-r'),
       tv_overall_score: () => this.thNum('tv_overall_score', 'Score alt', 'Bisheriger Score 0\u2013100 \u00b7 alle weiteren Scores in der \u201eScore\u201c-Ansicht, Metadaten in \u201eMeta\u201c'),
       score_neu: () => this.thNum('score_neu', 'Score', 'Score 0\u2013100 f\u00fcr Trades bis etwa 3 Monate \u00b7 75 % Momentum (6 und 12 Monate ohne den letzten Monat, geteilt durch die Schwankung), 25 % Zahlen (Gewinn- und Umsatzwachstum) \u00b7 gelber Rahmen = starker Score bei sehr schwacher Substanz'),
-      substanz: () => this.cards ? this.thNum(this.sort.column === 'mcap_usd' ? 'mcap_usd' : 'substanz', this.sort.column === 'mcap_usd' ? 'Größe' : 'Substanz', 'Zahl = Substanz 0–100 · Ring und Klasse = Börsenwert · mehrfach tippen: Substanz stark · schwach · Börsenwert groß · klein')
+      substanz: () => this.cards ? this.thNum(this.sort.column === 'mcap_usd' ? 'mcap_usd' : 'substanz', this.sort.column === 'mcap_usd' ? 'Größe' : 'Substanz', 'Zahl und Farbe = Substanz 0–100 · Ringfüllung = Börsenwert · mehrfach tippen: Substanz stark · schwach · Börsenwert groß · klein')
         : this.thNum('substanz', 'Subst', 'Substanz 0\u2013100 f\u00fcr 2 bis 3 Jahre \u00b7 Firma (ROIC, Cashflow, R\u00fcckk\u00e4ufe bzw. Verw\u00e4sserung) und Preis (Cashflow-, Gewinn-, Umsatzrendite) \u00b7 Finanzwerte ohne Wert'),
       odds_up: () => this.thNum('odds_up', '+20%', 'Chance: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % höher \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose \u00b7 immer mit −20% lesen'),
       odds_down: () => this.thNum('odds_down', '\u221220%', 'Risiko: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % tiefer \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose'),
@@ -2145,6 +2145,7 @@ export class CandidateList {
             if (id === 'ls_chg' && c.ls_quote?.change_pct != null) return cardLsCell(c, 'chg');
             if (id === 'tv_rsi') return `<td class="num cd-v cd-v--mid">${rsiTile(tv?.rsi)}</td>`;
             if (id === 'substanz') return `<td class="num cd-v cd-v--mid">${sizeRing(c)}</td>`;
+            if (id === 'score_neu') return `<td class="num cd-v cd-v--mid">${scoreRing(c)}</td>`;
             if (id === 'atrp') return `<td class="num cd-v">${cdPct(tv?.atrp, false)}</td>`;   // ohne Balken, der passt nicht
             if (id === 'tv_earnings') return `<td class="num cd-v">${tv?.earnings_next_date ? dm(tv.earnings_next_date * 1000) : '—'}</td>`;
             return (C[id] ? C[id]() : extraTd(id)).replace(/^\s*<td(?: class="([^"]*)")?/, (_, k) => `<td class="${k ?? ''} cd-v cd-v--${id}"`);

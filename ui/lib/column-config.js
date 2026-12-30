@@ -105,7 +105,7 @@ export const isCardLayout = (name) => name === 'cards' || name === 'cards_live';
 /** Klartext im Kartenkopf statt der Tabellenkürzel. */
 export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt', ls_chg: 'LS heute', substanz: 'Substanz' };
 /** Schmale Spalten der Karte in px, alle übrigen 62. */
-const CARD_W = { tv_rsi: 52, substanz: 60, score_neu: 42 };
+const CARD_W = { tv_rsi: 52, substanz: 56, score_neu: 48 };
 export const cardWidths = (ids) => ids.map((id) => `${CARD_W[id] ?? 62}px`).join(' ');
 const CARD_IDS = [...CARD_ON, ...ALL_IDS.filter((id) => !CARD_ON.includes(id) && !CARD_SKIP.includes(id))];
 DEFAULT_LAYOUTS.cards = { order: CARD_IDS, off: CARD_IDS.slice(CARD_MAX) };

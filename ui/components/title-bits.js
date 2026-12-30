@@ -9,7 +9,7 @@ import { mcapClass } from '../lib/mcap-scale.js?v=20261230q';
 import { trendSpan, trendLine, LINE_DAYS } from '../lib/trend-span.js?v=20261230q';
 import { trendLight } from '../lib/trend-light.js?v=20261229c';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
-import { SCORE_NEU } from '../lib/score-neu.js?v=20261225d';
+import { SCORE_NEU, scoreWarn } from '../lib/score-neu.js?v=20261225d';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
@@ -53,11 +53,20 @@ export function rsiTile(v) {
   const [k, t] = v >= 70 ? ['hot', 'heiß'] : v <= 30 ? ['cool', 'kühl'] : ['mid', 'neutral'];
   return `<span class="rsi-t rsi-t--${k}" title="RSI ${Math.round(v)}: ab 70 heiß gelaufen, bis 30 ausverkauft"><b>${Math.round(v)}</b><small>${t}</small></span>`;
 }
-/** Ring: Füllung = Börsenwert (logarithmisch, 100 Mio. bis 5 Bio. USD), Zahl und Kräftigkeit = Substanz, darunter die Größenklasse. */
+/* Ringe der Karte (30.12.2026, Vorgabe David): Substanz und Score gleich groß, in den Farben des Scores (stark grün, mittel orange, schwach rot). */
+function ring({ r, fill, tip, warn = false }) {
+  const C = 2 * Math.PI * 18, q = r.total, k = q == null ? 'none' : q >= SCORE_NEU.strong ? 'strong' : q >= SCORE_NEU.weak ? 'mid' : 'weak', t = esc(tip);
+  return `<span class="sr sr--${k}" title="${t}" role="img" aria-label="${t}"><svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true"><circle class="sr-bg" cx="22" cy="22" r="18"/>${fill == null ? '' : `<circle class="sr-fg" cx="22" cy="22" r="18" stroke-dasharray="${(C * Math.max(4, fill) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 22 22)"/>`}<text x="22" y="27.2" text-anchor="middle"${r.proxy ? ' class="is-proxy"' : ''}>${q ?? '—'}</text>${warn ? '<circle class="sr-warn" cx="38" cy="6" r="5"/>' : ''}</svg></span>`;
+}
+/** Zahl und Farbe = Substanz, Ringfüllung = Börsenwert (logarithmisch, 100 Mio. bis 5 Bio. USD). */
 export function sizeRing(c) {
-  const m = mcapClass(c), sub = newScores(c).sub, q = sub.total, k = q == null ? 'none' : q >= SCORE_NEU.strong ? 'strong' : q >= SCORE_NEU.weak ? 'mid' : 'weak', C = 2 * Math.PI * 18;
-  const tip = [q == null ? `Substanz: ${sub.why ?? 'kein Wert'}` : `Substanz ${q} (${sub.level})`, m ? `Börsenwert ${capText(c)} (${m.cls})` : 'Börsenwert unbekannt'].join(' · ');
-  return `<span class="sr sr--${k}" title="${esc(tip)}" role="img" aria-label="${esc(tip)}"><svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true"><circle class="sr-bg" cx="22" cy="22" r="18"/>${m ? `<circle class="sr-fg" cx="22" cy="22" r="18" stroke-dasharray="${(C * Math.max(4, m.pos) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 22 22)"/>` : ''}<text x="22" y="27" text-anchor="middle"${sub.proxy ? ' class="is-proxy"' : ''}>${q ?? '—'}</text></svg><small>${m?.cls ?? '—'}</small></span>`;
+  const m = mcapClass(c), r = newScores(c).sub;
+  return ring({ r, fill: m?.pos, tip: [r.total == null ? `Substanz: ${r.why ?? 'kein Wert'}` : `Substanz ${r.total} (${r.level})`, m ? `Ring = Börsenwert ${capText(c)} (${m.cls})` : 'Börsenwert unbekannt'].join(' · ') });
+}
+/** Zahl, Farbe und Ringfüllung = Score; gelber Punkt = starker Score bei sehr schwacher Substanz. */
+export function scoreRing(c) {
+  const { score: r, sub } = newScores(c), warn = scoreWarn(r, sub);
+  return ring({ r, fill: r.total, warn, tip: r.total == null ? `Score: ${r.why ?? 'kein Wert'}` : `Score ${r.total} (${r.level}) · Momentum ${r.momentum} · Zahlen ${r.zahlen ?? 'fehlen'}${warn ? ` · Vorsicht: Substanz nur ${sub.total}` : ''}` });
 }
 /** Was die Firma macht: Firmentext, sonst Schlagwörter, sonst Branche. */
 export const about = (c) => c.biz?.de ?? (businessFocus(c).map((f) => f.label).join(', ') || (c.sub_sector ? groupName(c.sub_sector) : ''));
