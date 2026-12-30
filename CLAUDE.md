@@ -1232,6 +1232,10 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   Aufgabentext: `docs/GRETA_REGIONEN.md`.
   **News-Liste** (seit 30.12.2026, geht älteren Angaben zu `loadLiveIndexNews` vor): lädt die ersten zwei Regionen im Zeitplan (`NEWS_FEEDS`: S&P 500, Nasdaq | DAX | Nikkei, KOSPI, Hang Seng, Shanghai), bis zu fünf
   Meldungen der ersten, dann die der zweiten, zusammen acht (`newsBySchedule`); wechselt der Zeitplan, lädt sie neu. Themen-Feeds zusätzlich KOSPI deutsch und Shanghai englisch; Taiwan hat keinen Feed, Indien ist bewusst nicht dabei.
+- **Marktüberblick, Stichpunkt „Heute“** (seit 30.12.2026, Vorgabe David; geht den Beschreibungen darüber vor; `lib/day-lines.js` rein, Test `node tools/market-bullets/day-lines.test.mjs`): je Region oben die Botschaften des Tages
+  als kurze Zeilen mit Uhrzeit, ohne Link. Je Tagesabschnitt der Börse (`SLOTS`, Ortszeit) eine deutsche Meldung von Reuters oder dpa-AFX, dazu höchstens zwei englische ab zwei Quellen zum selben Thema oder Ereignis (`EVENTS`),
+  übersetzt in `loadMarketBullets`. Zeilen bleiben bis zum nächsten Handelstag der Region; hat der erst eine Zeile, steht die letzte des Vortags darüber. Aus den Feeds gerechnet, nichts gespeichert. Neues Ereignis: Zeile in
+  `EVENTS`. „Themen“ steht jetzt immer da, Gretas Trendthema und Folge kommen dazu, ihre Lage steht unter „Mehr zur Ampel“ (`gretaPlace`).
 - **Marktregime** (seit 26.12.2026, Vorgabe David; `lib/market-trend.js` rein, Abruf `fetchTrends` in `market-day-data.js`: ein Yahoo-`spark`-Abruf für sieben Indizes, 3 h je Gerät):
   Briefing › Heute, zugeklappt drei Felder USA · Europa · Asien, offen je Index Linie gegen SMA200, Regime (Bulle/Bär/seitwärts wie `trend200.js`) und Trend-Ampel (`lightAt` mit
   Schwelle 0,4 % statt 0,8 %). `turn` = die Ampel zeigt gegen das Regime. **Markttag-Ampel:** Drehen S&P 500 und Nasdaq 100 beide nach unten, höchstens gelb (`turnCap`), im Lauf wie live;

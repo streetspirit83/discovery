@@ -20,8 +20,8 @@
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { MD_TICKERS } from '../lib/market-day-data.js?v=20261229c';
-import { liveSummary } from '../lib/market-summary.js?v=20261230d';
-import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261230d';
+import { liveSummary } from '../lib/market-summary.js?v=20261230n';
+import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261230n';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
@@ -581,16 +581,23 @@ function indexStrip() {
 }
 const NEW_TIP = 'Neu: kam in den fünf Handelstagen davor nicht vor';
 const boldText = (text, terms) => boldParts(text, terms).map((p) => (p.b ? `<b title="${NEW_TIP}">${esc(p.t)}</b>` : esc(p.t))).join('');
-/* Eine Region: Gretas Zeilen von heute, sonst die automatischen Themen; Technik immer aus den Kursen. Neue Themen, die Greta noch nicht kennt, stehen zusätzlich da. */
+/* Eine Region (seit 30.12.2026, Vorgabe David): „Heute“ = Botschaften des Tages aus den Schlagzeilen (lib/day-lines.js), dann Themen, Technik und Gretas Trendthema und Folge.
+   Gretas Lage steht unter „Mehr zur Ampel“, solange es eigene Zeilen gibt. */
 function regionHtml(key, x, g, first, d, note) {
   const label = x?.label ?? { us: 'USA', eu: 'Europa', asia: 'Asien' }[key], names = (l) => l.map((t) => (x.bold.includes(t) ? `<b title="${NEW_TIP}">${esc(t)}</b>` : esc(t))).join(', ');
-  const late = g && x ? x.bold.filter((t) => !t.split('/').some((w) => g.text.toLowerCase().includes(w.toLowerCase()))) : [];
-  const li = (k, html) => `<li><span>${k}:</span> ${html}</li>`;
-  const rows = [...(g ? g.lines.map(([k, t]) => li(k, boldText(t, g.bold))) : []),
-    !x ? '' : !g ? li('Themen', x.themes.length ? names(x.themes) : d.news_n ? 'kein klares Thema' : 'keine Schlagzeilen geladen') : late.length ? li('Themen', names(late)) : '',
-    x ? li('Technik', esc(x.tech.join(' · ').replace(/ %/g, '\u00a0%'))) : ''];
+  const li = (k, html) => `<li><span>${k}:</span> ${html}</li>`, lines = d?.lines?.[key] ?? [], today = berlinDay(Date.now());
+  const rows = lines.map((l) => { const day = berlinDay(l.at); return `<li><time>${day === today ? '' : `${esc(dmShort(day))} `}${esc(timeOf(new Date(l.at).toISOString()))}</time><span>${esc(l.text)}</span></li>`; }).join('');
+  const greta = g ? g.lines.filter(([k]) => !lines.length || k !== 'Lage').map(([k, t]) => li(k, `${boldText(t, g.bold)} ${aiFlag('Greta')}`)) : [];
   return `<details class="mt-bu__li mt-bu__li--${x?.tone ?? 'none'}" data-mt-reg="${key}"${REG_OPEN.get(key) ?? first ? ' open' : ''}><summary><span class="mt-bu__t">${esc(label)}${x ? `: ${esc(x.head)}` : ''}</span></summary>
-    ${g ? `<div class="mt-bu__by">${aiFlag('Greta')} <span class="mb-tag">${esc(dm(note.day))}${note.saved_at ? `, ${esc(timeOf(note.saved_at))}` : ''}</span></div>` : ''}<ul>${rows.join('')}</ul></details>`;
+    ${rows ? `<ol class="mt-day">${rows}</ol>` : ''}<ul>${[x ? li('Themen', x.themes.length ? names(x.themes) : d.news_n ? 'kein klares Thema' : 'keine Schlagzeilen geladen') : '',
+    x ? li('Technik', esc(x.tech.join(' · ').replace(/ %/g, '\u00a0%'))) : '', ...greta].join('')}</ul></details>`;
+}
+/* Gretas Lage je Region, für „Mehr zur Ampel“. */
+function gretaPlace(note) {
+  if (!BULLETS?.data?.lines) return '';
+  const rows = Object.entries(regionNotes(note, berlinDay(Date.now()))).filter(([k]) => BULLETS.data.lines[k]?.length)
+    .map(([k, g]) => `<li>${esc({ us: 'USA', eu: 'Europa', asia: 'Asien' }[k])}: ${esc(g.lines.find((l) => l[0] === 'Lage')?.[1] ?? '')}</li>`).join('');
+  return rows ? `<p class="mt-lead">${aiFlag('Greta')} Lage</p><ul class="mb-list">${rows}</ul>` : '';
 }
 function overviewHtml(note = null, title = 'Marktüberblick ·') {
   if (!BULLETS) return '';
@@ -650,7 +657,7 @@ function renderToday(x, find, desk) {
   const vix = live?.res?.indices?.VIX ?? md?.indices?.VIX, vixHtml = vixBar(vix, vix?.day ?? x.day);
   const volRes = live?.res?.market?.vol_up_pct != null ? live.res : md;
   const volHtml = volBar(volRes?.market?.vol_up_pct, volRes === md || live?.phase === 'pre' ? dm(usBefore(x.day)) : live?.phase === 'live' ? `live ${timeOf(live.res.at)}` : dm(x.day), volRes !== md);
-  const calc = abroad ? `${worldBlock(live.res)}${vixHtml}` : partsBlock(md, live?.res, `${newest && note?.lead ? `<p class="mt-lead">${aiFlag('Greta')} ${esc(note.lead)}</p>` : ''}${dataBlock(live)}${vixHtml}${volHtml}${live ? worldBlock(live.res) : ''}${newest ? regimeBlock() : ''}`);
+  const calc = abroad ? `${worldBlock(live.res)}${vixHtml}` : partsBlock(md, live?.res, `${newest && note?.lead ? `<p class="mt-lead">${aiFlag('Greta')} ${esc(note.lead)}</p>` : ''}${newest ? gretaPlace(note) : ''}${dataBlock(live)}${vixHtml}${volHtml}${live ? worldBlock(live.res) : ''}${newest ? regimeBlock() : ''}`);
   const prev = usBefore(x.day);   // Breite, Sektoren und Kandidaten beruhen vor der Eröffnung auf dem letzten US-Schluss
   const more = [agendaBlock(base, note, find, x.day),
     yesterdayBlock(md ?? (live?.phase === 'pre' ? live.res : null), note, find, prev)].join('');

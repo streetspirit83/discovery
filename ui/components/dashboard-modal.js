@@ -52,8 +52,8 @@ import { upheavalHtml, upheavalHits, shownPoints, loadNews } from './upheaval-pa
 import { upheaval } from '../lib/upheaval.js?v=20261230b';
 import { earlyOverview } from '../lib/early-turn.js?v=20261230m';
 import { earlyHtml, earlyShown, earlyHits } from './early-turn-card.js?v=20261230m';
-import { createScoutPanel } from './scout-panel.js?v=20261230k';
-import { setupRows, addToc } from './market-briefing-modal.js?v=20261230k';
+import { createScoutPanel } from './scout-panel.js?v=20261230n';
+import { setupRows, addToc } from './market-briefing-modal.js?v=20261230n';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261230a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225k';
 import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261228f';

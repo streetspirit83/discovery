@@ -40,8 +40,8 @@ export const REGION_RE = {
 const GLOBAL_RE = R('\\b(?:stocks|equities|shares|aktien|börsen|aktienmärkte|weltbörsen)\\b');
 
 const PREFIX = /^(?:(?:roundup(?: ?\d)?|wdh|korrektur|märkte|update ?\d*|\d(?:st|nd|rd|th) update|dpa-afx [^:]{0,40}|(?:aktien )?(?:frankfurt|new york|europa|asien)(?: (?:eröffnung|ausblick|schluss))?|aktien [a-zäöü ]{4,30}|dax-flash|wochenausblick|ausblick \d{4}|vor börsenbeginn|before the bell)\s*[:/-]\s*)+/iu;
-const clean = (t) => String(t ?? '').replace(/[‑–—]/g, '-').replace(/[\u200b\u00ad]/g, '').replace(PREFIX, '').trim();
-const words = (t) => clean(t).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+export const cleanTitle = (t) => String(t ?? '').replace(/[‑–—]/g, '-').replace(/[\u200b\u00ad]/g, '').replace(PREFIX, '').trim();
+const words = (t) => cleanTitle(t).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
 
 /** Ähnliche Titel zu einer Geschichte zusammenfassen → [{ title, at, sources, items }], neueste zuerst. `at` = jüngste Fassung. */
 export function storiesOf(items) {
@@ -99,7 +99,7 @@ const EN_TAIL = /'s$|’s$/;
 
 /** Kandidaten eines Titels → Map Stamm → Schreibweise. Deutsch: nur großgeschriebene Wörter (Hauptwörter, Namen), Koppelwörter getrennt. */
 export function termsOf(title, lang) {
-  const out = new Map(), t = clean(title).replace(/\([^)]*\)/g, ' ');
+  const out = new Map(), t = cleanTitle(title).replace(/\([^)]*\)/g, ' ');
   const seq = t.match(/[\p{L}][\p{L}\p{N}&’']*/gu) ?? [];
   // Englische Titel sind oft durchgehend groß geschrieben, das unterscheidet dort nichts.
   for (const raw of seq) {
@@ -115,7 +115,7 @@ export function termsOf(title, lang) {
 const FILL = /^(?:the|and|for|but|with|from|after|before|amid|over|under|into|than|that|this|what|why|how|when|will|would|could|should|have|been|their|says?|said|sees?|more|most|less|just|still|even|also|only|about|between|during|through|near|first|second|third|week|month|year|years|days?|today|stocks?|shares?|futures?|markets?|equities|indexes|indices)$/;
 export function pairsOf(title) {
   const out = new Map();
-  for (const part of clean(title).split(/[;:,.!?()|]|\s-\s/)) {
+  for (const part of cleanTitle(title).split(/[;:,.!?()|]|\s-\s/)) {
     const w = (part.match(/[\p{L}][\p{L}\p{N}&’']*/gu) ?? []).map((x) => x.replace(EN_TAIL, ''));
     for (let i = 0; i + 1 < w.length; i++) {
       const a = w[i].toLowerCase(), b = w[i + 1].toLowerCase();
@@ -148,12 +148,12 @@ function screen(items, lang, now, win, known) {
   const recent = storiesOf(mine.filter((x) => now - x.at < win * 36e5)), base = storiesOf(mine.filter((x) => now - x.at >= win * 36e5));
   if (base.length < NTH.minBase || !recent.length) return [];
   const terms = (s) => { const m = new Map(); for (const it of s.items) for (const [k, v] of termsOf(it.title, lang)) if (!m.has(k)) m.set(k, v); return m; };
-  const R1 = recent.map((s) => ({ s, t: terms(s) })), low = base.map((s) => s.items.map((x) => clean(x.title).toLowerCase()).join(' | '));
-  const now1 = R1.map(({ s }) => s.items.map((x) => clean(x.title).toLowerCase()).join(' | '));
+  const R1 = recent.map((s) => ({ s, t: terms(s) })), low = base.map((s) => s.items.map((x) => cleanTitle(x.title).toLowerCase()).join(' | '));
+  const now1 = R1.map(({ s }) => s.items.map((x) => cleanTitle(x.title).toLowerCase()).join(' | '));
   // Hauptwörter und Namen: Was irgendwo auch klein geschrieben steht („schwache“, „struggle“), ist keines. Englisch zusätzlich: im Fließtext groß geschrieben.
   const small = new Set(), named = new Set();
   for (const it of mine) {
-    const seq = clean(it.title).match(/[\p{L}][\p{L}\p{N}&]*/gu) ?? [], long = seq.filter((w) => w.length >= 4);
+    const seq = cleanTitle(it.title).match(/[\p{L}][\p{L}\p{N}&]*/gu) ?? [], long = seq.filter((w) => w.length >= 4);
     const flow = lang === 'de' || long.filter((w) => /^\p{Lu}/u.test(w)).length < long.length * 0.6;
     seq.forEach((w, i) => { const lc = w.toLowerCase(); if (w === lc) small.add(lc); else if (i && flow) named.add(lc); });
   }

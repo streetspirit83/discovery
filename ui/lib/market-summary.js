@@ -3,7 +3,7 @@
  * Baut aus dem Ergebnis von `computeLiveDay` zwei bis fünf kurze Sätze, damit Text und Kacheln nie auseinanderlaufen.
  * Fehlende Werte lassen nur den jeweiligen Satz weg. Nur für die Phasen „live“ und „post“.
  */
-import { plainCap } from './market-bullets.js?v=20261230d';
+import { plainCap } from './market-bullets.js?v=20261230n';
 
 const nf1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);

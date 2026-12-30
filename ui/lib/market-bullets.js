@@ -7,10 +7,12 @@
  *   Themen  `regionThemes` (news-themes.js), ab 2 verschiedenen Meldungen, höchstens `MB.themes`, dazu neue Themen der Region (ohne Kennzeichen, Vorgabe David)
  * Eingabe `d` = { at, q: {Code → {close, change, day, open, hi52, m1}}, trends, us: {adv, dec, vol}, above200: {us, eu}, mood, themes, fresh }.
  * Neue Themen (`isNew`, seit 30.12.2026) stehen zusätzlich in `bold`, die App fettet sie; sonst wird nichts gefettet.
- * `themes` und `fresh` rechnet `digestNews` gleich nach dem Abruf; gespeichert wird nur dieses Ergebnis, nicht die rund 2.000 Schlagzeilen.
+ * Dazu „Heute“ (seit 30.12.2026, Vorgabe David): die Botschaften des Tages als kurze Zeilen, `d.lines` aus day-lines.js.
+ * `themes`, `fresh` und `lines` rechnet `digestNews` gleich nach dem Abruf; gespeichert wird nur dieses Ergebnis, nicht die rund 2.000 Schlagzeilen.
  */
 import { MT_REGIONS, regionTrend } from './market-trend.js?v=20261229c';
-import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes, isNewTheme, themeTest } from './news-themes.js?v=20261230d';
+import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes, isNewTheme, themeTest } from './news-themes.js?v=20261230n';
+import { dayLines } from './day-lines.js?v=20261230n';
 import { tradingDaysBack } from './region-notes.js?v=20261230a';
 
 export const MB = { day: 0.3, broad: 60, thin: 40, mood: 0.34, themes: 3 };
@@ -121,7 +123,7 @@ export function newWindow(at) {
 }
 export function digestNews(items, at = Date.now(), custom = []) {
   const known = allThemes(custom), w = newWindow(at), themes = regionThemes(items, at, known), by = new Map(known.map((k) => [k.key, isNewTheme(items, (t) => k.re.test(t), w)]));
-  return { themes: Object.fromEntries(Object.entries(themes).map(([k, l]) => [k, l.map((x) => ({ ...x, isNew: by.get(x.key) }))])),
+  return { lines: dayLines(items, at, known.filter((k) => custom.some((c) => c.key === k.key))), themes: Object.fromEntries(Object.entries(themes).map(([k, l]) => [k, l.map((x) => ({ ...x, isNew: by.get(x.key) }))])),
     fresh: newThemes(items, at, known).map((x) => ({ ...x, isNew: isNewTheme(items, themeTest(x), w) })) };
 }
 

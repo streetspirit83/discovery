@@ -24,7 +24,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261229f';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261230m';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261230n';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261230a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -32,12 +32,12 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261230a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261230k';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261230n';
 import { fetchTrends, fetchMarketRows } from './lib/market-day-data.js?v=20261229c';
 import { marketBreadthOf } from './lib/market-day.js?v=20261229c';
 import { newsMood } from './lib/market-world.js?v=20261222b';
-import { fetchBulletData, fetchBulletQuotes } from './lib/market-bullets.js?v=20261230d';
-import { THEME_FEEDS, feedItems, mergeFeeds, customThemes } from './lib/news-themes.js?v=20261230d';
+import { fetchBulletData, fetchBulletQuotes } from './lib/market-bullets.js?v=20261230n';
+import { THEME_FEEDS, feedItems, mergeFeeds, customThemes } from './lib/news-themes.js?v=20261230n';
 import { packStand, addStand, timeLabel, posIn, hasChange, currentOnly } from './lib/dyn-stands.js?v=20261226e';
 import { businessFocus } from './lib/business-focus.js?v=20261229f';
 import { tradeRule } from './lib/trade-rules.js?v=20261230k';
@@ -82,6 +82,7 @@ import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
 import { icons } from './lib/icons.js?v=20261204b';
 import { NEWS_FEEDS, newsRegions, newsBySchedule } from './lib/market-schedule.js?v=20261230d';
+import { translateCached } from './lib/translate.js?v=20261229f';
 import { marketStatus } from './lib/market-open.js?v=20261230a';
 import { aiStamps, aiIsNew, BRIEFING_SLOTS } from './lib/ai-flag.js?v=20261228f';
 import { initTapGuard } from './lib/tap-guard.js?v=20261228i';
@@ -2175,6 +2176,9 @@ async function loadMarketBullets() {
     loadMarketRegime(regimeAuth()).catch(() => false),
   ]);
   const { items, ...rest } = d, today = berlinDay();
+  // „Heute“: englische Meldungen übersetzen; ohne Übersetzung bleibt der Originaltext.
+  const en = Object.values(rest.lines ?? {}).flat().filter((l) => l.lang === 'en');
+  if (en.length) (await translateCached(en.map((l) => l.text)).catch(() => [])).forEach((t, i) => { if (t) en[i].text = t.replace(/Todeskreuz(?:e[sn]?)?/g, 'Death Cross'); });
   const slim = Object.fromEntries(Object.entries(trends).map(([k, { spark, ...t }]) => [k, t]));
   const data = { ...rest, trends: slim, above200: { ...d.above200, eu: marketRegime('EU')?.breadth ?? null }, usPhase: usSession().phase, news_n: items.length,
     mood: newsMood(items.filter((x) => x.lang === 'de').map((x) => ({ title: x.title, date: new Date(x.at).toISOString() })), today, berlinDay)?.score ?? null };
