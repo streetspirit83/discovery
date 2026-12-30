@@ -74,3 +74,14 @@ assert.equal(nodeFit(sb, weakMarket).state, 'stop'); assert.equal(nodeFit(sb, ma
 assert.equal(nodeFit(sb, market({ subs: {} })), null); assert.equal(nodeFit(sb, null), null);
 assert.ok(glossaryById('wind'));
 console.log('trade-rules: ok');
+
+// Einstiegsbereich (30.12.2026): am oberen Rand sagt die neu gerechnete Regel Ja, darüber und unter der Untergrenze nicht; fünf Punkte passen zum Urteil.
+const at = (tv, q) => { const b = title(tv).tv_data, f = q / b.close, p = {}; for (const k of ['perf_w', 'perf_1m', 'perf_3m', 'perf_6m', 'perf_y']) p[k] = ((1 + b[k] / 100) * f - 1) * 100; return of({ ...tv, ...p, close: q }); };
+for (const tv of [{}, { perf_w: 4 }, { perf_3m: 6 }]) {
+  const x = of(tv), r = x.range; assert.ok(r && !r.empty);
+  assert.equal(at(tv, r.hi * 0.9999).tone, 'pos'); assert.equal(at(tv, r.hi * 1.001).key, 'early'); assert.notEqual(at(tv, r.lo * 0.999).tone, 'pos');
+  assert.equal(x.met === 5, x.tone === 'pos'); assert.equal(x.tone === 'pos', 130 >= r.lo && 130 <= r.hi);
+}
+assert.equal(early.met, 4); assert.equal(early.dots.length, 5); assert.equal(mid.range, null); assert.equal(mom.range, null);
+assert.equal(of({ perf_w: 30, perf_3m: 10 }).range.empty, true);
+console.log('Einstiegsbereich: ok');

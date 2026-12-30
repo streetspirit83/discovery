@@ -9,7 +9,7 @@
  */
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
-import { TR } from './trade-rules.js?v=20261229f';
+import { TR } from './trade-rules.js?v=20261230k';
 import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
 import { UM } from './upheaval.js?v=20261230b';
@@ -62,12 +62,13 @@ export const GLOSSARY = [
       rel: ['me', 'trend200', 'atrp', 'umkehr'] }),
   e('entry', 'regel', ['handelsregel', 'trade_rule'], 'Handelsregel', 'Drei Einstiegskriterien, dazu die Risikosteuerung',
     'Fasst im Detail › Entry zusammen, ob jetzt ein guter Zeitpunkt für einen neuen Einstieg ist, worauf man sonst wartet und wie groß die Position sein darf.', {
-      read: 'Das oberste zutreffende Urteil gilt: Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die drei Punkte darunter stehen für Kursstabilität, Trendrichtung und Einstiegschance.',
+      read: 'Das oberste zutreffende Urteil gilt: Fallendes Messer · Kein Aufwärtstrend · Daten fehlen · Trend unbestätigt · Langfristig zu schwach · Mittelfristig zu schwach · Einstieg noch zu früh · Einstieg möglich · Einstieg günstig. Eine schwache Woche heißt schwächer als die Region, nicht unbedingt ein Kursrückgang. In der Tabelle zeigt die Spalte „Regel“ das Urteil in Kurzform, die fünf Punkte darunter stehen für Kursstabilität, Trendrichtung, Stärke 6–12M, Stärke 3M und Woche. Der Ring im Detail › Entry zählt dieselben fünf, 5/5 heißt günstig oder möglich. Der Einstiegsbereich nennt die Preise, zu denen das Urteil mit den Werten vom letzten Schluss Ja lautet. Er ist die Regel in Preisform, kein zusätzliches Signal, verschiebt sich täglich, und die Untergrenze ist kein Stopp.',
       calc: [`1 Kursstabilität: kritisch ab ${TR.knife} % unter dem 52-Wochen-Hoch, wenn der Kurs zugleich unter der SMA200 liegt`,
         `2 Trendrichtung: Kurs gegen SMA200 und Änderung der SMA200 über ${T200.fast} Handelstage, bis ±${de(T200.band)} % seitwärts. Bestätigt = darüber und steigend, negativ = darunter und nicht steigend. Bei kurzer Historie zählt eine kürzere Linie`,
         `3 Einstiegschance „günstig“, alle drei nötig: Stärke 6–12M ab ${TR.momentum}, 3 Monate im besten Drittel, Woche im schwächsten Drittel der Region`,
         `Stufe „möglich“: Stärke 6–12M ab ${TR.momentumMin} und 3 Monate in der oberen Hälfte, die schwache Woche bleibt Pflicht`,
         'Stärke 6–12M = Kursplus über 12 und 6 Monate ohne den letzten Monat ÷ ATRP, als Rang in der Region. Derselbe Wert macht 75 % der Spalte „Score“ aus. Der ME ist etwas anderes: Er bewertet, ob ein Rücksetzer gerade dreht',
+        'Einstiegsbereich: Obergrenze = Kurs vor einer Woche plus Wochengrenze der Region. Untergrenze = SMA200 oder Kurs vor 3 Monaten plus 3-Monats-Mitte der Region, der höhere Wert',
         'Risikosteuerung ändert das Urteil nicht. Branche: Rückenwind, gemischt oder Gegenwind, Rechnung unter „Rückenwind und Gegenwind“',
         `Überdehnung: erhöht ab mehr als ${TR.over} % über der SMA200. Ändert das Urteil nicht, nur die Größe`,
         'Position = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach',

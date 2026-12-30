@@ -4,7 +4,7 @@ import { flagHtml } from '../lib/isin-country.js?v=20261226n';
 import {
   scoreRingSVG, priceBandHorizontalSVG, priceLevelsTable,
   perfBarsHTML, rangeBandsHTML, bollingerGaugeHTML,
-} from '../lib/price-viz.js?v=20261225d';
+} from '../lib/price-viz.js?v=20261230k';
 import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225d';
 import { newScores, sizeFactor, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225d';
 import { icons } from '../lib/icons.js?v=20261103f';
@@ -15,7 +15,7 @@ import { detectBottomSignal, detectBreakoutSetup, detectBreakdownRisk, MIN_SNAPS
 import { classifyCluster, tradeTarget, breakoutEntry, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { EXCHANGE_CURRENCY } from '../lib/tv-enrichment.js?v=20261226b';
 import { normalizeExchange } from '../lib/exchange-map.js';
-import { swingLadderSVG, isUsTicker, detectPivots, yahooChartSymbol, SMA_PERIODS } from '../lib/tv-swings.js?v=20260818a';
+import { isUsTicker, detectPivots, yahooChartSymbol, SMA_PERIODS } from '../lib/tv-swings.js?v=20260818a';
 import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
 import { regimeStats, detectDivergence, WARMUP as BIAS_WARMUP } from '../lib/tv-bias-history.js?v=20260807a';
 import { bollinger, supertrend, cci, smaSeries } from '../lib/chart-indicators.js?v=20260818a';
@@ -38,10 +38,9 @@ import { smaTrendScore, TREND_STATUS, SMA_TS } from '../lib/sma-trend-score.js?v
 import { momentumEntry, ME, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
 import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
-import { tradeRule, TR } from '../lib/trade-rules.js?v=20261229f';
+import { tradeRule, TR } from '../lib/trade-rules.js?v=20261230k';
 import { FIT_WORD } from '../lib/market-fit.js?v=20261229f';
-import { entryZones } from '../lib/entry-zones.js?v=20261225l';
-import { entryChartSVG, zoneRange, zonePrice } from './entry-chart.js?v=20261225n';
+import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261230k';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261229c';
@@ -872,37 +871,6 @@ function renderAnalystPanel(c) {
 
 /* ── Reiter Entry (Schlüssel `trade`, live values from trade-setup / ls-history-signals) ─────── */
 
-// Swing-Analyse card (TwelveData). Shows the zone ladder when computed, else a
-// hint that the candles load with the sheet. Non-US tickers get a
-// clear "US only" note (TwelveData Free is US-only). Marks a stale result
-// (older than ~1 trading day for daily, ~1 week for weekly).
-function swingAgeStale(a) {
-  const t = Date.parse(a.checked_at);
-  if (!Number.isFinite(t)) return false;
-  const ageH = (Date.now() - t) / 3.6e6;
-  return a.interval === 'weekly' ? ageH > 24 * 7 : ageH > 24;
-}
-function swingCard(c) {
-  const a = c.swing_analysis;
-  const head = (extra = '') => `<div class="ph-card__head">Swing-Analyse<span class="ph-tag">TwelveData</span>${extra}</div>`;
-  if (c._swing_loading) {
-    return `<div class="ph-card">${head()}<p><span class="ls-loading" title="lädt…"></span> Lade OHLC & berechne Zonen …</p></div>`;
-  }
-  if (a && !a.error) {
-    const stale = swingAgeStale(a);
-    const when = a.checked_at ? new Date(a.checked_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-    return `<div class="ph-card ph-card--swing">
-      ${head(stale ? '<span class="sw-stale" title="Älter als 1 Handelstag – neu berechnen">veraltet</span>' : '')}
-      <div class="sw-viz">${swingLadderSVG(a)}</div>
-      <p class="pv-muted">Stand ${when} · ${a.bars} Bars (${a.interval}). Zonen gelten bis gebrochen; Kursposition live via LS.</p>
-    </div>`;
-  }
-  const hint = !isUsTicker(c)
-    ? 'Nur US-Titel (TwelveData Free). Für diesen Titel nicht verfügbar.'
-    : 'Die Kerzen laden beim Öffnen automatisch, für US-Titel braucht das einen TwelveData-Key.';
-  return `<div class="ph-card">${head()}<p>${hint}</p></div>`;
-}
-
 /* Chance +20 % / Risiko −20 % in 3 Wochen (seit 24.12.2026, lib/move-odds.js): gemessene Häufigkeit, beide Seiten auf derselben Skala. */
 function oddsBlock(c) {
   const o = moveOdds(c);
@@ -916,24 +884,6 @@ function oddsBlock(c) {
   return `<h4 class="pv-subhead">Nächste 3 Wochen</h4>
     ${row('Chance +20 %', o.up, 'pos')}${row('Risiko −20 %', o.down, 'neg')}
     <p class="pv-muted">Mindestens ein Schlusskurs dort. Nach 3 Wochen noch bei +20 %: ${oddsText(o.end)}. So oft kam es bei Aktien aus ${o.region === 'US' ? 'den USA' : 'Europa'} mit ähnlicher ATRP (${fmtNum(o.atrp, 1)} %${o.estAtrp ? ', geschätzt' : ''}) vor, keine Prognose.${o.earnings ? ' <b>Quartalszahlen in dieser Zeit sind nicht eingerechnet.</b>' : ''}</p>`;
-}
-
-// One row of the vertical ticket scale: label · price · Δ% vs Kurs.
-function ticketRow(label, value, kurs, cls = '', title = '') {
-  const has = value != null;
-  const delta = has && kurs != null && kurs > 0 && cls !== 'ticket__row--kurs'
-    ? (value - kurs) / kurs * 100 : null;
-  return `<div class="ticket__row ${cls}"${title ? ` title="${title}"` : ''}>
-    <span class="ticket__lbl">${label}</span>
-    <span class="ticket__val">${has ? fmtNum(value) : '—'}</span>
-    <span class="ticket__delta ${delta == null ? '' : delta >= 0 ? 'pos' : 'neg'}">${delta != null ? fmtPct(delta) : ''}</span>
-  </div>`;
-}
-
-function exitChips(list, skipKey = null) {
-  if (!list?.length) return '';
-  return `<div class="ticket__chips">${list.filter((x) => x.key !== skipKey).map((x) =>
-    `<span class="ticket__chip" title="${x.label}">${x.label.split(' ')[0]} <b>${fmtNum(x.value)}</b></span>`).join('')}</div>`;
 }
 
 // Heuristic probability as a labelled progress bar (mobile-scannable).
@@ -954,105 +904,62 @@ function probBar(label, r, pctKey, codeMap, hist, dir) {
   </div>`;
 }
 
-function renderTradeTab(c, disp, pc, tl, side, archived = false) {
-  const tv = disp.tv;
-  if (!tv || !tl) return `<p class="pv-empty">Keine TV-Daten – „TV Daten“ in der Tabelle laden.</p>${renderRuleBlock(c)}`;
-  const { cl, ex, kurs, target, entryL, stopL, rr, brk, lsF } = tl;
-  const sup = pc?.nearestSup?.mid ?? null;
-  const res = pc?.nearestRes?.mid ?? null;
-  const bottom = detectBottomSignal(c.ls_history);
-  const bottomVal = bottom?.isBottom && bottom.bottomPrice != null && lsF != null ? bottom.bottomPrice * lsF : null;
-  const bottomTip = bottom == null
-    ? 'Braucht ≥6 Tage LS-Historie'
-    : bottom.isBottom
-      ? (bottom.basis === 'swing-low' ? 'Bestätigtes Swing-Low' : 'Kapitulations-Tief')
-      : `Kein Bottom · Trend ${bottom.criteria.trendFlattening ? '✓' : '✗'} · Vol@Support ${bottom.criteria.decliningVolumeNearSupport ? '✓' : '✗'} · Candle ${bottom.criteria.candleShift ? '✓' : '✗'} · Range ${bottom.criteria.rangeCompression ? '✓' : '✗'}`;
-  const chandS = ex?.short?.find((x) => x.key === 'chand')?.value ?? null;
+/* Aufbau seit 30.12.2026 (David, „ein Urteil“): Die Handelsregel führt. Karte mit Urteil und Einstiegsbereich, Chart, Kacheln, alles Weitere zum Aufklappen.
+   Kauf-/Verkaufszonen, ME, CRV, Order-Marken und Swing-Zonen sind hier entfallen, weil sie unabhängig von der Regel rechneten. */
+function renderTradeTab(c, disp, pc, tl, archived = false) {
+  if (!disp.tv || !tl) return `<p class="pv-empty">Keine TV-Daten – „TV Daten“ in der Tabelle laden.</p>${renderRuleBlock(c)}`;
+  const { cl } = tl;
   const bo = detectBreakoutSetup(c.ls_history, cl?.avgVol);
   const bd = detectBreakdownRisk(c.ls_history, cl?.avgVol);
-
-  // Ticket scale: ordered top→bottom by price side, Kurs highlighted.
-  const ticket = side === 'long'
-    ? [
-      ['Target', target, 'ticket__row--target', `Kurs + ${cl?.gainPct ?? '–'}% (Cluster)`],
-      ['Res-Cluster', res, '', pc?.nearestRes ? `Score ${pc.nearestRes.score} · ${pc.nearestRes.members.map((m) => m.label).join(' · ')}` : ''],
-      ['Entry · Pivot R1|1W', entryL, 'ticket__row--entry', 'Long-Entry-Trigger'],
-      ['KURS', kurs, 'ticket__row--kurs', ''],
-      ['Sup-Cluster', sup, '', pc?.nearestSup ? `Score ${pc.nearestSup.score} · ${pc.nearestSup.members.map((m) => m.label).join(' · ')}` : ''],
-      ['Stop', stopL, 'ticket__row--stop', ex?.primaryLong ? ex.primaryLong.label : ''],
-    ]
-    : [
-      ['Chandelier-Stop', chandS, 'ticket__row--stop', `low|22 + ${cl?.atrMult ?? '–'}×ATR`],
-      ['Entry · Breakout', brk, 'ticket__row--entry', 'high|20 + 0,01 %'],
-      ['KURS', kurs, 'ticket__row--kurs', ''],
-      ['Sup-Cluster', sup, '', pc?.nearestSup ? `Score ${pc.nearestSup.score}` : ''],
-      ['Bottom-Signal', bottomVal, 'ticket__row--target', bottomTip],
-    ];
-
-  const otherExits = side === 'long' ? exitChips(ex?.long, ex?.primaryLong?.key) : exitChips(ex?.short, 'chand');
-  const ticketHtml = `
-    <div class="trade-head">
-      ${cl ? `<span class="cluster-badge cluster-badge--${cl.key}" title="ATRP ${fmtNum(c.tv_data?.atrp, 1)}% · MCap ${formatMarketCap(c.tv_data?.market_cap)} · ATR-Mult ${cl.atrMult} · Vol-Basis ØV${cl.volBasis}">${cl.label}</span>` : ''}
-      ${side === 'long' && rr != null ? `<span class="trade-head__target" title="Chance-Risiko: (Target − Entry) / (Entry − Stop)">R:R <b>${fmtNum(rr, 1)}</b></span>` : ''}
-    </div>
-    <div class="tab-bar ticket__seg" role="tablist">
-      <button class="tab-btn${side === 'long' ? ' active' : ''}" data-side="long" role="tab" aria-selected="${side === 'long'}">Long</button>
-      <button class="tab-btn${side === 'short' ? ' active' : ''}" data-side="short" role="tab" aria-selected="${side === 'short'}">Short</button>
-    </div>
-    <div class="ticket">${ticket.map(([lbl, v, cls, tip]) => ticketRow(lbl, v, kurs, cls, tip)).join('')}</div>
-    ${otherExits ? `<h4 class="pv-subhead">Weitere Exits</h4>${otherExits}` : ''}`;
   const signals = `${volumeRow(c)}${probBar('Brk↑', bo, 'breakoutProbabilityPct', { extendedNarrowRange: 'Range', volumeConfirmation: 'Vol', moneyFlowBullish: 'Money-Flow', flatTopBullFlag: 'Flat-Top/Flag' }, c.ls_history, 'pos')}
     ${probBar('Brk↓', bd, 'breakdownProbabilityPct', { volumeSpikeNoFollowThrough: 'Spike o. Follow-Through', distributionDay: 'Distribution-Day', nearRecentHigh: 'Nähe Hoch' }, c.ls_history, 'neg')}`;
   const odds = moveOdds(c), pos = positionBlock(c), sh = c.mk_shares, px = c.ls_quote?.price;
   const pl = c.mk_entry > 0 && px != null ? (px / c.mk_entry - 1) * 100 : null;
-
-  /* Aufbau seit 27.12.2026 (David): Handelsregel-Karte (ohne Trend-Ampel, die steht im Reiter Trend), schematischer Chart, vier Kacheln, alles Weitere als Zeile zum Aufklappen. */
-  return `${renderRuleBlock(c)}${renderEntryBlock(c, disp, pc, tl, archived)}
+  return `${renderRuleBlock(c, disp, tl)}${renderEntryBlock(c, disp, pc, tl, archived)}
     <div class="tb-accs">
       ${pos ? trendAcc('pos', 'Position', [sh != null ? `${Number(sh).toLocaleString('de-DE')} Stück` : null, pl == null ? null : `<b class="${pl >= 0 ? 'pos' : 'neg'}">${fmtPct(pl)}</b>`].filter(Boolean).join(' · '), pos) : ''}
       ${odds ? trendAcc('odds', 'Nächste 3 Wochen', `<span class="pos">+20 %: ${oddsText(odds.up)}</span> · <span class="neg">−20 %: ${oddsText(odds.down)}</span>`, oddsBlock(c)) : ''}
-      ${trendAcc('ticket', 'Order-Marken', [rr != null && side === 'long' ? `R:R ${fmtNum(rr, 1)}` : null, side === 'long' ? 'Long' : 'Short'].filter(Boolean).join(' · '), ticketHtml)}
-      ${trendAcc('brk', 'Ausbruchs-Signale', [bo ? `↑ ${bo.breakoutProbabilityPct}%` : null, bd ? `↓ ${bd.breakdownProbabilityPct}%` : null].filter(Boolean).join(' · ') || 'keine LS-Historie', signals)}
-      ${trendAcc('swing', 'Swing-Zonen', c.swing_analysis && !c.swing_analysis.error ? `${c.swing_analysis.bars} Kerzen` : 'keine Kerzen', swingCard(c))}
+      ${trendAcc('brk', 'Signale', [bo ? `↑ ${bo.breakoutProbabilityPct}%` : null, bd ? `↓ ${bd.breakdownProbabilityPct}%` : null].filter(Boolean).join(' · ') || 'keine LS-Historie', signals)}
       ${c.tv_data ? trendAcc('levels', 'Kurs-Daten', 'SMA · Pivots · Hochs/Tiefs', priceLevelsTable(c.tv_data)) : ''}
     </div>`;
 }
 
-/* Kauf- und Verkaufszonen (lib/entry-zones.js): Urteil der Handelsregel, wo der Kurs gerade steht, Chart, Kacheln, Zonen mit Grundlage. */
+const ruleFor = (c) => tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
+/* Einstiegsbereich der Handelsregel in Anzeige-Währung, dazu die Lage des angezeigten Kurses (LS, sonst Schluss). Das Urteil gilt für den Schlusskurs:
+   Hat sich der LS-Kurs seitdem hinein- oder herausbewegt, sagt `live` das, statt ein zweites Urteil zu fällen. */
+function entryRange(x, disp, kurs) {
+  const r = x?.range;
+  if (!r || !disp) return null;
+  if (r.empty) return { empty: true };
+  const lo = r.lo * disp.factor, hi = r.hi * disp.factor, now = x.tone === 'pos', p = kurs > 0 ? kurs : null;
+  const at = p == null ? null : p > hi ? 'above' : p < lo ? 'below' : 'in';
+  return { lo, hi, now, dist: p == null ? null : (hi / p - 1) * 100, at, live: at != null && now !== (at === 'in'), entry: p == null ? hi : at === 'above' ? hi : p };
+}
+
+/* Chart und Kacheln: Einstiegsbereich der Handelsregel, dazu Unterstützung und Widerstand als neutrale Linien (dieselben Levels wie Liste und 1J-Chart). */
 function renderEntryBlock(c, disp, pc, tl, archived = false) {
-  const s = newScores(c).score, rule = tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
-  const z = entryZones(disp.tv, pc, { kurs: tl.kurs, stopPct: TR.stop, strong: !s?.proxy && s?.momentum >= TR.momentum });
-  if (!z) return '';
+  const kurs = tl.kurs, rule = ruleFor(c);
+  if (!(kurs > 0)) return '';
   const a = c.swing_analysis, bf = Array.isArray(a?.ohlc) ? barsDisplayFactor(disp, a) : null;
   const closes = bf != null ? a.ohlc.slice(-60).map((b) => b.c * bf) : tl.lsF != null && Array.isArray(c.ls_history) ? c.ls_history.map((h) => h.close * tl.lsF).filter((v) => v > 0) : [];
-  if (closes.length) closes.push(z.kurs);
-  // Aktive Sup-/Res-Levels wie in Liste und 1J-Chart, samt Zustand des Range-Alarms.
-  const rg = chartRange(c, disp);
+  if (closes.length) closes.push(kurs);
+  const rg = chartRange(c, disp), rng = entryRange(rule, disp, kurs), band = rng && !rng.empty ? rng : null;
   const levels = rg ? ['res', 'sup'].filter((side) => rg.v[side] > 0).map((side) => {
     const { state: st, thr } = levelAlarm(c, side, rg.v[side], rg.v.p, { archived });
     return { side, price: rg.v[side] * rg.k, alarm: st === 'armed' || st === 'fired' ? st : '', alarmAt: st === 'moved' ? thr * rg.k : null };
-  }) : [];
-  const off = !!rule?.block;
-  const p1 = (v) => `${fmtN(Math.abs(v), 1)} %`, b1 = z.buys[0];
-  const where = z.state === 'buy' ? 'Kurs steht in Kaufzone 1' : z.state === 'sell' ? 'Kurs steht in Verkaufszone 1'
-    : `${b1 ? `${p1(z.distBuy)} über Kaufzone 1, ` : 'Keine Kaufzone in Reichweite, '}${p1(z.distSell)} bis Verkaufszone 1`;
-  const hint = off ? 'Kaufzonen nur zur Orientierung, die Handelsregel sieht keinen Einstieg.' : '';   // Urteil selbst steht in der Karte darüber
-  const me = momentumEntry(c), size = sizeFactor(c);
+  }) : [['res', pc?.nearestRes?.mid], ['sup', pc?.nearestSup?.mid]].filter(([, v]) => v > 0).map(([side, price]) => ({ side, price, alarm: '', alarmAt: null }));
+  const size = sizeFactor(c), stop = band ? band.entry * (1 - TR.stop / 100) : null;
+  const res = levels.find((l) => l.side === 'res')?.price ?? null, room = res == null ? null : (res / kurs - 1) * 100;
   const tile = (label, val, sub, cls = '', tip = '') => `<div class="tb-tile"${tip ? ` title="${tip}"` : ''}><span class="tb-tile__lbl">${label}</span><span class="tb-tile__val ${cls}">${val}</span><span class="tb-tile__sub">${sub}</span></div>`;
-  const crv = z.crv == null ? null : Math.floor(Math.min(z.crv, 99) * 10) / 10;
-  const row = (name, x, cls) => `<li><b class="${cls}">${name}</b><span>${zoneRange(x)}</span><small>${x.basis.slice(0, 4).join(' · ')}${x.basis.length > 4 ? ' …' : ''}</small></li>`;
   return `<section class="ez-card">
-    <div class="ez-head"><div><div class="ez-where ${z.state === 'buy' && !off ? 'pos' : z.state === 'sell' ? 'neg' : ''}">${where}</div>${hint ? `<p class="neg">${hint}</p>` : ''}</div>${curToggle(disp, 'trade-head__cur')}</div>
-    ${entryChartSVG(z, { closes, entry: mkEntryDisp(c, disp), off, levels })}
+    <div class="ez-head"><div class="ez-where">${c.ls_quote?.price != null && tl.lsF != null ? 'LS-Kurs' : 'Schlusskurs'} ${zonePrice(kurs)}</div>${curToggle(disp, 'trade-head__cur')}</div>
+    ${entryChartSVG({ kurs, band, stop, closes, entry: mkEntryDisp(c, disp), levels })}
   </section>
   <div class="tb-tiles">
-    ${tile('ME', me?.score ?? '—', !me ? 'kein Wert' : me.level !== 'none' ? ME_LEVEL[me.level].label : 'kein Einstieg', me ? { strong: 'pos', good: 'pos', near: 'qe-warn', lurk: 'qe-ai', none: '' }[me.level] : '')}
-    ${tile('CRV', crv == null ? '—' : fmtN(crv, 1), z.state === 'buy' ? 'ab Kurs' : 'ab Kauf 1', crv == null ? '' : crv >= 2 ? 'pos' : crv < 1 ? 'neg' : '', 'Weg bis Verkaufszone 1 geteilt durch den Weg zum Stopp unter der Kaufzone. Die Spalte CRV rechnet ab dem aktuellen Kurs mit eigenem Mindest-Stopp.')}
-    ${tile(`Stopp −${TR.stop} %`, zonePrice(z.stopRule), z.state === 'buy' ? 'ab Kurs' : b1 ? 'ab Kauf 1' : 'ab Kurs')}
+    ${tile(`Stopp −${TR.stop} %`, stop ? zonePrice(stop) : '—', !stop ? 'kein Einstieg' : band.entry === kurs ? 'ab Kurs' : `ab ${zonePrice(band.entry)}`)}
     ${tile('Größe', size ? `${fmtN(size.factor, 2)}×` : '—', !size ? 'kein Wert' : rule?.risk?.over ? 'überdehnt, kleiner' : `ATRP ${fmtN(size.atrp, 1)} %`, rule?.risk?.over ? 'qe-warn' : '', 'Faktor auf eine übliche Position nach der Schwankung des Titels')}
-  </div>
-  ${trendAcc('zones', 'Zonen im Einzelnen', `${z.buys.length} Kauf · ${z.sells.length} Verkauf`, `<ul class="ez-list">${[...z.sells].reverse().map((x) => row(`Verkauf ${z.sells.indexOf(x) + 1}`, x, 'neg')).join('')}${z.buys.map((x, i) => row(`Kauf ${i + 1}`, x, 'pos')).join('')}</ul>
-    <p class="tb-hint">Sup und Res sind die aktiven Levels aus Watch Ranges, wie in Liste und 1J-Chart; kräftig gestrichelt = Alarm scharf. Eine Zone entsteht, wo mehrere Marken dicht beieinander liegen (Hochs und Tiefs, SMA, Pivots).${z.breakout ? ` Ausbruch: Schlusskurs über dem 52-Wochen-Hoch ${zonePrice(z.breakout)}, nur bei starkem Momentum gezeigt.` : ''} Im Rückblick mit US-Titeln drehte der Kurs an solchen Zonen nicht öfter als an zufälligen Marken. Sie helfen bei Abstand, Chance-Risiko und Stopp, sind aber keine Prognose und keine Kaufempfehlung.</p>`)}`;
+    ${tile('Luft', room == null ? '—' : pctD(room, 1), room == null ? 'kein Widerstand' : room < 0 ? 'über Widerstand' : 'bis Widerstand', '', 'Abstand vom Kurs zum nächsten Widerstand')}
+  </div>`;
 }
 
 /* ── Tab 2: Trend ─────────────────────────────────────────────────────────────
@@ -1144,7 +1051,8 @@ const TAB_SCORES = {
   performance: { label: 'Score', key: 'score_neu', of: (c) => { const s = newScores(c).score; return { v: s.total, cls: NEW_SCORE_CLASS[s.level], note: s.total == null ? s.why : s.note }; } },
   trend: { label: 'Trend', key: 'sma_ts', of: (c) => { const s = smaTrendScore(c); return { v: s?.score ?? null, cls: { strong: 'STRONG', dev: 'MIXED', weak: 'WEAK' }[s?.status], note: s ? TREND_STATUS[s.status]?.label : 'SMA20, SMA50 oder SMA200 fehlt' }; } },
   forecast: { label: 'Prognose', key: 'prog_score', of: (c, fi) => { const s = forecastScore(fi); return { v: s.score, cls: LVL3[s.level], note: s.why }; } },
-  trade: { label: 'Einstieg', key: 'q_entry', of: (c) => { const m = momentumEntry(c); return { v: m?.score ?? null, cls: { strong: 'STRONG', good: 'GOOD', near: 'MIXED' }[m?.level] ?? 'OFF', note: m ? `ME ${m.pass ? ME_LEVEL[m.level].label : 'Pflicht nicht erfüllt'}` : 'zu wenig TV-Daten' }; } },
+  // Entry (seit 30.12.2026, David): erfüllte Bedingungen der Handelsregel statt ME, Farbe vom Urteil. 5/5 = günstig oder möglich.
+  trade: { label: 'Einstieg', key: 'trade_rule', of: (c) => { const x = ruleFor(c), n = x?.dots.length; return { v: x && x.key !== 'na' ? Math.round(x.met / n * 100) : null, text: x ? `${x.met}/${n}` : '', cls: { pos: 'STRONG', warn: 'MIXED', wait: 'MIXED', neg: 'WEAK' }[x?.tone] ?? 'OFF', note: x ? x.title : 'keine Handelsregel für diesen Titel' }; } },
   fundamental: { label: 'Substanz', key: 'substanz', of: (c) => { const s = newScores(c).sub; return { v: s.total, cls: NEW_SCORE_CLASS[s.level], note: s.total == null ? s.why : s.note }; } },
   news: { label: 'Tonalität', key: 'news_tone', of: (c) => {
     if (!c.company_news?.items && !c.tv_news?.items) return { v: null, note: c._news_loading || c._tv_news_loading ? 'News laden …' : 'keine News geladen' };
@@ -1153,8 +1061,8 @@ const TAB_SCORES = {
 };
 function tabScoreHtml(c, tab, fi) {
   const t = TAB_SCORES[tab] ?? TAB_SCORES.performance;
-  const { v, cls, note } = t.of(c, fi);
-  return `${scoreRingSVG(v, cls ?? null, t.label, note ?? '')}<span class="detail-tabscore__lbl">${t.label}</span>`;
+  const { v, cls, note, text } = t.of(c, fi);
+  return `${scoreRingSVG(v, cls ?? null, t.label, note ?? '', text)}<span class="detail-tabscore__lbl">${t.label}</span>`;
 }
 
 const TB_OPEN = new Set();
@@ -1424,10 +1332,12 @@ function rulePart(p) {
       <span class="tb-env__name">${escProfile(p.name)}${sub ? `<small>${escProfile(sub)}</small>` : ''}</span>
       ${p.breadth != null ? `<span class="tb-env__val" title="Anteil der Aktien über SMA200"><b>${val}</b><i class="tb-env__bar"><i style="width:${Math.max(0, Math.min(100, p.breadth)).toFixed(0)}%"></i></i></span>` : `<span class="tb-env__tag">${escProfile(tag)}</span>`}</li>`;
 }
-function renderRuleBlock(c) {
-  const x = tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
+function renderRuleBlock(c, disp = null, tl = null) {
+  const x = ruleFor(c);
   if (!x) return '';
-  const k = comboOf(newScores(c).score?.total ?? null, momentumEntry(c), trendRisk(c));
+  const s = newScores(c).score, rng = entryRange(x, disp, tl?.kurs), hiP = rng?.hi ? zonePrice(rng.hi) : '', loP = rng?.lo ? zonePrice(rng.lo) : '';
+  const price = !rng ? '' : rng.empty ? 'Heute kein passender Preis' : rng.now ? `Einstieg <b>${loP} bis ${hiP}</b>` : rng.at === 'above' ? `Einstieg ab <b>${hiP}</b> (${pctD(rng.dist, 1)})` : `Einstiegsbereich <b>${loP} bis ${hiP}</b>`;
+  const live = !rng?.live ? '' : rng.now ? `Der LS-Kurs liegt inzwischen ${rng.at === 'above' ? 'über' : 'unter'} dem Bereich.` : rng.at === 'in' ? 'Der LS-Kurs liegt inzwischen im Bereich, das Urteil gilt für den letzten Schluss.' : '';
   const cond = (q) => `<span class="tb-cond tb-cond--${q.ok == null ? 'na' : q.ok === 'near' ? 'near' : q.ok ? 'ok' : 'off'}"><small>${q.label}</small><b>${q.val ?? '—'}</b><small>${q.goal}</small></span>`;
   const row = (r) => `<li class="tb-rule tb-rule--${r.state}"><div class="tb-rule__top"><span class="tb-rule__ic" aria-hidden="true">${RULE_ICON[r.state]()}</span><b>${r.label}</b><span class="tb-rule__tag">${r.rating}</span></div>
       ${r.note ? `<p>${escProfile(r.note)}</p>` : ''}
@@ -1438,13 +1348,15 @@ function renderRuleBlock(c) {
   return `<section class="tb-rulecard tb-rulecard--${x.tone}">
     <div class="tb-rulecard__kick">Handelsregel${x.marketKnown ? '' : ' · ohne Marktlage'}<button type="button" class="tb-rulecard__info" data-rule-info aria-label="Berechnung im Glossar" title="Berechnung im Glossar">${icons.info}</button></div>
     <div class="tb-rulecard__title ${TONE_CLS[x.tone]}">${x.title}</div>
+    ${price ? `<p class="tb-rulecard__price">${price}</p>` : ''}
     <p>${escProfile(x.text)}</p>
-    <details class="tb-rulecard__crit" data-tb-acc="crit"${TB_OPEN.has('crit') ? ' open' : ''}><summary><span>Einstiegskriterien</span><span class="rl-cell__dots" role="img" aria-label="${x.rules.map((r) => `${r.label} ${r.rating}`).join(', ')}">${x.rules.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span>${icons.chevronDown}</summary>
+    ${live ? `<p class="tb-rulecard__live">${live}</p>` : ''}
+    ${s?.total == null ? '' : `<p class="tb-rulecard__score"><span>Titel</span><span>Score <b>${s.total}</b> · ${s.level}</span></p>`}
+    <details class="tb-rulecard__crit" data-tb-acc="crit"${TB_OPEN.has('crit') ? ' open' : ''}><summary><span>Einstiegskriterien</span><span class="rl-cell__dots" role="img" aria-label="${x.met} von ${x.dots.length} erfüllt">${x.dots.map((r) => `<i class="is-${r.state}" title="${r.label}"></i>`).join('')}</span>${icons.chevronDown}</summary>
     <ol class="tb-rules">${x.rules.map(row).join('')}</ol>
     <h4 class="tb-rulecard__h">Risikosteuerung</h4>
     ${branch}
     ${q.known ? `<p class="tb-hint"><b class="${q.over ? 'qe-warn' : ''}">Überdehnung ${q.over ? 'erhöht' : 'normal'}</b>${q.dist == null ? '' : `: ${pctD(q.dist)} zur ${q.line}`}${q.over ? ', kleiner einsteigen' : ''}</p>` : ''}
-    ${k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''}
     </details></section>`;
 }
 
@@ -1557,9 +1469,9 @@ function trendSections(c) {
   const v = sc && !sc.error ? sectorVerdict(sc.rel, sc.peers) : null;
   const sec = !c.sector ? 'kein Sektor' : !sc ? (c._sc_loading ? 'lädt …' : '') : sc.error ? 'Fehler'
     : [v.rs3 == null ? null : `<span class="${v.rs3 >= 0 ? 'pos' : 'neg'}">${pp(v.rs3)} pp in 3M</span>`, sc.peers.rank ? `Rang ${sc.peers.rank.pos}/${sc.peers.rank.n}` : null].filter(Boolean).join(' · ') || '—';
-  const miss = q ? q.gates.filter((g) => !g.ok).length : 0;
+  const miss = q ? q.gates.filter((g) => !g.ok).length : 0, k = comboOf(newScores(c).score?.total ?? null, q, t);
   return `<div class="tb-accs">
-    ${trendAcc('me', 'Einstieg (ME)', !q ? '—' : [miss ? `${miss} ${miss === 1 ? 'Pflicht' : 'Pflichten'} offen` : 'alle Pflichten erfüllt', q.crv == null ? null : `CRV ${fmtN(Math.floor(q.crv * 10) / 10, 1)}`].filter(Boolean).join(' · '), renderQEntryBlock(c))}
+    ${trendAcc('me', 'Rücksetzer (ME)', !q ? '—' : [miss ? `${miss} ${miss === 1 ? 'Pflicht' : 'Pflichten'} offen` : 'alle Pflichten erfüllt', q.crv == null ? null : `CRV ${fmtN(Math.floor(q.crv * 10) / 10, 1)}`].filter(Boolean).join(' · '), renderQEntryBlock(c) + (k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''))}
     ${tw ? trendAcc('tw', 'Warnzeichen (TW)', t.score == null ? 'zu wenige Daten' : `${TW_LEVEL[t.level].label}${t.d5 ? ` · 5 T ${pp(t.d5)}` : ''}`, tw) : ''}
     ${trendAcc('sector', 'Sektor', sec, renderSectorBlock(c))}
     ${trendAcc('sma', 'SMA-Linien', a ? `Stärke ${a.partial ? '~' : ''}${a.score} · ${TREND_STATUS[a.status]?.label ?? ''}` : '—', renderSma200Block(c) + renderSmaScoreBlock(c))}
@@ -2450,7 +2362,6 @@ export class CandidateDetail {
     this.bucket = null;       // aktiver Blob (Watch-Label-Toggle nur im Watch-Bucket)
     this.activeTab = 'performance';
     this.altCurrency = false; // false = EUR (Standard), true = USD
-    this.tradeSide = 'long';  // Trade-Ticket side (Long | Short segmented control)
     this.chartHorizon = '1J'; // Performance chart: '1J' TD-Tageskerzen | '10T' LS-Intraday
     this.horizonPicked = false; // 1J bewusst gewählt: dann auch Ladeknopf statt LS-Rückfall
     this.chartZoom = 'ALL';    // TD-Chart Zoom-Preset (1M/3M/6M/ALL)
@@ -3347,7 +3258,7 @@ export class CandidateDetail {
       performance: renderPerformanceTab(c, disp, pc, tl, this.chartHorizon, { horizonPicked: this.horizonPicked, zoom: this.chartZoom, showInd: this.showInd }),
       trend:       renderTrendTab(c),
       forecast:    renderForecastTab(c, disp, fi),
-      trade:       renderTradeTab(c, disp, pc, tl, this.tradeSide, this.bucket === 'archive' || c._bucket === 'archive'),
+      trade:       renderTradeTab(c, disp, pc, tl, this.bucket === 'archive' || c._bucket === 'archive'),
       fundamental: renderFundamentalTab(c, disp, this.getUniverse?.() ?? []),
       news:        renderNewsTab(c),
     };
@@ -3516,15 +3427,6 @@ export class CandidateDetail {
     // News: manuelles Laden / Aktualisieren (data-force umgeht den Cache).
     this.el.querySelector('#news-load')?.addEventListener('pointerup', (e) => {
       this.onAction?.('loadNews', c, { force: e.currentTarget.dataset.force === '1' });
-    });
-
-    // Trade-Ticket: Long | Short segmented control
-    this.el.querySelectorAll('.ticket__seg .tab-btn').forEach((btn) => {
-      btn.addEventListener('pointerup', () => {
-        if (this.tradeSide === btn.dataset.side) return;
-        this.tradeSide = btn.dataset.side;
-        this.render();
-      });
     });
 
     // Interactive price chart — LS-intraday (10T) or TD candles (1J) per horizon.

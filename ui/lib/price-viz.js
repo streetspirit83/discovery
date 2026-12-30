@@ -16,7 +16,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<
 
 /* ── Score ring (header) ─────────────────────────────────────────────────── */
 
-export function scoreRingSVG(score, labelCode, name = 'Score', note = '') {
+export function scoreRingSVG(score, labelCode, name = 'Score', note = '', text = '') {
   const R = 20, C = 2 * Math.PI * R, sz = 52;
   if (score == null) {
     return `<div class="score-ring score-ring--empty" title="${name}: ${note || 'kein Wert (zu wenig TV-Daten)'}">
@@ -24,14 +24,14 @@ export function scoreRingSVG(score, labelCode, name = 'Score', note = '') {
       <span class="score-ring__num">–</span></div>`;
   }
   const off = C * (1 - clamp01(score / 100));
-  return `<div class="score-ring score-ring--${labelCode}" title="${name} ${score}/100${note ? ` · ${note}` : ''}">
+  return `<div class="score-ring score-ring--${labelCode}" title="${name} ${text || `${score}/100`}${note ? ` · ${note}` : ''}">
     <svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}">
       <circle cx="26" cy="26" r="${R}" class="score-ring__track"/>
       <circle cx="26" cy="26" r="${R}" class="score-ring__val"
         stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"
         transform="rotate(-90 26 26)"/>
     </svg>
-    <span class="score-ring__num">${score}</span>
+    <span class="score-ring__num">${text || score}</span>
   </div>`;
 }
 

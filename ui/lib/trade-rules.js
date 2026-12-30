@@ -9,8 +9,11 @@
  *   Risiko    Branche (`market-fit.js`: Rückenwind · gemischt · Gegenwind) · Überdehnung (mehr als 60 % über der SMA200) · Positionsgröße nach Schwankung · Verlustgrenze −15 %
  *
  * Urteil (`key`), das oberste zutreffende gilt: knife · trend · na · wait · mom · mid · early · maybe · go. Fehlende Daten sind kein negatives Signal.
- * Die Bedingungen sind dieselben wie in Fassung 1 (dip → go, weak → mom, strong → mid/early). `block` = der Titel selbst spricht gegen den Einstieg (sperrt Kaufzonen).
+ * Die Bedingungen sind dieselben wie in Fassung 1 (dip → go, weak → mom, strong → mid/early). `block` = der Titel selbst spricht gegen den Einstieg (kein Aufwärtstrend oder Messer).
  * Einzeln im Rückblick geprüft, in dieser Rangfolge NICHT. Reine Anzeige: zählt nicht in Score, ME, Rotation, Ampel oder Alarmen.
+ * `range` (seit 30.12.2026, David) = der Preisbereich, in dem die Regel mit den Werten vom letzten Schluss Ja sagt: nur bei go/maybe/early. Obergrenze = Kurs vor einer Woche ×
+ * (1 + Wochengrenze), Untergrenze = SMA200 (bzw. Ersatzlinie) oder Kurs vor 3 Monaten × (1 + 3M-Mitte), der höhere Wert. Keine zweite Rechnung, sondern dieselben Schwellen als Preis.
+ * `dots` = die fünf Bedingungen einzeln (Ring „4/5“, Punkte auf Karte und in der Spalte), `met` = wie viele erfüllt sind; 5 von 5 gibt es genau bei go/maybe.
  * Zustand je Kriterium: ok · near (nur Einstiegschance „möglich“) · warn · stop · na (Daten fehlen). Berechnung für den Leser: Glossar › Handelsregel.
  */
 import { trend200, T200, T200_STATE } from './trend200.js?v=20261225c';
@@ -58,7 +61,14 @@ function entryOf(c, m, s) {
   const key = momOk === false ? 'mom' : gaps.length ? 'na' : off[0]?.key ?? (near.length ? 'maybe' : 'go');
   const verdict = key === 'na' ? 'Einstieg nicht bewertbar' : key === 'go' ? 'Einstieg günstig' : key === 'maybe' ? `Für „günstig“ fehlt: ${near.map((x) => `${x.label} ${x.goal}`).join(', ')}` : off.length > 1 ? 'Einstieg noch nicht günstig'
     : { mom: 'Langfristige Stärke fehlt', mid: 'Mittelfristige Stärke fehlt', early: 'Kurzfristig noch zu stark' }[key];
-  return { key, conds, off, gaps, near, verdict, pw, state: { na: 'na', go: 'ok', maybe: 'near' }[key] ?? 'warn', rating: { na: 'keine Daten', go: 'günstig', maybe: 'möglich', mom: 'ungeeignet' }[key] ?? 'abwarten' };
+  return { key, conds, off, gaps, near, verdict, pw, p3, floor3: mid, week: lo, state: { na: 'na', go: 'ok', maybe: 'near' }[key] ?? 'warn', rating: { na: 'keine Daten', go: 'günstig', maybe: 'möglich', mom: 'ungeeignet' }[key] ?? 'abwarten' };
+}
+
+/** Bereich { lo, hi } in TV-Währung, `empty` wenn kein Preis alle Bedingungen erfüllt. */
+function priceRange(close, dist, en) {
+  const hi = close / (1 + en.pw / 100) * (1 + en.week / 100);
+  const lo = Math.max(close / (1 + dist / 100), close / (1 + en.p3 / 100) * (1 + en.floor3 / 100));
+  return Number.isFinite(lo) && Number.isFinite(hi) ? { lo, hi, empty: lo >= hi } : null;
 }
 
 /**
@@ -104,5 +114,7 @@ export function tradeRule(c, m = null, ctx = {}) {
   // Risikohinweise nur im Satz, nie im Urteil oder in der Farbe.
   if (own[1] === 'pos') own[3] += `${over ? ' Stark überdehnt, kleiner einsteigen.' : ''}${env.state === 'stop' ? ' Die Branche hat Gegenwind.' : ''}${m?.weak ? ' Der Gesamtmarkt ist schwach.' : ''}`;
   const [key, tone, title, text] = own, block = tone === 'neg';
-  return { key, tone, title, text, block, rules, risk, region: where, marketKnown: !!m };
+  const dots = [...rules.slice(0, 2).map((r) => ({ label: r.label, state: r.state })), ...en.conds.map((x) => ({ label: x.label, state: x.ok == null ? 'na' : x.ok === 'near' ? 'near' : x.ok ? 'ok' : 'warn' }))];
+  const range = ['go', 'maybe', 'early'].includes(key) ? priceRange(close, t.dist, en) : null;
+  return { key, tone, title, text, block, rules, risk, range, dots, met: dots.filter((d) => d.state === 'ok' || d.state === 'near').length, region: where, marketKnown: !!m };
 }

@@ -36,7 +36,7 @@ import { marketStatus, statusLine } from '../lib/market-open.js?v=20261230a';
 import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
-import { regimeText } from '../lib/trade-rules.js?v=20261229f';
+import { regimeText } from '../lib/trade-rules.js?v=20261230k';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -237,7 +237,6 @@ function renderEntry(b, find) {
    Ein Tag = { kind:'daily', day, md, note }: md aus market_day.days (tools/market-day), note = Gretas Eintrag
    kind 'daily' desselben Tages (neu: agenda[], news[]; alte Tagesbriefings tragen indices/top/flop …). */
 const LIGHT = { green: { label: 'Einstiegstag', cls: 'pos' }, yellow: { label: 'Selektiv', cls: 'warn' }, red: { label: 'Abwarten', cls: 'neg' } };
-const LEVEL = { strong: 'stark', good: 'gut' };
 /* Datum an jedem Abschnitt, jeder Meldung und jeder These (Vorgabe David, 25.12.2026): „Do 24.12.“ bzw. kurz „24.12.“. */
 const dm = (iso) => (iso ? shortDay(iso).replace('.,', '') : '');
 const dmShort = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
@@ -487,14 +486,13 @@ function agendaBlock(md, note, find, day) {
   return `<section class="bf-section"><h3 class="bf-h">Termine <span class="mb-tag">· ${esc(dm(day))}</span>${ag.length ? ` ${aiFlag('Greta')}` : ''}</h3><ul class="mb-list mt-agenda">${[...ag, ...er].join('')}${more}</ul></section>`;
 }
 
-/* Einstiegskandidaten (Watchlist, Momentum-Einstieg stark/gut) als Zeilen; steht seit 27.12.2026 in Monitor › Rankings. */
+/* Einstiegskandidaten (Watchlist, Handelsregel günstig/möglich) als Zeilen; steht seit 27.12.2026 in Monitor › Rankings. */
 export function setupRows(rows, find, desk) {
   const row = (x) => `<li class="mt-setup">
-      <span class="mt-ring mt-ring--${esc(x.level)}" title="Momentum-Einstieg ${esc(LEVEL[x.level] ?? x.level)}">${esc(x.score)}</span>
-      ${symHtml(x, find)}
+      <span class="mt-ring mt-ring--${x.level === 'go' ? 'strong' : 'good'}" title="Score">${esc(x.score ?? '–')}</span>
+      ${symHtml(x, find)}<b class="mt-setup__rule pos">${x.level === 'go' ? 'günstig' : 'möglich'}</b>
       <span class="mt-setup__sub">${esc(x.sub_sector ?? x.sector ?? '')}${stanceHtml(desk, x.sector, x.sub_sector)}</span>
       ${x.earn ? '<span class="mt-earn" title="Earnings in den nächsten 7 Tagen">● Earn.</span>' : ''}
-      ${x.crv != null ? `<span class="mb-num--sm pos" title="Chance-Risiko bis zum Widerstand">CRV ${esc(nf(1).format(x.crv))}</span>` : ''}
     </li>`;
   return `<ul class="mb-list mt-setups">${rows.map(row).join('')}</ul>`;
 }
