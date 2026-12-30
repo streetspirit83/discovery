@@ -24,6 +24,7 @@
 import { verifyAndAppend } from '../ai-scout/lib.mjs';
 import { validateDesk, capErrors } from '../../ui/lib/sector-desk.js';
 import { validateThemes } from '../../ui/lib/news-themes.js';
+import { validateRegions, pruneNew } from '../../ui/lib/region-notes.js';
 import { validateTeam } from '../../ui/lib/team.js';
 
 const KEEP = 30;                  // je Art
@@ -69,6 +70,7 @@ function validate(b) {
   }
   if (kindOf(b) === 'hypo' || kindOf(b) === 'trend') errs.push(...validateDesk(b));
   if (b.news_themes != null) errs.push(...(kindOf(b) === 'hypo' ? validateThemes(b.news_themes) : ['news_themes gibt es nur bei kind hypo']));
+  if (b.regions != null) errs.push(...(kindOf(b) === 'daily' ? validateRegions(b.regions, b.day) : ['regions gibt es nur bei kind daily']));
   if (kindOf(b) === 'team') errs.push(...validateTeam(b));
   if (kindOf(b) === 'scout' && b.social != null && typeof b.social !== 'object') errs.push('social hat das falsche Format');
   return errs;
@@ -118,6 +120,7 @@ async function main() {
   const delKey = del ? `${process.env.DELETE_KIND || 'daily'}:${del}${process.env.DELETE_KIND === 'team' && process.env.DELETE_MEMBER ? `:${process.env.DELETE_MEMBER.toLowerCase()}` : ''}` : null;
   const list = (Array.isArray(doc.briefings) ? doc.briefings : []).filter((b) => keyOf(b) !== (delKey ?? keyOf(entry)));
   if (entry?.kind === 'ranking') addPrevRanks(entry, list);
+  if (entry?.regions) { const gone = pruneNew(entry, list); if (gone.length) console.log(`Nicht neu, Fettung entfernt: ${gone.join(', ')}`); }
   // Thesen v2: Deckel gegen den Bestand im Blob (3 neue Sub-Sektor-Thesen je Woche, 15 aktive).
   const capErr = entry ? capErrors(list, entry) : [];
   if (capErr.length) throw new Error(`Briefing ungültig: ${capErr.join('; ')}`);

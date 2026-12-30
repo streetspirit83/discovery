@@ -1,11 +1,11 @@
 /**
  * Welche Börsenregionen handeln gerade? (seit 27.12.2026, Vorgabe David) – rein, für Briefing › Heute und den Ampel-Takt.
- * USA = NYSE (Kalender aus market-calendar.js, 9:30 bis Schluss New York), Europa = Xetra (9:00–17:30 Berlin),
- * Asien = Tokio (9:00–15:30 Tokio). Für Asien gibt es keinen Feiertagskalender, nur die Jahreswechsel-Pause (31.12.–3.1.),
+ * USA = NYSE (Kalender aus market-calendar.js, 9:30 bis Schluss New York), Europa = Xetra (9:00–17:30 Berlin, am letzten Handelstag des Jahres bis 14:00),
+ * Asien = Tokio, Seoul und Hongkong (9:00–17:00 Tokioter Zeit = Schluss in Hongkong; seit 30.12.2026, vorher nur Tokio bis 15:30). Für Asien gibt es keinen Feiertagskalender, nur die Jahreswechsel-Pause (31.12.–3.1.),
  * die Tokio und Seoul gemeinsam haben; einzelne japanische oder koreanische Feiertage fehlen.
  * Die Ampel pausiert am Wochenende (Berlin) und an Tagen, an denen keine der drei Regionen handelt.
  */
-import { isWeekend, isNyseTradingDay, isXetraTradingDay, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
+import { isWeekend, isNyseTradingDay, isXetraTradingDay, nyseCloseMinutes, xetraCloseMinutes } from './market-calendar.js?v=20261230a';
 
 const ASIA_OFF = ['12-31', '01-01', '01-02', '01-03'];
 export const asiaTradingDay = (day) => !isWeekend(day) && !ASIA_OFF.includes(day.slice(5));
@@ -19,8 +19,8 @@ export function zoneClock(now, timeZone) {
 
 export const REGIONS = [
   { key: 'us',   label: 'USA',    tz: 'America/New_York', trading: isNyseTradingDay,  open: 570, close: (d) => nyseCloseMinutes(d) },
-  { key: 'eu',   label: 'Europa', tz: 'Europe/Berlin',    trading: isXetraTradingDay, open: 540, close: () => 1050 },
-  { key: 'asia', label: 'Asien',  tz: 'Asia/Tokyo',       trading: asiaTradingDay,    open: 540, close: () => 930 },
+  { key: 'eu',   label: 'Europa', tz: 'Europe/Berlin',    trading: isXetraTradingDay, open: 540, close: (d) => xetraCloseMinutes(d) },
+  { key: 'asia', label: 'Asien',  tz: 'Asia/Tokyo',       trading: asiaTradingDay,    open: 540, close: () => 1020 },
 ];
 
 /**
