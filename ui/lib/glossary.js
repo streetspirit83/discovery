@@ -7,7 +7,9 @@
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
-import { BZ, BZ_KIND } from './buy-zone.js?v=20261230p';
+import { CP } from './chart-patterns.js?v=20261230s';
+import { PHASES, TB } from './trend-strength.js?v=20261230s';
+import { BZ, BZ_KIND } from './buy-zone.js?v=20261230s';
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { TR } from './trade-rules.js?v=20261230k';
@@ -77,18 +79,32 @@ export const GLOSSARY = [
       rel: ['kaufzone', 'wind', 'me', 'tw', 'trend200', 'atrp'] }),
   e('entry', 'kaufzone', ['kaufzone'], 'Kaufzone', 'Schmales Preisband im Detail › Entry',
     'Nennt den Preis für einen Einstieg: das schmale Band unter oder am Kurs, in dem sich die meisten Unterstützungen treffen. Ob ein Einstieg passt, entscheidet weiter die Handelsregel.', {
-      read: `Grün = die Handelsregel erlaubt den Einstieg, grau = vorgemerkt, die Regel ist noch nicht erfüllt. Bei fallendem Messer und ohne Aufwärtstrend gibt es keine Zone. Gut belegt ab 4 von 6 Methoden, mäßig bei 3, schwach bei 2. Schließt der Kurs unter „hinfällig“, trägt die Zone nicht mehr.`,
+      read: `Grün = die Handelsregel erlaubt den Einstieg, grau = vorgemerkt, die Regel ist noch nicht erfüllt. Bei fallendem Messer und ohne Aufwärtstrend gibt es keine Zone. Gut belegt ab 4 von 7 Methoden, mäßig bei 3, schwach bei 2. Schließt der Kurs unter „hinfällig“, trägt die Zone nicht mehr.`,
       warn: 'Eine Kaufzone ist eine Orientierung für Limit und Abstand, keine Prognose. Unterstützungen halten nicht zuverlässig.',
       calc: ['1 Wendepunkte: Tiefs und überschrittene Hochs der letzten 120 Handelstage, jüngere und mehrfach berührte zählen stärker',
-        '2 Trendlinien: SMA20, 50, 100 und 200, nur solange die Linie steigt',
-        '3 Volumen: Preise, zu denen in 120 Tagen überdurchschnittlich viel gehandelt wurde',
-        '4 Ø-Kaufpreis: volumengewichteter Durchschnittspreis seit Beginn des letzten Anstiegs (Anchored VWAP)',
-        '5 Üblicher Rücksetzer: mittlere Tiefe früherer Rücksetzer dieses Titels, vom letzten Hoch gerechnet',
-        '6 Rücksetzer-Marken: 38,2, 50 und 61,8 % des letzten Anstiegs (Fibonacci)',
+        '2 Durchschnitte: SMA20, 50, 100 und 200, nur solange die Linie steigt',
+        '3 Trendkanal: untere Linie eines steigenden oder waagerechten Kanals, stärker mit jeder Berührung',
+        '4 Volumen: Preise, zu denen in 120 Tagen überdurchschnittlich viel gehandelt wurde',
+        '5 Ø-Kaufpreis: volumengewichteter Durchschnittspreis seit Beginn des letzten Anstiegs (Anchored VWAP)',
+        '6 Üblicher Rücksetzer: mittlere Tiefe früherer Rücksetzer dieses Titels, vom letzten Hoch gerechnet',
+        '7 Rücksetzer-Marken: 38,2, 50 und 61,8 % des letzten Anstiegs (Fibonacci)',
         `Breite: höchstens ${de(BZ.wide)} übliche Tagesspannen (ATR) und nie über ${BZ.maxPct} %, danach auf die getroffenen Marken zugeschnitten`,
         `Suche: bis ${de(BZ.reach)} ATR, höchstens ${BZ.maxDist} % unter dem Kurs. Es gewinnt das Band mit den meisten Punkten (${Object.entries(BZ.w).map(([k, v]) => `${BZ_KIND[k]} ${de(v)}`).join(' · ')}), weiter entfernte werden abgewertet`,
         `Hinfällig: Schluss mehr als ${de(BZ.breakAtr)} ATR unter der Zone`],
-      rel: ['regel', 'atrp'] }),
+      rel: ['regel', 'formation', 'atrp'] }),
+  e('entry', 'formation', ['formation'], 'Chartformation', 'Kanal, Dreieck, Keil, Flagge und Bodenformen im Detail › Entry',
+    'Erkennt Muster in den letzten 180 Handelstagen und nennt die Marken, ab denen sie als Kauf- oder Verkaufssignal gelten.', {
+      read: 'Ausbruch in Richtung des vorherrschenden Trends = Bestätigung, dagegen = mögliche Trendumkehr. Der Trend ist die Lage zur SMA200. Fällt der Kurs zurück in die Formation, war es ein Fehlausbruch.',
+      warn: 'Formationen sind Beschreibungen, keine Prognosen. Ausbruch über einen Widerstand und enge Spannen vor dem Ausbruch brachten im eigenen Rückblick keinen Vorsprung, diese Erkennung selbst ist nicht geprüft. Die Handelsregel führt.',
+      calc: ['Trendkanal: zwei parallele Geraden. Ziel = Ausbruch plus oder minus Kanalhöhe',
+        'Dreieck: Die Geraden laufen zusammen. Symmetrisch = offen, aufsteigend (oben flach) eher Kaufdruck, absteigend (unten flach) eher Verkaufsdruck. Ziel = Höhe am Anfang des Dreiecks',
+        'Keil: Beide Geraden zeigen in dieselbe Richtung und laufen zusammen. Steigend = der Anstieg ermüdet, löst sich oft nach unten auf. Fallend = der Abverkauf ermüdet, oft nach oben. Ziel = Anfang des Keils',
+        'Flagge: kleine Pause gegen eine schnelle Bewegung (Mast). Wimpel: dieselbe Pause, aber spitz zulaufend. Beide nur mit dem Trend. Ziel = Mastlänge ab Ausbruch',
+        'V-Formation: steiler Fall und sofortige steile Erholung, ohne Bodenbildung. Schwer zu handeln, bestätigt erst über dem Ausgangshoch, deshalb kein Kursziel',
+        'Tasse: runder Boden, Kurs zurück am alten Rand. Mit Henkel folgt ein kleiner Rücksetzer im oberen Drittel. Kaufsignal über dem Rand, Ziel = Rand plus Tiefe',
+        'Rounding Bottom: derselbe runde Boden, solange der Kurs noch unter dem Rand liegt. Langsame Wende, dauert Wochen bis Monate',
+        `Berührung: bis ${de(CP.touch)} ATR neben der Linie, mindestens ${CP.minTouch} Berührungen zusammen. Ausbruch: Schluss mehr als ${de(CP.brk)} ATR außerhalb, höchstens ${CP.fresh} Handelstage alt`],
+      rel: ['kaufzone', 'supres', 'regel', 'atrp'] }),
   e('entry', 'crv', ['crv'], 'CRV', 'Chance-Risiko-Verhältnis',
     'Vergleicht die Luft bis zum nächsten Widerstand mit dem Abstand zum Stopp.', {
       read: `Ab ${de(ME.crvFull)} grün: Die Chance ist mindestens ${de(ME.crvFull)}-mal so groß wie das Risiko. Unter ${ME.crvZero} rot.`,
@@ -181,6 +197,11 @@ export const GLOSSARY = [
       read: `Pfeil = Richtung der Linie, „über“ oder „unter“ = Lage des Kurses. ▲ über ist ein Aufwärtstrend, → über ein Übergang, ▼ über eine Erholung, ▲ unter ein möglicher Bruch, sonst kein Aufwärtstrend. Darunter die Änderung in ${T200.fast} Handelstagen, ↘ = Linie flacht ab, ! = Kurs über ${T200.over} % darüber.`,
       warn: 'Braucht Tageskerzen oder 10 Tage Historie. Unter der Linie waren Einbrüche im Rückblick etwas häufiger, auch bei gleicher ATRP.',
       calc: [`Flach bis ±${de(T200.band)} % in ${T200.fast} Handelstagen`], rel: ['s200', 's200dist', 'me', 'tw'] }),
+  e('trend', 'phase', ['trend_phase'], 'Trendstärke und Quote', 'Fünf Phasen nach dem Abstand zur SMA200',
+    'Teilt den Abstand zur SMA200 in fünf Phasen und nennt je Phase die Investitionsquote aus einem Trendfolge-Buch.', {
+      warn: 'Die Quote kennt weder dein Depot noch dein Vermögen und ist keine Empfehlung. Sie ist am höchsten, wenn der Kurs am weitesten gelaufen ist. Dort waren im Rückblick auch große Rückschläge häufiger.',
+      calc: [...PHASES.map((p, i) => `Phase ${p.nr}, ${p.label}: ${PHASES[i + 1] ? `${p.from} bis ${PHASES[i + 1].from}` : `mehr als ${p.from}`} % über der SMA200 → Quote ${p.quota} %`), 'Unter der SMA200: Quote 0 %'],
+      rel: ['trend200', 's200dist', 'atrp'] }),
   e('trend', 's200dist', ['tv_sma200_dist'], '%S200', 'Abstand zur SMA200',
     'Wie weit der Kurs über oder unter der 200-Tage-Linie liegt.', {
       read: 'Positiv = darüber. Der Monitor wertet ab +30 % und ab −20 % als extrem.', warn: 'Ein sehr großer Abstand nach oben ist eher ein Zeichen für Überdehnung.', rel: ['sma', 's200', 'ath'] }),
@@ -188,7 +209,7 @@ export const GLOSSARY = [
     'Wie sauber und stabil der Aufwärtstrend aus SMA20, 50, 100 und 200 aufgebaut ist.', {
       read: `Von 0 bis 100. Grün ab ${SMA_TS.STRONG} bei steigender SMA50, rot unter ${SMA_TS.WEAK} oder bei fallender SMA50. „~“ = kürzere Historie.`,
       calc: [`Reihenfolge der Linien ${SMA_TS.W.align} · Steigung ${SMA_TS.W.slope} · Abstand SMA20 zu SMA200 ${SMA_TS.W.sep} · Stabilität ${SMA_TS.W.stab}`], rel: ['sma', 'umkehr', 'staerke'] }),
-  e('trend', 'cross', [], 'Golden Cross · Death Cross', 'Kreuzung SMA50 und SMA200',
+  e('trend', 'cross', ['ma_cross'], 'Golden Cross · Death Cross', 'Kreuzung SMA50 und SMA200',
     'Golden Cross: Die SMA50 steigt über die SMA200. Death Cross: Sie fällt darunter.', {
       read: 'In der App abgekürzt als GC und DC.', warn: 'Ein spätes Signal, weil beide Linien träge sind.', rel: ['sma', 'umkehr', 'setup'] }),
   e('trend', 'rsi', ['tv_rsi'], 'RSI', 'Relative Strength Index',
@@ -327,6 +348,11 @@ export const GLOSSARY = [
   e('market', 'breite', [], 'Marktbreite', 'Wie viele Aktien tragen den Markt?',
     'Anteil der Aktien über der SMA50 und Verhältnis von Gewinnern zu Verlierern.', {
       read: 'Steigt der Index bei schwacher Breite, ziehen nur wenige große Titel.', rel: ['ampel'] }),
+  e('market', 'trendbreite', [], 'Trendbreite', 'Bestätigen die Aktien den Index?',
+    'Anteil der Aktien, die in dieselbe Richtung laufen wie der Index. Steht im Marktüberblick für USA und Europa.', {
+      read: 'Konvergenz = viele Aktien laufen mit, der Trend ist breit getragen. Divergenz = nur wenige laufen mit, eine Trendwende ist möglich.',
+      calc: [`Index und Aktien gelten als aufwärts, wenn sie über ihrer SMA200 liegen. Konvergenz ab ${TB.conv} %, Divergenz unter ${TB.div} %`, 'USA: S&P 500 gegen Aktien ab 2 Mrd. USD, Europa: STOXX 600 gegen Aktien ab 1 Mrd. USD, also mehr Aktien als im Index'],
+      rel: ['breite', 'regime'] }),
   e('market', 'vix', [], 'VIX', 'Erwartete Schwankung am US-Markt',
     'Zeigt, wie starke Schwankungen der Optionsmarkt für den S&P 500 erwartet.', {
       read: `Bis ${MD.vix[0]} ruhig, ab ${MD.vix[1]} angespannt, ab ${MD.vixCap} setzt er die Ampel auf Rot.`, rel: ['ampel'] }),

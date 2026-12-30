@@ -12,7 +12,7 @@
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228f';
 import { smaTrendScore, TREND_STATUS } from '../lib/sma-trend-score.js?v=20261225o';
 import { athDistPct } from '../lib/ath-distance.js?v=20261127a';
-import { USD_PER } from '../lib/rankings-filter.js?v=20261126a';
+import { USD_PER } from '../lib/rankings-filter.js?v=20261230s';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const sp = (v, d = 1) => (v == null || Number.isNaN(v) ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d).replace('.', ',')}`);

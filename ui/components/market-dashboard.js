@@ -17,7 +17,7 @@ import {
   countryCoverage, dimsOf,
 } from '../lib/market-scope.js?v=20261116d';
 
-import { COLOR_MODES, metricFn } from '../lib/market-signals.js?v=20261225k';
+import { COLOR_MODES, metricFn } from '../lib/market-signals.js?v=20261230s';
 
 const LIST_COLLAPSED = 8;
 

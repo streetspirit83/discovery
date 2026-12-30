@@ -10,7 +10,7 @@
  * höchstens 7 Tage zurückliegt (`earnings_last_date`).
  */
 
-import { signalColumns } from './market-signals.js?v=20261225k';
+import { signalColumns } from './market-signals.js?v=20261230s';
 import { situationKey, SETUP_TYPES } from './setup-metrics.js?v=20261225o';
 import { smaReversal } from './sma-trend-score.js?v=20261225o';
 import { resBreak1d } from './res-break.js?v=20261202a';

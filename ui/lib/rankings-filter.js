@@ -24,9 +24,9 @@
  * in Filter und Gewichte ein.
  */
 
-import { liveHealthScore, liveOverallScore } from './dashboard-metrics.js?v=20261103h';
+import { liveHealthScore, liveOverallScore } from './dashboard-metrics.js?v=20261230s';
 import { computePriceClusters } from './price-cluster.js?v=20260807a';
-import { trendScore } from './trend-radar.js?v=20261103h';
+import { trendScore } from './trend-radar.js?v=20261230s';
 import { fairValue } from './tv-reverse-dcf.js?v=20260814o';
 import { computeBias } from './tv-sentiment.js?v=20260807a';
 

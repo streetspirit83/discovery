@@ -27,13 +27,13 @@ import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261220g';
 import { rangeInputs, rangeView, rangeTrend } from '../lib/range-levels.js?v=20261104a';
 import { levelAlarm } from '../lib/range-alarm.js?v=20261104b';
 import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
-import { candidateTriggeredCount } from '../lib/alerts.js?v=20261103h';
+import { candidateTriggeredCount } from '../lib/alerts.js?v=20261230s';
 import { classifyCluster, tradeTarget, breakoutEntry, pivotSet, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { detectBreakoutSetup, detectBreakdownRisk, detectBottomSignal, MIN_SNAPSHOTS, MIN_SNAPSHOTS_BOTTOM, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
 import { priceSituation, volRatioPct } from '../lib/setup-metrics.js?v=20261225o';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { lsTrend } from '../lib/ls-trend.js?v=20260807a';
-import { trendScore } from '../lib/trend-radar.js?v=20261103h';
+import { trendScore } from '../lib/trend-radar.js?v=20261230s';
 import { computeMtfa } from '../lib/tv-mtfa-score.js?v=20260807a';
 import { computeBias, trendAge, biasLabel, biasRingSVG, BIAS_LEVELS } from '../lib/tv-sentiment.js?v=20260807a';
 import { CLAUDE_LOGO, CHATGPT_LOGO, PERPLEXITY_LOGO } from '../lib/ai-logos.js?v=20261125b';
@@ -53,11 +53,11 @@ import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261230q';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, rsiTile, sizeRing, scoreRing, about, capText, tagsOf } from './title-bits.js?v=20261230r';
-import { mcapUsd } from '../lib/compare-data.js?v=20261213d';
+import { esc, spark, trendSpark, rsiTile, sizeRing, scoreRing, about, capText, tagsOf } from './title-bits.js?v=20261230s';
+import { mcapUsd } from '../lib/compare-data.js?v=20261230s';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230i';
 import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261230i';
-import { loadNews } from './upheaval-panel.js?v=20261230r';
+import { loadNews } from './upheaval-panel.js?v=20261230s';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
    Zweite Darstellung derselben Liste: Jede Zeile bleibt eine <tr> (Filter, Sortierung, Farbstreifen, lange drücken und Spalte → Reiter gelten

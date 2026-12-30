@@ -10,7 +10,7 @@
  * (`eur_basis`, nur Fremdwährungen), sonst die in der Sitzung nachgeladene LS-Historie (`hist`-Argument).
  */
 
-import { USD_PER } from './rankings-filter.js?v=20261126a';
+import { USD_PER } from './rankings-filter.js?v=20261230s';
 
 export const COMPARE_MAX = 10;
 export const COMPARE_MIN = 2;

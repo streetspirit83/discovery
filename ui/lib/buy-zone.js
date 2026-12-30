@@ -3,9 +3,10 @@
  * Die Handelsregel sagt, OB ein Einstieg passt, die Kaufzone, zu WELCHEM Preis: das schmale Band unter oder am Kurs, in dem die meisten unabhängigen Unterstützungen
  * zusammenfallen. Quelle: 180 Tageskerzen (`swing_analysis.ohlc`) und die SMA-Kurven dazu, alles in der Währung der Kerzen.
  *
- * Sechs Methoden, jede zählt höchstens einmal (Gewicht in BZ.w):
+ * Sieben Methoden, jede zählt höchstens einmal (Gewicht in BZ.w):
  *   swing   Wendepunkte        Tiefs und überschrittene Hochs der letzten 120 Tage, stärker mit jeder Berührung, schwächer mit dem Alter
- *   ma      Trendlinien        SMA20/50/100/200, nur wenn die Linie steigt (SMA20 schwächer)
+ *   ma      Durchschnitte      SMA20/50/100/200, nur wenn die Linie steigt (SMA20 schwächer)
+ *   chan    Trendkanal         untere Linie eines steigenden oder waagerechten Kanals (chart-patterns.js, seit 30.12.2026), stärker mit jeder Berührung
  *   vol     Volumen            Preisbereiche mit überdurchschnittlichem Handel der letzten 120 Tage
  *   avwap   Ø-Kaufpreis        volumengewichteter Durchschnittspreis seit Beginn des letzten Anstiegs
  *   fib     Rücksetzer-Marken  38,2 · 50 · 61,8 % des letzten Anstiegs
@@ -17,12 +18,13 @@
  * Schwellen gesetzt, nicht im Rückblick geprüft; Unterstützungen sind im Test keine verlässlichen Prellmarken (`claude/test-supres-analysten-firmenzahlen.md`). Reine Anzeige.
  */
 import { computeAtr, detectPivots } from './tv-swings.js?v=20260818a';
+import { channelFloor } from './chart-patterns.js?v=20261230s';
 
 export const BZ = {
   look: 120, min: 60, freshDays: 10, wide: 0.9, thin: 0.35, maxPct: 5, above: 0.3, reach: 4.5, maxDist: 18, step: 0.05, fade: 0.1, minKinds: 2, minSum: 3, breakAtr: 0.5,
-  w: { swing: 3, ma: 2.5, vol: 2, avwap: 1.5, pull: 1.5, fib: 1 },
+  w: { swing: 3, ma: 2.5, chan: 2, vol: 2, avwap: 1.5, pull: 1.5, fib: 1 },
 };
-export const BZ_KIND = { swing: 'Wendepunkte', ma: 'Trendlinien', vol: 'Volumen', avwap: 'Ø-Kaufpreis', pull: 'Üblicher Rücksetzer', fib: 'Rücksetzer-Marken' };
+export const BZ_KIND = { swing: 'Wendepunkte', ma: 'Durchschnitte', chan: 'Trendkanal', vol: 'Volumen', avwap: 'Ø-Kaufpreis', pull: 'Üblicher Rücksetzer', fib: 'Rücksetzer-Marken' };
 const KINDS = Object.keys(BZ_KIND);
 const median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -53,6 +55,9 @@ function marksOf(b, sma, atr, price) {
     const line = sma?.[k], v = line?.at(-1), was = line?.at(-11);
     if (v > 0 && was > 0 && v > was) add('ma', `SMA${k}`, v, s);
   }
+
+  const ch = channelFloor(b);
+  if (ch) add('chan', `Kanallinie, ${ch.touches} Berührungen`, ch.p, 0.4 + 0.1 * ch.touches);
 
   // Volumenprofil: Tagesvolumen gleichmäßig über Tief bis Hoch verteilt, Felder von 0,25 ATR; Gipfel ab dem 1,2-Fachen des Durchschnitts.
   if (win.filter((x) => x.volume > 0).length >= 40) {

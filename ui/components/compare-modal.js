@@ -20,7 +20,7 @@
 
 import { icons } from '../lib/icons.js?v=20261103f';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
-import { liveOverallScore } from '../lib/dashboard-metrics.js?v=20261103h';
+import { liveOverallScore } from '../lib/dashboard-metrics.js?v=20261230s';
 import { computeUpsidePotential, monthlyGrowthRate } from '../lib/tv-upside.js?v=20260807a';
 import { classifyCluster, tradeTarget, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';

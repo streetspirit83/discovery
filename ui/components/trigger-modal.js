@@ -18,9 +18,9 @@
 
 import {
   entryBasisEur, alertSummary, isAlertTriggered, toEur,
-  buildManualPriceAlert, buildEntryPctAlert, buildPresetAlert, buildClusterAlert,
+  buildManualPriceAlert, buildEntryPctAlert, buildPresetAlert, buildClusterAlert, buildMaCrossAlert, MA_CROSSES, maCrossFrom, maCrossLabel,
   ALERT_KINDS, alertKind, kindToDir,
-} from '../lib/alerts.js?v=20261103h';
+} from '../lib/alerts.js?v=20261230s';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { classifyCluster, tradeTarget } from '../lib/trade-setup.js?v=20260807a';
 
@@ -107,6 +107,8 @@ export function openTriggerEditor(c, { onSaveAlerts, onSaved, toast, prefillPric
   const levels = predefinedLevels(c);
   const canCluster = !!(c.tv_data && (c.tv_data.close_1m ?? c.tv_data.close) != null);
 
+  const crosses = MA_CROSSES.map((m) => [m, maCrossFrom(c, m)]).filter(([, from]) => from);
+
   let kind = 'watch'; // current intent for the next alert added
   const rangeNow = () => range?.info(c) ?? null;
   // 'sup' | 'res': das Preisfeld setzt das Level statt eines Preis-Alerts
@@ -188,6 +190,13 @@ export function openTriggerEditor(c, { onSaveAlerts, onSaved, toast, prefillPric
               ${MA_PRESETS.map((p) => `<button class="chip-btn" data-preset="${p.v}">${p.label}</button>`).join('')}
             </div>
           </div>
+
+          ${crosses.length ? `<div class="alert-tier">GD-Kreuzungen · meldet den nächsten Wechsel</div>
+          <div class="alert-add__group">
+            <div class="alert-add__presets">
+              ${crosses.map(([m, from]) => `<button class="chip-btn" data-cross="${m.id}"${m.fast === 'price' ? ' title="Erst ab 1 % jenseits der Linie, damit ein Pendeln keinen Fehlalarm gibt"' : ''}>${maCrossLabel(m, from)}</button>`).join('')}
+            </div>
+          </div>` : ''}
 
           <div class="alert-tier">Indikatoren · nur TV-Snapshot (letzter TV-Fetch)</div>
           <div class="alert-add__group">
@@ -348,6 +357,10 @@ export function openTriggerEditor(c, { onSaveAlerts, onSaved, toast, prefillPric
   // SMA / indicator presets
   sub.querySelectorAll('[data-preset]').forEach((btn) =>
     btn.addEventListener('pointerup', () => addAlert(buildPresetAlert(btn.dataset.preset, { kind, note: note() }))));
+
+  // GD-Kreuzungen
+  sub.querySelectorAll('[data-cross]').forEach((btn) =>
+    btn.addEventListener('pointerup', () => addAlert(buildMaCrossAlert(c, btn.dataset.cross, { kind, note: note() }))));
 
   // List actions (toggle / delete) — delegated
   listEl.addEventListener('pointerup', (e) => {

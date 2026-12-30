@@ -12,14 +12,14 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { createSectorPanel } from './sector-panel.js?v=20261229f';
+import { createSectorPanel } from './sector-panel.js?v=20261230s';
 import { createLivePanel } from './live-panel.js?v=20261228f';
 import { mountGroupSelect } from './group-select.js?v=20261228f';
 import { aiIsNew, aiDot } from '../lib/ai-flag.js?v=20261228f';
 import { renderIndicesPanel } from './indices-panel.js?v=20261228f';
-import { createMarketDashboard } from './market-dashboard.js?v=20261228f';
+import { createMarketDashboard } from './market-dashboard.js?v=20261230s';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
-import { createTvMarketMap } from './market-tv-map.js?v=20261228f';
+import { createTvMarketMap } from './market-tv-map.js?v=20261230s';
 import { mountIndexNews } from './index-news.js?v=20261228g';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));

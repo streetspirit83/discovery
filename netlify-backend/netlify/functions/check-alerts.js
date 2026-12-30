@@ -261,6 +261,7 @@ export default async () => {
       ma20:  toEur(tv.ema20, c),
       ma50:  toEur(tv.ema50, c),
       ma200: toEur(tv.ema200, c),
+      sma20: toEur(tv.sma20, c), sma50: toEur(tv.sma50, c), sma200: toEur(tv.sma200, c),   // GD-Kreuzungen (ma_cross)
       macd_histogram: (tv.macd != null && tv.macd_signal != null) ? toEur(tv.macd - tv.macd_signal, c) : null,
       volume: tv.average_volume ?? null,
       avg_volume: tv.avg_vol_10d ?? tv.average_volume ?? null,

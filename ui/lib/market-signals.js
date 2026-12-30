@@ -13,7 +13,7 @@
 
 import {
   scoreMovers, macdFlips, rsiExtremes, smaCrosses,
-} from './dashboard-metrics.js?v=20261103h';
+} from './dashboard-metrics.js?v=20261230s';
 import { newScores } from './new-scores.js?v=20261225d';
 import { momentumEntry, meHit } from './momentum-entry.js?v=20261225c';
 import { trendRisk, TW } from './trend-risk.js?v=20261225d';
