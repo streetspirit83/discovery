@@ -4,7 +4,7 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
 import { openGlossary } from './components/glossary-modal.js?v=20261230b';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230i';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230j';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230i';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230j';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -466,7 +466,9 @@ async function refreshLsFor(ids, { onProgress, cancelled } = {}) {
         let q;
         try { q = await fetchLsQuote(c, auth); } catch (err) { q = { error: err.message }; }
         if (q?.price != null) {
+          const old = c.ls_quote;
           c.ls_quote = q;
+          if (old?.price != null) lsMark(q, '_from', { price: old.price, chg: old.change_pct, at: performance.now() });   // Karten zählen vom alten zum neuen Kurs
           ok.push({ candidate_id: c.id, updates: { ls_quote: q } });
           onProgress?.({ id: c.id, ok: true });
         } else if (q?.no_isin) {
