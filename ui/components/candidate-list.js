@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID } from '../lib/column-config.js?v=20261229c';
+import { visibleColumns, COLUMN_BY_ID, CARD_LABEL } from '../lib/column-config.js?v=20261230b';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261226n';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
@@ -51,6 +51,19 @@ import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '.
 import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261229f';
 import { sma20Slope, S20 } from '../lib/trend-span.js?v=20261229c';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
+import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
+import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
+import { esc, spark, about, capText, tagsOf } from './title-bits.js?v=20261230b';
+import { loadNews } from './upheaval-panel.js?v=20261230b';
+
+/* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
+   Zweite Darstellung derselben Liste: Jede Zeile bleibt eine <tr> (Filter, Sortierung, Farbstreifen, lange drücken und Spalte → Reiter gelten
+   unverändert), per CSS als Karte gesetzt. Reihenfolge der Zellen wie im Kopf: Auswahl (Flagge) · Symbol · bis zu 3 Werte, danach die Firmenzelle. */
+const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const dm = (d) => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Berlin' });
+const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0).replace('.', ',')}`);
+/** Reine Prozentwerte stehen auf der Karte kurz und ohne Tönung wie in „Umbrüche“. */
+const CARD_PCT = { tv_chg1d: 'change_1d', tv_perfw: 'perf_w', tv_perf1m: 'perf_1m', tv_perf3m: 'perf_3m' };
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -1144,7 +1157,11 @@ VIEWS.meta = [
 // ── Component ────────────────────────────────────────────────────────────────
 
 export class CandidateList {
-  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose }) {
+  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, loadTitleNews }) {
+    this.loadTitleNews     = loadTitleNews ?? null;   // Meldungen der aufgeklappten Karte
+    this.cards             = false;                   // Kartenansicht statt Tabelle
+    this.cardOpen          = null;                    // aufgeklappte Karte (id)
+    this.cardNews          = new Map();               // id → Meldung | null
     if (getRule) ruleOf = getRule;
     if (getPrognose) prognoseOf = getPrognose;
     this.onSelect          = onSelect;
@@ -1410,11 +1427,11 @@ export class CandidateList {
     if (this.sort.column === column) {
       this.sort.direction = this.sort.direction === 'asc' ? 'desc' : 'asc';
     } else {
-      const wasSec = this.sort.column === 'sec_corr' || this.sort.column === 'sec_rs';
       this.sort.column    = column;
       this.sort.direction = textCols.has(column) || column === 'range_sup' || column === 'range_res' ? 'asc' : 'desc';
-      if (wasSec || column === 'sec_corr') this.renderThead();   // Sek-r-Kopf trägt die Sortierart im Label
     }
+    this.renderThead();   // Pfeil und Sek-r-Label folgen der Sortierung
+    this.thead.querySelector(`[data-sort="${column}"]`)?.focus({ preventScroll: true });
     this.renderRows();
   }
 
@@ -1437,9 +1454,43 @@ export class CandidateList {
     // Sort + filter stay consistent across view toggles: keep the active
     // sort so the same tickers stay in the same order in every view.
     // Guard against stale persisted modes (e.g. removed 'technicals' view).
-    this.viewMode = mode === 'standard' || VIEWS[mode] ? mode : 'standard';
+    mode = mode === 'standard' || VIEWS[mode] ? mode : 'standard';
+    if (this.cards) { this._tableMode = mode; return; }   // gilt, sobald die Tabelle wieder da ist
+    this.viewMode = mode;
     this.renderThead();
     this.renderRows();
+  }
+
+  /** Tabelle oder Karten. Die Karten nutzen die Zellen der Standard-Ansicht; die gewählte Tabellenansicht bleibt gemerkt. */
+  setCards(on) {
+    on = !!on;
+    if (this.cards === on) return;
+    if (on) { this._tableMode = this.viewMode; this.viewMode = 'standard'; } else this.viewMode = this._tableMode ?? 'standard';
+    this.cards = on;
+    this.cardOpen = null;
+    this.thead.closest('table').classList.toggle('is-cards', on);
+    this.renderThead();
+    this.renderRows();
+  }
+
+  /** Karte auf- oder zuklappen; nur die betroffenen Zeilen werden neu gezeichnet. Die Meldung lädt erst jetzt. */
+  toggleCard(c) {
+    const prev = this.cardOpen;
+    this.cardOpen = prev === c.id ? null : c.id;
+    if (prev && prev !== c.id) this.redrawRow(prev);
+    this.redrawRow(c.id);
+    this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"] .cd-exp`)?.focus({ preventScroll: true });
+    if (this.cardOpen && this.loadTitleNews && !this.cardNews.has(c.id)) {
+      const p = { id: c.id, c };
+      this._newsBusy = c.id;
+      loadNews([p], this.cardNews, this.loadTitleNews, () => {}).finally(() => { if (this._newsBusy === c.id) this._newsBusy = null; if (this.cardOpen === c.id) this.redrawRow(c.id); });
+      this.redrawRow(c.id);
+    }
+  }
+
+  redrawRow(id) {
+    const c = this.candidates.find((x) => x.id === id), tr = this.tbody.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+    if (this.cards && c && tr && this._buildRow) tr.replaceWith(this._buildRow(c));
   }
 
   /** Aktiven Bucket setzen (steuert die Watch-Label-Spalte in der Meta-Ansicht). */
@@ -1454,7 +1505,7 @@ export class CandidateList {
   /** Sektor-Leiste (Watch + Archiv): '' = alle, sonst Mega-Cluster-Key oder 'none'. */
   /** Live-Spalten (LS · LSΔ · ATRP) in der Standard-Ansicht ein/aus — Schalter „Live“ in der Subleiste. */
   /** Sichtbare Spalten der Standard-Ansicht in Reihenfolge — Layout „live“ mit aktivem Live-Schalter, sonst „standard“. */
-  stdCols() { return visibleColumns(this.liveCols ? 'live' : 'standard'); }
+  stdCols() { return visibleColumns(this.cards ? 'cards' : this.liveCols ? 'live' : 'standard'); }
 
   /** Spalten-Editor hat das Layout geändert → neu zeichnen. */
   refreshColumns() {
@@ -1654,8 +1705,10 @@ export class CandidateList {
         cols += withGroupStart(head, prevGrp != null && grp !== prevGrp);
         prevGrp = grp;
       }
-      cols += this.thNum('star', '\u2605', 'Im Portfolio (Benchmark-Marker)');
-      cols += `<th class="num">Aktion</th>`;
+      if (!this.cards) {
+        cols += this.thNum('star', '\u2605', 'Im Portfolio (Benchmark-Marker)');
+        cols += `<th class="num">Aktion</th>`;
+      }
     } else {
       cols += VIEWS[this.viewMode].map((d) =>
         `<th class="${d.num ? 'num' : ''}${d.groupStart ? ' col-group-start' : ''}" aria-sort="${this.ariaSort(d.key)}" title="${d.title}">
@@ -1672,6 +1725,10 @@ export class CandidateList {
     }
 
     this.thead.innerHTML = `<tr>${cols}</tr>`;
+    if (this.cards) {
+      this.thead.closest('table').style.setProperty('--cd-n', this.stdCols().length);
+      this.thead.querySelectorAll('.sort-btn[data-sort]').forEach((b) => { const l = CARD_LABEL[b.dataset.sort]; if (l) b.firstChild.nodeValue = `${l} `; });
+    }
     this.thead.querySelector('[data-action="runDossiers"]')?.addEventListener('pointerup', (e) => { e.stopPropagation(); this.onAction?.('runDossiers', null); });
     this.thead.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
       btn.addEventListener('click', (e) => { e.stopPropagation(); this.setSort(btn.dataset.sort); });
@@ -1685,7 +1742,7 @@ export class CandidateList {
       th.classList.toggle('is-filtered', !!this.filters[key]?.length);
       th.title = `${th.title} · lange drücken: filtern`;
     });
-    this.initColumnResizers();
+    if (this.cards) this.thead.closest('table').classList.remove('candidate-table--fixed'); else this.initColumnResizers();
     this.bindSelectAll();
   }
 
@@ -1850,7 +1907,7 @@ export class CandidateList {
     /* Gescrollt wird #content, nicht das Fenster. Zeigt die Liste denselben Ausschnitt wie zuvor (nur Daten
        nachgeladen), bleibt die Stelle stehen; bei neuem Bucket, Filter oder neuer Sortierung nicht. */
     const scroller = this.table?.closest('.content');
-    const viewKey = JSON.stringify([this.bucket, this.viewMode, this.sort, this.filters, this.showSelectedOnly, this.pinIds ? [...this.pinIds] : null]);
+    const viewKey = JSON.stringify([this.bucket, this.viewMode, this.cards, this.sort, this.filters, this.showSelectedOnly, this.pinIds ? [...this.pinIds] : null]);
     const keepY = viewKey === this._viewKey ? scroller?.scrollTop ?? 0 : 0;
     this._viewKey = viewKey;
     this.tbody.innerHTML = '';
@@ -1972,7 +2029,26 @@ export class CandidateList {
           const heat = HEAT_KEYS.has(d.key) ? heatStyle(sortValue(c, d.key)) : '';
           return `<td class="${d.num ? 'num' : ''}"${heat}>${d.fmt(c)}</td>`;
         };
-        dataCols = stdIds.map((id, i) => withGroupStart(C[id] ? C[id]() : extraTd(id), stdBreaks[i])).join('') +
+        if (this.cards) {
+          const news = this.cardNews.get(c.id), open = this.cardOpen === c.id, sig = signalsOf(c), cc = seatOf(c), size = capText(c), s200 = smaDistPct(c, tv?.sma200);
+          const cells = stdIds.map((id) => {
+            const f = CARD_PCT[id];
+            if (f) return `<td class="num cd-v"><span class="${posNegClass(tv?.[f])}">${signed(tv?.[f])}</span></td>`;
+            if (id === 'atrp') return `<td class="num cd-v">${tv?.atrp != null ? fmtNum(tv.atrp, 1) : '—'}</td>`;   // ohne Balken, der passt nicht
+            if (id === 'tv_earnings') return `<td class="num cd-v">${tv?.earnings_next_date ? dm(tv.earnings_next_date * 1000) : '—'}</td>`;
+            return (C[id] ? C[id]() : extraTd(id)).replace(/^\s*<td(?: class="([^"]*)")?/, (_, k) => `<td class="${k ?? ''} cd-v cd-v--${id}"`);
+          }).join('');
+          const facts = [`1 Tag ${signed(tv?.change_1d)} %`, `3 Monate ${signed(tv?.perf_3m)} %`, s200 != null && `Abstand SMA200 ${signed(s200)} %`, cc && `Sitz ${countryName(cc)}`].filter(Boolean).join(' · ');
+          const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = open && this._newsBusy === c.id;
+          const more = open ? `<div class="cd-more">
+              ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>`
+                : this.loadTitleNews ? `<p class="cd-none">${busy ? 'Meldung wird geladen …' : 'Keine passende Meldung in den letzten 7 Tagen.'}</p>` : ''}
+              <div class="um-tags">${tagsOf(c).map((x) => `<span class="tag tag--focus">${esc(x)}</span>`).join('')}</div><p class="cd-none">${esc(facts)}</p>
+              <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}</div></div>` : '';
+          dataCols = `${cells}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b> <span>${[about(c), size].filter(Boolean).map(esc).join(' · ')}</span></span>
+            ${sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
+            <button type="button" class="cd-exp${open ? ' is-open' : ''}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} zu ${esc(c.symbol)}">${icons.chevronDown}</button>${more}</td>`;
+        } else dataCols = stdIds.map((id, i) => withGroupStart(C[id] ? C[id]() : extraTd(id), stdBreaks[i])).join('') +
           starTd + actionTd;
       } else {
         // Watch + Archiv: Archiv-Zeilen haben kein Watch-Label/Dossier → leere Zellen halten die Spalten.
@@ -2005,7 +2081,11 @@ export class CandidateList {
       if (ct) tr.style.setProperty('--ct', ct.color);
       tr.setAttribute('role', 'button');
       tr.setAttribute('aria-label', `${c.symbol} ${c.name}, ${STATE_LABELS[c.workspace_state] ?? ''}`);
-      tr.innerHTML = `
+      const seat = this.cards ? seatOf(c) : null;
+      tr.innerHTML = this.cards ? `
+        <td class="col-check"><label class="cd-flag" title="${esc([countryName(seat), 'antippen zum Auswählen'].filter(Boolean).join(' · '))}"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen">${flagImg(seat) || '<i class="cd-noflag"></i>'}<span class="cd-tick">${CHECK}</span></label></td>
+        <td class="col-anchor"><span class="cd-sym"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}</span>${spark(tv, Math.sign(tv?.perf_w ?? 0))}</td>
+        ${dataCols}` : `
         <td class="col-check"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen"></td>
         <td class="col-anchor">${symHtml}</td>
         ${dataCols}`;
@@ -2014,7 +2094,7 @@ export class CandidateList {
       // buttons/links (SVGs, score spans, .cell-tip popover triggers) never
       // open the detail sheet.
       tr.addEventListener('pointerup', (e) => {
-        if (e.target.closest('input, button, a, .tr-check')) return;
+        if (e.target.closest('input, label, button, a, .tr-check')) return;
         if (this._longPressed) { this._longPressed = false; return; }
         // Seit 06.12.2026: die Spalte entscheidet, welcher Reiter im Detail-Sheet aufgeht
         // (Sup · Range · Res → großer Chart mit Levels und Alerts).
@@ -2049,6 +2129,8 @@ export class CandidateList {
           this.onAction?.('colorTag', c, { anchor: anchorTd });
         });
       }
+
+      tr.querySelector('.cd-exp')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleCard(c); });
 
       // Checkbox
       tr.querySelector('.row-check').addEventListener('change', (e) => {
@@ -2098,6 +2180,7 @@ export class CandidateList {
 
       return tr;
     };
+    this._buildRow = buildRow;
 
     /* Erst die sichtbaren Zeilen, den Rest in Häppchen danach: die Liste steht sofort,
        ohne den Main-Thread für alle ~470 Zeilen am Stück zu blockieren. Steht die

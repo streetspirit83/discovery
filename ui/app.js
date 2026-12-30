@@ -3,12 +3,12 @@
  */
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
-import { openGlossary } from './components/glossary-modal.js?v=20261230a';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230a';
+import { openGlossary } from './components/glossary-modal.js?v=20261230b';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230b';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
-import { openColumnEditor } from './components/column-editor.js?v=20261229c';
+import { openColumnEditor } from './components/column-editor.js?v=20261230b';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
 import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261229f';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
@@ -24,7 +24,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261229f';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261230a';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261230b';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261230a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230a';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230b';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -131,7 +131,7 @@ const UI_KEY = 'discovery.ui.v1';
 const uiState = (() => {
   // Dropdown-Filter (fCap/fSector/fScore/fTr/fLsTrend) sind Mehrfachauswahl →
   // Arrays. fBroker/fAlerts/fDup bleiben Toggles (String).
-  const def = { view: 'standard', bucket: 'inbox', theme: 'light', fState: '', fCap: [], fSector: [], fMega: [], fBroker: '', fScore: [], fTr: [], fAlerts: '', fLsTrend: [], fDup: '', fSeg: '', currency: 'USD', liveCols: false, fColor: [], fType: '' };
+  const def = { view: 'standard', bucket: 'inbox', theme: 'light', fState: '', fCap: [], fSector: [], fMega: [], fBroker: '', fScore: [], fTr: [], fAlerts: '', fLsTrend: [], fDup: '', fSeg: '', currency: 'USD', liveCols: false, cards: false, fColor: [], fType: '' };
   let s;
   try { s = { ...def, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }; }
   catch { s = { ...def }; }
@@ -938,7 +938,8 @@ function updateMockBadge() {
     badge.addEventListener('click', () => {
       uiState.liveCols = !uiState.liveCols;
       saveUiState();
-      if (uiState.liveCols && uiState.view !== 'standard') toast('Live-Spalten erscheinen in der Standard-Ansicht', 'info', 2500);
+      if (uiState.liveCols && uiState.cards) toast('LS-Kurse laden jetzt automatisch, die Werte der Karten wählst du über das Regler-Symbol', 'info', 3500);
+      else if (uiState.liveCols && uiState.view !== 'standard') toast('Live-Spalten erscheinen in der Standard-Ansicht', 'info', 2500);
       updateMockBadge();
       if (uiState.liveCols) scheduleFilteredLs();   // eingeschaltet: gefilterte Liste gleich holen
     });
@@ -972,6 +973,11 @@ function renderTopbar() {
   document.getElementById('btn-settings').innerHTML = L.settings;
 }
 
+// Lucide „table“ und „layout-list“ (lokal, damit icons.js samt Import-Kaskade unverändert bleibt).
+const lucide = (d) => `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const LAYOUT_TABLE = lucide('<path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/>');
+const LAYOUT_CARDS = lucide('<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/><path d="M14 4h7"/><path d="M14 9h7"/><path d="M14 15h7"/><path d="M14 20h7"/>');
+
 function renderSubbar() {
   const tabs = [
     { key: 'standard',     label: 'Standard' },
@@ -994,21 +1000,40 @@ function renderSubbar() {
         saveUiState();
         candidateList.setViewMode(uiState.view);
         const cb = document.getElementById('cols-btn');
-        if (cb) cb.hidden = uiState.view !== 'standard';
+        if (cb) cb.hidden = uiState.view !== 'standard' && !uiState.cards;
       });
     }
   }
   // Spalten-Editor (seit 07.12.2026): nur für die Standard-Ansicht, öffnet im Layout des Live-Schalters.
   const colsBtn = document.getElementById('cols-btn');
   if (colsBtn) {
-    colsBtn.hidden = uiState.view !== 'standard';
+    colsBtn.hidden = uiState.view !== 'standard' && !uiState.cards;
     if (!colsBtn.dataset.wired) {
       colsBtn.dataset.wired = '1';
       colsBtn.innerHTML = icons.sliders;
       colsBtn.addEventListener('click', () => openColumnEditor({
-        layout: uiState.liveCols ? 'live' : 'standard',
+        layout: uiState.cards ? 'cards' : uiState.liveCols ? 'live' : 'standard',
         onChange: () => candidateList.refreshColumns(),
       }));
+    }
+  }
+  // Tabelle | Karten (seit 30.12.2026, David), gemerkt je Gerät; in den Karten ruht die Tabellenansicht.
+  const ls = document.getElementById('layout-switch');
+  if (ls) {
+    ls.innerHTML = [['table', 'Tabelle', LAYOUT_TABLE], ['cards', 'Karten', LAYOUT_CARDS]].map(([k, l, svg]) =>
+      `<button type="button" data-layout="${k}" aria-label="${l}" title="${l}" aria-pressed="${(k === 'cards') === !!uiState.cards}">${svg}</button>`).join('');
+    if (sel) sel.hidden = !!uiState.cards;
+    if (!ls.dataset.wired) {
+      ls.dataset.wired = '1';
+      ls.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-layout]');
+        if (!b || (b.dataset.layout === 'cards') === !!uiState.cards) return;
+        uiState.cards = b.dataset.layout === 'cards';
+        saveUiState();
+        candidateList.setCards(uiState.cards);
+        renderSubbar();
+        ls.querySelector(`[data-layout="${b.dataset.layout}"]`)?.focus();
+      });
     }
   }
   vs.innerHTML =
@@ -1937,7 +1962,7 @@ function ruleOfCandidate(c) {
 /** Spalte „Regel“: holt die Marktlage (höchstens alle 6 h, drei Proxy-Runden), nur wenn die Spalte sichtbar ist. */
 let ruleTimer = 0;
 function scheduleRegime() {
-  if (useMock || uiState.view !== 'standard' || !candidateList || !regimeStale()) return;
+  if (useMock || (uiState.view !== 'standard' && !uiState.cards) || !candidateList || !regimeStale()) return;
   clearTimeout(ruleTimer);
   ruleTimer = setTimeout(async () => {
     if (candidateList.stdCols().includes('trade_rule') && await loadMarketRegime(regimeAuth())) { candidateList.renderRowsSoon(0); if (candidateDetail?.candidate) candidateDetail.render(); }
@@ -2134,7 +2159,7 @@ function dynAuth() {
 /* Spalte „Dyn“: lädt still für den ganzen Bucket, nur wenn sie sichtbar ist und Werte fehlen oder abgelaufen sind. */
 let dynTimer = 0, dynBusy = false;
 function scheduleDyn() {
-  if (!uiState.liveCols || uiState.view !== 'standard' || !candidateList || dynBusy || document.visibilityState !== 'visible') return;
+  if ((!uiState.liveCols && !uiState.cards) || (uiState.view !== 'standard' && !uiState.cards) || !candidateList || dynBusy || document.visibilityState !== 'visible') return;
   clearTimeout(dynTimer);
   dynTimer = setTimeout(async () => {
     const auth = dynAuth();
@@ -3490,6 +3515,7 @@ async function init() {
     onAfterRender: () => { updateAlertBadge(); scheduleFilteredLs(); scheduleDyn(); scheduleRegime(); },
     getRule: ruleOfCandidate,
     getPrognose: prognoseOf,
+    loadTitleNews: useMock ? null : (c) => fetchTvNews(c, { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') }),
   });
   setInterval(scheduleDyn, 60e3);   // Spalte „Dyn“ im Takt nachladen (prüft nur, siehe ttlMs)
 
@@ -3507,6 +3533,7 @@ async function init() {
   if (uiState.view !== 'standard') {
     candidateList.setViewMode(uiState.view);
   }
+  if (uiState.cards) candidateList.setCards(true);
 
   // Apply saved filters directly (before setData so first render uses them)
   // State filter removed — state pills were removed from filterbar
