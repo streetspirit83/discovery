@@ -1,7 +1,7 @@
 # Greta: Texte je Region im Markttag-Eintrag
 
 Stand 30.12.2026. Ergänzung für die geplante Aufgabe „Greta · Markttag: Termine und News“ (werktags 8:45 Uhr New York).
-Einsetzen erst, wenn `ui/lib/region-notes.js` auf `main` liegt: `push.mjs` prüft das Feld dort.
+Seit 30.12.2026 im Aufgabentext eingesetzt; `push.mjs` prüft das Feld mit `ui/lib/region-notes.js`.
 
 ## Schritt 4, zusätzliche Recherche
 - Je Region USA und Europa: Was bewegt den Markt heute, wie breit (Sektoren, große gegen kleine Werte), welches Trendthema der letzten Tage läuft weiter, dreht oder verliert Kraft?
