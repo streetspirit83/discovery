@@ -2565,6 +2565,7 @@ export class CandidateDetail {
     this._fsAnchor?.remove();
     this._fsAnchor = null;
     if (!keepFlag) this.chartFs = false;
+    if (!keepFlag && wrap && this._fsBack) { this._fsBack = false; this.hide(); }
   }
 
   // Interactive 10-day LS chart (Lightweight Charts): area price series from
@@ -3241,6 +3242,7 @@ export class CandidateDetail {
       // activeTab bleibt stehen: Der nächste Titel öffnet im zuletzt gewählten Reiter (David, 25.12.2026).
       this.chartHorizon = '1J';       // reset chart horizon per candidate
       this.horizonPicked = false;
+      this._fsBack = false;
       this.exitChartFs();             // Vollbild nicht auf den nächsten Ticker mitnehmen
     }
     this.candidate = candidate;
@@ -3254,6 +3256,7 @@ export class CandidateDetail {
   }
 
   hide() {
+    this._fsBack = false;
     this.exitChartFs();
     this.destroyChart();
     const id = this.candidate?.id;
@@ -3263,8 +3266,9 @@ export class CandidateDetail {
 
   /** Großer Chart (1J mit Levels und Alerts) direkt öffnen — Ziel der Spalten Sup · Range · Res.
    *  Kerzen kommen evtl. erst nach dem Öffnen; deshalb ein paar Versuche, bis der Vollbild-Knopf da ist. */
-  openChartFull() {
+  openChartFull({ back = false } = {}) {
     const id = this.candidate?.id;
+    this._fsBack = !!back;          // von einer Karte geöffnet: Vollbild schließen führt zurück zur Liste
     this.setTab('performance');
     if (this.chartHorizon !== '1J') { this.chartHorizon = '1J'; this.horizonPicked = true; this.render(); }
     const tryIt = (n) => {

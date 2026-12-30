@@ -369,6 +369,10 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   auswählen) · Symbol · Kurslinie (eigene Spalte `cd-line`, Kopf „3 Monate“ sortiert nach `tv_perf3m`) · 1 bis 3 Werte, danach Firma, Firmentext, Börsenwert und Zeichen (`signalsOf` in `upheaval.js`). Pfeil klappt auf (`toggleCard`): erst dann lädt die Meldung (eine Proxy-Runde), dazu Themen, Eckdaten,
   Stern, Auge, Alarm. Werte wählt der Spalten-Editor, Reiter „Karten“ (Layout `cards` in `column-config.js`: `CARD_MAX`, `CARD_ON`, `CARD_LABEL`; zu breite Spalten in `CARD_SKIP`, eine neue Spalte dort auf 60 px prüfen).
   **Live-Schalter:** eigenes zweites Set wie bei der Tabelle (Layout `cards_live`, Reiter „Karten live“, ausgeliefert LS · LSΔ · ATRP, `CARD_LIVE_ON`; Prüfung auf Kartenlayouts über `isCardLayout`).
+  **Kursgrafik der aufgeklappten Karte** (seit 30.12.2026, Vorgabe David; Rechnung `lib/card-chart.js`, Zeichnung `components/card-chart.js`, Test `node tools/card-chart/test.mjs`): ohne Live 12 Monate und darunter die ganze
+  LS-Historie als Streifen, mit Live 9 Handelstage davor + heute. Linien: nächster Support/Resistance wie die Liste, aber mit dem Kurs der Grafik gerechnet (kräftig, gestrichelt = Alarm scharf), höchstens zwei Zonen je Seite (gepunktet), ATH
+  (`high_all`); ausserhalb des Bilds mit Pfeil am Rand. Lädt erst beim Aufklappen (`loadCardData`: LS-Historie einmal je Sitzung, mit Live zusätzlich der Tagesverlauf), sonst gespeicherte Kerzen. `cleanHistory` entfernt Wochenenden und
+  einzelne unbereinigte Kurse vor Splits. Vollbildknopf: `openChartFull({ back: true })`, Schließen führt zurück zur Karte. Die LS-Historie reicht 10 bis 20 Jahre, nicht nur zwei.
   In den Karten ruht die Tabellenansicht (`_tableMode`), `viewMode` ist „standard“. Gemeinsame Bausteine mit Umbrüche: `components/title-bits.js`.
 - **Browser-Speicher** (seit 25.12.2026, `lib/safe-storage.js`): Einstellungen immer über `setItemSafe` schreiben, nie über ein `localStorage.setItem` mit
   leerem `catch` (bei vollem Speicher wirkte die Spaltenauswahl sonst still nicht). Bei vollem Speicher opfert es die Zwischenspeicher aus `CACHES`, älteste
