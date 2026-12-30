@@ -1634,6 +1634,8 @@ export class CandidateList {
     let cols = '';
     cols += `<th class="col-check"><input type="checkbox" id="select-all" aria-label="Alle auswählen"></th>`;
     cols += this.th('symbol', 'Symbol', 'class="col-anchor"');
+    // Kurslinie der Karte: eigene Spalte, sortiert nach dem, was die ganze Linie zeigt (3 Monate)
+    if (this.cards) cols += this.thNum('tv_perf3m', '3 Monate', 'Kurslinie der letzten 3 Monate, die letzte Woche farbig · sortiert nach der Kursentwicklung über 3 Monate', 'cd-line');
 
     if (this.viewMode === 'standard') {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
@@ -2087,7 +2089,8 @@ export class CandidateList {
       const seat = this.cards ? seatOf(c) : null;
       tr.innerHTML = this.cards ? `
         <td class="col-check"><label class="cd-flag" title="${esc([countryName(seat), 'antippen zum Auswählen'].filter(Boolean).join(' · '))}"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen">${flagImg(seat) || '<i class="cd-noflag"></i>'}<span class="cd-tick">${CHECK}</span></label></td>
-        <td class="col-anchor"><span class="cd-sym"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}</span>${spark(tv, Math.sign(tv?.perf_w ?? 0))}</td>
+        <td class="col-anchor"><span class="cd-sym"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}</span></td>
+        <td class="cd-line">${spark(tv, Math.sign(tv?.perf_w ?? 0))}</td>
         ${dataCols}` : `
         <td class="col-check"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen"></td>
         <td class="col-anchor">${symHtml}</td>
