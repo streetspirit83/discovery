@@ -20,8 +20,8 @@
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { MD_TICKERS } from '../lib/market-day-data.js?v=20261229c';
-import { liveSummary } from '../lib/market-summary.js?v=20261230n';
-import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261230n';
+import { liveSummary } from '../lib/market-summary.js?v=20261230t';
+import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261230t';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
@@ -590,7 +590,9 @@ function regionHtml(key, x, g, first, d, note) {
   const greta = g ? g.lines.filter(([k]) => !lines.length || k !== 'Lage').map(([k, t]) => li(k, `${boldText(t, g.bold)} ${aiFlag('Greta')}`)) : [];
   return `<details class="mt-bu__li mt-bu__li--${x?.tone ?? 'none'}" data-mt-reg="${key}"${REG_OPEN.get(key) ?? first ? ' open' : ''}><summary><span class="mt-bu__t">${esc(label)}${x ? `: ${esc(x.head)}` : ''}</span></summary>
     ${rows ? `<ol class="mt-day">${rows}</ol>` : ''}<ul>${[x ? li('Themen', x.themes.length ? names(x.themes) : d.news_n ? 'kein klares Thema' : 'keine Schlagzeilen geladen') : '',
-    x ? li('Technik', esc(x.tech.join(' · ').replace(/ %/g, '\u00a0%'))) : '', ...greta].join('')}</ul></details>`;
+    x ? li('Technik', esc(x.tech.join(' · ').replace(/ %/g, '\u00a0%'))) : '',
+    x?.breadth ? li('Trendbreite', `${esc(x.index)} ${esc(x.breadth.text.replace(/ %/g, '\u00a0%'))}: <b class="${x.breadth.tone}">${esc(x.breadth.word)}</b>, ${esc(x.breadth.why)}`) : '',
+    x?.phase ? li('Trendstärke', `${esc(x.index)} ${x.phase.nr ? `Phase ${x.phase.nr}, ${esc(x.phase.label)}` : esc(x.phase.label)} (${esc(pctT(x.phase.dist))} zur SMA200) · Quote ${x.phase.quota}\u00a0%`) : '', ...greta].join('')}</ul></details>`;
 }
 /* Gretas Lage je Region, für „Mehr zur Ampel“. */
 function gretaPlace(note) {

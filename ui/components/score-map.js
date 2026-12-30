@@ -11,7 +11,7 @@ import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228f';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { trendRisk, TW_LEVEL } from '../lib/trend-risk.js?v=20261225d';
 import { momentumEntry, ME_LEVEL } from '../lib/momentum-entry.js?v=20261225c';
-import { USD_PER } from '../lib/rankings-filter.js?v=20261126a';
+import { USD_PER } from '../lib/rankings-filter.js?v=20261230t';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 export const CUT = 67;

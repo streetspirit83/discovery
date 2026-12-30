@@ -18,7 +18,7 @@
  *          (basis.kind = level *source*, distinct from the alert `kind` above).
  */
 
-import { evalAlert, alertDir } from './status-logic.js?v=20260807a';
+import { evalAlert, alertDir, maSide } from './status-logic.js?v=20261230t';
 import { computePriceClusters } from './price-cluster.js?v=20260807a';
 import { eurBasisFactor } from './eur-basis.js?v=20261103h';
 
@@ -109,6 +109,7 @@ export function candidateQuoteEur(c) {
     ma20:  eurOf(tv.sma20, c),
     ma50:  eurOf(tv.sma50, c),
     ma200: eurOf(tv.sma200, c),
+    sma20: eurOf(tv.sma20, c), sma50: eurOf(tv.sma50, c), sma200: eurOf(tv.sma200, c),   // für GD-Kreuzungen, Server rechnet dieselben Felder
     macd_histogram: (macd != null && sig != null) ? +(macd - sig).toFixed(4) : null,
     volume: tv.average_volume ?? null,
     avg_volume: tv.avg_vol_10d ?? tv.average_volume ?? null,
@@ -131,6 +132,7 @@ export function alertSummary(a) {
     case 'ma20_below':  return `Kurs ≤ SMA20`;
     case 'ma50_below':  return `Kurs ≤ SMA50`;
     case 'ma200_below': return `Kurs ≤ SMA200`;
+    case 'ma_cross': return a.label;
     case 'cross_below_sup': return `Kurs ≤ Support-Cluster (dynamisch)`;
     case 'cross_above_res': return `Kurs ≥ Resistance-Cluster (dynamisch)`;
     case 'rsi_above':   return `RSI ≥ ${a.threshold}`;
@@ -235,6 +237,24 @@ export function buildClusterAlert({ side, kind = 'watch', note = '' }) {
     basis: { kind: 'cluster', side },
     created_at: new Date().toISOString(),
   };
+}
+
+/* GD-Kreuzungen (seit 30.12.2026, Vorgabe David): Der Alarm wartet auf den Wechsel gegenüber heute. Steht der Kurs unter der SMA200, meldet er das Überschreiten, sonst das Unterschreiten. */
+/** Prüft der Server GD-Kreuzungen schon? Auf true setzen, sobald der Zweig `claude/gd-alarme-server` deployt ist; bis dahin nur Anzeige in der App. */
+export const MA_CROSS_PUSH = false;
+export const MA_CROSSES = [{ id: 'p50', fast: 'price', slow: 50 }, { id: 'p200', fast: 'price', slow: 200 }, { id: '20x50', fast: 20, slow: 50 }, { id: '50x200', fast: 50, slow: 200 }];
+export function maCrossLabel({ fast, slow }, from) {
+  const up = from < 0;
+  if (fast === 'price') return `Kurs ${up ? 'steigt über' : 'fällt unter'} SMA${slow}`;
+  return `SMA${fast} ${up ? 'steigt über' : 'fällt unter'} SMA${slow}${fast === 50 && slow === 200 ? ` (${up ? 'Golden' : 'Death'} Cross)` : ''}`;
+}
+/** Heutige Seite für die Anlage, ohne Band. null = Daten fehlen. */
+export const maCrossFrom = (c, x) => maSide(x.fast, x.slow, candidateQuoteEur(c), 0) || null;
+export function buildMaCrossAlert(c, id, { kind = 'watch', note = '' } = {}) {
+  const x = MA_CROSSES.find((m) => m.id === id), from = x && maCrossFrom(c, x);
+  if (!from) return null;
+  return { id: newAlertId(), kind, type: 'ma_cross', fast: x.fast, slow: x.slow, from, dir: kindToDir(kind), enabled: true, label: maCrossLabel(x, from),
+    note: note || undefined, basis: { kind: 'ma_cross' }, created_at: new Date().toISOString() };
 }
 
 /* +pct → target (price_above) · −pct → stop (price_below), anchored on entry. */

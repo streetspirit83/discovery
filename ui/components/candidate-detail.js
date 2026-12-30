@@ -25,7 +25,7 @@ import { ANALYST_ACTIONS, mergeNews } from '../lib/tv-news.js?v=20261226b';
 import { filingLabel, filingTone } from '../lib/sec-filings.js?v=20261219a';
 import { rangeInputs, rangeView } from '../lib/range-levels.js?v=20261104a';
 import { armedLevels, rangeAlarmOn, levelAlarm } from '../lib/range-alarm.js?v=20261104b';
-import { candidateQuoteEur } from '../lib/alerts.js?v=20261103h';
+import { candidateQuoteEur } from '../lib/alerts.js?v=20261230t';
 import { eurBasisFactor, barsUnitAdj } from '../lib/eur-basis.js?v=20261103h';
 import { reverseDcf, growthLadder, impliedGrowthForValue, fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
 import { buildForecast, futureBusinessDays, probAtOrAbove, SIGMA_FROM_ATRP, DRIFT_DAMPING } from '../lib/tv-forecast.js?v=20260819a';
@@ -40,13 +40,16 @@ import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=2026122
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
 import { tradeRule, TR } from '../lib/trade-rules.js?v=20261230k';
 import { FIT_WORD } from '../lib/market-fit.js?v=20261229f';
-import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261230p';
+import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261230t';
+import { patternsOf } from '../lib/chart-patterns.js?v=20261230t';
+import { patternChartSVG } from './pattern-chart.js?v=20261230t';
+import { trendPhase, PHASES } from '../lib/trend-strength.js?v=20261230t';
 import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261230p';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261229c';
 import { trend200, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
-import { mcapScale, mcPos, MC_ZONES } from '../lib/mcap-scale.js?v=20261230q';
+import { mcapScale, mcPos, MC_ZONES } from '../lib/mcap-scale.js?v=20261230t';
 import { fundPanel } from './fund-panel.js?v=20261229d';
 import { SC_HORIZONS, sectorVerdict } from '../lib/sector-context.js?v=20261220g';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
@@ -918,11 +921,49 @@ function renderTradeTab(c, disp, pc, tl, archived = false) {
   const pl = c.mk_entry > 0 && px != null ? (px / c.mk_entry - 1) * 100 : null;
   return `${renderRuleBlock(c, disp, tl)}${renderEntryBlock(c, disp, pc, tl, archived)}
     <div class="tb-accs">
+      ${patternAcc(c, disp)}
       ${pos ? trendAcc('pos', 'Position', [sh != null ? `${Number(sh).toLocaleString('de-DE')} Stück` : null, pl == null ? null : `<b class="${pl >= 0 ? 'pos' : 'neg'}">${fmtPct(pl)}</b>`].filter(Boolean).join(' · '), pos) : ''}
       ${odds ? trendAcc('odds', 'Nächste 3 Wochen', `<span class="pos">+20 %: ${oddsText(odds.up)}</span> · <span class="neg">−20 %: ${oddsText(odds.down)}</span>`, oddsBlock(c)) : ''}
       ${trendAcc('brk', 'Signale', [bo ? `↑ ${bo.breakoutProbabilityPct}%` : null, bd ? `↓ ${bd.breakdownProbabilityPct}%` : null].filter(Boolean).join(' · ') || 'keine LS-Historie', signals)}
       ${c.tv_data ? trendAcc('levels', 'Kurs-Daten', 'SMA · Pivots · Hochs/Tiefs', priceLevelsTable(c.tv_data)) : ''}
     </div>`;
+}
+
+/* Chartformationen (lib/chart-patterns.js, seit 30.12.2026, Vorgabe David): Zeile im Reiter Entry, aufgeklappt je Formation ein Chart mit den Marken, auf die es ankommt.
+   Eigene Aussage nur zur Formation, kein Urteil: Die Handelsregel führt weiter. */
+function patternAcc(c, disp) {
+  const r = patternsOf(c), f = r ? barsDisplayFactor(disp, c.swing_analysis) : null;
+  if (!r || f == null) return trendAcc('form', 'Chartformation', 'folgt mit den Tageskerzen', '<p class="pv-muted">Die Erkennung braucht mindestens 60 Tageskerzen.</p>');
+  if (!r.best) return trendAcc('form', 'Chartformation', 'keine erkannt', '<p class="pv-muted">In den letzten 180 Handelstagen passt keine Formation sauber genug.</p>');
+  const closes = c.swing_analysis.ohlc.map((x) => x.c), P = (v) => zonePrice(v * f), up = (x) => (x.trend === 'up' ? 'Aufwärtstrend' : 'Abwärtstrend');
+  const mean = (x, dir) => (x.trend == null ? '' : (dir === 'up') === (x.trend === 'up') ? ' (bestätigt den Trend)' : ' (Trendumkehr)');
+  const row = (k, v) => `<li><span>${k}</span><b>${v}</b></li>`;
+  const facts = (x) => { const buf = 0.5 * r.atr, out = [];
+    if (x.state === 'forming') {
+      out.push(row('Kaufsignal', `Schluss über ${P(x.hi + (x.kind === 'vshape' ? 0 : buf))}${x.kind === 'vshape' || x.rim ? '' : mean(x, 'up')}`));
+      if (!x.rim) out.push(row('Verkaufssignal', `Schluss unter ${P(x.lo - buf)}${mean(x, 'down')}`));
+      const t = [x.target.up > 0 ? `↑ ${P(x.target.up)}` : '', x.target.down > 0 ? `↓ ${P(x.target.down)}` : ''].filter(Boolean); if (t.length) out.push(row('Kursziel bei Ausbruch', t.join(' · ')));
+    } else {
+      out.push(row('Ausbruch', x.ago === 0 ? 'am letzten Handelstag' : `vor ${x.ago} Handelstag${x.ago === 1 ? '' : 'en'}`));
+      if (x.goal) out.push(row('Rechnerisches Ziel', `${P(x.goal)} (${pctD((x.goal / closes.at(-1) - 1) * 100, 1)})${x.hit ? ', schon erreicht' : ''}`));
+      if (x.vol) out.push(row('Volumen am Ausbruch', `${fmtN(x.vol, 1)}× üblich${x.vol >= 1.5 ? ', stützt' : x.vol < 1 ? ', dünn' : ''}`));
+      if (x.state === 'failed') out.push(row('Lage', 'Kurs wieder innerhalb der Formation'));
+    }
+    if (x.trend) out.push(row('Vorherrschender Trend', up(x)));
+    if (x.touches) out.push(row('Berührungen', x.touches));
+    return `<ul class="cp-facts">${out.join('')}</ul>`; };
+  const b = r.best, more = Math.min(1, r.list.length - 1);
+  return trendAcc('form', 'Chartformation', `<b class="${TONE_CLS[b.tone]}">${b.name}</b> · ${b.state === 'forming' ? 'im Aufbau' : b.state === 'failed' ? 'Fehlausbruch' : `Ausbruch\u00a0${b.state === 'up' ? '↑' : '↓'}`}${more ? ` · +${more}` : ''}`,
+    `${r.list.slice(0, 2).map((x) => `<section class="cp-item"><p class="cp-head"><b>${x.name}</b> <span class="${TONE_CLS[x.tone]}">${x.head}</span></p>${patternChartSVG(x, closes, f)}${facts(x)}</section>`).join('')}`);
+}
+
+/* Trendstärke nach Buch (lib/trend-strength.js, seit 30.12.2026, Vorgabe David): fünf Phasen nach dem Abstand zur SMA200, je Phase eine Investitionsquote. */
+function phaseAcc(c) {
+  const tv = c.tv_data, close = tv?.close ?? tv?.close_1m, p = close > 0 && tv?.sma200 > 0 ? trendPhase((close / tv.sma200 - 1) * 100, tv.atrp) : null;
+  if (!p) return trendAcc('phase', 'Trendstärke und Quote', '—', '<p class="pv-muted">SMA200 fehlt.</p>');
+  const steps = PHASES.map((x, i) => `<li class="${i + 1 === p.step ? 'is-now' : i + 1 < p.step ? 'is-past' : ''}"><small>${x.nr}</small><b>${x.quota} %</b><small>${i + 1 < PHASES.length ? `${x.from}–${PHASES[i + 1].from} %` : `ab ${x.from} %`}</small></li>`).join('');
+  return trendAcc('phase', 'Trendstärke und Quote', p.step ? `Phase ${p.nr} · Quote ${p.quota}\u00a0%` : 'unter SMA200 · Quote 0\u00a0%',
+    `<ol class="tp-steps">${steps}</ol><p class="tb-hint">Der Kurs liegt <b>${fmtN(Math.abs(p.dist), 1)} % ${p.dist < 0 ? 'unter' : 'über'} der SMA200</b>${p.atrs == null ? '' : `, das sind ${fmtN(Math.abs(p.atrs), 1)} übliche Tagesspannen`}.${p.over ? ` <b class="qe-warn">Stark überdehnt: Die Quote stünde bei 100 %, obwohl große Rückschläge hier häufiger sind.</b>` : ''} Die Quote ist die Regel aus dem Buch und kennt weder Depot noch Vermögen.</p>`);
 }
 
 const ruleFor = (c) => tradeRule(c, marketRegime(regionOf(c.exchange)), ruleCtx());
@@ -940,7 +981,7 @@ function entryZone(c, x, disp, kurs) {
   return { z, lo, hi, broken, active, at, gap: at === 'above' ? (1 - hi / p) * 100 : null, entry: !active || at === 'broken' ? null : at === 'in' || at === 'below' ? p : hi };
 }
 const ZONE_ALL = Object.keys(BZ_KIND);
-/* Herleitung unter dem Chart: alle sechs Methoden, getroffene mit ihrer Marke. */
+/* Herleitung unter dem Chart: alle sieben Methoden, getroffene mit ihrer Marke. */
 const zoneWhy = (z) => `<div class="ez-why"><p><b>${z.n} von ${z.of} Methoden</b> treffen sich in der Zone</p><ul>${ZONE_ALL.map((k) => { const h = z.kinds.find((q) => q.key === k); return `<li class="${h ? 'is-hit' : ''}">${h ? icons.check : '<i></i>'}<span>${BZ_KIND[k]}</span><small>${h ? h.text : 'keine Marke'}</small></li>`; }).join('')}</ul></div>`;
 
 /* Chart und Kacheln: Kaufzone samt Herleitung, dazu Unterstützung und Widerstand als neutrale Linien (dieselben Levels wie Liste und 1J-Chart). */
@@ -1483,6 +1524,7 @@ function trendSections(c) {
     ${trendAcc('me', 'Rücksetzer (ME)', !q ? '—' : [miss ? `${miss} ${miss === 1 ? 'Pflicht' : 'Pflichten'} offen` : 'alle Pflichten erfüllt', q.crv == null ? null : `CRV ${fmtN(Math.floor(q.crv * 10) / 10, 1)}`].filter(Boolean).join(' · '), renderQEntryBlock(c) + (k ? `<p class="tb-hint"><b class="${TONE_CLS[k.tone]}">Score, ME und TW: ${k.title}.</b> ${k.text}</p>` : ''))}
     ${tw ? trendAcc('tw', 'Warnzeichen (TW)', t.score == null ? 'zu wenige Daten' : `${TW_LEVEL[t.level].label}${t.d5 ? ` · 5 T ${pp(t.d5)}` : ''}`, tw) : ''}
     ${trendAcc('sector', 'Sektor', sec, renderSectorBlock(c))}
+    ${phaseAcc(c)}
     ${trendAcc('sma', 'SMA-Linien', a ? `Stärke ${a.partial ? '~' : ''}${a.score} · ${TREND_STATUS[a.status]?.label ?? ''}` : '—', renderSma200Block(c) + renderSmaScoreBlock(c))}
     ${trendAcc('mood', 'Technik und Stimmung', [r == null ? null : `TV ${tvRatingLabel(r)}`, st?.bullish != null ? `${fmtNum(st.bullish, 0)}% Bullen` : null].filter(Boolean).join(' · ') || '—', renderTvRatingBlock(c) + renderStocktwitsBlock(c))}
   </div>`;
@@ -2666,7 +2708,7 @@ export class CandidateDetail {
         drags.push(wr && rg ? { line, price, kind: wr, k: rg.k, color } : { line, price, kind: 'alert', alert: al, k: alertF, color });
         continue;
       }
-      const dyn = DYN[al.type];
+      const dyn = al.type === 'ma_cross' && al.fast === 'price' ? [`sma${al.slow}`, `--sma-${al.slow}`, `SMA${al.slow}-Kreuzung`] : DYN[al.type];
       if (!dyn) continue;
       eur = quote()[dyn[0]];
       if (!(eur > 0)) continue;

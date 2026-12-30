@@ -9,13 +9,13 @@
  */
 import { aiStamps, aiMarkSeen } from '../lib/ai-flag.js?v=20261228f';
 import { withData } from '../lib/market-scope.js?v=20261116d';
-import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261229f';
+import { sectorMapHtml, sectorMapClick, defaultSmapState, WIDE_MQ } from './sector-map.js?v=20261230t';
 import { deskOf } from '../lib/sector-desk.js?v=20261221c';
 import { loadBest, knownFinder } from '../lib/sector-best.js?v=20261222e';
-import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261220g';
-import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261220g';
+import { loadRuns, syncRuns } from '../lib/sector-outlook.js?v=20261230t';
+import { loadSectorMarket, cachedSectorMarket, isFresh, loadEtfs, etfOfNode } from '../lib/sector-market.js?v=20261230t';
 import { loadMarketRegime } from '../lib/market-regime.js?v=20261226h';
-import { clusterRadialHtml, clusterRadialClick, defaultRadialState, bindClusterRadial } from './cluster-radial.js?v=20261215d';
+import { clusterRadialHtml, clusterRadialClick, defaultRadialState, bindClusterRadial } from './cluster-radial.js?v=20261230t';
 
 /* Gretas Einordnung der Prüfliste (seit 27.12.2026): Feld `themes` ihres jüngsten Sonntagseintrags (kind hypo) → { day, by: key → {verdict, text} }. */
 function gretaThemes(briefings) {

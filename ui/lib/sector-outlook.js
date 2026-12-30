@@ -20,8 +20,8 @@
  */
 
 import { median } from './market-scope.js?v=20261116d';
-import { benchLine } from './sector-tree.js?v=20261215a';
-import { etfSince, WORLD } from './sector-market.js?v=20261220g';
+import { benchLine } from './sector-tree.js?v=20261230t';
+import { etfSince, WORLD } from './sector-market.js?v=20261230t';
 
 export const OUT_HORIZONS = [
   { key: '1M', label: '1 Monat', months: 1, acc: 'den nächsten Monat', dat: 'im nächsten Monat' },

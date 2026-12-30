@@ -1262,6 +1262,15 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   höchstens 4,5 ATR bzw. 18 % unter dem Kurs, Schwellen in `BZ` (gesetzt, nicht im Rückblick geprüft). Die Handelsregel führt weiter: `range` aus `tradeRule` ist nur noch die Grenze, in der die Zone liegen darf (`limit`); wait/mid/mom → graue
   „vorgemerkte Zone“, Messer und kein Trend → keine. `entryZone` in `candidate-detail.js` rechnet in die Anzeige-Währung, Herleitung (`zoneWhy`) unter dem Chart, Glossar-Eintrag `kaufzone`. Braucht Tageskerzen, deshalb nur im Detail-Sheet, keine
   Tabellenspalte. Die Kachel „Frühe Drehung“ in Monitor › Umbrüche samt Messung ist am selben Tag wieder entfernt worden (David: trägt nicht).
+- **Chartformationen** (seit 30.12.2026, Vorgabe David nach einem Trendfolge-Buch; `lib/chart-patterns.js` rein, Anzeige `components/pattern-chart.js` + `patternAcc` in `candidate-detail.js`, Test `node tools/chart-patterns/test.mjs`):
+  Reiter Entry, Zeile „Chartformation“: Trendkanal, Dreieck (symmetrisch/auf-/absteigend), Keil, Flagge, Wimpel, V, Tasse (mit Henkel), Rounding Bottom aus den 180 Tageskerzen, höchstens zwei je Titel. Je Formation Kauf-/Verkaufsmarke,
+  rechnerisches Ziel, Bestätigung oder Umkehr gegen die Lage zur SMA200, Fehlausbruch. Schwellen `CP`, gesetzt, nicht im Rückblick geprüft. Reine Anzeige; nur die untere Linie eines steigenden oder waagerechten Kanals
+  (`channelFloor`) zählt als siebte Methode `chan` in der Kaufzone (geht „sechs Methoden“ darüber vor; „Trendlinien“ heißt dort jetzt „Durchschnitte“).
+- **Trendstärke, Quote, Trendbreite** (seit 30.12.2026, Vorgabe David; `lib/trend-strength.js`): fünf Phasen nach Abstand zur SMA200 mit der Investitionsquote aus dem Buch (Reiter Trend `phaseAcc`, je Leitindex im Marktüberblick) und
+  Index gegen Anteil der mitlaufenden Aktien (Konvergenz/Divergenz, nur USA und Europa; ersetzt „x % der Aktien darüber“ unter Technik). Reine Anzeige, die Quote ist keine Empfehlung.
+- **GD-Kreuzung als Alarm** (`ma_cross`, seit 30.12.2026): Alert-Fenster, Gruppe „GD-Kreuzungen“. `from` = Seite bei der Anlage, feuert beim Wechsel (Kurs erst ab `MA_BAND` 1 % jenseits). Rechnet mit `q.sma20/50/200`; die älteren
+  `ma20/50/200_below` rechnen auf dem Server mit EMA, in der App mit SMA. `status-logic.js` in `ui/lib` und `netlify-backend` gleich halten.
+  **Serverteil noch nicht auf `main`** (Vorgabe David: vorerst kein Netlify-Deploy): liegt fertig auf dem Zweig `claude/gd-alarme-server`. Bis dahin kein Push, das Alert-Fenster sagt es (`MA_CROSS_PUSH` in `alerts.js`, danach auf `true`).
 - **Börsenfeiertage im Monitor-Bericht** (seit 26.12.2026): `tv_data.bar_day` (Scanner-Spalte 151 `time_business_day`, Handelstag des letzten Kurses). Liegt er vor
   dem Handelstag, war die Heimatbörse zu: `chg_1d` zählt als 0, der Titel fehlt unter den Tages- und Volumen-Movers (`closed` in `buildReport`), `breadth.exchange_closed`
   zählt sie, `stocks[].exchange_closed` markiert sie. Anlass: 24.12.2026, 89 Europa-Titel trugen die Bewegung vom 23.12. doppelt.

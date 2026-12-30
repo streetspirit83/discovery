@@ -4,8 +4,8 @@
 import { pathOf } from '../lib/upheaval.js?v=20261230b';
 import { groupName } from '../lib/dyn-groups.js?v=20261229f';
 import { businessFocus } from '../lib/business-focus.js?v=20261229f';
-import { mcapUsd } from '../lib/compare-data.js?v=20261213d';
-import { mcapClass } from '../lib/mcap-scale.js?v=20261230q';
+import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
+import { mcapClass } from '../lib/mcap-scale.js?v=20261230t';
 import { trendSpan, trendLine, LINE_DAYS } from '../lib/trend-span.js?v=20261230q';
 import { trendLight } from '../lib/trend-light.js?v=20261229c';
 import { newScores } from '../lib/new-scores.js?v=20261225d';

@@ -17,7 +17,7 @@
 
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228f';
 import { smaTrendScore, TREND_STATUS, TREND_MARKETS, marketOf, SMA_TS } from '../lib/sma-trend-score.js?v=20261225o';
-import { USD_PER } from '../lib/rankings-filter.js?v=20261126a';
+import { USD_PER } from '../lib/rankings-filter.js?v=20261230t';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const sp = (v, d = 1) => (v == null || Number.isNaN(v) ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d).replace('.', ',')}%`);
