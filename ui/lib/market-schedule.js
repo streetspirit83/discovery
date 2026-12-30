@@ -37,6 +37,27 @@ export function regionPlan(now = new Date()) {
   return { key: `${order.join()}|${strip.join()}`, open, order, strip };
 }
 
+/* News-Liste unter der Ampel (seit 30.12.2026, Vorgabe David): Feeds je Region [Ticker, Sprache, Label]. Shanghai gibt es nur englisch in brauchbarer Zahl. */
+export const NEWS_FEEDS = {
+  us: [['SP:SPX', 'en', 'S&P 500'], ['NASDAQ:NDX', 'en', 'Nasdaq 100']],
+  eu: [['XETR:DAX', 'de', 'DAX']],
+  asia: [['TVC:NI225', 'de', 'Nikkei'], ['TVC:KOSPI', 'de', 'KOSPI'], ['TVC:HSI', 'de', 'Hang Seng'], ['SSE:000001', 'en', 'Shanghai']],
+};
+export const NEWS_LIST = { max: 8, first: 5, days: 3 };
+/** Die beiden Regionen, deren Schlagzeilen geladen werden: die ersten zwei im Zeitplan. */
+export const newsRegions = (now = new Date()) => regionPlan(now).order.slice(0, 2);
+/**
+ * Meldungen je Region ({ region: [{ title, date, … }] }) → Liste: erst bis zu fünf der ersten Region, dann die der zweiten, je neueste zuerst. Bleibt eine Region
+ * unter ihrem Anteil, füllt die andere auf. Gleicher Titel einmal, nur die letzten drei Tage.
+ */
+export function newsBySchedule(by, order, now = Date.now()) {
+  const seen = new Set(), since = now - NEWS_LIST.days * 864e5;
+  const [a, b] = [0, 1].map((i) => (by[order[i]] ?? []).filter((x) => x.date && Date.parse(x.date) >= since).sort((x, y) => Date.parse(y.date) - Date.parse(x.date))
+    .filter((x) => { const k = x.title.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }));
+  const n = Math.min(a.length, Math.max(NEWS_LIST.first, NEWS_LIST.max - b.length));
+  return [...a.slice(0, n), ...b.slice(0, NEWS_LIST.max - n)];
+}
+
 /** Handelt der Index gerade? Nach der Uhr und dem Handelstag des Kurses: An einem Feiertag ohne Kalendereintrag trägt der Kurs noch den alten Tag. */
 export function indexOpen(code, row, now = new Date()) {
   if (STRIP.fut.includes(code)) return !!row?.open;

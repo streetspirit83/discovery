@@ -24,7 +24,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261103h';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261229f';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261230b';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261230d';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261230a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -32,12 +32,12 @@ import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './
 import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261230a';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
-import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261230a';
+import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261230d';
 import { fetchTrends, fetchMarketRows } from './lib/market-day-data.js?v=20261229c';
 import { marketBreadthOf } from './lib/market-day.js?v=20261229c';
 import { newsMood } from './lib/market-world.js?v=20261222b';
-import { fetchBulletData, fetchBulletQuotes } from './lib/market-bullets.js?v=20261230a';
-import { THEME_FEEDS, feedItems, mergeFeeds, customThemes } from './lib/news-themes.js?v=20261230a';
+import { fetchBulletData, fetchBulletQuotes } from './lib/market-bullets.js?v=20261230d';
+import { THEME_FEEDS, feedItems, mergeFeeds, customThemes } from './lib/news-themes.js?v=20261230d';
 import { packStand, addStand, timeLabel, posIn, hasChange, currentOnly } from './lib/dyn-stands.js?v=20261226e';
 import { businessFocus } from './lib/business-focus.js?v=20261229f';
 import { tradeRule } from './lib/trade-rules.js?v=20261229f';
@@ -80,6 +80,7 @@ import { buildLinks } from './lib/link-builder.js';
 import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
 import { icons } from './lib/icons.js?v=20261204b';
+import { NEWS_FEEDS, newsRegions, newsBySchedule } from './lib/market-schedule.js?v=20261230d';
 import { marketStatus } from './lib/market-open.js?v=20261230a';
 import { aiStamps, aiIsNew, BRIEFING_SLOTS } from './lib/ai-flag.js?v=20261228f';
 import { initTapGuard } from './lib/tap-guard.js?v=20261228i';
@@ -2169,21 +2170,15 @@ function scheduleDyn() {
   }, 700);
 }
 
-/* Markt-Schlagzeilen zu S&P 500, Nasdaq 100 (englisch) und DAX (deutsch): derselbe Feed wie Markets › News, ohne KI.
-   Seit 26.12.2026: die jüngsten der letzten 3 Tage statt nur „heute“ nach UTC (am Wochenende und kurz nach Mitternacht blieb die Liste leer),
-   `force` lädt am 30-min-Zwischenspeicher vorbei (Knopf ⟳ im Briefing). */
+/* Markt-Schlagzeilen im Briefing › Ampel: derselbe Feed wie Markets › News, ohne KI. Seit 30.12.2026 folgen sie dem Zeitplan (lib/market-schedule.js): geladen werden
+   die ersten zwei Regionen, die offene zuerst. Die jüngsten der letzten 3 Tage; `force` lädt am 30-min-Zwischenspeicher vorbei (Knopf ⟳ im Briefing). */
 async function loadLiveIndexNews({ force = false } = {}) {
-  const src = [['SP:SPX', 'en', 'S&P 500'], ['NASDAQ:NDX', 'en', 'Nasdaq 100'], ['XETR:DAX', 'de', 'DAX']];
-  const errs = [];
-  const lists = await Promise.all(src.map(([t, lang, label]) => fetchIndexHeadlines(t, lang, { force })
-    .then((n) => (n?.items ?? []).map((it) => ({ ...it, index: label }))).catch((e) => { errs.push(e?.message ?? String(e)); return []; })));
+  const order = newsRegions(), errs = [], by = {};
+  const src = order.flatMap((r) => NEWS_FEEDS[r].map((f) => [r, ...f]));
+  await Promise.all(src.map(([r, t, lang, label]) => fetchIndexHeadlines(t, lang, { force })
+    .then((n) => (by[r] ??= []).push(...(n?.items ?? []).map((it) => ({ ...it, index: label })))).catch((e) => errs.push(e?.message ?? String(e)))));
   if (errs.length === src.length) throw new Error(errs[0]);
-  const seen = new Set();
-  const since = Date.now() - 3 * 864e5;
-  return lists.flat().filter((it) => it.date && Date.parse(it.date) >= since)
-    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
-    .filter((it) => { const k = it.title.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
-    .slice(0, 8);
+  return newsBySchedule(by, order);
 }
 
 /* Neueste Rankings und die Berichte der Auto-Rotation aus dem market-Blob, dazu die Symbol-Auflösung. */

@@ -20,8 +20,8 @@
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { MD_TICKERS } from '../lib/market-day-data.js?v=20261229c';
-import { liveSummary } from '../lib/market-summary.js?v=20261230a';
-import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261230a';
+import { liveSummary } from '../lib/market-summary.js?v=20261230d';
+import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261230d';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
@@ -30,7 +30,7 @@ import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/
 import { trendLightSVG } from '../lib/trend-light.js?v=20261229c';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228f';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261230a';
-import { regionPlan, indexOpen, STRIP_LABEL } from '../lib/market-schedule.js?v=20261230a';
+import { regionPlan, indexOpen, STRIP_LABEL } from '../lib/market-schedule.js?v=20261230d';
 import { regionNotes, boldParts } from '../lib/region-notes.js?v=20261230a';
 import { marketStatus, statusLine } from '../lib/market-open.js?v=20261230a';
 import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228f';
@@ -1256,7 +1256,7 @@ export function renderMarketBriefingModal(opts = {}) {
       if (turned) REG_OPEN.clear();
       const run = QUOTES = { ...(QUOTES ?? {}), plan, loading: true, tried: Date.now(), err: null };
       const again = () => { if (overlay.isConnected && activeKey === 'daily' && current.length && (Number(pick.value) || 0) === 0) mount(0, true); };
-      if (turned) again();
+      if (turned) { again(); if (NEWS) NEWS.tried = 0; runNews(); }   // Schlagzeilen wechseln mit der Region
       try { run.q = await opts.loadQuotes(); run.at = Date.now(); } catch (e) { run.err = e?.message ?? String(e); }
       run.loading = false;
       if (QUOTES === run) again();
