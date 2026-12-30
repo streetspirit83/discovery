@@ -20,7 +20,7 @@ export const KNOWN = [
   { key: 'rates', label: 'Zinsen', re: R('\\bfed\\b|\\bfomc\\b|\\bezb\\b|\\becb\\b|\\bboj\\b|notenbank|zentralbank|central bank|zins(?!en? auf festgeld)|(?:interest|key) rate|rate[- ](?:hike|cut|decision)|rising rates') },
   { key: 'inflation', label: 'Inflation', re: R('inflation|verbraucherpreis|\\bvpi\\b|\\bcpi\\b|\\bpce\\b|teuerung') },
   { key: 'yields', label: 'Anleiherenditen', re: R('anleiherendite|staatsanleihe|\\brenditen\\b|treasur|bond yield|\\byields?\\b') },
-  { key: 'oil', label: 'Ölpreis', re: R('\\böl(?:preis|e?s?\\b|markt)|\\boil\\b|\\bcrude\\b|\\bopec|\\bbrent\\b|hormu[sz]|tankerangriff') },
+  { key: 'oil', label: 'Ölpreis', re: R('(?<!\\p{L})öl(?:preis|e?s?(?!\\p{L})|markt)|\\boil\\b|\\bcrude\\b|\\bopec|\\bbrent\\b|hormu[sz]|tankerangriff') },
   { key: 'budget', label: 'Staatsschulden', re: R('shutdown|haushaltsstreit|schuldenobergrenze|debt ceiling|staatsschuld|fiscal') },
   { key: 'geo', label: 'Geopolitik', broad: true, re: R('geopoli|\\bkrieg|\\bwar\\b(?! chest)|nahost|nahen osten|middle east|\\biran|ukrain|taiwan|raketen|missile') },
   { key: 'jobs', label: 'Konjunktur', broad: true, re: R('konjunktur|arbeitsmarkt|rezession|recession|\\bgdp\\b|\\bbip\\b|jobs report|payroll|industrial data|einzelhandelsums|retail sales') },
@@ -88,13 +88,13 @@ start|beginn|eröffnung|schluss|ausblick|vorgabe|entwicklung|bewegung|richtung|r
 weihnacht|heiligabend|feiertag|silvester|neujahr|vorweihnacht|jahresend|santa|claus|werte|techwerte|technolog|tech|sektor|branche|titel|megacap|blue|chips$|unternehmen|firma|firmen|konzern|daten|ergebnis|zahlen|prognose|erwartung|aussicht|ziel|chance|risik|bedenken|befürcht|zweifel|wetten|spekulation|
 kauflaune|kasse|boden|serie|folge|strecke|grund|gründe|dinge|warum|was$|wie$|die$|der$|das$|den$|dem$|des$|ein|eine|einen|und|von|vor|nach|bei|mit|für|aus|trotz|dank|sowie|während|angesichts|laut|wegen|unter|über|weiter|wieder|leichte|deutlich|etwas|kaum|wenig|kräftig|solide|zumeist|überwiegend|durchwachsen|verhalten|
 roundup|börsentag|flash|news|bericht|tagesbericht|überblick|rückblick|wochen|morgen|abend|mittag|nacht|session|sitzung|bitcoin|gold|goldpreis|silber|kupfer|krypto|etf|spy|voo|dividende|anlage|portfolio|strateg|haus|bank$|banken$|citi$|goldman|sachs|morgan|stanley|jpmorgan|hsbc|ubs$|insgesamt|ende|anfang|mitte|reihe|teil|zug|lage|frage|thema|
-schwung|dynamik|tempo|impuls|gegenwind|rückenwind|unsicher|nervos|ruhe$|handlungs|umsatz|volumen|abschlag|aufschlag|zuwachs|zuwächse|einbruch|absturz|crash|korrektur|konsolidierung|stabil|verschnauf|pause$|sog$|spur|kampf|stelle|seite|fahrt|form|luft|kraft|mut$|schub|sprung|rutsch|ausverkauf|überhang|swing|level|marke|widerstand|unterstützung|chart|todeskreuz|trend)`.replace(/\n/g, ''));
+schwung|dynamik|tempo|impuls|gegenwind|rückenwind|unsicher|nervos|ruhe$|handlungs|gering|umsatz|volumen|abschlag|aufschlag|zuwachs|zuwächse|einbruch|absturz|crash|korrektur|konsolidierung|stabil|verschnauf|pause$|sog$|spur|kampf|stelle|seite|fahrt|form|luft|kraft|mut$|schub|sprung|rutsch|ausverkauf|überhang|swing|level|marke|widerstand|unterstützung|chart|todeskreuz|trend)`.replace(/\n/g, ''));
 const STOP_EN = R(`^(?:stock|share|equit|market|trad(?:e|es|er|ers|ing)$|invest|analyst|index|indices|indexes|future|emini|mini|dow$|jones|nasdaq|nikkei|kospi|hang|seng|stoxx|ftse|dax|sensex|nifty|bse$|nse$|wall|street|york|frankfurt|tokyo|hong|kong|europ|asia|german|japan|korea|china|chinese|america|global|world|
 gain|loss|rise|rising|rose|fall|fell|drop|climb|jump|slip|slid|sink|surge|soar|tumble|plunge|rally|ralli|rebound|recover|retreat|extend|edge|mixed|flat|lower|higher|high|low|record|open|close|closing|ahead|end|ends|ending|start|begin|kick|day|week|month|year|quarter|today|session|overnight|morning|midday|afternoon|premarket|pre|
 monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|christmas|holiday|santa|claus|eve|new|
 the|and|for|but|with|from|after|before|amid|over|under|into|onto|than|that|this|these|those|what|why|how|when|where|which|who|will|would|could|should|can|may|might|has|have|had|are|was|were|been|being|its|their|our|your|you|his|her|she|they|not|now|out|off|all|any|more|most|less|least|just|still|even|also|only|again|here|there|back|down|about|between|during|through|near|per|vs|says?|said|see|sees|seen|look|watch|eye|eyes|focus|set|gets?|make|makes|take|takes|keep|keeps|come|comes|goes?|going|need|know|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|last|next|best|worst|top|big|bigger|biggest|small|smaller|major|key|good|bad|strong|weak|soft|softer|modest|sharp|slight|broad|straight|early|late|long|short|term|
 point|percent|dollar|euro|yen|won|billion|million|trillion|update|wrap|news|report|data|result|earning|outlook|forecast|expect|estimate|target|price|level|support|resistance|technical|chart|swing|trend|signal|pattern|analysis|preview|recap|summary|alert|live|video|exclusive|sentiment|mood|hope|fear|worr|concern|optimis|cautio|risk|uncertain|volatil|momentum|pressure|boost|lift|weigh|drag|hit|hold|steady|stead|lead|led|leads|move|mover|moving|test|break|breaks|breakout|buy|sell|selloff|seller|buyer|bull|bear|
-sector|tech|technology|compan|firm|group|corp|inc|bank$|banks$|fund|etf|etfs|spy|qqq|bitcoin|crypto|btc|gold|silver|copper|goldman|sachs|morgan|stanley|jpmorgan|citi|ubs|hsbc|bofa|barclays|yardeni|time|chance|reason|thing|event|plan|part|full|half|total|average|return|perform|outperform|history|historical|percentage|review|rate$|rates$|talk)`.replace(/\n/g, ''));
+death|golden|cross|sector|tech|technology|compan|firm|group|corp|inc|bank$|banks$|fund|etf|etfs|spy|qqq|bitcoin|crypto|btc|gold|silver|copper|goldman|sachs|morgan|stanley|jpmorgan|citi|ubs|hsbc|bofa|barclays|yardeni|time|chance|reason|thing|event|plan|part|full|half|total|average|return|perform|outperform|history|historical|percentage|review|rate$|rates$|talk)`.replace(/\n/g, ''));
 const EN_TAIL = /'s$|’s$/;
 
 /** Kandidaten eines Titels → Map Stamm → Schreibweise. Deutsch: nur großgeschriebene Wörter (Hauptwörter, Namen), Koppelwörter getrennt. */
@@ -125,6 +125,23 @@ export function pairsOf(title) {
   }
   return out;
 }
+
+/**
+ * Neues Thema (seit 30.12.2026, Vorgabe David; die App fettet es): am heutigen oder vorigen Handelstag aufgetaucht (`from`), in den fünf Handelstagen davor (`base` bis `from`)
+ * keine `NTH.theme` Meldungen. `test` prüft einen Titel. Reichen die Feeds nicht so weit zurück oder ist die Vergleichsstrecke dünn, gilt das Thema nicht als neu.
+ */
+export function isNewTheme(items, test, { base, from, now = Date.now() }) {
+  const hit = items.filter((x) => x.at >= from && x.at <= now && test(x.title));
+  if (!hit.length) return false;
+  for (const lang of new Set(hit.map((x) => x.lang))) {
+    const mine = items.filter((x) => x.lang === lang);
+    if (Math.min(...mine.map((x) => x.at)) > base || mine.filter((x) => x.at >= base && x.at < from).length < NTH.minBase) return false;
+  }
+  return storiesOf(items.filter((x) => x.at >= base && x.at < from && test(x.title))).length < NTH.theme;
+}
+/** Prüfung für ein Ergebnis von `newThemes`: eines seiner Wörter steht im Titel (Länder in jeder Schreibweise). */
+export const themeTest = (t) => { const w = t.words.map((x) => x.toLowerCase()), p = t.words.filter(placeOf); return (title) => { const x = String(title).toLowerCase();
+  return w.some((v) => x.includes(v)) || (p.length > 0 && (title.match(/\p{L}{4,}/gu) ?? []).some((v) => p.includes(placeOf(v)))); }; };
 
 function screen(items, lang, now, win, known) {
   const mine = items.filter((x) => x.lang === lang && x.at <= now);
@@ -191,7 +208,7 @@ export function mergeThemes(list) {
     const o = out.find((x) => x.words.some((w) => sigs.includes(sig(w)) && (placeOf(w) || x.lang !== t.lang)));
     if (!o) { out.push({ ...t, words, label: words.join(' · ') }); continue; }
     const seen = new Set(o.titles.map((x) => x.title)), more = t.titles.filter((x) => !seen.has(x.title));
-    Object.assign(o, { n: o.n + t.n, ratio: Math.max(o.ratio, t.ratio), since: Math.min(o.since, t.since), sources: [...new Set([...o.sources, ...t.sources])], titles: [...o.titles, ...more].sort((a, b) => b.at - a.at).slice(0, 6) });
+    Object.assign(o, { ...(o.isNew != null || t.isNew != null ? { isNew: !!(o.isNew && t.isNew) } : {}), n: o.n + t.n, ratio: Math.max(o.ratio, t.ratio), since: Math.min(o.since, t.since), sources: [...new Set([...o.sources, ...t.sources])], titles: [...o.titles, ...more].sort((a, b) => b.at - a.at).slice(0, 6) });
   }
   return out;
 }

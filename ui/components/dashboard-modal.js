@@ -50,9 +50,9 @@ import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-sca
 import { mountGroupSelect } from './group-select.js?v=20261228f';
 import { upheavalHtml, upheavalHits, shownPoints, loadNews } from './upheaval-panel.js?v=20261229f';
 import { upheaval } from '../lib/upheaval.js?v=20261229f';
-import { createScoutPanel } from './scout-panel.js?v=20261229f';
-import { setupRows, addToc } from './market-briefing-modal.js?v=20261229f';
-import { dailyPicksHtml } from './daily-picks-panel.js?v=20261219a';
+import { createScoutPanel } from './scout-panel.js?v=20261230a';
+import { setupRows, addToc } from './market-briefing-modal.js?v=20261230a';
+import { dailyPicksHtml } from './daily-picks-panel.js?v=20261230a';
 import { signalMatrixHtml, selectedIds } from './signal-matrix.js?v=20261225k';
 import { buildSetupModel, setupMatrixHtml, epsCardHtml, setupHitsHtml, setupHitCount, setupHits, hasSetupFilter, bindSetupBrush, defaultRevState, revVisibleIds } from './setup-matrix.js?v=20261228f';
 import { signalColumns } from '../lib/market-signals.js?v=20261225k';

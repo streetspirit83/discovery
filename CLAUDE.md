@@ -1201,6 +1201,13 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   **Wöchentliche Pflege** (Vorgabe David): Der Monitor-Lauf schreibt `news_theme_check` in „Discovery Rankings.json“ (`tools/market-bullets/weekly.mjs`: Kandidaten der letzten 7 Tage, Treffer
   der gepflegten Themen, Meldungen ohne Thema). Greta gibt sonntags im Eintrag `kind: hypo` die ganze Liste `news_themes` zurück, `push.mjs` prüft sie (`validateThemes`: höchstens 20, jedes Wort
   mindestens 4 Zeichen, jedes Thema trifft eine Beispiel-Schlagzeile). Die App nimmt die jüngste Liste (`customThemes`) vor `KNOWN`, ohne neue Veröffentlichung.
+- **Zeitplan der Regionen, Indexzeile, neue Themen fett** (seit 30.12.2026, Vorgabe David; geht der Beschreibung darüber vor; Test `node tools/market-bullets/schedule.test.mjs`): Direkt unter der Ampel steht immer eine
+  Indexzeile (`indexStrip`, auch bei zugeklapptem Überblick und pausierter Ampel): ein Abruf (`fetchBulletQuotes`), höchstens alle 15 min und bei jedem Wechsel im Zeitplan. Welche Kurse und in welcher Reihenfolge die
+  Regionen stehen, sagt `regionPlan` (`lib/market-schedule.js`); offen ist nur die oberste Region, von Hand Geöffnetes gilt bis zum nächsten Wechsel (`REG_OPEN`). Blass = Börse zu. In `market-open.js` endet Asien
+  seitdem mit Hongkong, Xetra schließt am letzten Handelstag des Jahres um 14:00 (`xetraCloseMinutes`).
+  **Fett** ist nur ein neues Thema: heute oder am vorigen Handelstag aufgetaucht, in den fünf Handelstagen davor unter zwei Meldungen (`isNewTheme`). **Gretas Texte** je Region stehen im Eintrag `kind: daily`, Feld
+  `regions` (`lib/region-notes.js`: Lage, Trendthema, Folge, `neu`), gelten nur am Tag des Eintrags und ersetzen dort die Zeile „Themen“; `push.mjs` prüft sie und nimmt alte Begriffe aus der Fettung (`pruneNew`).
+  Aufgabentext: `docs/GRETA_REGIONEN.md`.
 - **Marktregime** (seit 26.12.2026, Vorgabe David; `lib/market-trend.js` rein, Abruf `fetchTrends` in `market-day-data.js`: ein Yahoo-`spark`-Abruf für sieben Indizes, 3 h je Gerät):
   Briefing › Heute, zugeklappt drei Felder USA · Europa · Asien, offen je Index Linie gegen SMA200, Regime (Bulle/Bär/seitwärts wie `trend200.js`) und Trend-Ampel (`lightAt` mit
   Schwelle 0,4 % statt 0,8 %). `turn` = die Ampel zeigt gegen das Regime. **Markttag-Ampel:** Drehen S&P 500 und Nasdaq 100 beide nach unten, höchstens gelb (`turnCap`), im Lauf wie live;

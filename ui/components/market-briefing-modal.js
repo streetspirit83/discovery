@@ -20,8 +20,8 @@
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { MD_TICKERS } from '../lib/market-day-data.js?v=20261229c';
-import { liveSummary } from '../lib/market-summary.js?v=20261229c';
-import { marketBullets, plainCap, plainReason } from '../lib/market-bullets.js?v=20261229c';
+import { liveSummary } from '../lib/market-summary.js?v=20261230a';
+import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261230a';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
@@ -29,8 +29,10 @@ import { createDynamics, dynamicsSlot } from './dynamics-bands.js?v=20261229f';
 import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/market-trend.js?v=20261229c';
 import { trendLightSVG } from '../lib/trend-light.js?v=20261229c';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228f';
-import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261218a';
-import { marketStatus, statusLine } from '../lib/market-open.js?v=20261227k';
+import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261230a';
+import { regionPlan, indexOpen, STRIP_LABEL } from '../lib/market-schedule.js?v=20261230a';
+import { regionNotes, boldParts } from '../lib/region-notes.js?v=20261230a';
+import { marketStatus, statusLine } from '../lib/market-open.js?v=20261230a';
 import { aiFlag, aiStamps, aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228f';
 import { deskBadge } from '../lib/sector-desk.js?v=20261221c';
 import { marketRegime, REGIME_REGIONS } from '../lib/market-regime.js?v=20261226h';
@@ -262,6 +264,8 @@ let LIVE = null;
 let NEWS = null;     // Markt-Schlagzeilen am jüngsten Tag { items, at, loading, err }, seit 26.12.2026 unabhängig von der Live-Ampel (auch Wochenende/Feiertag)
 let TRENDS = null;    // Marktregime { idx: {Code → marketTrend}, at, loading, err }
 let BULLETS = null;   // Marktüberblick { data, loading, err }, nur auf Knopfdruck geladen (lib/market-bullets.js); der letzte Stand bleibt je Gerät
+let QUOTES = null;    // Indexzeile unter der Ampel { q, at, plan, tried, loading, err } (seit 30.12.2026)
+const REG_OPEN = new Map();   // von Hand auf- oder zugeklappte Regionen, gilt bis zum nächsten Wechsel im Zeitplan
 const BULLET_OPEN = new Set();   // aufgeklappte neue Themen, überstehen das Neuzeichnen
 let MORE_OPEN = false; // „Termine und Rückblick“
 let DYN_DAY = null;   // jüngster Tag in „Heute“: nur dort steht die Dynamik-Matrix
@@ -353,7 +357,7 @@ function trendMeta(md) {
 /* Hauptkarte: zeigt die gerade massgebliche US-Ampel (seit 22.12.2026) – vor der Eröffnung die gemessene bzw. vorläufige
    Vorbörsen-Ampel, ab der Eröffnung die der US-Börse. Vergangene Tage zeigen die gemessene. */
 function ampelCard(md, note, calc = '', newest = false) {
-  if (LIVE?.phase === 'abroad') return abroadCard(calc);
+  if (LIVE?.phase === 'abroad') return abroadCard(calc, note);
   const res = LIVE?.res ?? null, ph = LIVE?.phase ?? null;
   const measured = !!md?.light && (!res || ph === 'pre');
   const x = measured ? md : res ?? md;
@@ -382,13 +386,14 @@ function ampelCard(md, note, calc = '', newest = false) {
       ${LIVE || newest ? refreshBtn() : ''}
     </div>
     ${LIVE?.err && res ? `<p class="mt-card__meta warn">Letzter Abruf fehlgeschlagen: ${esc(LIVE.err)}. Gezeigt ist der Stand von ${esc(timeOf(res.at))}.</p>` : ''}
-    ${newest ? `${caps.map((c) => `<p class="mt-lead">${esc(plainCap(c))}</p>`).join('')}${overviewHtml()}` : lead ? `<p class="mt-lead">${!summary && note?.lead ? `${aiFlag('Greta')} ` : ''}${esc(lead)}</p>` : ''}
+    ${newest ? indexStrip() : ''}
+    ${newest ? `${caps.map((c) => `<p class="mt-lead">${esc(plainCap(c))}</p>`).join('')}${overviewHtml(note)}` : lead ? `<p class="mt-lead">${!summary && note?.lead ? `${aiFlag('Greta')} ` : ''}${esc(lead)}</p>` : ''}
     ${calc}
   </div>`;
 }
 
 /* US-Feiertag, aber Asien oder Europa handeln (seit 27.12.2026, Vorgabe David): die Ampel rechnet nur mit den offenen Börsen. */
-function abroadCard(calc) {
+function abroadCard(calc, note) {
   const ab = LIVE?.res?.abroad ?? null;
   const label = ab ? ABROAD[ab.light] : LIVE?.err ? 'Nicht abrufbar' : 'Rechne …';
   const meta = ab ? `${esc(ab.score)} Punkte · ${esc(ab.parts.map((p) => `${p.label} ${nf(0).format(p.points)}/${p.max}`).join(' · '))}`
@@ -400,8 +405,9 @@ function abroadCard(calc) {
         <div class="mt-card__meta">${meta}</div></div>
       ${refreshBtn()}
     </div>
+    ${indexStrip()}
     <p class="mt-lead">Heute handeln nur Börsen außerhalb der USA. Die Ampel rechnet mit Nikkei, KOSPI, DAX, Euro Stoxx 50 und den DAX-Schlagzeilen.</p>
-    ${overviewHtml()}
+    ${overviewHtml(note)}
     ${calc}
   </div>`;
 }
@@ -566,21 +572,44 @@ function newsFold(newest, news, day) {
    letzte Stand bleibt mit Datum stehen. Darunter neue Themen, die in den Schlagzeilen plötzlich gehäuft vorkommen (lib/news-themes.js). */
 const OV_KEY = 'discovery_mt_overview';   // '0' = zugeklappt, sonst offen (je Gerät)
 let OV_OPEN = (() => { try { return localStorage.getItem(OV_KEY) !== '0'; } catch { return true; } })();
-function overviewHtml(title = 'Marktüberblick ·') {
+/* Indexzeile (seit 30.12.2026, Vorgabe David): immer sichtbar direkt unter der Ampel, welche Kurse steht im Zeitplan (lib/market-schedule.js). Blass = Börse geschlossen. */
+function indexStrip() {
+  const saved = BULLETS?.data, use = QUOTES?.q && !(saved?.at > QUOTES.at) ? QUOTES : saved?.q ? saved : null;
+  if (!use) return QUOTES?.err ? `<p class="mt-card__meta warn">Indizes nicht abrufbar: ${esc(QUOTES.err)}</p>` : QUOTES?.loading ? '<p class="mt-card__meta">Indizes werden geladen …</p>' : '';
+  const now = new Date(), today = berlinDay(now), plan = regionPlan(now);
+  const cell = (c) => { const x = use.q[c]; if (x?.change == null) return ''; const open = indexOpen(c, x, now), old = x.day && x.day < today;
+    return `<a class="mt-ind mt-ind--${x.change > 0 ? 'pos' : x.change < 0 ? 'neg' : 'flat'} mt-ix${open || !plan.open.length ? '' : ' mt-old'}" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(BULLET_CODES[c])}&amp;interval=1D" target="_blank" rel="noopener" title="${esc(`${STRIP_LABEL[c]}: ${open ? 'Handel läuft' : 'geschlossen'}${x.day ? `, Kurs vom ${dm(x.day)}` : ''}. Chart in TradingView`)}"><small>${esc(STRIP_LABEL[c])}</small>${esc(pctT(x.change))}<small>${esc(old ? dmShort(x.day) : absVal(x.close))}</small></a>`; };
+  return `<div><div class="mt-inds mt-ixs">${plan.strip.map(cell).join('')}</div><div class="mt-card__meta mt-ixs__at">Kurse ${esc(dm(berlinDay(use.at)))}, ${esc(timeOf(new Date(use.at).toISOString()))}${QUOTES?.err ? ' · <span class="warn">letzter Abruf fehlgeschlagen</span>' : ''}</div></div>`;
+}
+const NEW_TIP = 'Neu: kam in den fünf Handelstagen davor nicht vor';
+const boldText = (text, terms) => boldParts(text, terms).map((p) => (p.b ? `<b title="${NEW_TIP}">${esc(p.t)}</b>` : esc(p.t))).join('');
+/* Eine Region: Gretas Zeilen von heute, sonst die automatischen Themen; Technik immer aus den Kursen. Neue Themen, die Greta noch nicht kennt, stehen zusätzlich da. */
+function regionHtml(key, x, g, first, d, note) {
+  const label = x?.label ?? { us: 'USA', eu: 'Europa', asia: 'Asien' }[key], names = (l) => l.map((t) => (x.bold.includes(t) ? `<b title="${NEW_TIP}">${esc(t)}</b>` : esc(t))).join(', ');
+  const late = g && x ? x.bold.filter((t) => !t.split('/').some((w) => g.text.toLowerCase().includes(w.toLowerCase()))) : [];
+  const li = (k, html) => `<li><span>${k}:</span> ${html}</li>`;
+  const rows = [...(g ? g.lines.map(([k, t]) => li(k, boldText(t, g.bold))) : []),
+    !x ? '' : !g ? li('Themen', x.themes.length ? names(x.themes) : d.news_n ? 'kein klares Thema' : 'keine Schlagzeilen geladen') : late.length ? li('Themen', names(late)) : '',
+    x ? li('Technik', esc(x.tech.join(' · ').replace(/ %/g, '\u00a0%'))) : ''];
+  return `<details class="mt-bu__li mt-bu__li--${x?.tone ?? 'none'}" data-mt-reg="${key}"${REG_OPEN.get(key) ?? first ? ' open' : ''}><summary><span class="mt-bu__t">${esc(label)}${x ? `: ${esc(x.head)}` : ''}</span></summary>
+    ${g ? `<div class="mt-bu__by">${aiFlag('Greta')} <span class="mb-tag">${esc(dm(note.day))}${note.saved_at ? `, ${esc(timeOf(note.saved_at))}` : ''}</span></div>` : ''}<ul>${rows.join('')}</ul></details>`;
+}
+function overviewHtml(note = null, title = 'Marktüberblick ·') {
   if (!BULLETS) return '';
   const { data: d, loading, err } = BULLETS, today = berlinDay(Date.now());
   const errHtml = err ? `<p class="mt-card__meta warn">Marktüberblick nicht abrufbar: ${esc(err)}</p>` : '';
-  if (!d) return `${errHtml}<div><button type="button" class="btn btn--sm" data-mt-bullets${loading ? ' disabled' : ''}>${loading ? 'Marktüberblick lädt …' : 'Marktüberblick erstellen'}</button></div>`;
+  const greta = regionNotes(note, today), order = regionPlan().order;
+  const regions = (by) => order.map((k) => [k, by.get(k), greta[k]]).filter((r) => r[1] || r[2]).map(([k, x, g], i) => regionHtml(k, x, g, i === 0, d, note)).join('');
+  if (!d) return `${errHtml}${Object.keys(greta).length ? `<div class="mt-bu">${regions(new Map())}</div>` : ''}<div><button type="button" class="btn btn--sm" data-mt-bullets${loading ? ' disabled' : ''}>${loading ? 'Marktüberblick lädt …' : 'Marktüberblick erstellen'}</button></div>`;
   const made = berlinDay(d.at), iso = new Date(d.at).toISOString(), r = marketBullets(d, { today: made, usPhase: d.usPhase ?? null });
   const link = (t) => `<li><a class="mt-news__link" href="${esc(headlineUrl({ title: t.title, source: t.source, date: new Date(t.at).toISOString(), url: t.url, index: 'Gesamtmarkt' }))}" target="_blank" rel="noopener" title="${HEADLINE_TIP}">${esc(t.title)}</a> <span class="mb-tag">· ${esc(dmShort(berlinDay(t.at)))} ${esc(timeOf(new Date(t.at).toISOString()))} · ${esc(t.source)}</span></li>`;
   const fresh = r.fresh.map((x) => `<details class="mt-bu__new" data-mt-theme="${esc(x.label)}"${BULLET_OPEN.has(x.label) ? ' open' : ''}><summary><b>${esc(x.label)}</b> <span class="mb-tag">· ${x.n} Meldungen, ${x.sources.length} Quellen, seit ${esc(dmShort(berlinDay(x.since)))}</span></summary><ul class="mb-list">${x.titles.map(link).join('')}</ul></details>`).join('');
-  const themes = (x) => (x.themes.length ? x.themes.join(', ') : d.news_n ? 'kein klares Thema' : 'keine Schlagzeilen geladen');
   return `<details class="mt-calc" data-mt-ov${OV_OPEN ? ' open' : ''}><summary${made === today ? '' : ' class="warn"'}>${title} ${loading ? 'lädt …' : `${esc(dm(made))}, ${esc(timeOf(iso))}`}${d.feeds?.failed ? ` · ${d.feeds.failed} von ${d.feeds.n} Nachrichten-Feeds fehlen` : ''}</summary><div class="mt-bu">${errHtml}
-    ${r.bullets.map((x) => `<div class="mt-bu__li mt-bu__li--${x.tone}"><b>${esc(x.label)}: ${esc(x.head)}</b><ul><li><span>Themen:</span> ${esc(themes(x))}</li><li><span>Technik:</span> ${esc(x.tech.join(' · ').replace(/ %/g, '\u00a0%'))}</li></ul></div>`).join('')}
+    ${regions(new Map(r.bullets.map((x) => [x.key, x])))}
     ${fresh}</div></details>`;
 }
 /* Ampel pausiert (Wochenende, alle Börsen zu): der Überblick steht dann allein in einer Karte. */
-const overviewCard = () => (BULLETS ? `<section class="mt-card"><div class="mt-bu__head"><h3 class="bf-h">Marktüberblick</h3>${refreshBtn()}</div>${overviewHtml('Stand')}</section>` : '');
+const overviewCard = (note) => (BULLETS ? `<section class="mt-card"><div class="mt-bu__head"><h3 class="bf-h">Marktüberblick</h3>${refreshBtn()}</div>${indexStrip()}${overviewHtml(note, 'Stand')}</section>` : '');
 
 /* „Gestern in Kürze“: alte Tagesbriefings zeigen ihren Inhalt, neue Tage die Werte der Ampel-Rechnung. */
 function yesterdayBlock(md, note, find, day) {
@@ -630,7 +659,7 @@ function renderToday(x, find, desk) {
   const html = `
     <header class="mb-head"><div class="mb-dateline">${st && st.day > x.day ? `${esc(longDay(st.day))} <span class="mb-tag">· Tagesstand vom ${esc(dm(x.day))}</span>` : esc(longDay(x.day))}</div>
       ${st ? `<div class="mb-status">${esc(statusLine(st))}</div>` : ''}</header>
-    ${st?.paused ? overviewCard() : ampelCard(md, note, calc, newest)}
+    ${st?.paused ? overviewCard(note) : ampelCard(md, note, calc, newest)}
     ${newsFold(newest, dayNews(note, find, opened, newest), x.day)}
     ${newest ? trendBlock() : ''}
     ${x.day === DYN_DAY ? dynamicsSlot() : ''}
@@ -1035,7 +1064,7 @@ export function renderMarketBriefingModal(opts = {}) {
   const ctrl = {
     hide: () => { overlay.style.display = 'none'; },
     show: () => { overlay.style.display = ''; },
-    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = NEWS = TRENDS = BULLETS = null; dyn.destroy(); overlay.remove(); },
+    close: () => { document.removeEventListener('keydown', onKey); clearInterval(liveTick); LIVE = NEWS = TRENDS = BULLETS = QUOTES = null; REG_OPEN.clear(); dyn.destroy(); overlay.remove(); },
   };
   const onKey = (e) => { if (e.key === 'Escape' && !hidden()) ctrl.close(); };
   overlay.querySelector('#mb-close').addEventListener('pointerup', ctrl.close);
@@ -1047,7 +1076,7 @@ export function renderMarketBriefingModal(opts = {}) {
   let index = { bySym: new Map(), byId: new Map() };
   let current = [];
   let liveTick = null;
-  let runLive = () => {}, runNews = () => {}, runTrends = () => {}, runBullets = () => {};
+  let runLive = () => {}, runNews = () => {}, runTrends = () => {}, runQuotes = () => {}, runBullets = () => {};
   // Dynamik: Punktebänder mit LS-Kursen (paketweise), Trends aus dem jüngsten gespeicherten Stand.
   const dyn = createDynamics({
     load: (force) => opts.loadDynamics(force),
@@ -1085,7 +1114,9 @@ export function renderMarketBriefingModal(opts = {}) {
     if (e.target.closest('[data-mt-bullets]')) { runBullets(); return; }
     const th = e.target.closest('.mt-bu__new > summary')?.parentElement;
     if (th) { const k = th.dataset.mtTheme; if (th.open) BULLET_OPEN.delete(k); else BULLET_OPEN.add(k); return; }
-    if (e.target.closest('[data-live-refresh]')) { runLive(true); runNews(true); runTrends(true); runBullets(); return; }
+    const rg = e.target.closest('[data-mt-reg] > summary')?.parentElement;
+    if (rg) { REG_OPEN.set(rg.dataset.mtReg, !rg.open); return; }
+    if (e.target.closest('[data-live-refresh]')) { runQuotes(true); runLive(true); runNews(true); runTrends(true); runBullets(); return; }
     const gl = e.target.closest('[data-mt-gloss]');
     if (gl) { opts.onGlossary?.(gl.dataset.mtGloss); return; }
     const mg = e.target.closest('[data-mt-go]');
@@ -1179,8 +1210,8 @@ export function renderMarketBriefingModal(opts = {}) {
       const at = current.indexOf(e.ref);
       if (at > 0) { pick.value = String(at); mount(at); }
     };
-    pick.addEventListener('change', () => { mount(Number(pick.value)); runLive(); runNews(); });
-    tabs.forEach((t) => t.addEventListener('click', () => { showKind(t.dataset.kind); runLive(); runNews(); runTrends(); if (t.dataset.kind === 'daily') dyn.refresh(); }));
+    pick.addEventListener('change', () => { mount(Number(pick.value)); runQuotes(); runLive(); runNews(); });
+    tabs.forEach((t) => t.addEventListener('click', () => { showKind(t.dataset.kind); runQuotes(); runLive(); runNews(); runTrends(); if (t.dataset.kind === 'daily') dyn.refresh(); }));
 
     /* Live-Ampel (seit 21.12.2026, seit 22.12.2026 auch vor der US-Eröffnung und nach Schluss): nur im Reiter „Heute“ am heutigen Tag, höchstens alle
        `liveEveryMs` (die Kosten trägt die scrape-proxy). Der Minutentakt prüft nur; gerechnet wird erst nach Ablauf. */
@@ -1217,6 +1248,19 @@ export function renderMarketBriefingModal(opts = {}) {
       run.loading = false;
       if (NEWS === run) again();
     };
+    /* Indexzeile: ein Abruf, höchstens alle 15 min und bei jedem Wechsel im Zeitplan (z. B. 9:00 Uhr Asien → Europa). */
+    runQuotes = async (force = false) => {
+      if (!opts.loadQuotes || QUOTES?.loading || activeKey !== 'daily' || (Number(pick.value) || 0) !== 0 || hidden() || document.visibilityState !== 'visible') return;
+      const plan = regionPlan().key, turned = !!QUOTES?.plan && QUOTES.plan !== plan;
+      if (!force && !turned && QUOTES?.tried && Date.now() - QUOTES.tried < (opts.liveEveryMs ?? 900e3) - 30e3) return;
+      if (turned) REG_OPEN.clear();
+      const run = QUOTES = { ...(QUOTES ?? {}), plan, loading: true, tried: Date.now(), err: null };
+      const again = () => { if (overlay.isConnected && activeKey === 'daily' && current.length && (Number(pick.value) || 0) === 0) mount(0, true); };
+      if (turned) again();
+      try { run.q = await opts.loadQuotes(); run.at = Date.now(); } catch (e) { run.err = e?.message ?? String(e); }
+      run.loading = false;
+      if (QUOTES === run) again();
+    };
     /* Marktüberblick: nur auf Knopfdruck, rund 15 Proxy-Runden. */
     runBullets = async () => {
       if (!opts.loadBullets || BULLETS?.loading) return;
@@ -1235,9 +1279,10 @@ export function renderMarketBriefingModal(opts = {}) {
       run.loading = false;
       if (TRENDS === run && overlay.isConnected && activeKey === 'daily' && current.length) mount(Number(pick.value) || 0, true);
     };
-    liveTick = setInterval(() => { runNews(); runTrends(); runLive(); if (dyn.isOpen && !hidden() && document.visibilityState === 'visible') dyn.refresh(); }, 60e3);
+    liveTick = setInterval(() => { runQuotes(); runNews(); runTrends(); runLive(); if (dyn.isOpen && !hidden() && document.visibilityState === 'visible') dyn.refresh(); }, 60e3);
     opts.loadRegime?.().then((fresh) => { if (fresh && activeKey === 'daily' && current.length && overlay.isConnected) mount(Number(pick.value) || 0, true); }).catch(() => {});
     showKind(opts.kind && KINDS.some((k) => k.key === opts.kind) ? opts.kind : 'daily');
+    runQuotes();
     runLive();
     runNews();
     runTrends();

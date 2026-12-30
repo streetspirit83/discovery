@@ -19,7 +19,7 @@
  */
 import { EXCHANGE_TO_MARKET, TV_PREFIX_MAP } from './tv-enrichment.js?v=20261226b';
 import { normalizeExchange } from './exchange-map.js';
-import { isNyseTradingDay, isXetraTradingDay, isWeekend, nyseCloseMinutes } from './market-calendar.js?v=20261218a';
+import { isNyseTradingDay, isXetraTradingDay, isWeekend, nyseCloseMinutes } from './market-calendar.js?v=20261230a';
 
 /** Schwellen: Startwerte vom 22.12.2026 (ein ruhiger Handelstag, 1.429 US-Titel), noch nachzuprüfen. */
 export const DYN = { loud: 1.5, near: 0.05, far: 0.2 };

@@ -25,7 +25,7 @@
  * frühestens alle 5 Handelstage und erst ab MIN_SAMPLE Messungen.
  */
 
-import { nyseTradingDaysBetween } from './market-calendar.js?v=20261218a';
+import { nyseTradingDaysBetween } from './market-calendar.js?v=20261230a';
 
 export const MIN_SAMPLE = 30;
 export const STEP = 0.02;

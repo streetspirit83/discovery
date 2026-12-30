@@ -6,13 +6,15 @@
  *   Fazit   aus Lage (alle/keine/einige Indizes über der SMA200, `turn` aus market-trend.js) und Tag (Mittel ab ±0,3 %)
  *   Themen  `regionThemes` (news-themes.js), ab 2 verschiedenen Meldungen, höchstens `MB.themes`, dazu neue Themen der Region (ohne Kennzeichen, Vorgabe David)
  * Eingabe `d` = { at, q: {Code → {close, change, day, open, hi52, m1}}, trends, us: {adv, dec, vol}, above200: {us, eu}, mood, themes, fresh }.
+ * Neue Themen (`isNew`, seit 30.12.2026) stehen zusätzlich in `bold`, die App fettet sie; sonst wird nichts gefettet.
  * `themes` und `fresh` rechnet `digestNews` gleich nach dem Abruf; gespeichert wird nur dieses Ergebnis, nicht die rund 2.000 Schlagzeilen.
  */
 import { MT_REGIONS, regionTrend } from './market-trend.js?v=20261229c';
-import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes } from './news-themes.js?v=20261228f';
+import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes, isNewTheme, themeTest } from './news-themes.js?v=20261230a';
+import { tradingDaysBack } from './region-notes.js?v=20261230a';
 
 export const MB = { day: 0.3, broad: 60, thin: 40, mood: 0.34, themes: 3 };
-export const BULLET_CODES = { SPX: 'SP:SPX', NDX: 'NASDAQ:NDX', SXXP: 'TVC:SXXP', DAX: 'XETR:DAX', NI225: 'TVC:NI225', KOSPI: 'TVC:KOSPI', HSI: 'TVC:HSI', ES: 'CME_MINI:ES1!', NQ: 'CME_MINI:NQ1!' };
+export const BULLET_CODES = { SPX: 'SP:SPX', NDX: 'NASDAQ:NDX', SXXP: 'TVC:SXXP', DAX: 'XETR:DAX', SX5E: 'TVC:SX5E', NI225: 'TVC:NI225', KOSPI: 'TVC:KOSPI', HSI: 'TVC:HSI', ES: 'CME_MINI:ES1!', NQ: 'CME_MINI:NQ1!' };
 export const BULLET_COLS = ['close', 'change', 'time_business_day', 'current_session', 'price_52_week_high', 'Perf.1M'];
 const NAME = { SPX: 'S&P 500', NDX: 'Nasdaq', SXXP: 'STOXX 600', DAX: 'DAX', NI225: 'Nikkei', KOSPI: 'KOSPI', HSI: 'Hang Seng' };
 
@@ -82,7 +84,7 @@ function placeParts(key, codes, d) {
 /**
  * @param d  Daten (siehe oben)
  * @param o  { today: JJJJ-MM-TT Berlin, usPhase: 'pre'|'live'|'post'|null }
- * @returns {{ bullets: [{ key, label, head, themes: string[], tech: string[], tone }], fresh: [neue Themen] }}
+ * @returns {{ bullets: [{ key, label, head, themes: string[], bold: string[], tech: string[], tone }], fresh: [neue Themen] }}
  */
 export function marketBullets(d, { today, usPhase = null } = {}) {
   const fresh = mergeThemes(d.fresh ?? []), q = d.q ?? {}, t = d.trends ?? {};
@@ -103,20 +105,37 @@ export function marketBullets(d, { today, usPhase = null } = {}) {
     } else if (key === 'eu' && !now.length && Math.abs(d.mood ?? 0) >= MB.mood) tech.push(`heute laut Schlagzeilen ${d.mood > 0 ? 'Gewinne' : 'Verluste'} erwartet`);
     const p = placeParts(key, codes, d);
     tech.push(...p.parts);
-    const themes = [...(d.themes?.[key] ?? []).slice(0, MB.themes).map((x) => x.label),
-      ...fresh.filter((x) => x.titles.some((y) => REGION_RE[key].test(y.title))).map((x) => x.words.join('/'))];
+    const shown = [...(d.themes?.[key] ?? []).slice(0, MB.themes).map((x) => [x.label, x.isNew]),
+      ...fresh.filter((x) => x.titles.some((y) => REGION_RE[key].test(y.title))).map((x) => [x.words.join('/'), x.isNew])];
+    const themes = shown.map((x) => x[0]), bold = shown.filter((x) => x[1]).map((x) => x[0]);
     const turn = regionTrend(codes.map((c) => t[c]))?.turn ?? null, m1 = mean(have.map((c) => q[c].m1).filter(fin));
-    return { key, label, head: headOf(p.place, turn, m1 ?? 0, day), themes, tech, tone: p.place === 'weak' ? 'neg' : p.place === 'strong' && turn !== 'down' ? 'pos' : 'warn' };
+    return { key, label, head: headOf(p.place, turn, m1 ?? 0, day), themes, bold, tech, tone: p.place === 'weak' ? 'neg' : p.place === 'strong' && turn !== 'down' ? 'pos' : 'warn' };
   }).filter(Boolean);
   return { bullets, fresh };
 }
 
-export const digestNews = (items, at = Date.now(), custom = []) => { const known = allThemes(custom); return { themes: regionThemes(items, at, known), fresh: newThemes(items, at, known) }; };
+/* Vergleichsfenster für neue Themen: `from` = Beginn des vorigen Handelstags, `base` = fünf Handelstage davor (Tagesgrenze UTC genügt). */
+export function newWindow(at) {
+  const day = new Date(at).toISOString().slice(0, 10), from = tradingDaysBack(day, 1);
+  return { from: Date.parse(from), base: Date.parse(tradingDaysBack(from, 5)), now: at };
+}
+export function digestNews(items, at = Date.now(), custom = []) {
+  const known = allThemes(custom), w = newWindow(at), themes = regionThemes(items, at, known), by = new Map(known.map((k) => [k.key, isNewTheme(items, (t) => k.re.test(t), w)]));
+  return { themes: Object.fromEntries(Object.entries(themes).map(([k, l]) => [k, l.map((x) => ({ ...x, isNew: by.get(x.key) }))])),
+    fresh: newThemes(items, at, known).map((x) => ({ ...x, isNew: isNewTheme(items, themeTest(x), w) })) };
+}
+
+/** Kurse der Indexzeile und des Überblicks, ein Abruf → { Code: Kurs }. */
+export async function fetchBulletQuotes(proxy) {
+  const r = await proxy('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: { symbols: { tickers: Object.values(BULLET_CODES), query: { types: [] } }, columns: BULLET_COLS } });
+  if (r.status !== 200) throw new Error(`TradingView HTTP ${r.status}`);
+  const by = new Map((JSON.parse(r.text)?.data ?? []).map((x) => [x.s, x.d]));
+  return Object.fromEntries(Object.entries(BULLET_CODES).map(([c, s]) => [c, bulletRow(by.get(s))]).filter(([, v]) => v));
+}
 
 /** Abruf über `proxy(url, opts)`: ein Kursabruf, der US-Markt, elf Schlagzeilen-Feeds. Trends und Breite Europa kommen vom Aufrufer. */
 export async function fetchBulletData(proxy, { feeds, feedItems, mergeFeeds, fetchMarketRows, marketBreadthOf, custom = [] }) {
-  const quotes = proxy('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: { symbols: { tickers: Object.values(BULLET_CODES), query: { types: [] } }, columns: BULLET_COLS } })
-    .then((r) => { if (r.status !== 200) throw new Error(`TradingView HTTP ${r.status}`); const by = new Map((JSON.parse(r.text)?.data ?? []).map((x) => [x.s, x.d])); return Object.fromEntries(Object.entries(BULLET_CODES).map(([c, s]) => [c, bulletRow(by.get(s))]).filter(([, v]) => v)); });
+  const quotes = fetchBulletQuotes(proxy);
   const market = fetchMarketRows(proxy).then((rows) => marketBreadthOf(rows)).catch(() => null);
   let failed = 0;
   const news = Promise.all(feeds.map(([sym, lang]) => proxy(`https://news-headlines.tradingview.com/v2/headlines?client=web&lang=${lang}&symbol=${encodeURIComponent(sym)}`)

@@ -97,6 +97,12 @@ export function xetraHoliday(day) {
   return fixed[day] ?? null;
 }
 export const isXetraTradingDay = (day) => !isWeekend(day) && !xetraHoliday(day);
+/** Schlusszeit Xetra in Minuten nach Mitternacht (Berlin): 17:30, am letzten Handelstag des Jahres 14:00. */
+export function xetraCloseMinutes(day) {
+  if (day.slice(5) < '12-28' || !isXetraTradingDay(day)) return 1050;
+  for (let d = addDays(day, 1); d.slice(0, 4) === day.slice(0, 4); d = addDays(d, 1)) if (isXetraTradingDay(d)) return 1050;
+  return 840;
+}
 
 /** Letzter NYSE-Handelstag am oder vor `day`. */
 export function prevNyseTradingDay(day) {
