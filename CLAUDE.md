@@ -1214,6 +1214,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   **Fett** ist nur ein neues Thema: heute oder am vorigen Handelstag aufgetaucht, in den fünf Handelstagen davor unter zwei Meldungen (`isNewTheme`). **Gretas Texte** je Region stehen im Eintrag `kind: daily`, Feld
   `regions` (`lib/region-notes.js`: Lage, Trendthema, Folge, `neu`), gelten nur am Tag des Eintrags und ersetzen dort die Zeile „Themen“; `push.mjs` prüft sie und nimmt alte Begriffe aus der Fettung (`pruneNew`).
   Aufgabentext: `docs/GRETA_REGIONEN.md`.
+  **News-Liste** (seit 30.12.2026, geht älteren Angaben zu `loadLiveIndexNews` vor): lädt die ersten zwei Regionen im Zeitplan (`NEWS_FEEDS`: S&P 500, Nasdaq | DAX | Nikkei, KOSPI, Hang Seng, Shanghai), bis zu fünf
+  Meldungen der ersten, dann die der zweiten, zusammen acht (`newsBySchedule`); wechselt der Zeitplan, lädt sie neu. Themen-Feeds zusätzlich KOSPI deutsch und Shanghai englisch; Taiwan hat keinen Feed, Indien ist bewusst nicht dabei.
 - **Marktregime** (seit 26.12.2026, Vorgabe David; `lib/market-trend.js` rein, Abruf `fetchTrends` in `market-day-data.js`: ein Yahoo-`spark`-Abruf für sieben Indizes, 3 h je Gerät):
   Briefing › Heute, zugeklappt drei Felder USA · Europa · Asien, offen je Index Linie gegen SMA200, Regime (Bulle/Bär/seitwärts wie `trend200.js`) und Trend-Ampel (`lightAt` mit
   Schwelle 0,4 % statt 0,8 %). `turn` = die Ampel zeigt gegen das Regime. **Markttag-Ampel:** Drehen S&P 500 und Nasdaq 100 beide nach unten, höchstens gelb (`turnCap`), im Lauf wie live;

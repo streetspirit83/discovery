@@ -10,7 +10,7 @@
  * `themes` und `fresh` rechnet `digestNews` gleich nach dem Abruf; gespeichert wird nur dieses Ergebnis, nicht die rund 2.000 Schlagzeilen.
  */
 import { MT_REGIONS, regionTrend } from './market-trend.js?v=20261229c';
-import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes, isNewTheme, themeTest } from './news-themes.js?v=20261230a';
+import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes, isNewTheme, themeTest } from './news-themes.js?v=20261230d';
 import { tradingDaysBack } from './region-notes.js?v=20261230a';
 
 export const MB = { day: 0.3, broad: 60, thin: 40, mood: 0.34, themes: 3 };

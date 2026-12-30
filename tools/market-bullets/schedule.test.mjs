@@ -48,4 +48,12 @@ const boldOf = (items) => marketBullets({ q: { DAX: { close: 1, change: 1, day: 
 assert.deepEqual(boldOf([...base, ...strike, ...oil]).sort(), ['Hafenstreik', 'Ölpreis']);
 assert.deepEqual(boldOf([...base, ...strike, ...oil, it('Dax: Ölpreis zieht an', 100), it('Ölpreis drückt Frankfurt erneut ins Minus', 130)]), ['Hafenstreik']);   // Öl war schon Thema
 assert.deepEqual(boldOf([...base.filter((x) => now - x.at < 120 * H), ...oil]), []);   // Feeds reichen nicht weit genug zurück
+// News-Liste nach Zeitplan
+const { newsRegions, newsBySchedule, NEWS_FEEDS } = await import('../../ui/lib/market-schedule.js');
+assert.deepEqual(newsRegions(new Date('2026-12-15T08:00+01:00')), ['asia', 'eu']); assert.deepEqual(newsRegions(new Date('2026-12-15T12:00+01:00')), ['eu', 'us']); assert.ok(NEWS_FEEDS.asia.length === 4);
+const nw = (p, k, h0 = 1) => Array.from({ length: k }, (_, i) => ({ title: `${p}${i}`, date: new Date(now - (h0 + i) * H).toISOString() })), names = (l) => l.map((x) => x.title).join();
+assert.equal(names(newsBySchedule({ asia: nw('a', 9, 5), eu: nw('e', 9) }, ['asia', 'eu'], now)), 'a0,a1,a2,a3,a4,e0,e1,e2');
+assert.equal(names(newsBySchedule({ asia: nw('a', 2), eu: nw('e', 9) }, ['asia', 'eu'], now)), 'a0,a1,e0,e1,e2,e3,e4,e5');
+assert.equal(names(newsBySchedule({ asia: nw('a', 9) }, ['asia', 'eu'], now)), 'a0,a1,a2,a3,a4,a5,a6,a7');
+assert.equal(newsBySchedule({ asia: [...nw('a', 1), ...nw('a', 1, 3)], eu: nw('x', 2, 90) }, ['asia', 'eu'], now).length, 1);
 console.log('ok (Zeitplan, Regionentexte, neue Themen)');

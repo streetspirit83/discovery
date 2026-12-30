@@ -33,7 +33,7 @@ export const KNOWN = [
 export const REGION_RE = {
   us: R('wall[ -]street|s&p|nasdaq|\\bdow\\b|new york|us-(?:aktien|börsen|futures|techno|tech)|\\bu\\.?s\\.? (?:stocks?|equit|futures|markets?)|stock futures'),
   eu: R('\\bdax\\b|frankfurt|\\beuropa\\b|europäisch|european|eurostoxx|euro stoxx|stoxx|german (?:stocks|shares)|ftse|\\bcac\\b'),
-  asia: R('\\basi(?:en|a|an|ati)|nikkei|japan|kospi|südkorea|south korea|hang seng|hongkong|hong kong|china(?:s| and hong| shares|-börs)|csi 300|shanghai'),
+  asia: R('\\basi(?:en|a|an|ati)|nikkei|japan|kospi|südkorea|south korea|hang seng|hongkong|hong kong|chinese (?:stocks|shares|equit)|china(?:s| and hong| (?:shares|stocks?|equit)|-(?:börs|aktien))|csi 300|shanghai'),
 };
 
 /* Meldung zum Aktienmarkt allgemein, ohne Region: stützt ein Thema, das die Region selbst schon nennt. */
@@ -233,7 +233,7 @@ export function mergeFeeds(lists) {
   for (const it of lists.flat()) { const k = `${it.lang}|${it.title}`; if (!m.has(k) || m.get(k).at < it.at) m.set(k, it); }
   return [...m.values()].sort((a, b) => b.at - a.at);
 }
-export const THEME_FEEDS = [['SP:SPX', 'de'], ['SP:SPX', 'en'], ['NASDAQ:NDX', 'de'], ['NASDAQ:NDX', 'en'], ['XETR:DAX', 'de'], ['XETR:DAX', 'en'], ['TVC:SX5E', 'de'], ['TVC:NI225', 'de'], ['TVC:NI225', 'en'], ['TVC:KOSPI', 'en'], ['TVC:HSI', 'en']];
+export const THEME_FEEDS = [['SP:SPX', 'de'], ['SP:SPX', 'en'], ['NASDAQ:NDX', 'de'], ['NASDAQ:NDX', 'en'], ['XETR:DAX', 'de'], ['XETR:DAX', 'en'], ['TVC:SX5E', 'de'], ['TVC:NI225', 'de'], ['TVC:NI225', 'en'], ['TVC:KOSPI', 'de'], ['TVC:KOSPI', 'en'], ['TVC:HSI', 'en'], ['SSE:000001', 'en']];
 
 /* ── Gepflegte Themen (Greta, sonntags) ────────────────────────────────────── */
 /**
