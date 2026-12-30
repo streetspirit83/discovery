@@ -66,6 +66,29 @@ const dm = (d) => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', mont
 const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0).replace('.', ',')}`);
 /** Reine Prozentwerte stehen auf der Karte kurz und ohne Tönung wie in „Umbrüche“. */
 const CARD_PCT = { tv_chg1d: 'change_1d', tv_perfw: 'perf_w', tv_perf1m: 'perf_1m', tv_perf3m: 'perf_3m' };
+/* Werte auf der Karte (Variante A, 30.12.2026, Vorgabe David): eine Nachkommastelle mit Einheit, ab 100 % bzw. 1.000 € ohne, unter 10 € zwei. */
+const cdNum = (v, d) => Math.abs(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const cdPct = (v, sign = true) => { if (v == null || !Number.isFinite(+v)) return '—'; const d = Math.abs(v) >= 99.95 ? 0 : 1, z = Math.abs(v) < 0.05; return `${sign ? (z ? '±' : v > 0 ? '+' : '−') : ''}${cdNum(v, d)}<i>%</i>`; };
+const cdPrice = (v) => { const n = cdNum(v, v >= 1000 ? 0 : v >= 10 ? 1 : 2); return `${n}<i>${displayCurrency === 'USD' ? '$' : '€'}</i>`; };
+const ROLL_MS = 600, GLOW_MS = 1500, noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rollAt = (from, to, t0, now) => from + (to - from) * (1 - (1 - Math.min(1, Math.max(0, (now - t0) / ROLL_MS))) ** 3);
+/**
+ * LS-Kurs oder -Veränderung auf der Karte. Beim Laden pulsiert der Wert, danach zählt er vom alten zum neuen Stand und leuchtet grün oder rot.
+ * Die Liste wird während eines Laufs mehrmals neu gezeichnet: Startzeiten stehen deshalb am Kurs (`_from`), die Animation läuft versetzt weiter statt neu zu beginnen.
+ */
+function cardLsCell(c, kind) {
+  const q = c.ls_quote, price = kind === 'price', fx = price ? convFromEur() : 1, v = (price ? q.price : q.change_pct) * fx, now = performance.now(), text = price ? cdPrice : cdPct;
+  const f = q._from, tip = price ? (lsPriceCell(c).match(/title="([^"]*)"/)?.[1] ?? '') : 'Veränderung zum LS-Schluss des Vortags', cls = [price ? '' : posNegClass(v)];
+  let show = v, attr = '';
+  if (q._fetching) { cls.push('is-fetching'); attr = ` style="animation-delay:-${Math.round(now % 1100)}ms"`; }
+  else if (f && now - f.at < 5000 && !noMotion()) {
+    f.t0 ??= now;
+    const old = price ? f.price : f.chg, dir = Math.sign(+(q.price - f.price).toFixed(4));
+    if (dir && now - f.t0 < GLOW_MS) { cls.push(dir > 0 ? 'cd-up' : 'cd-dn'); attr = ` style="animation-delay:-${Math.round(now - f.t0)}ms"`; }
+    if (dir && old != null && now - f.t0 < ROLL_MS) { show = rollAt(old * fx, v, f.t0, now); attr += ` data-roll="${kind}|${old * fx}|${v}|${f.t0}"`; }
+  }
+  return `<td class="num cd-v"><span class="${cls.filter(Boolean).join(' ')}" title="${tip}"${attr}>${text(show)}</span></td>`;
+}
 
 /** Schlüssel für die Dup-Marker: Symbol+Börse normalisiert (wie die Backend-Dedup). */
 export const dupKey = (c) => `${normalizeExchange(c.exchange)}:${String(c.symbol ?? '').toUpperCase()}`;
@@ -1525,7 +1548,7 @@ export class CandidateList {
       };
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
-        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 44), alarms: { sup: al('sup'), res: al('res') }, today },
+        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
   }
@@ -1533,6 +1556,20 @@ export class CandidateList {
     const ctx = this._cc = this.cardChartCtx(c), m = ctx?.model(null);
     if (!m) this._cc = null;
     return m ? cardChartHTML(m, ctx.opts) : `<div class="cc cc--empty"><p class="cd-none">${this._cardBusy === c.id ? 'Kurse werden geladen …' : 'Keine Kursdaten verfügbar.'}</p></div>`;
+  }
+
+  /** Zählende LS-Werte der Karten; liest die Elemente jedes Mal neu, weil die Liste zwischendurch neu gezeichnet wird. */
+  rollCards() {
+    this._roll ||= requestAnimationFrame((now) => {
+      this._roll = 0;
+      const els = this.tbody.querySelectorAll('[data-roll]');
+      for (const el of els) {
+        const [kind, from, to, t0] = el.dataset.roll.split('|');
+        el.innerHTML = (kind === 'price' ? cdPrice : cdPct)(rollAt(+from, +to, +t0, now));
+        if (now - t0 >= ROLL_MS) el.removeAttribute('data-roll');
+      }
+      if (els.length) this.rollCards();
+    });
   }
 
   redrawRow(id) {
@@ -1682,7 +1719,7 @@ export class CandidateList {
     cols += `<th class="col-check"><input type="checkbox" id="select-all" aria-label="Alle auswählen"></th>`;
     cols += this.th('symbol', 'Symbol', 'class="col-anchor"');
     // Kurslinie der Karte: eigene Spalte, sortiert nach dem, was die ganze Linie zeigt (3 Monate)
-    if (this.cards) cols += this.thNum('tv_perf3m', '3 Monate', 'Kurslinie der letzten 3 Monate, die letzte Woche farbig · sortiert nach der Kursentwicklung über 3 Monate', 'cd-line');
+    if (this.cards) cols += this.thNum('tv_perf3m', '3 M', 'Kurslinie der letzten 3 Monate, die letzte Woche farbig · sortiert nach der Kursentwicklung über 3 Monate', 'cd-line');
 
     if (this.viewMode === 'standard') {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
@@ -2082,11 +2119,10 @@ export class CandidateList {
           const news = this.cardNews.get(c.id), open = this.cardOpen === c.id, sig = signalsOf(c), cc = seatOf(c), size = capText(c), s200 = smaDistPct(c, tv?.sma200);
           const cells = stdIds.map((id) => {
             const f = CARD_PCT[id];
-            if (f) return `<td class="num cd-v"><span class="${posNegClass(tv?.[f])}">${signed(tv?.[f])}</span></td>`;
-            // LS auf der Karte: ohne Währungszeichen, ab 1.000 ohne Nachkommastellen, Veränderung wie die übrigen Prozentwerte
-            if (id === 'ls_price' && c.ls_quote?.price != null) { const v = c.ls_quote.price * convFromEur(); return `<td class="num cd-v">${lsPriceCell(c).replace(/>[^<]*</, `>${fmtNum(v, v >= 1000 ? 0 : 2)}<`)}</td>`; }
-            if (id === 'ls_chg' && c.ls_quote?.change_pct != null) return `<td class="num cd-v">${lsChgCell(c).replace(/>[^<]*</, `>${signed(c.ls_quote.change_pct)}<`)}</td>`;
-            if (id === 'atrp') return `<td class="num cd-v">${tv?.atrp != null ? fmtNum(tv.atrp, 1) : '—'}</td>`;   // ohne Balken, der passt nicht
+            if (f) return `<td class="num cd-v"><span class="${posNegClass(tv?.[f])}">${cdPct(tv?.[f])}</span></td>`;
+            if (id === 'ls_price' && c.ls_quote?.price != null) return cardLsCell(c, 'price');
+            if (id === 'ls_chg' && c.ls_quote?.change_pct != null) return cardLsCell(c, 'chg');
+            if (id === 'atrp') return `<td class="num cd-v">${cdPct(tv?.atrp, false)}</td>`;   // ohne Balken, der passt nicht
             if (id === 'tv_earnings') return `<td class="num cd-v">${tv?.earnings_next_date ? dm(tv.earnings_next_date * 1000) : '—'}</td>`;
             return (C[id] ? C[id]() : extraTd(id)).replace(/^\s*<td(?: class="([^"]*)")?/, (_, k) => `<td class="${k ?? ''} cd-v cd-v--${id}"`);
           }).join('');
@@ -2133,6 +2169,7 @@ export class CandidateList {
       if (ct) tr.style.setProperty('--ct', ct.color);
       tr.setAttribute('role', 'button');
       tr.setAttribute('aria-label', `${c.symbol} ${c.name}, ${STATE_LABELS[c.workspace_state] ?? ''}`);
+      if (this.cards && dataCols.includes('data-roll')) this.rollCards();
       const seat = this.cards ? seatOf(c) : null;
       tr.innerHTML = this.cards ? `
         <td class="col-check"><label class="cd-flag" title="${esc([countryName(seat), 'antippen zum Auswählen'].filter(Boolean).join(' · '))}"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen">${flagImg(seat) || '<i class="cd-noflag"></i>'}<span class="cd-tick">${CHECK}</span></label></td>
