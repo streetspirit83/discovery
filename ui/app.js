@@ -4,13 +4,13 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261226n';
 import { openGlossary } from './components/glossary-modal.js?v=20261230b';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230e';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261230f';
 import { openCompareBoard } from './components/compare-board.js?v=20261220a';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261230c';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261229f';
+import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261230f';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230e';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261230f';
 import { renderCompareModal } from './components/compare-modal.js?v=20261225d';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -66,6 +66,7 @@ import { fetchStocktwitsSentiment } from './lib/stocktwits-sentiment.js?v=202608
 import { fetchFmpValuation } from './lib/fmp-valuation.js?v=20260818a';
 import { fetchYahooTargets, yahooSymbol, yahooFresh } from './lib/analyst-targets.js?v=20260819g';
 import { fetchLsQuote } from './lib/ls-intraday.js?v=20261026a';
+import { fetchLsHistory, cachedLsHistory } from './lib/ls-history.js?v=20261213a';
 import { isMarketWeekend } from './lib/market-hours.js?v=20261201a';
 import { checkTradeRepublic } from './lib/tr-check.js?v=20260807a';
 import { autoFetchPlan } from './lib/detail-autofetch.js?v=20260918a';
@@ -420,6 +421,15 @@ async function runFilteredLs() {
    `onProgress({id, retry:true})` vor einem zweiten Anlauf. null = kein Backend (Demo-Modus). */
 const lsIsinTried = new Set();
 const LS_WAVE = 6;                              // wie NET_BATCH in candidate-list.js
+/* Aufgeklappte Karte: LS-Historie einmal je Sitzung, mit Live der heutige Verlauf (höchstens alle 2 min). */
+async function loadCardData(c, live) {
+  const auth = { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') };
+  if (!auth.backendUrl || !auth.secret) return;
+  const age = Date.now() - Date.parse(c.ls_quote?.checked_at ?? 0);
+  const due = live && !(c.ls_quote?.series?.length > 1 && (age < 2 * 60e3 || (isMarketWeekend() && age < 12 * 3600e3)));
+  await Promise.all([fetchLsHistory(c, auth), due ? refreshLsFor([c.id]) : null]);
+}
+
 async function refreshLsFor(ids, { onProgress, cancelled } = {}) {
   if (useMock || !storageClient || !candidateList) return null;
   const backendUrl = localStorage.getItem('discovery_backend_url');
@@ -3501,7 +3511,7 @@ async function init() {
       candidateDetail.show(candidate);
       if (target?.tab) candidateDetail.setTab(target.tab);
       openDetailSheet();
-      if (target?.chart) candidateDetail.openChartFull();
+      if (target?.chart) candidateDetail.openChartFull({ back: target.back });
     },
     onAction: handleAction,
     onBulkAction: handleBulkAction,
@@ -3509,6 +3519,8 @@ async function init() {
     onAfterRender: () => { updateAlertBadge(); scheduleFilteredLs(); scheduleDyn(); scheduleRegime(); },
     getRule: ruleOfCandidate,
     getPrognose: prognoseOf,
+    loadCardData: useMock ? null : loadCardData,
+    cardHistory: cachedLsHistory,
     loadTitleNews: useMock ? null : (c) => fetchTvNews(c, { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') }),
   });
   setInterval(scheduleDyn, 60e3);   // Spalte „Dyn“ im Takt nachladen (prüft nur, siehe ttlMs)
