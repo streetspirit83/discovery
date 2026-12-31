@@ -4937,7 +4937,7 @@ td.col-flag, th.col-flag { text-align:center; }
 #chart-form { margin-left:0; } .chart-smaleg__form { color:var(--form); } .chart-smaleg__form i { background:var(--form); }
 
 /* Karten: größere Schrift unter dem Strich bei gleicher Kartenhöhe (31.12.2026, David). `--cd-t` Text, `--cd-s` Nebenangaben. */
-.is-cards { --cd-t:var(--fs-1); --cd-s:13px; }
+.is-cards { --cd-t:var(--fs-2); --cd-s:13px; }
 .is-cards .candidate-row td.cd-fix { font-size:var(--cd-t); margin-top:4px; padding-top:3px; line-height:1.3; }
 .is-cards .candidate-row td.cd-firm { font-size:var(--cd-t); line-height:1.28; margin-top:1px; } .is-cards .candidate-row { padding-block:3px 6px; } .is-cards .candidate-row td.col-check { margin-block:-3px -6px; }
 .is-cards .cd-body { min-height:0; } .is-cards .cd-exp { height:32px; margin-top:-4px; margin-bottom:-6px; }

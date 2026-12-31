@@ -60,9 +60,9 @@ import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/p
 import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231c';
 import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231f';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231j';
 import { loadNews } from './upheaval-panel.js?v=20261231f';
-import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231i';
+import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231j';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 
