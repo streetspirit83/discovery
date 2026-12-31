@@ -2,15 +2,15 @@
  * Gespeicherte Chartformation aus dem Nachtlauf (seit 31.12.2026, tools/formations/run.mjs) — reine Logik.
  *
  * Der Lauf rechnet `chartPatterns` aus vollen Tageskerzen und legt je Titel nur das Ergebnis als `formation` ab (unter 2 KB statt rund 20 KB Kerzen):
- *   { v, date: letzter Kerzentag, src: 'yahoo'|'twelvedata', at, close, best: null | { key, kind, name, state, dir, ago, tone, head, rank, goal, hit, hi, lo, up, down, atr, trend },
+ *   { v, date: letzter Kerzentag, src: 'yahoo'|'twelvedata', at, close, best: null | { key, kind, name, state, dir, ago, tone, head, rank, goal, hit, vol, hi, lo, up, down, atr, trend },
  *     lines: [{ role, pts: [[Tag, Preis]] }], ref: [[Tag, Schluss]] } — Preise in der Währung der Kerzen.
  * `ref` = je zehn Schlusskurse am Anfang und am Ende der Formation; daraus misst die Kartengrafik den Umrechnungsfaktor zu ihrer eigenen Kursreihe.
  * `formationOf` nimmt die jüngere Quelle: eigene Kerzen (Detail-Sheet war offen) oder den Nachtlauf. Bei gleichem Tag gewinnen die Kerzen.
  */
-import { chartPatterns, patternsOf, CP } from './chart-patterns.js?v=20261231w';
+import { chartPatterns, patternsOf, CP } from './chart-patterns.js?v=20261231z';
 
 export const FO_VERSION = 1;
-const KEYS = ['key', 'kind', 'name', 'state', 'dir', 'ago', 'tone', 'head', 'rank', 'goal', 'hit'];
+const KEYS = ['key', 'kind', 'name', 'state', 'dir', 'ago', 'tone', 'head', 'rank', 'goal', 'hit', 'vol'];
 const r6 = (v) => (typeof v === 'number' ? Number(v.toPrecision(6)) : v), day = (d) => String(d).slice(0, 10);
 
 /** @param bars [{ date, high, low, close, volume }] @returns Feld `formation` · null bei zu wenig Kerzen */

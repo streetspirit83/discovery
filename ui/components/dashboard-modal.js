@@ -49,8 +49,8 @@ import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from '
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261228f';
 import { mountGroupSelect } from './group-select.js?v=20261228f';
 import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
-import { upheavalHtml, tileHits } from './upheaval-panel.js?v=20261231x';
-import { upheaval } from '../lib/upheaval.js?v=20261231x';
+import { upheavalHtml, tileHits } from './upheaval-panel.js?v=20261231z';
+import { upheaval } from '../lib/upheaval.js?v=20261231z';
 import { createScoutPanel } from './scout-panel.js?v=20261231a';
 import { setupRows, addToc } from './market-briefing-modal.js?v=20261231a';
 import { dailyPicksHtml } from './daily-picks-panel.js?v=20261230a';

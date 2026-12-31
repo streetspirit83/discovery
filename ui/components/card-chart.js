@@ -8,9 +8,10 @@
  * Antippen der Grafik öffnet das Vollbild (`.cc-open`); in der Zeitleiste ziehen zwei Griffe Anfang und Ende, die Fläche dazwischen verschiebt (`bindCardChart`).
  */
 import { icons } from '../lib/icons.js?v=20261107a';
-import { labelSpot } from '../lib/pattern-overlay.js?v=20261231x';
-import { scenarioSVG, scenarioRows } from '../lib/formation-scenarios.js?v=20261231y';
-import { coneSVG, leanText } from '../lib/forecast-cone.js?v=20261231y';
+import { labelSpot } from '../lib/pattern-overlay.js?v=20261231z';
+import { scenarioSVG, scenarioRows } from '../lib/formation-scenarios.js?v=20261231z';
+import { volumeHTML } from '../lib/chart-patterns.js?v=20261231z';
+import { coneSVG, leanText } from '../lib/forecast-cone.js?v=20261231z';
 import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20261231f';
 
 /* Höhe der Kursgrafik: `o.h` legt `fitCard` in candidate-list.js so fest, dass die aufgeklappte Karte samt Knöpfen auf den Schirm passt. */
@@ -101,9 +102,9 @@ function place(svg, m, W, today) {
   }
 }
 
-function scenHTML({ name, key, list, cone }, price, fmt) {
+function scenHTML({ name, key, list, cone, vol }, price, fmt) {
   const q = cone?.at(63), p = cone && Math.round(cone.above(1, 63)), info = (id, l) => `<button type="button" class="fs-info" data-gl="${id}" aria-label="${l} im Glossar">${icons.info}</button>`;
-  return `${cone ? `<div class="fs-head"><span><b>Wahrscheinlich in 3 Monaten: ${leanText(p)}</b><br>${fmt(q.lo50 * price)} bis ${fmt(q.hi50 * price)}, Mitte ${fmt(q.mid * price)} · ${p} % über heute</span>${info('kegel', 'Kegel')}</div>` : ''}${!name ? '' : `<div class="fs-head"><span><b>${name}</b>: was passieren kann</span>${info(`form_${key}`, name)}</div>${list.length ? scenarioRows(list, fmt, 'div', (s) => (cone && s.goal ? `Ziel in 3 Monaten ${Math.round(cone.touch(s.goal / price, 63))} %` : null)) : '<p class="cd-none">Die Kursreihen passen nicht zusammen, deshalb keine Wege.</p>'}`}`;
+  return `${cone ? `<div class="fs-head"><span><b>Wahrscheinlich in 3 Monaten: ${leanText(p)}</b><br>${fmt(q.lo50 * price)} bis ${fmt(q.hi50 * price)}, Mitte ${fmt(q.mid * price)} · ${p} % über heute</span>${info('kegel', 'Kegel')}</div>` : ''}${!name ? '' : `<div class="fs-head"><span><b>${name}</b>: was passieren kann</span>${info(`form_${key}`, name)}</div>${volumeHTML(vol)}${list.length ? scenarioRows(list, fmt, 'div', (s) => (cone && s.goal ? `Ziel in 3 Monaten ${Math.round(cone.touch(s.goal / price, 63))} %` : null)) : '<p class="cd-none">Die Kursreihen passen nicht zusammen, deshalb keine Wege.</p>'}`}`;
 }
 
 /** `k` Umrechnung in die Anzeigewährung, `width` Platz in px, `alarms` {sup, res} = Zustand, `today` JJJJ-MM-TT. */

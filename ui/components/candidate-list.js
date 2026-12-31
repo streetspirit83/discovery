@@ -1,7 +1,7 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261231d';
-import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231x';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231z';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
 import { icons } from '../lib/icons.js?v=20261107a';
@@ -51,20 +51,21 @@ import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '.
 import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261230k';
 import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261231w';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
-import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231x';
+import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231z';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231x';
+import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231z';
 import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
 import { cardSma200 } from '../lib/card-sma200.js?v=20261231w';
-import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231x';
-import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231x';
-import { formationMarks, scenariosOf } from '../lib/formation-scenarios.js?v=20261231y';
+import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231z';
+import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231z';
+import { formationMarks, scenariosOf } from '../lib/formation-scenarios.js?v=20261231z';
+import { volumeRead } from '../lib/chart-patterns.js?v=20261231z';
 import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
-import { formationOf } from '../lib/formation-store.js?v=20261231x';
+import { formationOf } from '../lib/formation-store.js?v=20261231z';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231y';
-import { loadNews } from './upheaval-panel.js?v=20261231x';
-import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231x';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231z';
+import { loadNews } from './upheaval-panel.js?v=20261231z';
+import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231z';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 
@@ -1615,7 +1616,7 @@ export class CandidateList {
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
         opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form,
-          scen: marks || cone ? { name: marks?.name ?? null, key: marks?.key, list: marks && form?.k > 0 ? scenariosOf(marks, { price: p, k: form.k }) : [], cone } : null },
+          scen: marks || cone ? { name: marks?.name ?? null, key: marks?.key, vol: volumeRead(marks), list: marks && form?.k > 0 ? scenariosOf(marks, { price: p, k: form.k }) : [], cone } : null },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
   }

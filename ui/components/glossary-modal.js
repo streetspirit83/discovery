@@ -4,9 +4,9 @@
  * Inhalte und Suche: lib/glossary.js.
  */
 import { icons } from '../lib/icons.js?v=20261204b';
-import { GLOSSARY, GLOSSARY_GROUPS, glossaryById, glossaryByKey, columnEntries, searchGlossary } from '../lib/glossary.js?v=20261231y';
+import { GLOSSARY, GLOSSARY_GROUPS, glossaryById, glossaryByKey, columnEntries, searchGlossary } from '../lib/glossary.js?v=20261231z';
 
-import { formationFigure } from './formation-figure.js?v=20261231y';
+import { formationFigure } from './formation-figure.js?v=20261231z';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 

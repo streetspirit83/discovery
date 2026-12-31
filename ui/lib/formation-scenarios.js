@@ -8,8 +8,8 @@
  * je bis 63 Handelstage verfolgt. Gilt nur für die eigene Erkennung. `rnd` = dieselben Linien an zufällige Tage derselben Aktie gelegt.
  *   [Ausbruch ↑, ↓, Zufall ↑, ↓, Ziel vor Gegenseite ↑, Zufall, ↓, Zufall, binnen 10 Tagen zurück ↑, ↓] in Prozent
  */
-import { patternsOf, CP } from './chart-patterns.js?v=20261231w';
-import { formationOf } from './formation-store.js?v=20261231x';
+import { patternsOf, CP } from './chart-patterns.js?v=20261231z';
+import { formationOf } from './formation-store.js?v=20261231z';
 
 const M = (a) => ({ up: a[0], down: a[1], rUp: a[2], rDown: a[3], goalUp: a[4], rGoalUp: a[5], goalDown: a[6], rGoalDown: a[7], backUp: a[8], backDown: a[9] }), _ = null;
 export const FM = {
@@ -29,7 +29,7 @@ export function formationMarks(c, now = Date.now()) {
   const fo = formationOf(c, now), x = fo?.best; if (!x) return null;
   const atr = fo.stored ? x.atr : patternsOf(c)?.atr, up = fo.stored ? x.up : x.target?.up, down = fo.stored ? x.down : x.target?.down;
   if (!pos(x.hi) || !pos(x.lo) || !pos(atr)) return null;
-  return { key: x.key, kind: x.kind, name: x.name, state: x.state, dir: x.dir, trend: x.trend ?? null, hi: x.hi, lo: x.lo, atr, up: pos(up), down: pos(down), hit: !!x.hit, close: fo.close };
+  return { key: x.key, kind: x.kind, name: x.name, state: x.state, dir: x.dir, trend: x.trend ?? null, hi: x.hi, lo: x.lo, atr, up: pos(up), down: pos(down), hit: !!x.hit, vol: pos(x.vol), close: fo.close };
 }
 
 /**

@@ -8,17 +8,17 @@
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
-import { CP, CP_NAME } from './chart-patterns.js?v=20261231w';
-import { CONE, CONE_NAME } from './forecast-cone.js?v=20261231y';
-import { FM } from './formation-scenarios.js?v=20261231y';
+import { CP, CP_NAME } from './chart-patterns.js?v=20261231z';
+import { CONE, CONE_NAME } from './forecast-cone.js?v=20261231z';
+import { FM } from './formation-scenarios.js?v=20261231z';
 import { PHASES, TB } from './trend-strength.js?v=20261230t';
-import { BZ, BZ_KIND } from './buy-zone.js?v=20261231w';
+import { BZ, BZ_KIND } from './buy-zone.js?v=20261231z';
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261231w';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261231w';
 import { TR } from './trade-rules.js?v=20261230k';
 import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
-import { UM } from './upheaval.js?v=20261231x';
+import { UM } from './upheaval.js?v=20261231z';
 import { SPAN, S20 } from './trend-span.js?v=20261231w';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
@@ -175,7 +175,7 @@ export const GLOSSARY = [
       rel: ['form_break', 'form_fail', 'kaufzone', 'regel', 'atrp'] }),
   e('form', 'form_break', [], 'Ausbruch', 'Kurs verlässt die Formation', `Ein Schlusskurs mehr als ${de(CP.brk)} übliche Tagesspannen (ATR) außerhalb der Linie. Er zählt ${CP.fresh} Handelstage lang als frisch.`, {
     book: 'Nach dem Ausbruch läuft der Kurs weiter, oft nach einem Rücklauf an die alte Linie. Hohes Volumen stützt ihn. Das rechnerische Ziel ergibt sich aus der Höhe der Formation.',
-    seen: 'Das Ziel kam nach oben in 35 von 100 Fällen vor der Gegenseite (Zufall 35), nach unten in 26 (Zufall 27), im Median nach 22 bzw. 20 Handelstagen.', rel: ['form_fail', 'formation', 'vol'] }),
+    seen: 'Das Ziel kam nach oben in 35 von 100 Fällen vor der Gegenseite (Zufall 35), nach unten in 26 (Zufall 27), im Median nach 22 bzw. 20 Handelstagen. Volumen am Ausbruchstag: „stützt“ heißt mindestens 2,5-fach, solche Ausbrüche nach oben fielen seltener zurück (37 statt 42 von 100). „Wackelig“ heißt weniger als üblich, solche liefen etwas schwächer als der Markt. „Bremst“ heißt hohes Volumen beim Ausbruch nach unten, das Ziel kam dann seltener als bei vergleichbaren Aktien. Dazwischen „neutral“. Der Effekt ist klein und gilt auch für starke Volumentage ohne Formation.', rel: ['form_fail', 'formation', 'vol'] }),
   e('form', 'form_fail', [], 'Fehlausbruch', 'Kurs fällt in die Formation zurück', 'Der Kurs war ausgebrochen und schließt wieder innerhalb der Linien.', {
     book: 'Das Signal ist hinfällig. Oft läuft der Kurs danach zur Gegenseite.', seen: '43 von 100 Ausbrüchen lagen binnen 10 Handelstagen wieder innen. Was nach einem Fehlausbruch folgt, ist nicht gemessen.', rel: ['form_break', 'formation'] }),
   ...Object.keys(CP_NAME).map((k) => formEntry(k)),

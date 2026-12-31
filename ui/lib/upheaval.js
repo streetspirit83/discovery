@@ -17,8 +17,8 @@
 import { isEtf } from './instrument-type.js?v=20260831a';
 import { regionOf } from './score-neu.js?v=20261225d';
 import { trendLight, TL_STATE } from './trend-light.js?v=20261229c';
-import { cardSignal } from './card-signal.js?v=20261231x';
-import { formationOf } from './formation-store.js?v=20261231x';
+import { cardSignal } from './card-signal.js?v=20261231z';
+import { formationOf } from './formation-store.js?v=20261231z';
 import { groupName } from './dyn-groups.js?v=20261229f';
 import { isinCountry } from './isin-country.js?v=20261226n';
 

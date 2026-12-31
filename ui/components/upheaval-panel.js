@@ -4,9 +4,9 @@
  * `st.state` wählt den Stand der Formationen: '' alle · up · down · forming · failed. Leere Kacheln bleiben sichtbar, öffnen aber nur das Glossar.
  */
 import { icons } from '../lib/icons.js?v=20261123a';
-import { UM, KINDS, SIGS, pickNews } from '../lib/upheaval.js?v=20261231x';
-import { CP_NAME } from '../lib/chart-patterns.js?v=20261231w';
-import { esc, pictogram } from './title-bits.js?v=20261231x';
+import { UM, KINDS, SIGS, pickNews } from '../lib/upheaval.js?v=20261231z';
+import { CP_NAME } from '../lib/chart-patterns.js?v=20261231z';
+import { esc, pictogram } from './title-bits.js?v=20261231z';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 

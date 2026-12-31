@@ -1,7 +1,7 @@
 // node tools/formation-scenarios/test.mjs — Szenarien, Glossar-Schema, Prog.-Schema
 import assert from 'node:assert/strict';
 import { FM, scenariosOf, formationMarks, scenarioRows, bookDir, markText } from '../../ui/lib/formation-scenarios.js';
-import { CP_NAME } from '../../ui/lib/chart-patterns.js';
+import { CP_NAME, volumeRead } from '../../ui/lib/chart-patterns.js';
 import { glossaryById } from '../../ui/lib/glossary.js';
 import { formationFigure } from '../../ui/components/formation-figure.js';
 import { forecastSchemaSVG } from '../../ui/components/forecast-schema.js';
@@ -20,6 +20,9 @@ assert.equal(formationMarks({ formation: { v: 1, date: new Date().toISOString().
 assert.ok(scenarioRows(a, fmt, 'button').includes('41 von 100'));
 const fc = buildForecast({ tv: { atrp: 2, perf_1m: 4, perf_3m: 9, perf_6m: 20 }, p0: 108 }); assert.notEqual(probAtOrAbove(fc, 130), probAtOrAbove(fc, 130, 252));
 const x = forecastSchemaSVG({ closes: [100, 105, 108], fc, analyst: { mean: 130, low: 90, high: 160 }, ath: 400, fair: 112, scen: a }); assert.ok(x.includes('Allzeithoch ↑') && x.includes('Aufwärts') && !/NaN/.test(x)); forecastSchemaSVG({ fc });
+const V = (state, vol) => volumeRead({ state, vol })?.word ?? null;
+assert.deepEqual([V('up', 2.8), V('up', 1.6), V('up', 0.7), V('down', 3), V('down', 0.7), V('forming', 3), V('failed', 3), V('up', null)], ['stützt', 'neutral', 'wackelig', 'bremst', 'neutral', null, null, null]);
+assert.equal(volumeRead({ state: 'up', vol: 2.8 }).text, 'Volumen 2,8-fach');
 console.log('formation-scenarios: ok');
 // Kegel: Breite, Gewichte, Deckel, fehlende Ansätze
 {

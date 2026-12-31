@@ -202,6 +202,15 @@ export function chartPatterns(bars, { sma200 = null } = {}) {
   return { atr, list, best: list[0] ?? null };
 }
 
+/** Volumen am Ausbruchstag (Vielfaches des Üblichen) und in einem Wort, was es für den Kurs heißt (tools/backtest/formations/volume.mjs). Nur bei gültigem Ausbruch, sonst null. */
+export const VOL_READ = { high: 2.5, low: 1 };
+export function volumeRead(x) {
+  if (!(x?.vol > 0) || (x.state !== 'up' && x.state !== 'down')) return null;
+  const up = x.state === 'up', [word, tone] = x.vol >= VOL_READ.high ? (up ? ['stützt', 'pos'] : ['bremst', 'warn']) : up && x.vol < VOL_READ.low ? ['wackelig', 'warn'] : ['neutral', 'muted'];
+  return { word, tone, text: `Volumen ${x.vol.toFixed(1).replace('.', ',')}-fach` };
+}
+export const volumeHTML = (v) => (v ? `<div class="fs-vol">${v.text}: <b class="fs-vol--${v.tone}">${v.word}</b></div>` : '');
+
 /** Untere Kanallinie als Unterstützung für die Kaufzone: nur steigender oder waagerechter Kanal, der noch hält. */
 export function channelFloor(bars) {
   const atr = computeAtr(bars); if (!(atr > 0) || bars.length < CP.min) return null;
