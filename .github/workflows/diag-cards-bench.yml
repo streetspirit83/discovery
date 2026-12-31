@@ -1,0 +1,20 @@
+name: Diagnose – Startzeit der Karten
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/diag-karten']
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: tools/dossier } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: cp ../diag/cards-bench.mjs ./cards-bench.mjs && node cards-bench.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
