@@ -6,6 +6,7 @@
  *   1. Firma    Quartalszahlen im Zeitraum, sonst eine Meldung, deren Art (`TYPES`) und Ton (`headlineTone`) zur Richtung passen, sonst Pflichtmeldung (SEC)
  *   2. Gruppe   Sub-Sektor oder Thema: Median der anderen Titel läuft in dieselbe Richtung, stärker als die Region, breit (`DR.share`) und groß genug (`DR.cover`)
  *   3. Sonstige Gesamtmarkt · Analysten (Saldo 30 Tage) · Ausbruch bzw. Kreuzung der SMA200 · Gegenbewegung
+ *   4. Rückfall  enge Korrelation mit dem Branchen-ETF (`followText`, Rechnung wie Detail › Trend › Sektor), auch ohne auffällige Bewegung
  * Zuerst Zeiträume in Richtung der jüngsten auffälligen Bewegung, danach die übrigen. Trägt nichts, null: Das Feld bleibt leer.
  * Zeitliche Nähe ist kein Beweis. Schwellen gesetzt, nicht im Rückblick geprüft; reine Anzeige, zählt nirgends mit.
  */
@@ -17,7 +18,7 @@ import { regionOf } from './score-neu.js?v=20261225d';
 import { filingLabel, filingTone } from './sec-filings.js?v=20261219a';
 import { isEtf } from './instrument-type.js?v=20260831a';
 
-export const DR = { peers: 4, share: 0.65, cover: 0.35, market: 0.5, marketN: 20, maxAge: 5, analysts: 2, rebound: 1 };
+export const DR = { peers: 4, share: 0.65, cover: 0.35, market: 0.5, marketN: 20, maxAge: 5, analysts: 2, rebound: 1, tie: 0.6 };
 /* min = Mindestbewegung in %, z = in Vielfachen der üblichen Schwankung (ATRP × √Tage), rel = Mindestvorsprung der Gruppe vor der Region in Punkten, news = Mindestgewicht einer Meldung (über einen Monat erklären nur gewichtige) */
 const WIN = [
   { key: 'd', field: 'change_1d', label: '1 Tag', days: 1, back: 1, min: 2, z: 0.8, rel: 0.7 },
@@ -146,6 +147,16 @@ function otherOf(c, w, move, market, now) {
     if (before * dir < 0 && Math.abs(before) / (t.atrp * 4) >= DR.rebound) return `Gegenbewegung nach ${pct(before)} in den Wochen davor`;
   }
   return null;
+}
+
+/**
+ * Rückfall, wenn kein Treiber trägt (Vorgabe David, Anlass TTMI): Der Kurs hängt eng an der Branche. Mittlere und lose Bindung erklären nichts → null.
+ * @param corr Ergebnis von `sectorCorr` · Entwicklung des ETF nur, wenn die Kerzen höchstens eine Woche alt sind
+ */
+export function followText(corr, now = Date.now()) {
+  if (!(corr?.r >= DR.tie)) return null;
+  const p = num(corr.etfPerf?.perf_w), fresh = now - Date.parse(corr.asOf ?? '') <= 7 * DAY;
+  return `Folgt vor allem der Branche (Korrelation ${corr.r.toFixed(2).replace('.', ',')} mit ${corr.etf.sym}${p != null && fresh ? `, dort 5 Tage ${pct(p)}` : ''}): Sektorwende = Kurswende, Einzelnachrichten wirken schwächer`;
 }
 
 /**
