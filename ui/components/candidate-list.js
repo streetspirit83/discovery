@@ -62,11 +62,15 @@ import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
 import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261231f';
 import { loadNews } from './upheaval-panel.js?v=20261231f';
+import { cardDriver, ipoText } from '../lib/card-driver.js?v=20261231g';
+import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
+import { translateCached } from '../lib/translate.js?v=20261229f';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
    Zweite Darstellung derselben Liste: Jede Zeile bleibt eine <tr> (Filter, Sortierung, Farbstreifen, lange drücken und Spalte → Reiter gelten
    unverändert), per CSS als Karte gesetzt. Reihenfolge der Zellen wie im Kopf: Auswahl (Flagge) · Symbol · bis zu 3 Werte, danach die Firmenzelle. */
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const isEtfCard = (c) => instrumentType(c) === 'etf';
 const dm = (d) => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Berlin' });
 const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0).replace('.', ',')}`);
 /** Reine Prozentwerte stehen auf der Karte kurz und ohne Tönung wie in „Umbrüche“. */
@@ -1199,7 +1203,9 @@ VIEWS.meta = [
 // ── Component ────────────────────────────────────────────────────────────────
 
 export class CandidateList {
-  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, loadTitleNews, loadCardData, cardHistory }) {
+  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, loadTitleNews, loadCardData, cardHistory, loadPool }) {
+    this.loadPool          = loadPool ?? null;        // alle Titel der App, für den Treiber der aufgeklappten Karte
+    this.cardWhy           = new Map();               // id → Treiber | null
     this.loadCardData      = loadCardData ?? null;    // Kurse der aufgeklappten Karte: LS-Historie und heutiger Verlauf
     this.cardHistory       = cardHistory ?? null;     // schon geladene LS-Historie (synchron)
     this.loadTitleNews     = loadTitleNews ?? null;   // Meldungen der aufgeklappten Karte
@@ -1538,13 +1544,28 @@ export class CandidateList {
     this.redrawRow(c.id);
     if (box && y0 != null) { box.dispatchEvent(new Event('discovery:hold')); box.scrollTop += rowTop() - y0; }   // klappt darüber eine Karte zu, bleibt die angetippte unter dem Finger
     this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"] .cd-exp`)?.focus({ preventScroll: true });
-    if (this.cardOpen && this.loadTitleNews && !this.cardNews.has(c.id)) {
-      const p = { id: c.id, c };
+    if (this.cardOpen && (this.loadTitleNews || this.loadPool) && this.cardWhy.get(c.id)?.tv !== c.tv_data) {
       this._newsBusy = c.id;
-      loadNews([p], this.cardNews, this.loadTitleNews, () => {}).finally(() => { if (this._newsBusy === c.id) this._newsBusy = null; if (this.cardOpen === c.id) this.redrawRow(c.id); });
+      this.loadCardWhy(c).catch((err) => console.warn('[Treiber]', c.symbol, err.message)).finally(() => { if (this._newsBusy === c.id) this._newsBusy = null; if (this.cardOpen === c.id) this.redrawRow(c.id); });
       this.redrawRow(c.id);
     }
+    // IPO-Datum: Fehlt es im Bestand ganz, das Firmenprofil laden (wie beim Öffnen des Detail-Sheets).
+    if (this.cardOpen && this.loadTitleNews && !ipoText(c) && !c.company_profile && !isEtfCard(c)) Promise.resolve(this.onAction?.('loadProfile', c)).then(() => { if (this.cardOpen === c.id) this.redrawRow(c.id); }, () => {});
     if (this.cardOpen) this.loadCard(c);
+  }
+
+  /** Meldung und Treiber der aufgeklappten Karte. Nennt der Treiber eine Meldung, steht genau diese darunter. */
+  async loadCardWhy(c) {
+    let items = [];
+    const get = async (x) => { const r = await this.loadTitleNews(x); items = r?.items ?? []; return r; };
+    const [pool] = await Promise.all([this.loadPool?.().catch(() => []) ?? [], this.loadTitleNews ? loadNews([{ id: c.id, c }], this.cardNews, this.cardNews.has(c.id) ? async () => null : get, () => {}) : null]);
+    if (!items.length && this.loadTitleNews) items = (await this.loadTitleNews(c).catch(() => null))?.items ?? [];   // Meldung schon da: Feed aus dem 30-min-Speicher
+    const why = cardDriver(c, { items, pool: pool.map((h) => h.cand ?? h) }), it = why?.item;
+    this.cardWhy.set(c.id, { tv: c.tv_data, why });
+    if (it && this.cardNews.get(c.id)?.title !== it.title) {
+      const de = tvNewsLang(c.exchange) === 'en' ? (await translateCached([it.title]).catch(() => []))[0] : null;
+      this.cardNews.set(c.id, { title: it.title, date: it.date, url: it.source_url ?? null, source: it.source ?? null, de: de ?? null });
+    }
   }
 
   /** Kurse der aufgeklappten Karte nachladen (eine Abfrage für die Historie, eine für den heutigen Verlauf). */
@@ -2179,16 +2200,17 @@ export class CandidateList {
           const basis = !this.liveCols, ring = basis || stdIds.includes('substanz');   // Börsenwert steht in der festen Zeile bzw. im Ring
           const S = basis || open ? cardSignal(c) : null, target = ptUpsidePct(c), ns = newScores(c);
           const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 Monate ${signed(tv?.perf_3m)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`, cc && `Sitz ${countryName(cc)}`].filter(Boolean).join(' · ');
-          const rows = open ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines in den letzten 10 Handelstagen'],
+          const inBusy = open && this._newsBusy === c.id, why = this.cardWhy.get(c.id)?.why;
+          const rows = open ? [['Treiber', inBusy ? 'wird ermittelt …' : why ? `${why.text} (Aktie ${why.move})` : '—'], ['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines in den letzten 10 Handelstagen'],
             S?.goal != null && ['Ziel der Formation', `${signed(S.goal)} % (rechnerisch${S.hit ? ', schon erreicht' : ''})`], ['Trend', trendText(c)], ['Kursziel der Analysten', target == null ? null : `${signed(target)} %`],
-            ['Weitere Zeichen', sig.join(' · ')]].filter((r) => r && r[1]) : [];
+            ['Weitere Zeichen', sig.join(' · ')], ['IPO', ipoText(c)]].filter((r) => r && r[1]) : [];
           const lv = (r) => (r.total == null ? '<b>—</b>' : `<b class="fx-${r.total >= SCORE_NEU.strong ? 'strong' : r.total >= SCORE_NEU.weak ? 'mid' : 'weak'}">${r.total}</b>`);
           const fix = basis ? `<td class="cd-fix"><span>Score ${lv(ns.score)}${scoreWarn(ns.score, ns.sub) ? '<i title="Starker Score bei sehr schwacher Substanz"></i>' : ''}</span><span>Substanz ${lv(ns.sub)}</span><span><b>${size ?? '—'}</b></span><span>Ziel <b>${target == null ? '—' : `${signed(target)} %`}</b></span></td>` : '';
           const strip = basis && S?.dir ? `<td class="cd-strip cd-strip--${S.dir > 0 ? 'up' : 'down'}"><span>${S.dir > 0 ? '▲' : '▼'} ${esc(S.text)}</span><span>${agoText(S.ago)}</span></td>` : '';
           const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
-          const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = open && this._newsBusy === c.id;
+          const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = inBusy;
           const more = open ? `<div class="cd-more">${this.cardChartFor(c)}
-              <dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+              <dl class="cd-dl">${rows.map(([k, v]) => `<dt${k === 'Treiber' ? ' title="Vermutung aus Meldungen, Branche, Themen und Charttechnik; zeitliche Nähe ist kein Beweis"' : ''}>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
               ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>`
                 : this.loadTitleNews ? `<p class="cd-none">${busy ? 'Meldung wird geladen …' : 'Keine passende Meldung in den letzten 7 Tagen.'}</p>` : ''}
               <p class="cd-none">${esc(facts)}</p>
