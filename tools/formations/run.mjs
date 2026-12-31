@@ -25,10 +25,12 @@ const EURONEXT = { FR: '.PA', NL: '.AS', BE: '.BR', PT: '.LS', IE: '.IR' }, SUFF
 export function symbolsOf(c) {
   const given = String(c.yahoo_symbol ?? '').trim(), raw = String(c.symbol ?? '').trim().replace(/\.$/, '').replace(/[._ ]/g, '-');
   if (isUsTicker(c)) return [...new Set([(given || raw).replace(/[._]/g, '-')])].filter(Boolean);
-  if (SUFFIX.test(given)) return [given.replace(/_/g, '-')];
-  if (normalizeExchange(c.exchange || '') === 'EURONEXT') { const first = EURONEXT[String(c.isin ?? '').slice(0, 2)]; return raw ? [...new Set([first, ...Object.values(EURONEXT)].filter(Boolean))].map((x) => raw + x) : []; }
-  const s = yahooChartSymbol({ ...c, symbol: raw, yahoo_symbol: '' });
-  return s ? [s] : given ? [given] : [];
+  // Hinterlegtes Kürzel zuerst, danach das aus Symbol und Börse abgeleitete: Euronext-Titel tragen teils das falsche Land.
+  const suf = given.match(SUFFIX)?.[0], own = suf ? [given.slice(0, -suf.length).replace(/\.$/, '').replace(/[._ ]/g, '-') + suf] : [];
+  let more = [];
+  if (normalizeExchange(c.exchange || '') === 'EURONEXT') { const first = EURONEXT[String(c.isin ?? c.tv_data?.isin ?? '').slice(0, 2)]; more = raw ? [first, ...Object.values(EURONEXT)].filter(Boolean).map((x) => raw + x) : []; }
+  else { const s = yahooChartSymbol({ ...c, symbol: raw, yahoo_symbol: '' }); more = s ? [s] : given && !suf ? [given] : []; }
+  return [...new Set([...own, ...more])];
 }
 /** Gehört die Reihe zum Titel? Schlusskurs gegen TradingView, höchstens 25 % Abstand (GBP gegen Pence gilt als gleich); ohne Vergleichswert ja. */
 export function samePrice(c, close) {

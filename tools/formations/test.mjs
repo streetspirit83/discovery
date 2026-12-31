@@ -23,6 +23,7 @@ const s = Date.parse(`${last}T14:30:00Z`) / 1000, js = { chart: { result: [{ tim
 assert.equal(closedBars(js, (s + 60) * 1000).length, 1); assert.equal(closedBars(js, (s + 23500) * 1000).length, 2);
 const sy = (symbol, exchange, x = {}) => symbolsOf({ symbol, exchange, ...x })[0];
 assert.equal(sy('BRK.B', 'NYSE'), 'BRK-B'); assert.equal(sy('SAP', 'XETR'), 'SAP.DE'); assert.equal(sy('SAAB_B', 'OMXSTO', { yahoo_symbol: 'SAAB_B' }), 'SAAB-B.ST');
-assert.equal(sy('BT.A', 'LSE', { yahoo_symbol: 'BT.A' }), 'BT-A.L'); assert.equal(sy('AO.', 'LSE', { yahoo_symbol: 'AO.' }), 'AO.L'); assert.equal(sy('KPN', 'EURONEXT', { isin: 'NL0000009082' }), 'KPN.AS');
+assert.equal(sy('BT.A', 'LSE', { yahoo_symbol: 'BT.A.L' }), 'BT-A.L'); assert.equal(sy('AO.', 'LSE', { yahoo_symbol: 'AO..L' }), 'AO.L'); assert.equal(sy('KPN', 'EURONEXT', { isin: 'NL0000009082' }), 'KPN.AS');
+assert.deepEqual(symbolsOf({ symbol: 'KPN', exchange: 'EURONEXT', yahoo_symbol: 'KPN.PA', isin: 'NL0000009082' }).slice(0, 2), ['KPN.PA', 'KPN.AS']);
 assert.ok(samePrice({ tv_data: { close: 150 } }, 1.5)); assert.ok(!samePrice({ tv_data: { close: 150 } }, 80)); assert.ok(samePrice({}, 80));
 console.log('formations: ok');
