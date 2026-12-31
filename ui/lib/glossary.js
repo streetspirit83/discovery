@@ -9,7 +9,8 @@
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
 import { CP, CP_NAME } from './chart-patterns.js?v=20261231w';
-import { FM } from './formation-scenarios.js?v=20261231x';
+import { CONE, CONE_NAME } from './forecast-cone.js?v=20261231y';
+import { FM } from './formation-scenarios.js?v=20261231y';
 import { PHASES, TB } from './trend-strength.js?v=20261230t';
 import { BZ, BZ_KIND } from './buy-zone.js?v=20261231w';
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261231w';
@@ -310,6 +311,15 @@ export const GLOSSARY = [
       calc: ['Wächst sie: Umsatz und Gewinn je Aktie doppelt, EBITDA einfach', 'Verdient sie gut: ROIC doppelt, operative Marge und FCF-Marge einfach', 'Steht sie solide: Schulden zu EBITDA doppelt, Schulden zu Eigenkapital und Liquidität einfach',
         'Preis: der Preis-Teil der Substanz, sonst KGV, EV/EBITDA und Kurs/FCF', `Branche: deine Titel im selben Sub-Sektor, unter ${FC.minPeers} der ganze Sektor. Mitte = Median`, 'Finanzwerte: Wachstum, ROE, Netto-Marge und KGV. GJ = Zahl des letzten Geschäftsjahres'],
       rel: ['substanz', 'fair', 'roic'] }),
+  e('form', 'kegel', [], 'Kegel', 'Wahrscheinlichster Weg aus allen Ansätzen',
+    'Legt alle Ansätze aus Detail › Prog. zu einem Mittelweg zusammen und zeigt darum, wo der Kurs am wahrscheinlichsten landet.', {
+      read: 'Dunkler Bereich = 5 von 10 Fällen, heller = 8 von 10, Linie = Mitte. Die Neigung sagt, wie oft der Kurs dann über dem heutigen liegt: 53 bis 59 % leicht aufwärts, ab 60 % aufwärts.',
+      warn: 'Die Breite ist geprüft, die Richtung kaum: In Jahren, die nicht zum Anpassen dienten, lagen 51 bis 52 % der Kurse im dunklen und 79 bis 81 % im hellen Bereich. Bei sehr schwankenden Aktien (ATRP über 5 %) waren es im hellen nur 72 bis 75 %. Wie gut Analystenziel und fairer Kurs die Mitte treffen, ist nicht geprüft, die Gewichte sind gesetzt. Quartalszahlen und Nachrichten kennt der Kegel nicht.',
+      calc: [`Gewichte: ${Object.keys(CONE.w).map((k) => `${CONE_NAME[k]} ${CONE.w[k]} %`).join(' · ')}. Fehlt ein Ansatz, geht sein Gewicht an „Marktüblich“`,
+        'Marktüblich: der mittlere Verlauf aller geprüften Aktien, rund 0,6 % im Monat. Momentum: gedämpfte Fortschreibung der letzten 1, 3 und 6 Monate',
+        'Analysten: Ziel in 12 Monaten. Fairer Kurs: halber Weg in 12 Monaten. Formation: Ziel mal gemessene Häufigkeit, wirkt in den ersten 3 Monaten',
+        'Kein Ansatz zieht weiter als eine übliche Schwankung, alle zusammen höchstens eine halbe', '„Ziel in 3 Monaten“ = Chance, dass der Kurs das Ziel in dieser Zeit mindestens einmal berührt, aus dem Kegel genähert'],
+      rel: ['formation', 'prog', 'atrp'] }),
   e('value', 'prog', ['prog_score'], 'Prognose', 'Score im Detail › Prog.',
     'Fasst zusammen, wie viel Luft nach oben Modell, Analysten und fairer Kurs sehen.', {
       read: `Ab ${FS.strong} viel Luft, unter ${FS.weak} wenig. Die drei Teilwerte stehen oben im Reiter.`,

@@ -1,0 +1,10 @@
+// Breite des Kegels (ui/lib/forecast-cone.js): Anpassung an der ersten Hälfte, Prüfung an der zweiten. Nach load.mjs im selben Arbeitsordner starten.
+import { readFileSync } from 'node:fs';
+const D = JSON.parse(readFileSync('bars.json')), L=[]; const m=(c,i,n)=>(c[i]/c[i-n])**(1/(n/21))-1;
+for (const {b} of D){ const c=b.map(x=>x[3]); let a=null; const atr=b.map((x,i)=>{const v=i?Math.max(x[1]-x[2],Math.abs(x[1]-c[i-1]),Math.abs(x[2]-c[i-1])):x[1]-x[2];return a=a==null?v:(a*13+v)/14});
+ for(let i=260;i<c.length-21;i+=21) for(const h of [21,63,126,252]) if(i+h<c.length){ const s=atr[i]/c[i]*.8, dr=(.5*m(c,i,21)+.3*m(c,i,63)+.2*m(c,i,126))*.5, mu=Math.log(1+Math.max(-.9,dr))/21*63*(1-Math.exp(-h/63)); L.push({d:b[i][0],h,s,p:s/.8*100,mu,r:Math.log(c[i+h]/c[i])}); }}
+const cut=L.map(x=>x.d).sort((a,b)=>a-b)[L.length>>1], A=L.filter(x=>x.d+365<cut), B=L.filter(x=>x.d>=cut), base=.00028;
+const sg=(x,k,g)=>k*(x.p/2.5)**-g*x.s*Math.sqrt(x.h), ce=x=>base*x.h*.75+.25*Math.max(-x.s*Math.sqrt(x.h),Math.min(x.s*Math.sqrt(x.h),x.mu));
+let best; for(let k=.8;k<=1.1;k+=.01)for(let g=0;g<=.5;g+=.05){let e=0; for(const lo of [[0,2],[2,3],[3,99]]) {const Q=A.filter((x,i)=>i%7==0&&x.p>=lo[0]&&x.p<lo[1]); for(const [z,t] of [[.674,.5],[1.282,.8]]) e+=(Q.filter(x=>Math.abs(x.r-ce(x))<=z*sg(x,k,g)).length/Q.length-t)**2;} if(!best||e<best.e)best={k,g,e};}
+console.log(best, new Date(cut*864e5).toISOString().slice(0,10));
+for(const [n,S] of [['erste Hälfte',A],['zweite Hälfte (nicht angepasst)',B]]) for(const h of [21,63,126,252]){const Q=S.filter(x=>x.h===h),f=(z,q=Q)=>(100*q.filter(x=>Math.abs(x.r-ce(x))<=z*sg(x,best.k,best.g)).length/q.length).toFixed(0); console.log(n,h,Q.length,'50:',f(.674),'80:',f(1.282),'80 je ATRP',[[0,2],[2,3],[3,5],[5,99]].map(([a,b])=>f(1.282,Q.filter(x=>x.p>=a&&x.p<b))).join('/'),'über/unter 80er',(100*Q.filter(x=>x.r-ce(x)>1.282*sg(x,best.k,best.g)).length/Q.length).toFixed(0),(100*Q.filter(x=>x.r-ce(x)<-1.282*sg(x,best.k,best.g)).length/Q.length).toFixed(0));}

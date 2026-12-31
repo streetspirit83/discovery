@@ -58,11 +58,11 @@ import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
 import { cardSma200 } from '../lib/card-sma200.js?v=20261231w';
 import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231x';
 import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231x';
-import { formationMarks, scenariosOf } from '../lib/formation-scenarios.js?v=20261231x';
+import { formationMarks, scenariosOf } from '../lib/formation-scenarios.js?v=20261231y';
 import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
 import { formationOf } from '../lib/formation-store.js?v=20261231x';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231x';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231y';
 import { loadNews } from './upheaval-panel.js?v=20261231x';
 import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231x';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
@@ -942,7 +942,8 @@ function trendLightCell(c) {
    Rechnung samt Marktlage, Thesen und Themen kommt aus app.js (`ruleOf`), damit Tabelle, Detail und Monitor dasselbe zeigen. */
 let ruleOf = () => null;
 /* Prognose-Score: Rechnung aus dem Detail-Sheet (`prognoseOf` in candidate-detail.js), damit Tabelle und Ring dieselbe Zahl zeigen. */
-let prognoseOf = () => null;
+const CONE_TILE = '<span class="sg sg--flat"><svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true"><path class="sg-g" d="M4 11Q14 4 25 2M4 11Q14 18 25 20"/><path d="M4 11L25 8"/></svg><small>Kegel</small></span>';   // ohne Signal: Tipp zeigt den Kegel
+let prognoseOf = () => null, coneOf = () => null;
 function ruleCell(c) {
   const x = ruleOf(c);
   if (!x) return '<span class="muted-dash">—</span>';
@@ -1205,7 +1206,7 @@ VIEWS.meta = [
 // ── Component ────────────────────────────────────────────────────────────────
 
 export class CandidateList {
-  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, loadTitleNews, loadCardData, cardHistory, loadPool }) {
+  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, getCone, loadTitleNews, loadCardData, cardHistory, loadPool }) {
     this.loadPool          = loadPool ?? null;        // alle Titel der App, für den Treiber der aufgeklappten Karte
     this.cardWhy           = new Map();               // id → Treiber | null
     this.loadCardData      = loadCardData ?? null;    // Kurse der aufgeklappten Karte: LS-Historie und heutiger Verlauf
@@ -1216,6 +1217,7 @@ export class CandidateList {
     this.cardNews          = new Map();               // id → Meldung | null
     if (getRule) ruleOf = getRule;
     if (getPrognose) prognoseOf = getPrognose;
+    if (getCone) coneOf = getCone;
     this.onSelect          = onSelect;
     this.onAction          = onAction;
     this.onBulkAction      = onBulkAction;
@@ -1603,7 +1605,7 @@ export class CandidateList {
       const r = rangeView(it, ov, { p }, hist), archived = this.bucket === 'archive' || c._bucket === 'archive';
       const al = (s) => (it.conv && r[s] > 0 ? levelAlarm(c, s, r[s], p, { archived }).state || null : null);
       const bc = String(c.swing_analysis?.currency ?? 'USD').toUpperCase(), bf = it.conv ? (needsEurBasis(c) ? it.fE * barsUnitAdj(c) : eurFactor(bc, fxEurUsd)) : bc === it.oc ? 1 : null;
-      const form = formOn() || this.scenOn ? cardFormation(c, h, bf) : null, marks = this.scenOn ? formationMarks(c) : null;
+      const form = formOn() || this.scenOn ? cardFormation(c, h, bf) : null, marks = this.scenOn ? formationMarks(c) : null, cone = this.scenOn ? coneOf(c) : null;
       const base = {
         sma: cardSma200(c, h, bf), hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
         intraday: it.conv ? new Map((c.ls_history ?? []).filter((x) => x?.series?.length > 1).map((x) => [x.date, x.series])) : null,
@@ -1613,7 +1615,7 @@ export class CandidateList {
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
         opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form,
-          scen: marks ? { name: marks.name, key: marks.key, list: form?.k > 0 ? scenariosOf(marks, { price: p, k: form.k }) : [] } : null },
+          scen: marks || cone ? { name: marks?.name ?? null, key: marks?.key, list: marks && form?.k > 0 ? scenariosOf(marks, { price: p, k: form.k }) : [], cone } : null },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
   }
@@ -2236,7 +2238,7 @@ export class CandidateList {
           const lv = (r) => (r.total == null ? '<b>—</b>' : `<b class="fx-${r.total >= SCORE_NEU.strong ? 'strong' : r.total >= SCORE_NEU.weak ? 'mid' : 'weak'}">${r.total}</b>`);
           const fix = basis ? `<td class="cd-fix"><span>Score ${lv(ns.score)}${scoreWarn(ns.score, ns.sub) ? '<i title="Starker Score bei sehr schwacher Substanz"></i>' : ''}</span><span>Substanz ${lv(ns.sub)}</span><span>${size ? size.replace(/^([\d.,]+)/, '<b>$1</b>') : '<b>—</b>'}</span><span>Ziel ${target == null ? '<b>—</b>' : `<b>${signed(target)}</b> %`}</span></td>` : '';
           const strip = basis && S?.dir ? `<td class="cd-strip cd-strip--${S.dir > 0 ? 'up' : 'down'}"><span>${S.dir > 0 ? '▲' : '▼'} ${esc(S.text)}</span><span>${agoText(S.ago)}</span></td>` : '';
-          const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${formationMarks(c) ? `<button type="button" class="sg-btn" data-gl="form_${formationMarks(c).key}" aria-pressed="${open && !!this.scenOn}" aria-label="Szenarien der Formation ${open && this.scenOn ? 'ausblenden' : 'zeigen'}">${signalTile(S)}</button>` : signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
+          const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${tv ? `<button type="button" class="sg-btn" data-gl="${formationMarks(c) ? `form_${formationMarks(c).key}` : 'kegel'}" aria-pressed="${open && !!this.scenOn}" aria-label="Szenarien und Kegel ${open && this.scenOn ? 'ausblenden' : 'zeigen'}">${S ? signalTile(S) : CONE_TILE}</button>` : signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
           const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = inBusy;
           const more = open ? `<div class="cd-more">${this.cardChartFor(c)}
               <p class="cd-why" title="Vermutung aus Meldungen, Branche, Themen und Charttechnik; zeitliche Nähe ist kein Beweis"><span>Treiber</span><b>${esc(driver)}</b></p>
@@ -2342,7 +2344,7 @@ export class CandidateList {
       if (this.cards && this.cardOpen === c.id && this._cc) bindCardChart(tr.querySelector('.cc'), { ...this._cc, onWin: (win) => { this.cardWin = win; } });
       tr.querySelector('.cc-open')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });
       tr.querySelector('.sg-btn')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleScen(c); });
-      tr.querySelector('.fs-info')?.addEventListener('click', (e) => { e.stopPropagation(); askGlossary(e.currentTarget.dataset.gl); });
+      tr.querySelectorAll('.fs-info').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); askGlossary(b.dataset.gl); }));
       tr.querySelector('.cd-exp')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleCard(c); });
 
       // Checkbox

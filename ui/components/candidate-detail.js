@@ -28,10 +28,11 @@ import { armedLevels, rangeAlarmOn, levelAlarm } from '../lib/range-alarm.js?v=2
 import { candidateQuoteEur } from '../lib/alerts.js?v=20261231w';
 import { eurBasisFactor, barsUnitAdj } from '../lib/eur-basis.js?v=20261103h';
 import { reverseDcf, growthLadder, impliedGrowthForValue, fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
-import { buildForecast, probAtOrAbove, SIGMA_FROM_ATRP, DRIFT_DAMPING } from '../lib/tv-forecast.js?v=20261231x';
-import { forecastSchemaSVG, bindSchema } from './forecast-schema.js?v=20261231x';
-import { formationMarks, scenariosOf, scenarioRows } from '../lib/formation-scenarios.js?v=20261231x';
+import { buildForecast, SIGMA_FROM_ATRP, DRIFT_DAMPING } from '../lib/tv-forecast.js?v=20261231x';
+import { forecastSchemaSVG, bindSchema } from './forecast-schema.js?v=20261231y';
+import { formationMarks, scenariosOf, scenarioRows } from '../lib/formation-scenarios.js?v=20261231y';
 import { askGlossary } from '../lib/long-press.js?v=20261231x';
+import { buildCone, leanText } from '../lib/forecast-cone.js?v=20261231y';
 import { forecastScore } from '../lib/forecast-score.js?v=20261231x';
 import { newsTone } from '../lib/news-tone.js?v=20261226k';
 import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.js?v=20260819g';
@@ -1771,18 +1772,19 @@ function forecastInput(c, disp) {
   // dieselbe Zahl zweimal.
   const analystYh = conv(yahooExtra(c, shown));
 
-  return {
-    p0, lsPrice, barsF, analyst, analystYh,
-    fc: buildForecast({
+  const fair = fv?.error ? null : (fv?.fair_price ?? null), fc = buildForecast({
       tv, p0,
       biasScore: computeBias(c.tv_data)?.score ?? 0,
       resistances, supports,
       cap: tv.high_all ?? null,
       floor: tv.price_52_week_low ?? null,
-    }),
+    });
+  return {
+    p0, lsPrice, barsF, analyst, analystYh, fc,
+    cone: fc && buildCone({ sigmaD: fc.sigmaD, driftD: fc.driftD, analyst: analyst?.mean > 0 ? analyst.mean / p0 : null, fair: fair > 0 ? fair / p0 : null, marks: formationMarks(c) }),
     ath: tv.high_all ?? null,
     low52: tv.price_52_week_low ?? null,
-    fair: fv?.error ? null : (fv?.fair_price ?? null),
+    fair,
   };
 }
 
@@ -1792,16 +1794,18 @@ export function prognoseOf(c) {
   const tv = c?.tv_data;
   if (!tv) return null;
   const hit = PROG_CACHE.get(tv), ls = c.ls_quote?.price ?? null, eb = eurBasisFactor(c), fx = resolveFx();
-  if (hit && hit.ls === ls && hit.sw === c.swing_analysis && hit.yh === c.yh_targets && hit.eb === eb && hit.fx === fx) return hit.r;
-  const r = forecastScore(forecastInput(c, CandidateDetail.prototype.displayInfo.call({}, c)));
-  PROG_CACHE.set(tv, { ls, sw: c.swing_analysis, yh: c.yh_targets, eb, fx, r });
+  if (hit && hit.ls === ls && hit.sw === c.swing_analysis && hit.yh === c.yh_targets && hit.fo === c.formation && hit.eb === eb && hit.fx === fx) return hit.r;
+  const fi = forecastInput(c, CandidateDetail.prototype.displayInfo.call({}, c)), r = forecastScore(fi);
+  PROG_CACHE.set(tv, { ls, sw: c.swing_analysis, yh: c.yh_targets, fo: c.formation, eb, fx, r, cone: fi?.cone ?? null });
   return r;
 }
+/** Kegel desselben Stands für die Karte der Liste (relativ zum Kurs, deshalb ohne Währung). */
+export const coneOf = (c) => { prognoseOf(c); return PROG_CACHE.get(c?.tv_data)?.cone ?? null; };
 
 /** Historie im Forecast-Chart: ~3 Monate Handelstage. */
 const FC_HISTORY_BARS = 66;
 
-function forecastRow(s) {
+function forecastRow(s, prob = s.prob) {
   // `atBound` = der Pfad hat ATH bzw. 52W-Tief erreicht; dahinter läuft er nur
   // noch im Zeitlupentempo weiter (BEYOND_BOUND_SLOPE), steht aber nicht still.
   const note = s.brake == null ? 'freier Lauf'
@@ -1811,7 +1815,7 @@ function forecastRow(s) {
     <span class="fc-row__dot fc-row__dot--muted"></span>
     <div class="fc-row__id"><b>${s.label}</b><small>${note}</small></div>
     <div class="fc-row__val"><b>${fmtNum(s.target)}</b><small class="${s.changePct >= 0 ? 'pos' : 'neg'}">${fmtPct(s.changePct)}</small></div>
-    <div class="fc-row__prob"><b>${s.prob == null ? '—' : `${Math.round(s.prob)}%`}</b><small>P 6 M</small></div>
+    <div class="fc-row__prob"><b>${prob == null ? '—' : `${Math.round(prob)}%`}</b><small>P 6 M</small></div>
   </button>`;
 }
 
@@ -1822,7 +1826,7 @@ function renderForecastTab(c, disp, fi) {
     return `<p class="pv-empty">Für die Projektion fehlt aus den TV-Daten die
       Volatilität (ATRP/ATR) oder der Kurs.</p>`;
   }
-  const { fc } = fi;
+  const { fc, cone } = fi, rel = (v) => v / fc.p0;
   const cur = disp.cur;
   const parts = [];
 
@@ -1835,7 +1839,7 @@ function renderForecastTab(c, disp, fi) {
 
   const ps = forecastScore(fi);
   if (ps.parts.length) {
-    const shown = { model: (p) => `${Math.round(p.raw)} % Chance`, analyst: (p) => fmtPct(p.raw), fair: (p) => fmtPct(p.raw) };
+    const shown = { model: (p) => `${Math.round(p.raw)} % nach Momentum`, analyst: (p) => fmtPct(p.raw), fair: (p) => fmtPct(p.raw) };
     parts.push(`<div class="fc-score" title="Teile des Prognose-Scores. Modell: Wahrscheinlichkeit, in 6 Monaten über dem heutigen Kurs zu liegen">${ps.parts.map((p) => `<div class="fc-score__it"><small>${p.label}</small><b>${p.pts}</b><small>${shown[p.key](p)}</small></div>`).join('')}</div>`);
   }
 
@@ -1844,10 +1848,17 @@ function renderForecastTab(c, disp, fi) {
   const closes = canBars ? c.swing_analysis.ohlc.slice(-FC_HISTORY_BARS).map((b) => b.c * fi.barsF) : lsF != null && Array.isArray(c.ls_history) ? c.ls_history.map((h) => h.close * lsF) : [];
   const marks = canBars && patternsOf(c)?.best ? formationMarks(c) : null, scen = marks ? scenariosOf(marks, { price: fc.p0, k: fi.barsF }) : [];
   const barSrc = isUsTicker(c) ? 'TwelveData' : 'Yahoo', loadable = !canBars && (isUsTicker(c) || yahooChartSymbol(c) != null);
+  // Alle Wahrscheinlichkeiten des Reiters kommen aus demselben Kegel.
+  const upP = cone?.above(rel(fc.scenarios[0].target), 126), dnP = cone ? 100 - cone.above(rel(fc.scenarios[2].target), 126) : null, pOf = { breakout: upP, breakdown: dnP, status: cone ? Math.max(0, 100 - upP - dnP) : null };
+  const k = cone && [[63, '3 Monate'], [126, '6 Monate'], [252, '12 Monate']].map(([t, l]) => ({ l, q: cone.at(t), p: Math.round(cone.above(1, t)) })), pull = (v) => `${v > 0.5 ? '+' : v < -0.5 ? '−' : '±'}${Math.abs(v).toFixed(0)} %`;
+  const coneBlock = !cone ? '' : `<div class="fs-head"><span><b>Wahrscheinlichster Weg: ${leanText(k[1].p)}</b></span><button type="button" class="fs-info" data-gl="kegel" aria-label="Kegel im Glossar">${icons.info}</button></div>
+    <div class="kg-tab"><span></span><small>Mitte</small><small>5 von 10 Fällen</small><small>über heute</small>${k.map((x) => `<span>${x.l}</span><b>${zonePrice(x.q.mid * fc.p0)}</b><span>${zonePrice(x.q.lo50 * fc.p0)} bis ${zonePrice(x.q.hi50 * fc.p0)}</span><b>${x.p} %</b>`).join('')}</div>
+    <div class="kg-w"><span>Gewicht und eigene Erwartung in 12 Monaten:</span>${cone.parts.map((x) => `<span>${x.name} <b>${x.w} %</b> <small>${pull(x.pull)}${x.key === 'form' ? ' in 3 M' : ''}</small></span>`).join('')}</div>`;
   parts.push(`<h4 class="pv-subhead">Szenarien, schematisch (${cur})</h4>
-    ${forecastSchemaSVG({ closes, fc, analyst: fi.analyst, ath: fi.ath, fair: fi.fair, scen })}
+    ${forecastSchemaSVG({ closes, fc, analyst: fi.analyst, ath: fi.ath, fair: fi.fair, scen, cone })}
+    ${coneBlock}
     ${c._swing_loading ? '<p class="ph-note"><span class="ls-loading"></span> Tageskerzen werden geladen …</p>' : loadable ? `<button class="btn btn-sm btn-secondary" id="fc-load">${icons.candlestick} Tageskerzen laden (${barSrc}) für Verlauf und Formation</button>` : ''}
-    ${scen.length ? `<div class="fs-head"><b>Formation: ${marks.name}</b><button type="button" class="fs-info" data-gl="form_${marks.key}" aria-label="${marks.name} im Glossar">${icons.info}</button></div>${scenarioRows(scen, zonePrice, 'button')}`
+    ${scen.length ? `<div class="fs-head"><b>Formation: ${marks.name}</b><button type="button" class="fs-info" data-gl="form_${marks.key}" aria-label="${marks.name} im Glossar">${icons.info}</button></div>${scenarioRows(scen, zonePrice, 'button', (s) => (cone && s.goal ? `Ziel in 3 Monaten ${Math.round(cone.touch(rel(s.goal), 63))} %` : null))}`
       : `<p class="ph-note">${canBars ? 'Zurzeit keine Chartformation erkannt.' : 'Formation folgt mit den Tageskerzen.'}</p>`}`);
 
   /* Analystenzeile: dasselbe Format wie die Szenarien, aber sichtbar als
@@ -1863,7 +1874,7 @@ function renderForecastTab(c, disp, fi) {
     const who = a.source === 'tv'
       ? (a.ratings?.total != null ? `TV · ${a.ratings.total} Ratings` : 'TradingView')
       : (a.analysts != null ? `Yahoo · ${a.analysts} Schätzungen` : 'Yahoo');
-    const prob = probAtOrAbove(fc, a.mean, 252);
+    const prob = cone?.above(rel(a.mean), 252);
     const chg = (a.mean / fc.p0 - 1) * 100;
     const tip = `Analysten-Konsens${spread ? `, Spanne ${spread} ${cur}` : ''}`
       + `${a.recommendation ? ` · Empfehlung ${a.recommendation}` : ''}`;
@@ -1881,7 +1892,7 @@ function renderForecastTab(c, disp, fi) {
      Erhebungen sind und nicht eine mit zwei Zahlen. */
   const y = fi.analystYh;
   const yahooRow = y?.mean == null ? '' : (() => {
-    const prob = probAtOrAbove(fc, y.mean, 252);
+    const prob = cone?.above(rel(y.mean), 252);
     const chg = (y.mean / fc.p0 - 1) * 100;
     const spread = [y.low, y.high].every((v) => v != null) ? `${fmtNum(y.low)}–${fmtNum(y.high)}` : null;
     return `<div class="fc-row fc-row--analyst fc-row--analyst2"
@@ -1922,10 +1933,10 @@ function renderForecastTab(c, disp, fi) {
          umrechnen können wir nur USD↔EUR, deshalb bleibt es hier weg.</p>` : '');
 
   parts.push(`<h4 class="pv-subhead">Modell auf 6 Monate, Analysten auf 12 (${cur})</h4>
-    <div class="fc-table">${fc.scenarios.map((s) => forecastRow(s)).join('')}${analystRow}${yahooRow}</div>
+    <div class="fc-table">${fc.scenarios.map((s) => forecastRow(s, pOf[s.key])).join('')}${analystRow}${yahooRow}</div>
     ${staleHint}${yhMiss}${yhLoad}
     <p class="ph-note">Start ${fmtNum(fc.p0)} ${cur} (${fi.lsPrice != null ? 'Lang &amp; Schwarz, live' : 'TV-Close'}) ·
-      P = Wahrscheinlichkeit unter derselben Lognormal-Annahme, die drei Modellwerte ergänzen sich zu 100 %, bei Analysten auf 12 Monate gerechnet. Zeile antippen hebt den Weg hervor.</p>`);
+      P = Chance aus dem Kegel, dann über „Aufwärts“ bzw. unter „Abwärts“ zu liegen, Basis = dazwischen, Analysten nach 12 Monaten. Zeile antippen hebt den Weg hervor.</p>`);
 
   parts.push(renderAnalystPanel(c));
 
@@ -3226,7 +3237,7 @@ export class CandidateDetail {
     else this._chartLate = () => this.initChart(c, disp, pc, tl);
 
     // Prog.: Zeile antippen hebt ihren Weg im Schema hervor, i-Knopf öffnet das Glossar.
-    const prog = this.el.querySelector('.fx')?.parentElement; if (prog) { bindSchema(prog); prog.querySelector('.fs-info')?.addEventListener('click', (e) => askGlossary(e.currentTarget.dataset.gl)); }
+    const prog = this.el.querySelector('.fx')?.parentElement; if (prog) { bindSchema(prog); prog.querySelectorAll('.fs-info').forEach((b) => b.addEventListener('click', () => askGlossary(b.dataset.gl))); }
     // Tageskerzen aus dem Prog.-Tab nachladen — derselbe Abruf wie im Perf-Tab,
     // ohne dort den Horizont umzuschalten.
     this.el.querySelector('#fc-load')?.addEventListener('pointerup', () => this.onAction?.('tdQuote', c));

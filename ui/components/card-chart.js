@@ -3,12 +3,14 @@
  * gepunktet = weitere Zonen, gold = Einstand, grau = Allzeithoch. Linien ausserhalb des Bilds stehen mit Pfeil am Rand.
  * Dünn in Akzentfarbe (`form`, seit 31.12.2026): die erkannte Chartformation mit Namen, sie dehnt die Preisachse nicht.
  * Dünne Kurve in der Farbe der SMA200 des grossen Charts: SMA200 (seit 31.12.2026, `m.sma`).
+ * `o.scen` { name, key, list, cone }: `cone` = Kegel aus allen Ansätzen über 3 Monate, auch ohne Formation (name null).
  * `o.scen` { name, key, list } (seit 31.12.2026, David: Tipp auf die Signal-Kachel): Szenarien der Formation gestrichelt im rechten Drittel, nur wenn der Ausschnitt bis heute reicht. Nur dann dehnt sich die Preisachse bis zu den Zielen.
  * Antippen der Grafik öffnet das Vollbild (`.cc-open`); in der Zeitleiste ziehen zwei Griffe Anfang und Ende, die Fläche dazwischen verschiebt (`bindCardChart`).
  */
 import { icons } from '../lib/icons.js?v=20261107a';
 import { labelSpot } from '../lib/pattern-overlay.js?v=20261231x';
-import { scenarioSVG, scenarioRows } from '../lib/formation-scenarios.js?v=20261231x';
+import { scenarioSVG, scenarioRows } from '../lib/formation-scenarios.js?v=20261231y';
+import { coneSVG, leanText } from '../lib/forecast-cone.js?v=20261231y';
 import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20261231f';
 
 /* Höhe der Kursgrafik: `o.h` legt `fitCard` in candidate-list.js so fest, dass die aufgeklappte Karte samt Knöpfen auf den Schirm passt. */
@@ -45,8 +47,8 @@ function formSVG(form, m, X, Y) {
 }
 function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null, h = PLOT_H.max, scen = null }) {
   PH = h; B = h - FOOT;
-  const way = scen && !m.b && scen.list.length ? scen.list : null;
-  if (way) { const v = way.flatMap((s) => s.pts.map((p) => p[1])); m = { ...m, lo: Math.min(m.lo, ...v), hi: Math.max(m.hi, ...v) }; m.levels = m.levels.map((l) => ({ ...l, out: l.v > m.hi ? 1 : l.v < m.lo ? -1 : 0 })); m.kursOut = 0; }
+  const way = scen && !m.b && (scen.list.length || scen.cone) ? scen.list : null, cone = way && scen.cone, far = cone?.at(63);
+  if (way) { const v = [...way.flatMap((s) => s.pts.map((p) => p[1])), ...(far ? [far.lo80 * m.last, far.hi80 * m.last] : [])]; m = { ...m, lo: Math.min(m.lo, ...v), hi: Math.max(m.hi, ...v) }; m.levels = m.levels.map((l) => ({ ...l, out: l.v > m.hi ? 1 : l.v < m.lo ? -1 : 0 })); m.kursOut = 0; }
   const texts = m.levels.map((l) => ({ l, t: `${arrow(l.out)}${l.ath ? 'ATH' : NAME[l.side]} ${ccPrice(l.v * k)}${l.kind === 'entry' || l.kind === 'sma' ? '' : ` ${pct(l.pct)}`}` }));
   const kt = `${arrow(m.kursOut)}Kurs ${ccPrice(m.kurs * k)}`;
   // Platz rechts nach der längsten Beschriftung
@@ -74,7 +76,9 @@ function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null
   if (formG) parts.unshift(formG);
   parts.push(`<polyline points="${m.main.map(([x, v]) => `${f(x * XT)},${f(Y(v))}`).join(' ')}" class="cc-price"/><circle cx="${XT}" cy="${f(Y(m.last))}" r="4" class="cc-dot${m.b ? ' is-then' : ''}"/>`);
   if (formT && !way) parts.push(formT);   // mit Szenarien steht der Name unter der Grafik
-  if (way) parts.push(`<path d="M${XT} ${T - 6}V${B}" class="fs-now"/>${scenarioSVG(way, (x) => XT + x * (X - XT - 3), Y, { xText: X - 2, top: T + 4, bottom: B })}<text x="${f((XT + X) / 2)}" y="${PH - 6}" text-anchor="middle" class="cc-t">Szenarien</text>`);
+  const kg = cone ? coneSVG(cone, m.last, 63, (t) => XT + (t / 63) * (X - XT - 3), Y) : null;
+  if (kg) parts.unshift(kg.bands);
+  if (way) parts.push(`<path d="M${XT} ${T - 6}V${B}" class="fs-now"/>${kg?.mid ?? ''}${scenarioSVG(way, (x) => XT + x * (X - XT - 3), Y, { xText: X - 2, top: T + 4, bottom: B })}<text x="${f((XT + X) / 2)}" y="${PH - 6}" text-anchor="middle" class="cc-t">3 Monate</text>`);
   parts.push(...lab.map((l) => `<text x="${X + 10}" y="${f(l.t0 + 4)}" class="cc-t ${l.cls}">${l.t}</text>`));
   const alt = `${titleOf(m, today)}. ${formT ? `${form.name}, ${form.state}. ` : ''}Kurs ${ccPrice(m.kurs * k)}. ${m.levels.map((l) => `${LONG[l.side]} ${ccPrice(l.v * k)}${l.kind === 'sma' ? '' : `, ${pct(l.pct)}`}`).join('. ')}`;
   return `<svg class="cc-plot" viewBox="0 0 ${W} ${PH}" role="img" aria-label="${alt}">${parts.join('')}</svg>`;
@@ -97,6 +101,11 @@ function place(svg, m, W, today) {
   }
 }
 
+function scenHTML({ name, key, list, cone }, price, fmt) {
+  const q = cone?.at(63), p = cone && Math.round(cone.above(1, 63)), info = (id, l) => `<button type="button" class="fs-info" data-gl="${id}" aria-label="${l} im Glossar">${icons.info}</button>`;
+  return `${cone ? `<div class="fs-head"><span><b>Wahrscheinlich in 3 Monaten: ${leanText(p)}</b><br>${fmt(q.lo50 * price)} bis ${fmt(q.hi50 * price)}, Mitte ${fmt(q.mid * price)} · ${p} % über heute</span>${info('kegel', 'Kegel')}</div>` : ''}${!name ? '' : `<div class="fs-head"><span><b>${name}</b>: was passieren kann</span>${info(`form_${key}`, name)}</div>${list.length ? scenarioRows(list, fmt, 'div', (s) => (cone && s.goal ? `Ziel in 3 Monaten ${Math.round(cone.touch(s.goal / price, 63))} %` : null)) : '<p class="cd-none">Die Kursreihen passen nicht zusammen, deshalb keine Wege.</p>'}`}`;
+}
+
 /** `k` Umrechnung in die Anzeigewährung, `width` Platz in px, `alarms` {sup, res} = Zustand, `today` JJJJ-MM-TT. */
 export function cardChartHTML(m, o = {}) {
   const { width = 340, alarms = {}, today = null, sym = '' } = o, W = wide(width);
@@ -111,7 +120,7 @@ export function cardChartHTML(m, o = {}) {
   const al = ['sup', 'res'].filter((s) => alarms[s]).map((s) => `${LONG[s]}: ${AL[alarms[s]] ?? 'Alarm'}`).join(' · ');
   return `<div class="cc"><div class="cc-head">${headHTML(m, today)}</div>
     <button type="button" class="cc-open" title="Großer Chart: Support, Resistance und Alarme einstellen" aria-label="Großen Chart zu ${sym} öffnen">${plotSVG(m, o)}</button>
-    ${o.scen ? `<div class="fs-head"><span><b>${o.scen.name}</b>: was passieren kann</span><button type="button" class="fs-info" data-gl="form_${o.scen.key}" aria-label="${o.scen.name} im Glossar">${icons.info}</button></div>${o.scen.list.length ? scenarioRows(o.scen.list, (v) => ccPrice(v * (o.k ?? 1))) : '<p class="cd-none">Die Kursreihen passen nicht zusammen, deshalb keine Szenarien.</p>'}` : ''}${strip}${al ? `<p class="cc-al">${icons.bell}<span>${al}</span></p>` : ''}</div>`;
+    ${o.scen ? scenHTML(o.scen, m.last, (v) => ccPrice(v * (o.k ?? 1))) : ''}${strip}${al ? `<p class="cc-al">${icons.bell}<span>${al}</span></p>` : ''}</div>`;
 }
 
 /** Griffe und Fläche ziehen, daneben tippen oder Pfeiltasten. `model(win)` rechnet den Ausschnitt, `onWin` merkt ihn. */

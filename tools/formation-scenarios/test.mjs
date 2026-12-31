@@ -21,3 +21,14 @@ assert.ok(scenarioRows(a, fmt, 'button').includes('41 von 100'));
 const fc = buildForecast({ tv: { atrp: 2, perf_1m: 4, perf_3m: 9, perf_6m: 20 }, p0: 108 }); assert.notEqual(probAtOrAbove(fc, 130), probAtOrAbove(fc, 130, 252));
 const x = forecastSchemaSVG({ closes: [100, 105, 108], fc, analyst: { mean: 130, low: 90, high: 160 }, ath: 400, fair: 112, scen: a }); assert.ok(x.includes('Allzeithoch ↑') && x.includes('Aufwärts') && !/NaN/.test(x)); forecastSchemaSVG({ fc });
 console.log('formation-scenarios: ok');
+// Kegel: Breite, Gewichte, Deckel, fehlende Ansätze
+{
+  const { buildCone, formationPull, coneSVG } = await import('../../ui/lib/forecast-cone.js');
+  const k = buildCone({ sigmaD: 0.02, driftD: 0.001, analyst: 1.2, fair: 0.9, marks: { ...base, state: 'forming' } }), q = k.at(63);
+  assert.ok(q.lo80 < q.lo50 && q.lo50 < q.mid && q.mid < q.hi50 && q.hi50 < q.hi80); assert.equal(k.parts.reduce((a, p) => a + p.w, 0), 100); assert.equal(k.at(0).mid, 1);
+  assert.ok(Math.abs(k.above(q.hi80, 63) - 10) < 0.1 && Math.abs(k.above(q.mid, 63) - 50) < 0.1); assert.ok(k.at(252).hi80 / k.at(252).lo80 > q.hi80 / q.lo80);
+  const m = buildCone({ sigmaD: 0.02 }); assert.equal(m.parts.find((p) => p.key === 'market').w, 75); assert.ok(m.above(1, 126) > 50 && m.above(1, 126) < 60);
+  const wild = buildCone({ sigmaD: 0.02, analyst: 50, fair: 50 }); assert.ok(wild.above(1, 252) < 70, 'Ausreißer sind gedeckelt');
+  assert.equal(buildCone({ sigmaD: 0 }), null); assert.equal(formationPull(null), null); assert.ok(m.touch(1.3, 63) < m.touch(1.1, 63)); assert.ok(!/NaN/.test(coneSVG(k, 100, 252, (t) => t, (v) => v).bands));
+}
+console.log('forecast-cone: ok');
