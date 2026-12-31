@@ -395,6 +395,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   **Signal** `lib/card-signal.js` (rein, Test `node tools/card-signal/test.mjs`): Ausbruch aus einer Formation (≤ 10 Handelstage, Alter der Kerzen eingerechnet) vor Wechsel der Trend-Ampel vor Kreuzung der SMA200; grau = Formation im Aufbau oder Fehlausbruch.
   Reine Anzeige, nicht im Rückblick geprüft. Aufgeklappt Tabelle `cd-dl` (Signal, Ziel der Formation, Trend, Kursziel, weitere Zeichen) statt Themen, auch bei Live. Kartenzeilen: 1 Band · 2 Werte · 3 feste Zeile · 4 Firma; die Flagge sitzt per Subgrid in Zeile 2, bündig zum Symbol.
   `sizeRing`/`scoreRing` nur noch, wenn als Wert gewählt.
+  **Treiber und IPO in der aufgeklappten Karte** (31.12.2026, Vorgabe David; `lib/card-driver.js` rein, Test `node tools/card-driver/test.mjs`): Zeile „Treiber“ = Vermutung zur jüngsten auffälligen Bewegung (1 Tag, 5 Tage, 1 Monat gegen die ATRP), ohne KI,
+  in fester Reihenfolge: Firma (Quartalszahlen, Meldung mit passender Art `TYPES` und passendem Ton aus `news-tone.js`, SEC) · Sub-Sektor oder Thema (andere Titel aus allen Buckets, `loadPool`) · Gesamtmarkt, Analysten, Charttechnik, Gegenbewegung. Nichts gefunden = „—“.
+  Nennt der Treiber eine Meldung, steht genau diese darunter (`loadCardWhy`). Keine zusätzliche Proxy-Runde. Schwellen `DR`/`WIN` gesetzt, nicht im Rückblick geprüft, reine Anzeige. Zeile „IPO“ (`ipoText`): ROIC-Firmenprofil, sonst `ipo_offer_date`; fehlt beides samt Profil, lädt das Profil.
   In den Karten ruht die Tabellenansicht (`_tableMode`), `viewMode` ist „standard“. Gemeinsame Bausteine mit Umbrüche: `components/title-bits.js`.
 - **Browser-Speicher** (seit 25.12.2026, `lib/safe-storage.js`): Einstellungen immer über `setItemSafe` schreiben, nie über ein `localStorage.setItem` mit
   leerem `catch` (bei vollem Speicher wirkte die Spaltenauswahl sonst still nicht). Bei vollem Speicher opfert es die Zwischenspeicher aus `CACHES`, älteste

@@ -4,7 +4,7 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261231a';
 import { openGlossary } from './components/glossary-modal.js?v=20261231f';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261231f';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261231g';
 import { openCompareBoard } from './components/compare-board.js?v=20261230t';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
@@ -52,7 +52,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261231f';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261231g';
 import { renderCompareModal } from './components/compare-modal.js?v=20261230t';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -3540,6 +3540,7 @@ async function init() {
     getPrognose: prognoseOf,
     loadCardData: useMock ? null : loadCardData,
     cardHistory: cachedLsHistory,
+    loadPool: useMock ? null : briefingCandidates,
     loadTitleNews: useMock ? null : (c) => fetchTvNews(c, { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') }),
   });
   setInterval(scheduleDyn, 60e3);   // Spalte „Dyn“ im Takt nachladen (prüft nur, siehe ttlMs)
