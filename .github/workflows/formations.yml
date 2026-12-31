@@ -11,10 +11,6 @@ on:
         description: 'Probelauf: nur holen und rechnen, nichts speichern'
         type: boolean
         default: true
-  # Zweig = immer Probelauf ohne Speichern
-  push:
-    branches: ['claude/formationen-nachtlauf']
-    paths: ['tools/formations/**', '.github/workflows/formations.yml']
 
 permissions:
   contents: read
@@ -40,4 +36,4 @@ jobs:
           DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          DRY: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry)) && '1' || '' }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}
