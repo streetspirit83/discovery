@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261231a';
+import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261231c';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231a';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
@@ -10,7 +10,7 @@ import { computeHealthScore } from '../lib/tv-health-score.js';
 import { computeEntryScore }  from '../lib/tv-entry-score.js';
 import { computeEntryPrices } from '../lib/tv-entry-prices.js';
 import { computeOverallScore } from '../lib/tv-overall-score.js';
-import { scoreWarn } from '../lib/score-neu.js?v=20261225d';
+import { scoreWarn, SCORE_NEU } from '../lib/score-neu.js?v=20261225d';
 import { newScores, NEW_SCORE_CLASS } from '../lib/new-scores.js?v=20261225d';
 import { moveOdds, oddsText } from '../lib/move-odds.js?v=20261225d';
 import { ptDrift } from '../lib/pt-drift.js?v=20261224b';
@@ -53,13 +53,14 @@ import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261230q';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, rsiTile, sizeRing, scoreRing, about, capText, tagsOf } from './title-bits.js?v=20261230t';
+import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231c';
 import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
 import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231a';
+import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231c';
 import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230i';
 import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261231a';
-import { loadNews } from './upheaval-panel.js?v=20261230t';
+import { loadNews } from './upheaval-panel.js?v=20261231c';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
    Zweite Darstellung derselben Liste: Jede Zeile bleibt eine <tr> (Filter, Sortierung, Farbstreifen, lange drücken und Spalte → Reiter gelten
@@ -547,6 +548,7 @@ function sortValue(c, col) {
     case 'tv_rating':  return tv?.rating ?? null;
     case 'tv_rating1m':return tv?.recommend_all_1m ?? null;
     case 'tv_mcap':   return tv?.market_cap ?? null;
+    case 'card_signal': return cardSignalSort(c);
     case 'mcap_usd':  return mcapUsd(c);   // Karten: Ring der Substanz, vergleichbar über Währungen
     case 'trend_span':  { const s = trendSpan(c); return s ? s.dir * s.days : null; }          // Karten: + aufwärts, − abwärts
     case 'trend_fresh': { const s = trendSpan(c); return s ? (s.dir > 0 ? 1e4 : 0) - s.days : null; }   // frischester Aufwärtstrend zuerst
@@ -1468,7 +1470,7 @@ export class CandidateList {
     }
     /* Karten (30.12.2026, David): Kopf „Trend“ und „Substanz“ laufen ebenfalls im Kreis. */
     const cardRing = !this.cards ? null : column === 'trend_span' || column === 'trend_fresh' ? [['trend_span', 'desc'], ['trend_fresh', 'desc'], ['trend_span', 'asc']]
-      : column === 'substanz' || column === 'mcap_usd' ? [['substanz', 'desc'], ['substanz', 'asc'], ['mcap_usd', 'desc'], ['mcap_usd', 'asc']] : null;
+      : this.liveCols && (column === 'substanz' || column === 'mcap_usd') ? [['substanz', 'desc'], ['substanz', 'asc'], ['mcap_usd', 'desc'], ['mcap_usd', 'asc']] : null;
     if (cardRing) {
       const i = cardRing.findIndex(([c, d]) => c === this.sort.column && d === this.sort.direction);
       [this.sort.column, this.sort.direction] = cardRing[(i + 1) % cardRing.length];
@@ -1747,8 +1749,10 @@ export class CandidateList {
     cols += this.th('symbol', 'Symbol', 'class="col-anchor"');
     // Kurslinie der Karte: eigene Spalte, sortiert nach dem, was die ganze Linie zeigt (3 Monate)
     if (this.cards && !this.liveCols) {
-      const k = this.sort.column === 'trend_fresh' ? 'trend_fresh' : 'trend_span', lbl = k === 'trend_fresh' ? 'Frisch' : this.sort.column === k && this.sort.direction === 'asc' ? 'Abwärts' : 'Trend', on = this.sort.column === 'tv_perf3m' ? 'tv_perf3m' : k;
-      cols += `<th class="num cd-line cd-line--trend" aria-sort="${this.ariaSort(on)}"><button class="sort-btn" data-sort="tv_perf3m" title="Kurslinie über 3 Monate · sortiert nach der Kursentwicklung">3 M ${this.sortGlyph('tv_perf3m')}</button><button class="sort-btn" data-sort="${k}" title="Handelstage seit der letzten Kreuzung von SMA20 und SMA50, daneben die Kursentwicklung seitdem · mehrfach tippen: längster Aufwärtstrend · frischester Aufwärtstrend · längster Abwärtstrend">${lbl} ${this.sortGlyph(k)}</button></th>`;
+      const k = this.sort.column === 'trend_fresh' ? 'trend_fresh' : 'trend_span', lbl = k === 'trend_fresh' ? 'Frisch' : this.sort.column === k && this.sort.direction === 'asc' ? 'Abwärts' : 'Trend';
+      cols += this.thNum('tv_perf3m', '3 M', 'Kurslinie über 3 Monate, ab Trendbeginn farbig · sortiert nach der Kursentwicklung', 'cd-line cd-line--trend')
+        + this.thNum(k, lbl, 'Richtung und Handelstage seit der letzten Kreuzung von SMA20 und SMA50 · gelber Punkt = Wende möglich · mehrfach tippen: längster Aufwärtstrend · frischester Aufwärtstrend · längster Abwärtstrend', 'cd-mid')
+        + this.thNum('card_signal', 'Signal', 'Wichtigstes frisches Chartsignal (höchstens 10 Handelstage): Ausbruch aus einer Formation, Wechsel der Trend-Ampel oder Kreuzung der SMA200 · grau = Formation im Aufbau · sortiert: frisch nach oben zuerst, nochmal tippen: frisch nach unten', 'cd-mid');
     } else if (this.cards) cols += this.thNum('tv_perf3m', '3 M', 'Kurslinie der letzten 3 Monate, die letzte Woche farbig · sortiert nach der Kursentwicklung über 3 Monate', 'cd-line');
 
     if (this.viewMode === 'standard') {
@@ -1788,7 +1792,7 @@ export class CandidateList {
       range_res: () => this.thNum('range_res', 'Res', 'N\u00e4chste Resistance wie in Watch Ranges \u00b7 darunter der Abstand zum Kurs \u00b7 sortiert nach N\u00e4he', 'rg-r'),
       tv_overall_score: () => this.thNum('tv_overall_score', 'Score alt', 'Bisheriger Score 0\u2013100 \u00b7 alle weiteren Scores in der \u201eScore\u201c-Ansicht, Metadaten in \u201eMeta\u201c'),
       score_neu: () => this.thNum('score_neu', 'Score', 'Score 0\u2013100 f\u00fcr Trades bis etwa 3 Monate \u00b7 75 % Momentum (6 und 12 Monate ohne den letzten Monat, geteilt durch die Schwankung), 25 % Zahlen (Gewinn- und Umsatzwachstum) \u00b7 gelber Rahmen = starker Score bei sehr schwacher Substanz'),
-      substanz: () => this.cards ? this.thNum(this.sort.column === 'mcap_usd' ? 'mcap_usd' : 'substanz', this.sort.column === 'mcap_usd' ? 'Größe' : 'Substanz', 'Zahl und Farbe = Substanz 0–100 · Ringfüllung = Börsenwert · mehrfach tippen: Substanz stark · schwach · Börsenwert groß · klein')
+      substanz: () => this.cards && this.liveCols ? this.thNum(this.sort.column === 'mcap_usd' ? 'mcap_usd' : 'substanz', this.sort.column === 'mcap_usd' ? 'Größe' : 'Substanz', 'Zahl und Farbe = Substanz 0–100 · Ringfüllung = Börsenwert · mehrfach tippen: Substanz stark · schwach · Börsenwert groß · klein')
         : this.thNum('substanz', 'Subst', 'Substanz 0\u2013100 f\u00fcr 2 bis 3 Jahre \u00b7 Firma (ROIC, Cashflow, R\u00fcckk\u00e4ufe bzw. Verw\u00e4sserung) und Preis (Cashflow-, Gewinn-, Umsatzrendite) \u00b7 Finanzwerte ohne Wert'),
       odds_up: () => this.thNum('odds_up', '+20%', 'Chance: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % höher \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose \u00b7 immer mit −20% lesen'),
       odds_down: () => this.thNum('odds_down', '\u221220%', 'Risiko: Schlusskurs in den nächsten 3 Wochen mindestens einmal 20 % tiefer \u00b7 gemessene Häufigkeit bei Aktien mit ähnlicher ATRP, keine Prognose'),
@@ -1842,12 +1846,17 @@ export class CandidateList {
       cols += this.thNum('tr_check', 'TR', 'Trade-Republic-Handelbarkeit (via Lang & Schwarz): \u2713 auf LS gelistet = sehr wahrscheinlich auf TR \u00b7 \u2717 nicht auf LS = nicht auf TR \u00b7 ? ungepr\u00fcft \u00b7 Klick \u00f6ffnet die LS-Seite \u00b7 Check-Button (Einkaufstasche) in der Subbar f\u00fcr ausgew\u00e4hlte Ticker');
     }
 
+    // Karten ohne Live-Schalter: zweite Kopfzeile sortiert die feste Zeile der Karte.
+    if (this.cards && !this.liveCols) {
+      const keys = [['score_neu', 'Score'], ['substanz', 'Substanz'], ['mcap_usd', 'Größe'], ['tv_pt', 'Kursziel']], on = keys.find(([k]) => k === this.sort.column)?.[0];
+      cols += `<th class="cd-h2" aria-sort="${on ? this.ariaSort(on) : 'none'}">${keys.map(([k, l]) => `<button class="sort-btn${k === on ? ' is-on' : ''}" data-sort="${k}">${l} ${this.sortGlyph(k)}</button>`).join('')}</th>`;
+    }
     this.thead.innerHTML = `<tr>${cols}</tr>`;
     if (this.cards) {
       const tb = this.thead.closest('table');
       tb.style.setProperty('--cd-cols', cardWidths(this.stdCols()));
       tb.classList.toggle('is-basis', !this.liveCols);   // ohne Live-Schalter: breite Kurslinie mit Trend
-      this.thead.querySelectorAll('th:not(.cd-line--trend) .sort-btn[data-sort]').forEach((b) => { const l = CARD_LABEL[b.dataset.sort]; if (l) b.firstChild.nodeValue = `${l} `; });
+      this.thead.querySelectorAll('th:not(.cd-line--trend) .sort-btn[data-sort]').forEach((b) => { const l = !b.closest('.cd-h2') && CARD_LABEL[b.dataset.sort]; if (l) b.firstChild.nodeValue = `${l} `; });
     }
     this.thead.querySelector('[data-action="runDossiers"]')?.addEventListener('pointerup', (e) => { e.stopPropagation(); this.onAction?.('runDossiers', null); });
     this.thead.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
@@ -2164,16 +2173,25 @@ export class CandidateList {
             if (id === 'tv_earnings') return `<td class="num cd-v">${tv?.earnings_next_date ? dm(tv.earnings_next_date * 1000) : '—'}</td>`;
             return (C[id] ? C[id]() : extraTd(id)).replace(/^\s*<td(?: class="([^"]*)")?/, (_, k) => `<td class="${k ?? ''} cd-v cd-v--${id}"`);
           }).join('');
-          const ring = stdIds.includes('substanz');   // Börsenwert steckt im Ring, der Betrag steht dann in den Eckdaten
-          const facts = [ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 Monate ${signed(tv?.perf_3m)} %`, s200 != null && `Abstand SMA200 ${signed(s200)} %`, cc && `Sitz ${countryName(cc)}`].filter(Boolean).join(' · ');
+          const basis = !this.liveCols, ring = basis || stdIds.includes('substanz');   // Börsenwert steht in der festen Zeile bzw. im Ring
+          const S = basis || open ? cardSignal(c) : null, target = ptUpsidePct(c), ns = newScores(c);
+          const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 Monate ${signed(tv?.perf_3m)} %`, s200 != null && `Abstand SMA200 ${signed(s200)} %`, cc && `Sitz ${countryName(cc)}`].filter(Boolean).join(' · ');
+          const rows = open ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines in den letzten 10 Handelstagen'],
+            S?.goal != null && ['Ziel der Formation', `${signed(S.goal)} % (rechnerisch${S.hit ? ', schon erreicht' : ''})`], ['Trend', trendText(c)], ['Kursziel der Analysten', target == null ? null : `${signed(target)} %`],
+            ['Weitere Zeichen', sig.join(' · ')]].filter((r) => r && r[1]) : [];
+          const lv = (r) => (r.total == null ? '<b>—</b>' : `<b class="fx-${r.total >= SCORE_NEU.strong ? 'strong' : r.total >= SCORE_NEU.weak ? 'mid' : 'weak'}">${r.total}</b>`);
+          const fix = basis ? `<td class="cd-fix"><span>Score ${lv(ns.score)}${scoreWarn(ns.score, ns.sub) ? '<i title="Starker Score bei sehr schwacher Substanz"></i>' : ''}</span><span>Substanz ${lv(ns.sub)}</span><span><b>${size ?? '—'}</b></span><span>Ziel <b>${target == null ? '—' : `${signed(target)} %`}</b></span></td>` : '';
+          const strip = basis && S?.dir ? `<td class="cd-strip cd-strip--${S.dir > 0 ? 'up' : 'down'}"><span>${S.dir > 0 ? '▲' : '▼'} ${esc(S.text)}</span><span>${agoText(S.ago)}</span></td>` : '';
+          const fixed = basis ? `<td class="cd-mid">${trendArrow(c)}</td><td class="cd-mid">${signalTile(S)}</td>` : '';
           const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = open && this._newsBusy === c.id;
           const more = open ? `<div class="cd-more">${this.cardChartFor(c)}
+              <dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
               ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>`
                 : this.loadTitleNews ? `<p class="cd-none">${busy ? 'Meldung wird geladen …' : 'Keine passende Meldung in den letzten 7 Tagen.'}</p>` : ''}
-              <div class="um-tags">${tagsOf(c).map((x) => `<span class="tag tag--focus">${esc(x)}</span>`).join('')}</div><p class="cd-none">${esc(facts)}</p>
+              <p class="cd-none">${esc(facts)}</p>
               <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div></div>` : '';
-          dataCols = `${cells}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b> <span>${[about(c), ring ? null : size].filter(Boolean).map(esc).join(' · ')}</span></span>
-            ${sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
+          dataCols = `${fixed}${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b> <span>${[about(c), ring ? null : size].filter(Boolean).map(esc).join(' · ')}</span></span>
+            ${!basis && sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
             <button type="button" class="cd-exp${open ? ' is-open' : ''}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} zu ${esc(c.symbol)}">${icons.chevronDown}</button>${more}</td>`;
         } else dataCols = stdIds.map((id, i) => withGroupStart(C[id] ? C[id]() : extraTd(id), stdBreaks[i])).join('') +
           starTd + actionTd;

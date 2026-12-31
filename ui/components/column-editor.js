@@ -7,7 +7,7 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout, CARD_MAX, CARD_LABEL, isCardLayout, cardLayoutOf } from '../lib/column-config.js?v=20261231a';
+import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout, cardMax, CARD_LABEL, isCardLayout, cardLayoutOf } from '../lib/column-config.js?v=20261231c';
 
 // Lucide „grip-vertical“ (lokal, damit icons.js samt Import-Kaskade unverändert bleibt).
 const GRIP = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>';
@@ -50,7 +50,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
   const body = overlay.querySelector('.ce-body');
 
   const hint = overlay.querySelector('.ce-hint');
-  const hintOf = () => (isCardLayout(tab) ? `${state.order.length - state.off.length} von ${CARD_MAX} Werten gewählt · gilt auf diesem Gerät` : HINT);
+  const hintOf = () => (isCardLayout(tab) ? `${state.order.length - state.off.length} von ${cardMax(tab)} Werten gewählt · gilt auf diesem Gerät` : HINT);
   const warn = (text) => { hint.textContent = text; hint.classList.add('is-warn'); };
   const saved = (ok) => {
     hint.textContent = ok ? hintOf() : 'Browser-Speicher voll: Auswahl gilt nur bis zum Neuladen';
@@ -119,8 +119,9 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
     const id = row.dataset.id;
     if (isCardLayout(tab)) {
       const n = state.order.length - state.off.length;
-      if (e.target.checked ? n >= CARD_MAX : n <= 1) {
-        warn(e.target.checked ? `Höchstens ${CARD_MAX} Werte: erst einen abwählen` : 'Mindestens ein Wert bleibt');
+      if (e.target.checked && cardMax(tab) === 1) { state.off = state.order.filter((x) => x !== id); commit(); return; }   // nur ein Platz: tauschen
+      if (e.target.checked ? n >= cardMax(tab) : n <= 1) {
+        warn(e.target.checked ? `Höchstens ${cardMax(tab)} Werte: erst einen abwählen` : 'Mindestens ein Wert bleibt');
         e.target.checked = !e.target.checked;
         return;
       }

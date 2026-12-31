@@ -92,7 +92,7 @@ export const GLOSSARY = [
         `Suche: bis ${de(BZ.reach)} ATR, höchstens ${BZ.maxDist} % unter dem Kurs. Es gewinnt das Band mit den meisten Punkten (${Object.entries(BZ.w).map(([k, v]) => `${BZ_KIND[k]} ${de(v)}`).join(' · ')}), weiter entfernte werden abgewertet`,
         `Hinfällig: Schluss mehr als ${de(BZ.breakAtr)} ATR unter der Zone`],
       rel: ['regel', 'formation', 'atrp'] }),
-  e('entry', 'formation', ['formation'], 'Chartformation', 'Kanal, Dreieck, Keil, Flagge und Bodenformen',
+  e('entry', 'formation', ['formation', 'card_signal'], 'Chartformation', 'Kanal, Dreieck, Keil, Flagge und Bodenformen',
     'Erkennt Muster in den letzten 180 Handelstagen und nennt die Marken, ab denen sie als Kauf- oder Verkaufssignal gelten.', {
       read: 'Ausbruch in Richtung des vorherrschenden Trends = Bestätigung, dagegen = mögliche Trendumkehr. Der Trend ist die Lage zur SMA200. Fällt der Kurs zurück in die Formation, war es ein Fehlausbruch.',
       warn: 'Formationen sind Beschreibungen, keine Prognosen. Ausbruch über einen Widerstand und enge Spannen vor dem Ausbruch brachten im eigenen Rückblick keinen Vorsprung, diese Erkennung selbst ist nicht geprüft. Die Handelsregel führt.',

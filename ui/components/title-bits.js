@@ -9,6 +9,7 @@ import { mcapClass } from '../lib/mcap-scale.js?v=20261230t';
 import { trendSpan, trendLine, LINE_DAYS } from '../lib/trend-span.js?v=20261230q';
 import { trendLight } from '../lib/trend-light.js?v=20261229c';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
+import { agoText } from '../lib/card-signal.js?v=20261231c';
 import { SCORE_NEU, scoreWarn } from '../lib/score-neu.js?v=20261225d';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -22,8 +23,8 @@ export function spark(tv, dir) {
 }
 /* ── Karten ohne Live-Schalter (30.12.2026, Vorgabe David) ── */
 /**
- * Kurslinie über 3 Monate, ab Trendbeginn (Kreuzung SMA20/SMA50) farbig mit Ring, darunter Trenddauer und Entwicklung seitdem.
- * Tagesschlüsse, bei zu kurzer Reihe die fünf Punkte aus den Performance-Werten. Dreieck = Trend-Ampel sieht eine mögliche Wende.
+ * Kurslinie über 3 Monate, ab Trendbeginn (Kreuzung SMA20/SMA50) farbig mit Ring. Dauer und Richtung zeigt `trendArrow`.
+ * Tagesschlüsse, bei zu kurzer Reihe die fünf Punkte aus den Performance-Werten.
  */
 export function trendSpark(c) {
   const W = 120, H = 38, s = trendSpan(c), day = trendLine(c), x = (ago) => 5 + (1 - ago / LINE_DAYS) * 110;
@@ -40,12 +41,39 @@ export function trendSpark(c) {
     if (inside && P[cut][2] !== s.days) { const [a, b] = [P[cut - 1], P[cut]], f = (a[2] - s.days) / (a[2] - b[2]); P.splice(cut, 0, [x(s.days), a[1] + (b[1] - a[1]) * f, s.days]); }
     svg = `<svg class="ts-line" viewBox="0 0 ${W} ${H}" aria-hidden="true">${!s ? line(P, '') : `${cut > 0 ? line(P.slice(0, cut + 1), '') : ''}${line(P.slice(cut), cls)}${cut > 0 ? `<circle class="${cls}" cx="${P[cut][0].toFixed(1)}" cy="${P[cut][1].toFixed(1)}" r="3.5"/>` : ''}`}</svg>`;
   }
-  if (!s) return `${svg}<span class="ts-cap" title="Zu wenig Kurshistorie für die Trenddauer">Trend —</span>`;
+  return svg;
+}
+/** Trend als Pfeil mit Dauer in Handelstagen; gelber Punkt = Trend-Ampel sieht eine mögliche Wende. */
+export function trendArrow(c) {
+  const s = trendSpan(c);
+  if (!s) return '<span class="ta ta--none" title="Zu wenig Kurshistorie für die Trenddauer">—</span>';
   const k = trendLight(c)?.key, turn = (s.dir > 0 && k === 'up_risk') || (s.dir < 0 && k === 'down_turn');
-  const mark = `<svg class="${cls}" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true">${turn ? `<path d="${s.dir > 0 ? 'M0 1h10L5 10z' : 'M0 9h10L5 0z'}"/>` : '<circle cx="5" cy="5" r="4.5"/>'}</svg>`;
-  const pf = `${s.perf > 0 ? '+' : s.perf < 0 ? '−' : ''}${Math.abs(s.perf).toFixed(0)}\u202f%`;
-  const tip = `${s.dir > 0 ? 'Aufwärtstrend' : 'Abwärtstrend'} seit ${s.min ? 'mindestens ' : ''}${s.days} Handelstagen (Kreuzung SMA20/SMA50), Kurs seitdem ${pf}${turn ? ' · mögliche Wende laut Trend-Ampel' : ''}`;
-  return `${svg}<span class="ts-cap" title="${tip}">${mark}<b class="${cls}">${s.min ? '&gt;' : ''}${s.days} T</b> ${pf}</span>`;
+  return `<span class="ta ${s.dir > 0 ? 'pos' : 'neg'}" title="${trendText(c)}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="${s.dir > 0 ? 'M6 18 18 6M8 6h10v10' : 'M6 6l12 12M18 8v10H8'}"/>${turn ? `<circle cx="20" cy="${s.dir > 0 ? 19 : 5}" r="3.2"/>` : ''}</svg><small>${s.min ? '&gt;' : ''}${s.days} T</small></span>`;
+}
+/** Trend im Klartext. */
+export function trendText(c) {
+  const s = trendSpan(c);
+  if (!s) return null;
+  const k = trendLight(c)?.key, turn = (s.dir > 0 && k === 'up_risk') || (s.dir < 0 && k === 'down_turn');
+  return `${s.dir > 0 ? 'Aufwärts' : 'Abwärts'} seit ${s.min ? 'mindestens ' : ''}${s.days} Handelstag${s.days === 1 ? '' : 'en'}, ${s.perf > 0 ? '+' : s.perf < 0 ? '−' : ''}${Math.abs(s.perf).toFixed(0)}\u00a0%${turn ? ', Wende möglich' : ''}`;
+}
+/* Kleine Bilder der Signale (28 × 22): graue Linien = Grenzen der Formation, kräftig = Kurs; `d` Richtung des Ausbruchs, 0 = noch innen. */
+function pictogram(icon, slope, d) {
+  const exit = d ? ` 25,${d > 0 ? 2 : 20}` : '', flip = (y) => (d < 0 ? 22 - y : y);
+  if (icon === 'light') return `<path d="${d > 0 ? 'M3 7c3 12 9 13 13 7l7-10' : 'M3 15C6 3 12 2 16 8l7 10'}"/>`;
+  if (icon === 'sma') return `<path class="sg-g" d="M2 11h24"/><polyline points="${d > 0 ? '3,18 10,15 15,16 25,3' : '3,4 10,7 15,6 25,19'}"/>`;
+  if (icon === 'vshape') return '<polyline points="3,4 13,19 24,3"/>';
+  if (icon === 'cup' || icon === 'rounding') return `<path d="M3 5c1 18 16 18 17 1${d > 0 ? 'l5-4' : ''}"/>`;
+  if (icon === 'flag' || icon === 'pennant') { const u = d || (/_up$/.test(slope) ? 1 : -1), y = (v) => (u < 0 ? 22 - v : v); return `<polyline points="3,${y(20)} 9,${y(4)} 12,${y(10)} 15,${y(6)} 18,${y(11)} 20,${y(8)}${d ? ` 25,${y(1)}` : ''}"/>`; }
+  if (icon === 'channel') { const m = /_up$/.test(slope) ? -0.35 : /_down$/.test(slope) ? 0.35 : 0, o = (x, y) => `${x},${(y + m * (x - 11)).toFixed(1)}`; return `<polyline class="sg-g" points="${o(2, 7)} ${o(21, 7)}"/><polyline class="sg-g" points="${o(2, 15)} ${o(21, 15)}"/><polyline points="${o(3, 14)} ${o(7, 8)} ${o(11, 14)} ${o(15, 8)} ${o(19, 12)}${exit}"/>`; }
+  const t = icon === 'wedge' ? (/_up$/.test(slope) ? -3 : 3) : 0;   // Dreieck, Keil
+  return `<polyline class="sg-g" points="2,${3 - t} 20,${9 + t}"/><polyline class="sg-g" points="2,${19 - t} 20,${13 + t}"/><polyline points="3,${17 - t} 7,${flip(7) > 11 ? 8 : 7} 11,15 15,9 19,${11 + t}${exit}"/>`;
+}
+/** Signal als Feld: Bild, Farbe = Richtung, darunter das Alter. */
+export function signalTile(s) {
+  if (!s) return '<span class="sg sg--none" title="Kein Signal in den letzten 10 Handelstagen">–</span>';
+  const tip = esc(`${s.text}${s.dir ? ` (${agoText(s.ago)})` : ''}`);
+  return `<span class="sg sg--${s.dir > 0 ? 'up' : s.dir < 0 ? 'down' : 'flat'}" title="${tip}" role="img" aria-label="${tip}"><svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true">${pictogram(s.icon, s.slope, s.dir)}</svg><small>${s.dir ? (s.ago ? `${s.ago} T` : 'neu') : s.kind === 'build' ? 'Aufbau' : 'Fehl'}</small></span>`;
 }
 /** RSI als Farbfeld. Blau und Gelb statt Grün und Rot: Im Rückblick sagte er die spätere Kursentwicklung nicht verlässlich voraus. */
 export function rsiTile(v) {

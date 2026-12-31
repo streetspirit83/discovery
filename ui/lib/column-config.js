@@ -95,11 +95,13 @@ export const DEFAULT_LAYOUTS = {
 
 /** Kartenansicht (seit 30.12.2026, Vorgabe David): 1 bis `CARD_MAX` Werte je Karte. Breite Spalten passen dort nicht und sind nicht wählbar. */
 export const CARD_MAX = 3;
+/** Ohne Live-Schalter stehen Kurslinie, Trend und Signal fest (31.12.2026, Vorgabe David), daneben ist Platz für einen Wert. */
+export const cardMax = (name) => (name === 'cards' ? 1 : CARD_MAX);
 const CARD_SKIP = ['name', 'isin_cc', 'range_pos', 'range52', 'trade_rule', 'setup_mix', 'formation'];
-/** Ohne Live-Schalter die Grundwerte (Vorgabe David, 30.12.2026 abends); Trenddauer steckt in der Kurslinie, Börsenwert im Ring der Substanz. */
-const CARD_ON = ['tv_rsi', 'substanz', 'score_neu'];
+/** Ohne Live-Schalter: nur, was sich laufend ändert. Score, Substanz, Börsenwert und Kursziel stehen in der festen Zeile der Karte. */
+const CARD_ON = ['tv_rsi'];
 /** Fassung der Voreinstellung „Karten“: ältere gespeicherte Auswahl gilt nicht mehr, danach bleibt jede eigene Wahl. */
-const CARD_REV = 2;
+const CARD_REV = 3;
 /** Zweites Set mit aktivem Live-Schalter (Layout `cards_live`, Vorgabe David), wie „Live“ bei der Tabelle. */
 const CARD_LIVE_ON = ['ls_price', 'ls_chg', 'atrp'];
 export const isCardLayout = (name) => name === 'cards' || name === 'cards_live';
@@ -109,19 +111,20 @@ export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1
 const CARD_W = { tv_rsi: 52, substanz: 56, score_neu: 48 };
 export const cardWidths = (ids) => ids.map((id) => `${CARD_W[id] ?? 62}px`).join(' ');
 const CARD_IDS = [...CARD_ON, ...ALL_IDS.filter((id) => !CARD_ON.includes(id) && !CARD_SKIP.includes(id))];
-DEFAULT_LAYOUTS.cards = { order: CARD_IDS, off: CARD_IDS.slice(CARD_MAX) };
-/** Gewählte Werte vorn, höchstens `CARD_MAX`, mindestens einer. */
-function cardLayout(stored, def = CARD_ON) {
+DEFAULT_LAYOUTS.cards = { order: CARD_IDS, off: CARD_IDS.slice(cardMax('cards')) };
+/** Gewählte Werte vorn, höchstens `cardMax`, mindestens einer. */
+function cardLayout(stored, name) {
+  const def = name === 'cards_live' ? CARD_LIVE_ON : CARD_ON;
   const known = (l) => [...new Set(l ?? [])].filter((id) => CARD_IDS.includes(id));
   const off = new Set(stored?.off ?? []);
-  let on = stored ? known(stored.order).filter((id) => !off.has(id)).slice(0, CARD_MAX) : def;
+  let on = stored ? known(stored.order).filter((id) => !off.has(id)).slice(0, cardMax(name)) : def;
   if (!on.length) on = def;
   const rest = CARD_IDS.filter((id) => !on.includes(id));
   return { order: [...on, ...rest], off: rest };
 }
 
 /** Ungespeicherte Auswahl des Spalten-Editors ordnen (gewählte Werte nach vorn). */
-export const cardLayoutOf = (name, state) => cardLayout(state, name === 'cards_live' ? CARD_LIVE_ON : CARD_ON);
+export const cardLayoutOf = (name, state) => cardLayout(state, name);
 
 function loadAll() {
   if (memAll) return structuredClone(memAll);
@@ -131,7 +134,7 @@ function loadAll() {
 /** Gespeichertes Layout bereinigt: { order, off } mit allen bekannten IDs genau einmal. */
 export function resolveLayout(name, stored = loadAll()[name]) {
   if (name === 'cards' && stored && stored.rev !== CARD_REV) stored = undefined;
-  if (isCardLayout(name)) return cardLayout(stored, name === 'cards_live' ? CARD_LIVE_ON : CARD_ON);
+  if (isCardLayout(name)) return cardLayout(stored, name);
   const def = DEFAULT_LAYOUTS[name] ?? DEFAULT_LAYOUTS.standard;
   if (!stored || !Array.isArray(stored.order)) return { order: [...def.order], off: [...def.off] };
   const seen = new Set();
