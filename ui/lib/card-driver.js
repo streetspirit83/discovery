@@ -177,7 +177,7 @@ export function cardDriver(c, { items = [], pool = [], now = Date.now() } = {}) 
     const done = (kind, x, text, item = null) => ({ kind, text, item, move: `${x.w.label} ${pct(x.move)}` });
     for (const x of part) {
       const n = earningsOf(c, items, x.span) ?? newsOf(c, items, x.span, Math.sign(x.move), x.w.news) ?? filingOf(c, x.span, Math.sign(x.move));
-      if (n) return done('news', x, n.label === 'Meldung' ? `Meldung vom ${dm(n.at)}, siehe unten` : `${n.label} (${dm(n.at)})`, n.item);
+      if (n) return done('news', x, n.label === 'Meldung' ? `Meldung vom ${dm(n.at)}` : `${n.label} (${dm(n.at)})`, n.item);
     }
     for (const x of part) x.market = packOf(same, x.w, region);
     for (const x of part) { const g = groupOf(c, peers, x.w, x.move, x.market); if (g) return done('group', x, g.text); }
