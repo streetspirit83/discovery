@@ -43,6 +43,7 @@ import { FIT_WORD } from '../lib/market-fit.js?v=20261229f';
 import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261231a';
 import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
 import { patternChartSVG } from './pattern-chart.js?v=20261231a';
+import { formationPrimitive } from './formation-primitive.js?v=20261231b';
 import { formOn, setFormOn, formLines, formState } from '../lib/pattern-overlay.js?v=20261231a';
 import { trendPhase, PHASES } from '../lib/trend-strength.js?v=20261230t';
 import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261231a';
@@ -3000,16 +3001,17 @@ export class CandidateDetail {
       cciSeries.createPriceLine({ price: -100, color: '#a855f766', lineWidth: 1, lineStyle: 2, title: '' });
     }
 
-    // Chartformation (seit 31.12.2026): dünne Linien, die die Preisachse nicht dehnen; der Name steht in der Legende über dem Chart.
+    // Chartformation (seit 31.12.2026): eigene Farbe, weil die SMAs blau sind; dehnt die Preisachse nicht. Fläche und Name: formation-primitive.js, Stand in der Legende.
     const fp = formOn() ? patternsOf(c)?.best : null;
     if (fp) {
-      const at = new Map(candles.map((x) => [x.time, 1])), acc = col('--accent');
+      const at = new Map(candles.map((x) => [x.time, 1])), acc = col('--form'), drawn = [];
       formLines(fp, a.ohlc.length - 1).forEach(({ role, pts }) => {
         const data = pts.map(([i, v]) => ({ time: a.ohlc[i].date, value: v * f })).filter((x, i, l) => at.has(x.time) && (!i || x.time > l[i - 1].time));
         if (data.length < 2) return;
         const s = chart.addLineSeries({ color: acc, lineWidth: role === 'rim' ? 1 : 2, lineStyle: role === 'rim' ? 2 : 0, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
-        s.setData(data);
+        s.setData(data); drawn.push({ role, data });
       });
+      if (drawn.length) candle.attachPrimitive(formationPrimitive({ name: fp.name, lines: drawn, color: acc, halo: col('--surface'), font: getComputedStyle(el).fontFamily }));
     }
 
     this.wireChartLevelReadout(el, candle, disp);

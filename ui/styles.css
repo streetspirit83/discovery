@@ -33,6 +33,7 @@
    * vier Linien sind dieselbe Grösse in vier Geschwindigkeiten. Je langsamer,
    * desto kräftiger (die SMA200 trägt die Struktur, die SMA20 das Rauschen).
    * Blau bleibt frei von --pos/--neg (Kerzen) und --accent (LS-Kurs). */
+  --form:#d9480f;   /* Chartformation im Kerzen-Chart */
   --sma-20:#5b8ae2; --sma-50:#2f6ad6; --sma-100:#1a44a8; --sma-200:#0b2467;
   --radius:8px; --radius-sm:4px;
 
@@ -77,6 +78,7 @@
   --series-5:#d55181; --series-6:#008300; --series-7:#9085e9; --series-8:#e66767;
   --series-9:#2bb2cc; --series-10:#b5844f;
   /* Auf dunkler Fläche läuft die Rampe andersherum: kräftig = hell. */
+  --form:#ff922b;
   --sma-20:#5b82cc; --sma-50:#7fa6ef; --sma-100:#a5c4ff; --sma-200:#d8e7ff;
   --scrim:rgba(0,0,0,0.5);
 }
@@ -4919,4 +4921,4 @@ td.col-flag, th.col-flag { text-align:center; }
 .fo-cell { display:inline-flex; flex-direction:column; align-items:flex-end; line-height:1.25; white-space:nowrap; } .fo-cell b { font-weight:var(--fw-med); } .fo-cell small { font-size:11px; color:var(--muted); } .fo-cell small.pos { color:var(--pos); } .fo-cell small.neg { color:var(--neg); } .fo-cell small.warn { color:var(--warn); }
 .mt-str { display:grid; grid-template-columns:auto 1fr 1fr; gap:var(--s-1) var(--s-3); align-items:baseline; font-size:var(--fs-1); font-variant-numeric:tabular-nums; } .mt-str small { display:block; font-size:12px; color:var(--muted); }
 .mt-str b { font-weight:var(--fw-med); } .mt-str__h { display:flex; align-items:center; gap:2px; color:var(--muted); } .mt-str__i { width:28px; height:28px; } .mt-str__i svg { width:14px; height:14px; }
-#chart-form { margin-left:0; } .chart-smaleg__form { color:var(--accent); } .chart-smaleg__form i { background:var(--accent); }
+#chart-form { margin-left:0; } .chart-smaleg__form { color:var(--form); } .chart-smaleg__form i { background:var(--form); }
