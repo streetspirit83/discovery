@@ -3,6 +3,7 @@
  * Reine Logik auf Basis von lib/chart-patterns.js; gezeigt wird immer nur die maßgebliche Formation (`best`). Reine Anzeige.
  */
 import { patternsOf } from './chart-patterns.js?v=20261231a';
+import { formationOf } from './formation-store.js?v=20261231a';
 import { setItemSafe } from './safe-storage.js?v=20261225b';
 
 /* Ein Schalter für alle Grafiken, je Gerät, ausgeliefert an. */
@@ -19,13 +20,13 @@ export const FORM_SHORT = {
 /** Filterwerte der Spalte, in Anzeigereihenfolge. */
 export const FORM_GROUPS = { channel_up: 'Aufwärtskanal', channel_down: 'Abwärtskanal', channel_side: 'Seitwärtskanal', triangle: 'Dreieck', wedge: 'Keil', flag: 'Flagge / Wimpel', vshape: 'V-Formation', cup: 'Tasse', rounding: 'Rounding Bottom', none: 'Keine erkannt', nodata: 'Ohne aktuelle Kerzen' };
 export function formGroup(c) {
-  const r = patternsOf(c), b = r?.best;
+  const r = formationOf(c), b = r?.best;
   return !r ? 'nodata' : !b ? 'none' : b.kind === 'channel' ? b.key : b.kind === 'pennant' ? 'flag' : b.kind;
 }
 export const formState = (x) => (x.state === 'forming' ? 'im Aufbau' : x.state === 'failed' ? 'Fehlausbruch' : `Ausbruch ${x.state === 'up' ? '↑' : '↓'}`);
 /** Sortierwert: frische Ausbrüche nach oben, im Aufbau, Fehlausbruch, Ausbrüche nach unten. */
 export function formSort(c) {
-  const b = patternsOf(c)?.best;
+  const b = formationOf(c)?.best;
   return !b ? null : b.state === 'up' ? 300 - b.ago : b.state === 'forming' ? 200 + Math.min(50, b.rank) : b.state === 'failed' ? 100 : b.ago;
 }
 
@@ -43,6 +44,24 @@ export function formLines(x, n) {
   return out;
 }
 
+/** Formation aus dem Nachtlauf auf die Tage der Kartengrafik gelegt. Der Umrechnungsfaktor kommt allein aus `ref` gegen `hist`; passt die Reihe nicht, keine Linien. */
+function storedLines(s, hist) {
+  const x = s.best;
+  if (!x || !(hist?.length > 1)) return null;
+  const days = hist.map((h) => h[0]), eur = new Map(hist), pos = (d) => { const i = days.findIndex((q) => q >= d); return i < 0 ? days.length - 1 : i; };
+  const r = (s.ref ?? []).flatMap(([d, v]) => (eur.get(d) > 0 && v > 0 ? [[pos(d), eur.get(d) / v]] : []));
+  if (r.length < 6 || s.lines.some((l) => l.pts[0][0] < days[0])) return null;
+  const h = r.length >> 1, a = r.slice(0, h), b = r.slice(h), fa = median(a.map((q) => q[1])), fb = median(b.map((q) => q[1])), ia = a[a.length >> 1][0], ib = b[b.length >> 1][0];
+  if (Math.abs(fa / fb - 1) > 0.15) return null;
+  const k = (i) => fa + ((fb - fa) * (i - ia)) / (ib - ia || 1);
+  const lines = s.lines.map(({ role, pts }) => {
+    const by = new Map();
+    for (let m = 1; m < pts.length; m++) { const i = pos(pts[m - 1][0]), j = pos(pts[m][0]); for (let d = i; d <= j; d++) by.set(days[d], (pts[m - 1][1] + ((pts[m][1] - pts[m - 1][1]) * (d - i)) / (j - i || 1)) * k(d)); }
+    return { role, by };
+  });
+  return { name: x.name, state: formState(x), tone: x.tone, lines };
+}
+
 const median = (a) => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; };
 /**
  * Formation für die Kartengrafik: Preise in EUR, je Handelstag. `hist` [[Tag, EUR]] ist die gezeigte Linie, `f` der heutige Umrechnungsfaktor der Kerzen.
@@ -51,6 +70,8 @@ const median = (a) => { const s = [...a].sort((p, q) => p - q); return s[s.lengt
  * → { name, state, tone, lines: [{ role, by: Map(Tag → Preis) }] } | null
  */
 export function cardFormation(c, hist, f) {
+  const fo = formationOf(c);
+  if (fo?.stored) return storedLines(fo.stored, hist);
   const x = patternsOf(c)?.best;
   if (!x || !(f > 0)) return null;
   const o = c.swing_analysis.ohlc, n = o.length - 1, day = (i) => String(o[i].date).slice(0, 10), eur = new Map(hist ?? []), from = Math.max(0, x.from);

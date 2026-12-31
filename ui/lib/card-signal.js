@@ -2,13 +2,14 @@
  * Maßgebliches charttechnisches Signal eines Titels für die Karten der Liste (seit 31.12.2026, Vorgabe David) — reine Logik, reine Anzeige.
  *
  * Reihenfolge, nur das erste zählt:
- *   1. Ausbruch aus einer Chartformation (`patternsOf`, höchstens CP.fresh Handelstage alt)
+ *   1. Ausbruch aus einer Chartformation (`formationOf`: eigene Kerzen oder Nachtlauf, höchstens CP.fresh Handelstage alt)
  *   2. Wechsel der Trend-Ampel (`trendLight().fresh`)
  *   3. Kurs kreuzt die SMA200 (`tv_data.sma_hist`)
  * Ohne frisches Signal: Formation im Aufbau oder Fehlausbruch, dann `dir` 0 (kein Farbband).
  * Das Alter zählt bis zum letzten Kurs der App: Sind die Kerzen älter, kommen die Werktage dazwischen dazu. Nicht im Rückblick geprüft.
  */
-import { patternsOf, CP } from './chart-patterns.js?v=20261231a';
+import { CP } from './chart-patterns.js?v=20261231a';
+import { formationOf } from './formation-store.js?v=20261231a';
 import { trendLight, TL_STATE } from './trend-light.js?v=20261229c';
 
 const DAY = 864e5, num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null), ms = (d) => Date.parse(`${String(d).slice(0, 10)}T00:00:00Z`);
@@ -29,10 +30,10 @@ const LIGHT = { up: 'Aufwärtstrend beginnt', up_risk: 'Aufwärtstrend droht zu 
 
 /** { kind: 'form'|'light'|'sma'|'build'|'failed', dir: 1|-1|0, ago, icon, text, goal } oder null. `goal` = Ziel der Formation in % zum letzten Kerzenschluss. */
 export function cardSignal(c, now = Date.now()) {
-  const tv = c?.tv_data, x = patternsOf(c)?.best, bars = c?.swing_analysis?.ohlc;
+  const tv = c?.tv_data, fo = formationOf(c, now), x = fo?.best;
   if (x && x.state !== 'forming') {
-    const last = bars.at(-1), day = tv?.bar_day, ago = x.ago + (day ? weekdaysAfter(last.date, day) : 0), dir = x.state === 'up' ? 1 : x.state === 'down' ? -1 : 0;
-    if (dir && ago <= CP.fresh) return { kind: 'form', dir, ago, icon: x.kind, slope: x.key, text: `Ausbruch nach ${dir > 0 ? 'oben' : 'unten'}: ${x.name}`, goal: x.goal ? (x.goal / last.c - 1) * 100 : null, hit: !!x.hit };
+    const day = tv?.bar_day, ago = x.ago + (day ? weekdaysAfter(fo.date, day) : 0), dir = x.state === 'up' ? 1 : x.state === 'down' ? -1 : 0;
+    if (dir && ago <= CP.fresh) return { kind: 'form', dir, ago, icon: x.kind, slope: x.key, text: `Ausbruch nach ${dir > 0 ? 'oben' : 'unten'}: ${x.name}`, goal: x.goal ? (x.goal / fo.close - 1) * 100 : null, hit: !!x.hit };
   }
   const l = trendLight(c, now), turn = l?.fresh ? Math.sign(TL_STATE[l.key].rank - TL_STATE[l.prev].rank) : 0;
   if (turn) return { kind: 'light', dir: turn, ago: l.since, icon: 'light', text: LIGHT[l.key] ?? (turn > 0 ? 'Abwärtstrend beendet' : 'Aufwärtstrend beendet') };

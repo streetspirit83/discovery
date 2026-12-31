@@ -1,7 +1,7 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261231d';
-import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231a';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231v';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
 import { icons } from '../lib/icons.js?v=20261107a';
@@ -51,18 +51,18 @@ import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '.
 import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261230k';
 import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261231f';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
-import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231f';
+import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231v';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231l';
+import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231v';
 import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
 import { cardSma200 } from '../lib/card-sma200.js?v=20261231f';
-import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231a';
-import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231c';
-import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
+import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231v';
+import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231v';
+import { formationOf } from '../lib/formation-store.js?v=20261231a';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231j';
-import { loadNews } from './upheaval-panel.js?v=20261231l';
-import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231j';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231v';
+import { loadNews } from './upheaval-panel.js?v=20261231v';
+import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231v';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 
@@ -949,8 +949,8 @@ function ruleCell(c) {
 }
 /* Standard-Spalte „Formation“ (seit 31.12.2026, lib/pattern-overlay.js): maßgebliche Chartformation, darunter ihr Stand. */
 function formationCell(c) {
-  const r = patternsOf(c), x = r?.best;
-  if (!x) return `<span class="muted-dash" title="${r ? 'Keine Formation erkannt' : 'Braucht aktuelle Tageskerzen: Titel einmal öffnen'}">—</span>`;
+  const r = formationOf(c), x = r?.best;
+  if (!x) return `<span class="muted-dash" title="${r ? 'Keine Formation erkannt' : 'Keine aktuellen Tageskerzen: Titel einmal öffnen oder den nächsten Nachtlauf abwarten'}">—</span>`;
   const tip = [x.name, x.head, x.ago == null ? '' : x.ago ? `Ausbruch vor ${x.ago} Handelstag${x.ago === 1 ? '' : 'en'}` : 'Ausbruch am letzten Handelstag'].filter(Boolean).join('\n');
   return `<span class="fo-cell" title="${tip}"><b>${FORM_SHORT[x.key]}</b><small class="${{ pos: 'pos', neg: 'neg', warn: 'warn' }[x.tone] ?? ''}">${formState(x)}${x.ago > 0 && x.state !== 'failed' ? ` ${x.ago} T` : ''}</small></span>`;
 }

@@ -1,0 +1,43 @@
+name: Formationen – Nachtlauf
+
+# Erkennt je Titel die Chartformation aus Tageskerzen und speichert nur das Ergebnis (tools/formations/run.mjs).
+# Nach US-Schluss und nach der Auto-Rotation (21:37 UTC), damit neue Titel dabei sind.
+on:
+  schedule:
+    - cron: '52 22 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Probelauf: nur holen und rechnen, nichts speichern'
+        type: boolean
+        default: true
+  # Zweig = immer Probelauf ohne Speichern
+  push:
+    branches: ['claude/formationen-nachtlauf']
+    paths: ['tools/formations/**', '.github/workflows/formations.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+# Bewusst eigene Gruppe: In „monitor-report“ darf nur ein Lauf warten, ein weiterer würde den Monitor-Bericht verdrängen.
+# Das Skript wartet stattdessen vor dem Schreiben, bis Rotation und Bucket-Refresh fertig sind.
+concurrency:
+  group: formations
+  cancel-in-progress: false
+
+jobs:
+  formations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/formations/run.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DRY: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry)) && '1' || '' }}

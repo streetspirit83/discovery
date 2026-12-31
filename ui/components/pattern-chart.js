@@ -2,7 +2,7 @@
  * Chartformation als Chart (seit 30.12.2026, Vorgabe David): Schlusskurse, die erkannten Linien und das rechnerische Kursziel. Reine Darstellung, Rechnung in lib/chart-patterns.js.
  * `closes` und alle Preise der Formation in Kerzen-Währung, `f` rechnet in die Anzeige um.
  */
-import { zonePrice } from './entry-chart.js?v=20261231a';
+import { zonePrice } from './entry-chart.js?v=20261231v';
 
 const W = 360, H = 176, L = 4, R = 74, T = 10, B = 10;
 export function patternChartSVG(x, closes, f = 1) {

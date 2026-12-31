@@ -6,7 +6,7 @@
  * Antippen der Grafik öffnet das Vollbild (`.cc-open`); in der Zeitleiste ziehen zwei Griffe Anfang und Ende, die Fläche dazwischen verschiebt (`bindCardChart`).
  */
 import { icons } from '../lib/icons.js?v=20261107a';
-import { labelSpot } from '../lib/pattern-overlay.js?v=20261231a';
+import { labelSpot } from '../lib/pattern-overlay.js?v=20261231v';
 import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20261231f';
 
 /* Höhe der Kursgrafik: `o.h` legt `fitCard` in candidate-list.js so fest, dass die aufgeklappte Karte samt Knöpfen auf den Schirm passt. */

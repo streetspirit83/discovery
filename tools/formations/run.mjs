@@ -1,0 +1,106 @@
+/**
+ * Formationen-Nachtlauf (GitHub Action formations.yml, werktags nach US-Schluss und nach der Auto-Rotation).
+ *
+ * Holt je Titel aus Watchlist und Archiv zwei Jahre Tageskerzen, erkennt die Chartformation mit derselben Logik wie die App (ui/lib/chart-patterns.js)
+ * und speichert nur das Ergebnis als Feld `formation` (ui/lib/formation-store.js). Die Kerzen selbst werden nicht gespeichert.
+ * Quelle: Yahoo direkt, ersatzweise einmal über die scrape-proxy; US-Titel ohne Yahoo-Kerzen danach über TwelveData (8 s Abstand, höchstens TD_MAX je Lauf).
+ * Eine noch laufende Tageskerze zählt nicht. Ohne frische Kerzen bleibt der alte Stand stehen, er verfällt in der App nach 10 Tagen.
+ *
+ * Env: DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, optional TWELVEDATA_API_KEY, BUCKETS (Standard "watch,archive"), DRY=1 (nichts schreiben)
+ */
+import { parseYahooChart, yahooChartSymbol, isUsTicker, smaTail, fetchSwingAnalysis, KEEP_BARS } from '../../ui/lib/tv-swings.js';
+import { packFormation } from '../../ui/lib/formation-store.js';
+
+const CHUNK = 40, WAVE = 4, PAUSE = 250, TD_MAX = 60, TD_GAP = 8000, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  Accept: 'application/json,text/plain,*/*', 'Accept-Language': 'en-US,en;q=0.5', Origin: 'https://finance.yahoo.com', Referer: 'https://finance.yahoo.com/',
+};
+const mem = new Map([['discovery_twelvedata_key', process.env.TWELVEDATA_API_KEY || null]]);
+globalThis.localStorage ??= { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+
+/** Yahoo-Symbol: US-Klassen mit Bindestrich (BRK.B → BRK-B). */
+export const symbolOf = (c) => { const s = yahooChartSymbol(c); return s && isUsTicker(c) ? s.replace('.', '-') : s; };
+
+/** Antwort von Yahoo → abgeschlossene Tageskerzen. */
+export function closedBars(json, now = Date.now()) {
+  const { bars } = parseYahooChart(json), reg = json?.chart?.result?.[0]?.meta?.currentTradingPeriod?.regular;
+  if (reg?.end && now < reg.end * 1000 && bars.at(-1)?.date === new Date(reg.start * 1000).toISOString().slice(0, 10)) bars.pop();
+  return bars;
+}
+export function resultOf(bars, src) {
+  const tail = bars.slice(-KEEP_BARS);
+  return packFormation(tail, { sma200: smaTail(bars, [200])?.[200] ?? null, src });
+}
+
+/** Vor dem Schreiben warten, bis kein anderer Lauf dieselben Buckets ändert (Rotation verschiebt Titel). Höchstens 20 min; ohne Token ohne Prüfung. */
+const WRITERS = ['auto-rotation.yml', 'refresh-buckets.yml', 'company-lines.yml', 'purge-excluded.yml'];
+async function waitForWriters() {
+  const { GITHUB_TOKEN: tok, GITHUB_REPOSITORY: repo } = process.env; if (!tok || !repo) return true;
+  for (let k = 0; k < 40; k++) {
+    const busy = (await Promise.all(WRITERS.map(async (w) => { const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${w}/runs?status=in_progress&per_page=1`, { headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' } }); if (!r.ok) throw new Error(`GitHub ${w}: ${r.status}`); return (await r.json()).total_count ? w : null; }))).filter(Boolean);
+    if (!busy.length) return true;
+    console.log(`Warte auf ${busy.join(', ')}`); await sleep(30000);
+  }
+  return false;
+}
+
+async function main() {
+  const t0 = Date.now(), dry = /^(1|true)$/.test(process.env.DRY ?? ''), url = process.env.DISCOVERY_BACKEND_URL.replace(/\/$/, ''), secret = process.env.DISCOVERY_SECRET;
+  const buckets = (process.env.BUCKETS || 'watch,archive').split(',').map((b) => b.trim()).filter(Boolean);
+  const post = (path, body) => fetch(`${url}/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-discovery-secret': secret }, body: JSON.stringify(body) });
+  const storage = async (body) => { const res = await post('storage', body), j = await res.json().catch(() => null); if (!res.ok || !j?.ok) throw new Error(`storage ${body.op}/${body.blob_type}: ${j?.error ?? res.status}`); return j.data ?? j; };
+  const direct = async (u) => { const r = await fetch(u, { headers: HEADERS, signal: AbortSignal.timeout(15000) }); return { status: r.status, text: await r.text() }; };
+  const proxy = async (u) => { const w = await (await post('scrape-proxy', { url: u, method: 'GET', headers: HEADERS })).json(); return { status: w?.status ?? 0, text: w?.body ?? '' }; };
+
+  const all = [];
+  for (const b of buckets) for (const c of (await storage({ op: 'read', blob_type: b }))?.candidates ?? []) all.push({ b, c });
+  console.log(`${dry ? 'Probelauf · ' : ''}Bestand: ${buckets.map((b) => `${b} ${all.filter((x) => x.b === b).length}`).join(' · ')} · USA ${all.filter((x) => isUsTicker(x.c)).length}`);
+  if (!all.length) return;
+
+  const bySym = new Map(), out = new Map(), err = {}, via = { direkt: 0, proxy: 0, twelvedata: 0 };
+  for (const x of all) { const s = symbolOf(x.c); if (s) bySym.set(s, [...(bySym.get(s) ?? []), x]); else err[x.c.id] = 'kein Yahoo-Symbol'; }
+  const take = (list, bars, src) => { const f = bars.length ? resultOf(bars, src) : null; for (const x of list) { if (f) { out.set(x.c.id, f); delete err[x.c.id]; } else err[x.c.id] = bars.length ? `nur ${bars.length} Kerzen` : 'keine Kerzen'; } return !!f; };
+  const load = async ([sym, list], get, name) => {
+    try {
+      const r = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`);
+      if (r.status !== 200) { for (const x of list) err[x.c.id] = `HTTP ${r.status}`; return; }
+      if (take(list, closedBars(JSON.parse(r.text)), 'yahoo')) via[name]++;
+    } catch (e) { for (const x of list) err[x.c.id] = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.message; }
+  };
+  const run = async (jobs, get, name) => { for (let i = 0; i < jobs.length; i += WAVE) { await Promise.all(jobs.slice(i, i + WAVE).map((j) => load(j, get, name))); await sleep(PAUSE); } };
+  // Nur technische Fehler wiederholen, 404 und zu wenig Kerzen nicht.
+  const retry = () => [...bySym].filter(([, l]) => { const e = err[l[0].c.id]; return e && !/HTTP 404|Kerzen/.test(e); });
+  await run([...bySym], direct, 'direkt');
+  if (retry().length) { console.log(`Yahoo direkt: ${retry().length} Fehler, neuer Versuch über die Proxy`); await sleep(5000); await run(retry(), proxy, 'proxy'); }
+
+  if (process.env.TWELVEDATA_API_KEY) {
+    const td = all.filter((x) => err[x.c.id] && !/^nur /.test(err[x.c.id]) && isUsTicker(x.c)).slice(0, TD_MAX);
+    for (const x of td) {
+      const a = await fetchSwingAnalysis(x.c);
+      if (a.error === 'td_limit') { console.log('TwelveData: Limit erreicht'); break; }
+      const f = a.ohlc ? packFormation(a.ohlc.map((o) => ({ date: o.date, high: o.h, low: o.l, close: o.c, volume: o.v })), { sma200: a.sma?.[200] ?? null, src: 'twelvedata' }) : null;
+      if (f) { out.set(x.c.id, f); delete err[x.c.id]; via.twelvedata++; }
+      await sleep(TD_GAP);
+    }
+  }
+
+  const got = [...out.values()], hit = got.filter((f) => f.best), count = (k) => Object.entries(hit.reduce((m, f) => ((m[k(f)] = (m[k(f)] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).map(([a, n]) => `${a} ${n}`).join(' · ');
+  const size = got.map((f) => JSON.stringify(f).length).sort((a, b) => a - b), bad = all.filter((x) => err[x.c.id]);
+  console.log(`Kerzen: ${out.size}/${all.length} Titel · Yahoo direkt ${via.direkt}, Proxy ${via.proxy}, TwelveData ${via.twelvedata} · letzter Kerzentag ${Object.entries(got.reduce((m, f) => ((m[f.date] = (m[f.date] ?? 0) + 1), m), {})).sort().reverse().slice(0, 4).map(([d, n]) => `${d}: ${n}`).join(', ')}`);
+  console.log(`Formation: ${hit.length} · keine: ${got.length - hit.length}\n  Art: ${count((f) => f.best.name)}\n  Stand: ${count((f) => f.best.state)}`);
+  console.log(`Größe je Titel: Median ${size[size.length >> 1] ?? 0} · höchstens ${size.at(-1) ?? 0} Zeichen · zusammen ${Math.round(size.reduce((a, v) => a + v, 0) / 1024)} KB`);
+  for (const x of bad) console.log(`  ohne Ergebnis: ${x.c.symbol} (${x.c.exchange}) · ${err[x.c.id]}`);
+  if (!out.size) { console.log('✗ Keine Kerzen, nichts verändert.'); process.exitCode = 1; return; }
+
+  if (!await waitForWriters()) { console.log('✗ Anderer Lauf schreibt noch, nichts gespeichert.'); process.exitCode = 1; return; }
+  let errors = 0;
+  for (const b of buckets) {
+    const ups = all.filter((x) => x.b === b && out.has(x.c.id)).map((x) => ({ candidate_id: x.c.id, updates: { formation: out.get(x.c.id) } })); let n = 0;
+    if (!dry) for (let i = 0; i < ups.length; i += CHUNK) try { n += (await storage({ op: 'bulk_update_candidates', blob_type: b, updates: ups.slice(i, i + CHUNK) }))?.updated ?? 0; } catch (e) { errors++; console.log(`✗ ${e.message}`); }
+    console.log(`${b}: ${dry ? `würde ${ups.length} schreiben` : `${n}/${ups.length} geschrieben`}`);
+  }
+  console.log(`Dauer ${Math.round((Date.now() - t0) / 1000)} s`);
+  if (errors) process.exitCode = 1;
+}
+if (process.argv[1]?.endsWith('formations/run.mjs')) main().catch((e) => { console.error(`✗ ${e.stack ?? e.message}`); process.exit(1); });
