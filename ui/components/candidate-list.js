@@ -2212,7 +2212,8 @@ export class CandidateList {
           };
           const basis = !this.liveCols, ring = basis || stdIds.includes('substanz');   // Börsenwert steht in der festen Zeile bzw. im Ring
           const S = basis || open ? cardSignal(c) : null, target = ptUpsidePct(c), ns = newScores(c);
-          const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 M ${signed(tv?.perf_3m)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`, ipoText(c) && `IPO ${ipoText(c)}`].filter(Boolean).join(' · ');
+          const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 M ${signed(tv?.perf_3m)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`].filter(Boolean).join(' · ');
+          const ipo = ipoText(c), infos = [about(c), ring ? null : size].filter(Boolean).map(esc).join(' · ');   // Firmenzeile: Name (IPO MM/JJJJ) – Text
           const inBusy = open && this._newsBusy === c.id, why = this.cardWhy.get(c.id)?.why, driver = !open ? '' : inBusy ? 'wird ermittelt …' : why ? `${why.text} (${why.kind === 'news' ? '' : 'Aktie '}${why.move})` : followText(sectorCorr(c)) ?? '—';
           const rows = open ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines seit 10 Handelstagen'],
             S?.goal != null && ['Ziel', `${signed(S.goal)} % (Formation${S.hit ? ', schon erreicht' : ''})`], ['Trend', trendText(c)?.replace(/ Handelstage?n?\b/, ' T')], !basis && ['Kursziel', target == null ? null : `${signed(target)} %`],
@@ -2230,7 +2231,7 @@ export class CandidateList {
                 : this.loadTitleNews ? `<p class="cd-none">${busy ? 'Meldung wird geladen …' : 'Keine passende Meldung in den letzten 7 Tagen.'}</p>` : ''}
               <p class="cd-none">${esc(facts)}</p>
               <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div></div>` : '';
-          dataCols = `${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b> <span>${[about(c), ring ? null : size].filter(Boolean).map(esc).join(' · ')}</span></span>
+          dataCols = `${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b><span>${ipo ? ` (IPO ${ipo})` : ''}${infos ? ` – ${infos}` : ''}</span></span>
             ${!basis && sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
             <button type="button" class="cd-exp${open ? ' is-open' : ''}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} zu ${esc(c.symbol)}">${icons.chevronDown}</button>${more}</td>`;
         } else dataCols = stdIds.map((id, i) => withGroupStart(C[id] ? C[id]() : extraTd(id), stdBreaks[i])).join('') +
