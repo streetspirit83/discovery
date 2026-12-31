@@ -1,6 +1,6 @@
 // node tools/formations/test.mjs
 import assert from 'node:assert/strict';
-import { closedBars, resultOf, symbolOf } from './run.mjs';
+import { closedBars, resultOf, symbolsOf, samePrice } from './run.mjs';
 import { formationOf } from '../../ui/lib/formation-store.js';
 import { cardFormation, formGroup, formSort } from '../../ui/lib/pattern-overlay.js';
 import { cardSignal } from '../../ui/lib/card-signal.js';
@@ -21,5 +21,8 @@ assert.equal(formationOf(c, Date.now() + 15 * 864e5), null); assert.equal(format
 // Laufende Tageskerze zählt nicht
 const s = Date.parse(`${last}T14:30:00Z`) / 1000, js = { chart: { result: [{ timestamp: [s - 86400, s], meta: { currentTradingPeriod: { regular: { start: s, end: s + 23400 } } }, indicators: { quote: [{ high: [2, 2], low: [1, 1], close: [1, 2], open: [1, 1], volume: [1, 1] }] } }] } };
 assert.equal(closedBars(js, (s + 60) * 1000).length, 1); assert.equal(closedBars(js, (s + 23500) * 1000).length, 2);
-assert.equal(symbolOf({ symbol: 'BRK.B', exchange: 'NYSE' }), 'BRK-B'); assert.equal(symbolOf({ symbol: 'SAP', exchange: 'XETR' }), 'SAP.DE');
+const sy = (symbol, exchange, x = {}) => symbolsOf({ symbol, exchange, ...x })[0];
+assert.equal(sy('BRK.B', 'NYSE'), 'BRK-B'); assert.equal(sy('SAP', 'XETR'), 'SAP.DE'); assert.equal(sy('SAAB_B', 'OMXSTO', { yahoo_symbol: 'SAAB_B' }), 'SAAB-B.ST');
+assert.equal(sy('BT.A', 'LSE', { yahoo_symbol: 'BT.A' }), 'BT-A.L'); assert.equal(sy('AO.', 'LSE', { yahoo_symbol: 'AO.' }), 'AO.L'); assert.equal(sy('KPN', 'EURONEXT', { isin: 'NL0000009082' }), 'KPN.AS');
+assert.ok(samePrice({ tv_data: { close: 150 } }, 1.5)); assert.ok(!samePrice({ tv_data: { close: 150 } }, 80)); assert.ok(samePrice({}, 80));
 console.log('formations: ok');

@@ -9,6 +9,7 @@
  * Env: DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, optional TWELVEDATA_API_KEY, BUCKETS (Standard "watch,archive"), DRY=1 (nichts schreiben)
  */
 import { parseYahooChart, yahooChartSymbol, isUsTicker, smaTail, fetchSwingAnalysis, KEEP_BARS } from '../../ui/lib/tv-swings.js';
+import { normalizeExchange } from '../../ui/lib/exchange-map.js';
 import { packFormation } from '../../ui/lib/formation-store.js';
 
 const CHUNK = 40, WAVE = 4, PAUSE = 250, TD_MAX = 60, TD_GAP = 8000, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,8 +20,21 @@ const HEADERS = {
 const mem = new Map([['discovery_twelvedata_key', process.env.TWELVEDATA_API_KEY || null]]);
 globalThis.localStorage ??= { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 
-/** Yahoo-Symbol: US-Klassen mit Bindestrich (BRK.B → BRK-B). */
-export const symbolOf = (c) => { const s = yahooChartSymbol(c); return s && isUsTicker(c) ? s.replace('.', '-') : s; };
+const EURONEXT = { FR: '.PA', NL: '.AS', BE: '.BR', PT: '.LS', IE: '.IR' }, SUFFIX = /\.(DE|MI|MC|VI|ST|CO|OL|HE|L|SW|PA|AS|BR|LS|IR|WA|F|SG|MU|DU|HM|T|HK|TO|AX)$/;
+/** Yahoo-Symbole in der Reihenfolge der Versuche. Aktienklassen mit Bindestrich (BRK.B → BRK-B, SAAB_B → SAAB-B.ST); Euronext nach Land der ISIN zuerst. */
+export function symbolsOf(c) {
+  const given = String(c.yahoo_symbol ?? '').trim(), raw = String(c.symbol ?? '').trim().replace(/\.$/, '').replace(/[._ ]/g, '-');
+  if (isUsTicker(c)) return [...new Set([(given || raw).replace(/[._]/g, '-')])].filter(Boolean);
+  if (SUFFIX.test(given)) return [given.replace(/_/g, '-')];
+  if (normalizeExchange(c.exchange || '') === 'EURONEXT') { const first = EURONEXT[String(c.isin ?? '').slice(0, 2)]; return raw ? [...new Set([first, ...Object.values(EURONEXT)].filter(Boolean))].map((x) => raw + x) : []; }
+  const s = yahooChartSymbol({ ...c, symbol: raw, yahoo_symbol: '' });
+  return s ? [s] : given ? [given] : [];
+}
+/** Gehört die Reihe zum Titel? Schlusskurs gegen TradingView, höchstens 25 % Abstand (GBP gegen Pence gilt als gleich); ohne Vergleichswert ja. */
+export function samePrice(c, close) {
+  const t = c.tv_data?.close; if (!(t > 0) || !(close > 0)) return true;
+  return [1, 100, 0.01].some((k) => Math.abs((close * k) / t - 1) <= 0.25);
+}
 
 /** Antwort von Yahoo → abgeschlossene Tageskerzen. */
 export function closedBars(json, now = Date.now()) {
@@ -58,24 +72,34 @@ async function main() {
   console.log(`${dry ? 'Probelauf · ' : ''}Bestand: ${buckets.map((b) => `${b} ${all.filter((x) => x.b === b).length}`).join(' · ')} · USA ${all.filter((x) => isUsTicker(x.c)).length}`);
   if (!all.length) return;
 
-  const bySym = new Map(), out = new Map(), err = {}, via = { direkt: 0, proxy: 0, twelvedata: 0 };
-  for (const x of all) { const s = symbolOf(x.c); if (s) bySym.set(s, [...(bySym.get(s) ?? []), x]); else err[x.c.id] = 'kein Yahoo-Symbol'; }
-  const take = (list, bars, src) => { const f = bars.length ? resultOf(bars, src) : null; for (const x of list) { if (f) { out.set(x.c.id, f); delete err[x.c.id]; } else err[x.c.id] = bars.length ? `nur ${bars.length} Kerzen` : 'keine Kerzen'; } return !!f; };
-  const load = async ([sym, list], get, name) => {
-    try {
-      const r = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`);
-      if (r.status !== 200) { for (const x of list) err[x.c.id] = `HTTP ${r.status}`; return; }
-      if (take(list, closedBars(JSON.parse(r.text)), 'yahoo')) via[name]++;
-    } catch (e) { for (const x of list) err[x.c.id] = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.message; }
+  const jobs = new Map(), out = new Map(), err = {}, via = { direkt: 0, proxy: 0, twelvedata: 0 };
+  for (const x of all) { const s = symbolsOf(x.c), k = s.join('|'); if (k) jobs.set(k, { syms: s, list: [...(jobs.get(k)?.list ?? []), x] }); else err[x.c.id] = 'kein Yahoo-Symbol'; }
+  const load = async ({ syms, list }, get, name) => {
+    let why = 'HTTP 404';
+    for (const sym of syms) {
+      try {
+        const r = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`);
+        if (r.status === 404) continue;
+        if (r.status !== 200) { why = `HTTP ${r.status}`; break; }
+        const bars = closedBars(JSON.parse(r.text));
+        if (!bars.length) { why = 'keine Kerzen'; continue; }
+        if (!samePrice(list[0].c, bars.at(-1).close)) { why = `anderer Kurs bei ${sym}: ${bars.at(-1).close} statt ${list[0].c.tv_data.close}`; continue; }
+        const f = resultOf(bars, 'yahoo');
+        if (!f) { why = `nur ${bars.length} Kerzen (${sym})`; continue; }
+        for (const x of list) { out.set(x.c.id, f); delete err[x.c.id]; }
+        via[name]++; return;
+      } catch (e) { why = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.message; break; }
+    }
+    for (const x of list) err[x.c.id] = why;
   };
-  const run = async (jobs, get, name) => { for (let i = 0; i < jobs.length; i += WAVE) { await Promise.all(jobs.slice(i, i + WAVE).map((j) => load(j, get, name))); await sleep(PAUSE); } };
-  // Nur technische Fehler wiederholen, 404 und zu wenig Kerzen nicht.
-  const retry = () => [...bySym].filter(([, l]) => { const e = err[l[0].c.id]; return e && !/HTTP 404|Kerzen/.test(e); });
-  await run([...bySym], direct, 'direkt');
+  const run = async (l, get, name) => { for (let i = 0; i < l.length; i += WAVE) { await Promise.all(l.slice(i, i + WAVE).map((j) => load(j, get, name))); await sleep(PAUSE); } };
+  // Nur technische Fehler wiederholen, nicht 404, zu wenig Kerzen oder falscher Kurs.
+  const retry = () => [...jobs.values()].filter(({ list }) => { const e = err[list[0].c.id]; return e && !/HTTP 404|Kerzen|anderer Kurs/.test(e); });
+  await run([...jobs.values()], direct, 'direkt');
   if (retry().length) { console.log(`Yahoo direkt: ${retry().length} Fehler, neuer Versuch über die Proxy`); await sleep(5000); await run(retry(), proxy, 'proxy'); }
 
   if (process.env.TWELVEDATA_API_KEY) {
-    const td = all.filter((x) => err[x.c.id] && !/^nur /.test(err[x.c.id]) && isUsTicker(x.c)).slice(0, TD_MAX);
+    const td = all.filter((x) => err[x.c.id] && isUsTicker(x.c)).slice(0, TD_MAX);
     for (const x of td) {
       const a = await fetchSwingAnalysis(x.c);
       if (a.error === 'td_limit') { console.log('TwelveData: Limit erreicht'); break; }
