@@ -2,12 +2,14 @@
  * Glossar (seit 23.12.2026, David/Mira) — reine Inhalte und Suche, kein DOM. Anzeige: components/glossary-modal.js.
  *
  * Ein Eintrag: { id, keys[], term, name, group, short, read?, warn?, calc?, rel[] }.
+ *   Chartformationen zusätzlich: fig (Schlüssel für components/formation-figure.js), book (Lehrbuch), seen (gemessen), mark (Marke), void (hinfällig).
  *   keys = Sortierschlüssel der Spaltenköpfe (`data-sort`), über die langes Drücken den Eintrag findet.
  * Gewichte und Schwellen kommen, wo exportiert, direkt aus dem rechnenden Modul (ME, SMA_TS, REV, DYN, MD). Von Hand gepflegt
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
-import { CP } from './chart-patterns.js?v=20261231w';
+import { CP, CP_NAME } from './chart-patterns.js?v=20261231w';
+import { FM } from './formation-scenarios.js?v=20261231x';
 import { PHASES, TB } from './trend-strength.js?v=20261230t';
 import { BZ, BZ_KIND } from './buy-zone.js?v=20261231w';
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261231w';
@@ -15,13 +17,13 @@ import { TW, TW_PARTS } from './trend-risk.js?v=20261231w';
 import { TR } from './trade-rules.js?v=20261230k';
 import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
-import { UM } from './upheaval.js?v=20261231w';
+import { UM } from './upheaval.js?v=20261231x';
 import { SPAN, S20 } from './trend-span.js?v=20261231w';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
 import { DYN } from './live-dynamics.js?v=20261230a';
-import { FS } from './forecast-score.js?v=20261226k';
+import { FS } from './forecast-score.js?v=20261231x';
 import { NT } from './news-tone.js?v=20261226k';
 import { SCORE_NEU } from './score-neu.js?v=20261225d';
 import { FC } from './fund-check.js?v=20261229d';
@@ -34,6 +36,7 @@ const mdPts = MD_PARTS.filter((p) => !p.extra && p.key !== 'session').map((p) =>
 
 export const GLOSSARY_GROUPS = [
   { key: 'entry',  label: 'Einstieg' },
+  { key: 'form',   label: 'Formationen' },
   { key: 'trend',  label: 'Trend' },
   { key: 'value',  label: 'Qualität' },
   { key: 'market', label: 'Markt' },
@@ -43,6 +46,35 @@ export const GLOSSARY_GROUPS = [
 ];
 
 const e = (group, id, keys, term, name, short, o = {}) => ({ group, id, keys, term, name, short, rel: [], ...o });
+
+/* Chartformationen: Beschreibung, Lehrbuch, Marke, Hinfälligkeit. Zahlen kommen aus FM. */
+const FORM_TEXT = {
+  channel_up: ['Trendkanal aufwärts', 'Der Kurs pendelt zwischen zwei steigenden, parallelen Linien.', 'Der Trend läuft, solange der Kanal hält. Ausbruch nach oben = Beschleunigung, Bruch der unteren Linie = mögliche Umkehr. Ziel = Kanalhöhe ab Ausbruch.'],
+  channel_down: ['Trendkanal abwärts', 'Der Kurs pendelt zwischen zwei fallenden, parallelen Linien.', 'Der Abwärtstrend läuft, solange der Kanal hält. Ausbruch nach oben = mögliche Umkehr. Ziel = Kanalhöhe ab Ausbruch.'],
+  channel_side: ['Trendkanal seitwärts', 'Der Kurs pendelt zwischen zwei waagerechten Linien.', 'Käufer und Verkäufer halten sich die Waage, die Richtung ist offen. Der Ausbruch entscheidet. Ziel = Kanalhöhe ab Ausbruch.'],
+  triangle_sym: ['Dreieck', 'Die Hochs fallen, die Tiefs steigen, die Linien laufen zusammen.', 'Richtung offen, meist setzt sich der Trend davor fort. Ziel = Höhe am Anfang des Dreiecks.'],
+  triangle_asc: ['Dreieck', 'Oben eine waagerechte Linie, die Tiefs steigen.', 'Käufer greifen immer höher zu, also eher Ausbruch nach oben. Ziel = Höhe am Anfang des Dreiecks.'],
+  triangle_desc: ['Dreieck', 'Unten eine waagerechte Linie, die Hochs fallen.', 'Verkäufer geben immer tiefer ab, also eher Ausbruch nach unten. Ziel = Höhe am Anfang des Dreiecks.'],
+  wedge_up: ['Keil', 'Beide Linien steigen und laufen zusammen.', 'Der Anstieg ermüdet, der Keil löst sich oft nach unten auf. Ziel = Anfang des Keils.'],
+  wedge_down: ['Keil', 'Beide Linien fallen und laufen zusammen.', 'Der Abverkauf ermüdet, der Keil löst sich oft nach oben auf. Ziel = Anfang des Keils.'],
+  flag_up: ['Flagge', 'Kleine Pause nach einem schnellen Anstieg (Mast), leicht gegen ihn geneigt.', 'Pause vor der Fortsetzung nach oben, nur mit dem Trend. Ziel = Mastlänge ab Ausbruch.'],
+  flag_down: ['Flagge', 'Kleine Pause nach einem schnellen Abverkauf (Mast), leicht gegen ihn geneigt.', 'Pause vor der Fortsetzung nach unten, nur mit dem Trend. Ziel = Mastlänge ab Ausbruch.'],
+  pennant_up: ['Wimpel', 'Pause nach einem schnellen Anstieg, die spitz zuläuft.', 'Wie die Bullenflagge: Fortsetzung nach oben. Ziel = Mastlänge ab Ausbruch.'],
+  pennant_down: ['Wimpel', 'Pause nach einem schnellen Abverkauf, die spitz zuläuft.', 'Wie die Bärenflagge: Fortsetzung nach unten. Ziel = Mastlänge ab Ausbruch.'],
+  vshape: ['Bodenform', 'Steiler Fall und sofortige steile Erholung, ohne Bodenbildung.', 'Schwer zu handeln, bestätigt erst über dem Ausgangshoch. Deshalb kein Kursziel.'],
+  cup: ['Bodenform', 'Runder Boden, der Kurs steht wieder am alten Rand.', 'Kaufsignal über dem Rand. Ziel = Rand plus Tiefe der Tasse.'],
+  cup_handle: ['Bodenform', 'Tasse mit einem kleinen Rücksetzer im oberen Drittel, dem Henkel.', 'Der Henkel schüttelt letzte Verkäufer ab, Kaufsignal über dem Rand. Ziel = Rand plus Tiefe der Tasse.'],
+  rounding: ['Bodenform', 'Runder Boden, der Kurs liegt noch unter dem Rand.', 'Langsame Wende über Wochen bis Monate, bestätigt über dem Rand. Ziel = Rand plus Tiefe.'],
+};
+function formEntry(k) {
+  const [name, short, book] = FORM_TEXT[k], m = FM[k], rim = ['vshape', 'cup', 'cup_handle', 'rounding'].includes(k), rest = 100 - m.up - m.down;
+  const goal = [m.goalUp != null && `nach oben in ${m.goalUp} von 100 Ausbrüchen (Zufall ${m.rGoalUp})`, m.goalDown != null && `nach unten in ${m.goalDown} (Zufall ${m.rGoalDown})`].filter(Boolean).join(', ');
+  return e('form', `form_${k}`, [], CP_NAME[k], name, short, { fig: k, book,
+    seen: `Von 100 erkannten brachen ${m.up} nach oben aus (Zufall ${m.rUp}) und ${m.down} nach unten (Zufall ${m.rDown})${rest > 0 ? `, ${rest} gar nicht` : ''}. ${goal ? `Das Ziel kam vor der Gegenseite: ${goal}. ` : ''}Binnen 10 Handelstagen zurück: ${m.backUp} von 100 Ausbrüchen nach oben, ${m.backDown} nach unten.`,
+    mark: rim ? `Schluss über dem ${k === 'vshape' ? 'Ausgangshoch' : `Rand, plus ${de(CP.brk)} ATR`}.` : `Schluss mehr als ${de(CP.brk)} ATR über der oberen oder unter der unteren Linie.`,
+    void: rim ? 'Schluss unter dem Tief der Formation.' : 'Nach einem Ausbruch: Schluss wieder innerhalb der Linien.', rel: ['formation', 'form_break', 'form_fail'] });
+}
+const UM_ENTRY = (id, term, short, calc) => e('signs', `um_${id}`, [], term, 'Kachel in Monitor › Umbrüche', short, { warn: 'Übersicht, keine Prognose.', calc, rel: ['umbruch'] });
 
 export const GLOSSARY = [
   /* ── Einstieg ── */
@@ -92,19 +124,6 @@ export const GLOSSARY = [
         `Suche: bis ${de(BZ.reach)} ATR, höchstens ${BZ.maxDist} % unter dem Kurs. Es gewinnt das Band mit den meisten Punkten (${Object.entries(BZ.w).map(([k, v]) => `${BZ_KIND[k]} ${de(v)}`).join(' · ')}), weiter entfernte werden abgewertet`,
         `Hinfällig: Schluss mehr als ${de(BZ.breakAtr)} ATR unter der Zone`],
       rel: ['regel', 'formation', 'atrp'] }),
-  e('entry', 'formation', ['formation', 'card_signal'], 'Chartformation', 'Kanal, Dreieck, Keil, Flagge und Bodenformen',
-    'Erkennt Muster in den letzten 180 Handelstagen und nennt die Marken, ab denen sie als Kauf- oder Verkaufssignal gelten.', {
-      read: 'Ausbruch in Richtung des vorherrschenden Trends = Bestätigung, dagegen = mögliche Trendumkehr. Der Trend ist die Lage zur SMA200. Fällt der Kurs zurück in die Formation, war es ein Fehlausbruch.',
-      warn: 'Formationen sind Beschreibungen, keine Prognosen. Ausbruch über einen Widerstand und enge Spannen vor dem Ausbruch brachten im eigenen Rückblick keinen Vorsprung, diese Erkennung selbst ist nicht geprüft. Die Handelsregel führt.',
-      calc: ['Trendkanal: zwei parallele Geraden. Ziel = Ausbruch plus oder minus Kanalhöhe',
-        'Dreieck: Die Geraden laufen zusammen. Symmetrisch = offen, aufsteigend (oben flach) eher Kaufdruck, absteigend (unten flach) eher Verkaufsdruck. Ziel = Höhe am Anfang des Dreiecks',
-        'Keil: Beide Geraden zeigen in dieselbe Richtung und laufen zusammen. Steigend = der Anstieg ermüdet, löst sich oft nach unten auf. Fallend = der Abverkauf ermüdet, oft nach oben. Ziel = Anfang des Keils',
-        'Flagge: kleine Pause gegen eine schnelle Bewegung (Mast). Wimpel: dieselbe Pause, aber spitz zulaufend. Beide nur mit dem Trend. Ziel = Mastlänge ab Ausbruch',
-        'V-Formation: steiler Fall und sofortige steile Erholung, ohne Bodenbildung. Schwer zu handeln, bestätigt erst über dem Ausgangshoch, deshalb kein Kursziel',
-        'Tasse: runder Boden, Kurs zurück am alten Rand. Mit Henkel folgt ein kleiner Rücksetzer im oberen Drittel. Kaufsignal über dem Rand, Ziel = Rand plus Tiefe',
-        'Rounding Bottom: derselbe runde Boden, solange der Kurs noch unter dem Rand liegt. Langsame Wende, dauert Wochen bis Monate',
-        `Berührung: bis ${de(CP.touch)} ATR neben der Linie, mindestens ${CP.minTouch} Berührungen zusammen. Ausbruch: Schluss mehr als ${de(CP.brk)} ATR außerhalb, höchstens ${CP.fresh} Handelstage alt`],
-      rel: ['kaufzone', 'supres', 'regel', 'atrp'] }),
   e('entry', 'crv', ['crv'], 'CRV', 'Chance-Risiko-Verhältnis',
     'Vergleicht die Luft bis zum nächsten Widerstand mit dem Abstand zum Stopp.', {
       read: `Ab ${de(ME.crvFull)} grün: Die Chance ist mindestens ${de(ME.crvFull)}-mal so groß wie das Risiko. Unter ${ME.crvZero} rot.`,
@@ -144,6 +163,21 @@ export const GLOSSARY = [
       warn: 'Nicht mit dem ME verwechseln: Dieser Score verlangt keinen Aufwärtstrend. In der Portfolio-Ansicht heißt „Entry“ dagegen dein Einstandskurs.',
       calc: ['RSI 25 · MACD 20 · Stochastik 20 · Kurs zur EMA20 20 · Bollinger-Bänder 15'], rel: ['me', 'rsi', 'position'] }),
 
+  /* ── Formationen (seit 31.12.2026): Übersicht, zwei Zustände, je Formation ein Eintrag aus FORM_TEXT ── */
+  e('form', 'formation', ['formation', 'card_signal'], 'Chartformation', 'Überblick und Lesart',
+    'Muster in den letzten 180 Handelstagen, mit den Marken, ab denen sie im Lehrbuch als Kauf- oder Verkaufssignal gelten.', {
+      read: 'Ausbruch in Richtung des vorherrschenden Trends = Bestätigung, dagegen = mögliche Trendumkehr. Der Trend ist die Lage zur SMA200. Die gestrichelten Wege zeigen, was danach passieren kann: Marken und Ziele sind gerechnet, Verlauf und Dauer nur schematisch.',
+      warn: 'Die Szenarien geben Orientierung, sie sind keine Prognose. In der eigenen Auszählung lagen Richtung und Zielquote so hoch wie bei denselben Linien an zufälligen Tagen. Das gilt für die automatische Erkennung der App. Sauber von Hand ausgewählte Formationen mit Blick auf Volumen und Umfeld, wie sie das Lehrbuch meint, sind damit nicht geprüft.',
+      calc: ['Auszählung: 1.122 Aktien aus USA und Europa, rund 8 Jahre, 102.298 Formationen im Aufbau, je bis 63 Handelstage verfolgt. Nur heute notierte Firmen, ohne Kosten',
+        '„Zufall“: dieselben Linien und Abstände, in üblichen Tagesspannen gerechnet, an zufällige Tage derselben Aktie gelegt',
+        `Berührung: bis ${de(CP.touch)} ATR neben der Linie, mindestens ${CP.minTouch} Berührungen zusammen. Ausbruch: Schluss mehr als ${de(CP.brk)} ATR außerhalb, höchstens ${CP.fresh} Handelstage alt`],
+      rel: ['form_break', 'form_fail', 'kaufzone', 'regel', 'atrp'] }),
+  e('form', 'form_break', [], 'Ausbruch', 'Kurs verlässt die Formation', `Ein Schlusskurs mehr als ${de(CP.brk)} übliche Tagesspannen (ATR) außerhalb der Linie. Er zählt ${CP.fresh} Handelstage lang als frisch.`, {
+    book: 'Nach dem Ausbruch läuft der Kurs weiter, oft nach einem Rücklauf an die alte Linie. Hohes Volumen stützt ihn. Das rechnerische Ziel ergibt sich aus der Höhe der Formation.',
+    seen: 'Das Ziel kam nach oben in 35 von 100 Fällen vor der Gegenseite (Zufall 35), nach unten in 26 (Zufall 27), im Median nach 22 bzw. 20 Handelstagen.', rel: ['form_fail', 'formation', 'vol'] }),
+  e('form', 'form_fail', [], 'Fehlausbruch', 'Kurs fällt in die Formation zurück', 'Der Kurs war ausgebrochen und schließt wieder innerhalb der Linien.', {
+    book: 'Das Signal ist hinfällig. Oft läuft der Kurs danach zur Gegenseite.', seen: '43 von 100 Ausbrüchen lagen binnen 10 Handelstagen wieder innen. Was nach einem Fehlausbruch folgt, ist nicht gemessen.', rel: ['form_break', 'formation'] }),
+  ...Object.keys(CP_NAME).map((k) => formEntry(k)),
   /* ── Trend und Momentum ── */
   e('trend', 'bias', ['bias'], 'Bias', 'Richtung des Titels',
     'Misst, in welche Richtung und wie einheitlich ein Titel läuft.', {
@@ -172,13 +206,13 @@ export const GLOSSARY = [
   e('trend', 'umbruch', [], 'Umbrüche', 'Zweiter Reiter im Monitor',
     'Zeigt Aktien ohne Auge, bei denen sich in den letzten 5 Handelstagen ungewöhnlich viel verändert hat, geordnet nach der Art der Veränderung.', {
       read: 'Dreht hoch = davor schwach, jetzt aufwärts · Zieht an = davor stabil oder stark, jetzt aufwärts · Kippt = davor stark, jetzt abwärts · Fällt weiter = davor schwach oder stabil, jetzt abwärts. „davor“ sind die gut drei Wochen vor den letzten 5 Tagen.',
-      warn: 'Übersicht, keine Prognose: Im Rückblick liefen weniger als die Hälfte der Bewegungen danach in dieselbe Richtung weiter. Eine Meldung kann die Ursache sein, muss es aber nicht.',
+      warn: 'Übersicht, keine Prognose: Im Rückblick liefen weniger als die Hälfte der Bewegungen danach in dieselbe Richtung weiter.',
       calc: [`Aufgenommen ab ${UM.min} Prozentpunkten Abstand zum Median der Region (USA oder Europa), der mindestens ${de(UM.z)}-mal so groß ist wie die übliche Schwankung über 5 Tage (ATRP × √5)`,
         `„davor“ gilt ab ±${UM.flat} % als stark oder schwach`, 'Reihenfolge nach Bewegung ÷ eigene Schwankung, bei Wechseln zählt die Bewegung davor mit',
         `Signal aufwärts und Signal abwärts: frisches Chartsignal, höchstens ${UM.sigDays} Handelstage alt, auch ohne starke Bewegung. Ausbruch aus einer Formation geht vor Kreuzung der SMA200 und Wechsel der Trend-Ampel`,
-        'Kurslinie aus fünf Punkten: vor 3 Monaten, 1 Monat, 1 Woche, 1 Tag und jetzt',
+        'Formationen: alle Aktien ohne Auge mit gespeicherten Tageskerzen, Ausbrüche höchstens 10 Handelstage alt. Tippen öffnet die Titel als Karten, langes Drücken den Glossar-Eintrag',
         `Gruppe ab ${UM.groupN} Titeln, wenn sich mindestens ${UM.share * 100} % in dieselbe Richtung bewegen und der Median ab ${UM.groupMin} Prozentpunkten gegen den Markt liegt`,
-        `Titel mit ATRP unter ${de(UM.minAtr)} % fehlen, meist läuft dort ein Übernahmeangebot`, 'Firmentext und Meldungen sind maschinell übersetzt'], rel: ['spanne', 'atrp', 'vol'] }),
+        `Titel mit ATRP unter ${de(UM.minAtr)} % fehlen, meist läuft dort ein Übernahmeangebot`], rel: ['formation', 'spanne', 'atrp', 'vol'] }),
   e('trend', 's200', ['sma200_trend'], 'S200Ø', 'Wachstum der SMA200',
     'Wie stark die 200-Tage-Linie im Schnitt pro Monat steigt oder fällt.', {
       read: '▲ steigend · ▼ fallend · → seitwärts, bezogen auf die letzten rund 21 Handelstage.', warn: 'Braucht geladene Tageskerzen, sonst leer.', rel: ['sma', 's200dist'] }),
@@ -420,6 +454,14 @@ export const GLOSSARY = [
     'Entry ist dein Einstandskurs aus der Merkliste, P/L der Gewinn oder Verlust in Prozent und absolut.', { read: 'Nur bei aktivem Stern-Filter sichtbar.', rel: ['stern'] }),
 
   /* ── Zeichen und Farben ── */
+  UM_ENTRY('up', 'Dreht hoch', 'Davor schwach, in den letzten 5 Handelstagen ungewöhnlich stark aufwärts.', [`„davor“ = die gut drei Wochen vor den letzten 5 Tagen, schwach unter −${UM.flat} %`]),
+  UM_ENTRY('run', 'Zieht an', 'Davor stabil oder stark, in den letzten 5 Handelstagen ungewöhnlich stark aufwärts.', [`„davor“ mindestens −${UM.flat} %`]),
+  UM_ENTRY('tip', 'Kippt', 'Davor stark, in den letzten 5 Handelstagen ungewöhnlich stark abwärts.', [`„davor“ über +${UM.flat} %`]),
+  UM_ENTRY('down', 'Fällt weiter', 'Davor schwach oder stabil, in den letzten 5 Handelstagen ungewöhnlich stark abwärts.', [`„davor“ höchstens +${UM.flat} %`]),
+  UM_ENTRY('sigup', 'Signal aufwärts', 'Frisches Chartsignal nach oben: Ausbruch aus einer Formation, Kurs steigt über die SMA200 oder die Trend-Ampel dreht auf aufwärts.', [`Höchstens ${UM.sigDays} Handelstage alt, auch ohne starke Bewegung`]),
+  UM_ENTRY('sigdown', 'Signal abwärts', 'Frisches Chartsignal nach unten: Ausbruch aus einer Formation, Kurs fällt unter die SMA200 oder die Trend-Ampel dreht auf abwärts.', [`Höchstens ${UM.sigDays} Handelstage alt, auch ohne starke Bewegung`]),
+  UM_ENTRY('group', 'Ganze Gruppe', 'Ein Sub-Sektor, dessen Titel sich gemeinsam in eine Richtung bewegen.', [`Ab ${UM.groupN} Titeln, mindestens ${UM.share * 100} % in dieselbe Richtung, Median ab ${UM.groupMin} Prozentpunkten gegen den Markt. Zählt auch Titel mit Auge`]),
+  UM_ENTRY('fresh', 'Neu in der App', `Titel, die in den letzten ${UM.newDays} Tagen dazugekommen sind.`, ['Unabhängig von Bewegung und Signal']),
   e('signs', 'stern', ['star'], 'Stern', 'Im Portfolio', 'Markiert Titel aus deinem Portfolio. In der Zeile erscheint links ein goldener Streifen.', { rel: ['auge', 'position'] }),
   e('signs', 'auge', ['watch'], 'Auge', 'Aktiv beobachtet', 'Markiert Titel, die du im Blick behalten willst, mit einem blauen Streifen links.', { read: 'Augen-Titel sind vor der Auto-Rotation geschützt, ebenso Titel mit Stern oder aktivem Alarm.', rel: ['stern', 'buckets'] }),
   e('signs', 'farbe', ['symbol'], 'Symbol und Farbstreifen', 'Kürzel und eigene Markierung', 'Kürzel der Aktie mit Börse. Der Streifen links zeigt deine eigene Farbe, Stern, Auge oder den Bucket.', { read: 'Langes Drücken auf ein Symbol in der Zeile öffnet die Farbwahl. Getönte Zeilen hast du noch nie geöffnet.', rel: ['stern', 'auge'] }),
@@ -456,7 +498,7 @@ export function searchGlossary(entries, query, group = null) {
   if (!words.length) return pool;
   const rank = (x) => {
     const term = norm(x.term), name = norm(x.name);
-    if (!words.every((w) => `${term} ${name} ${norm([x.short, x.read, x.warn, ...(x.calc ?? [])].join(' '))}`.includes(w))) return -1;
+    if (!words.every((w) => `${term} ${name} ${norm([x.short, x.read, x.warn, x.book, x.seen, ...(x.calc ?? [])].join(' '))}`.includes(w))) return -1;
     if (term.split(/[\s·]+/).some((t) => t === words[0])) return 0;
     return term.includes(words[0]) ? 1 : name.includes(words[0]) ? 2 : 3;
   };

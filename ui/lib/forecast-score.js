@@ -6,7 +6,7 @@
  * Fehlende Teile werden herausgerechnet, unter 60 Punkten Gewicht gibt es keinen Wert. Gewichte sind gesetzt, nicht im Rückblick
  * geprüft; für Analystenziele allein fand sich dort keine verlässliche Vorhersagekraft. Reine Anzeige, zählt nirgends mit.
  */
-import { probAtOrAbove } from './tv-forecast.js?v=20260819a';
+import { probAtOrAbove } from './tv-forecast.js?v=20261231x';
 
 export const FS = {
   parts: [

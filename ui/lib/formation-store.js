@@ -2,7 +2,7 @@
  * Gespeicherte Chartformation aus dem Nachtlauf (seit 31.12.2026, tools/formations/run.mjs) — reine Logik.
  *
  * Der Lauf rechnet `chartPatterns` aus vollen Tageskerzen und legt je Titel nur das Ergebnis als `formation` ab (unter 2 KB statt rund 20 KB Kerzen):
- *   { v, date: letzter Kerzentag, src: 'yahoo'|'twelvedata', at, close, best: null | { key, kind, name, state, dir, ago, tone, head, rank, goal, hit },
+ *   { v, date: letzter Kerzentag, src: 'yahoo'|'twelvedata', at, close, best: null | { key, kind, name, state, dir, ago, tone, head, rank, goal, hit, hi, lo, up, down, atr, trend },
  *     lines: [{ role, pts: [[Tag, Preis]] }], ref: [[Tag, Schluss]] } — Preise in der Währung der Kerzen.
  * `ref` = je zehn Schlusskurse am Anfang und am Ende der Formation; daraus misst die Kartengrafik den Umrechnungsfaktor zu ihrer eigenen Kursreihe.
  * `formationOf` nimmt die jüngere Quelle: eigene Kerzen (Detail-Sheet war offen) oder den Nachtlauf. Bei gleichem Tag gewinnen die Kerzen.
@@ -20,6 +20,8 @@ export function packFormation(bars, { sma200 = null, src = 'yahoo', at = new Dat
   const n = bars.length - 1, x = r.best, out = { v: FO_VERSION, date: day(bars[n].date), src, at, close: r6(bars[n].close), best: null };
   if (!x) return out;
   out.best = Object.fromEntries(KEYS.map((k) => [k, r6(x[k] ?? null)]));
+  // Marken beider Seiten für die Szenarien (lib/formation-scenarios.js), auch solange die Formation im Aufbau ist.
+  Object.assign(out.best, { hi: r6(x.hi), lo: r6(x.lo), up: r6(x.target?.up ?? null), down: r6(x.target?.down ?? null), atr: r6(r.atr), trend: x.trend ?? null });
   const D = (i) => day(bars[Math.max(0, Math.min(n, Math.round(i)))].date);
   // Offene Formation: Grenzen bis zur letzten Kerze verlängern, wie `formLines`.
   const reach = (l) => { if (!l || x.state !== 'forming') return l; const [[i, p], [j, q]] = l; return j >= n || j === i ? l : [[i, p], [n, p + ((q - p) * (n - i)) / (j - i)]]; };

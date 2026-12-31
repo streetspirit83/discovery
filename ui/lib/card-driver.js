@@ -13,7 +13,7 @@
 import { headlineTone, nameMatcher } from './news-tone.js?v=20261226k';
 import { businessFocus } from './business-focus.js?v=20261229f';
 import { groupName } from './dyn-groups.js?v=20261229f';
-import { cardSignal } from './card-signal.js?v=20261231w';
+import { cardSignal } from './card-signal.js?v=20261231x';
 import { regionOf } from './score-neu.js?v=20261225d';
 import { filingLabel, filingTone } from './sec-filings.js?v=20261219a';
 import { isEtf } from './instrument-type.js?v=20260831a';

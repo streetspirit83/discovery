@@ -9,6 +9,7 @@
  *   Reihenfolge Stärke, bei Wechseln (up, tip) plus Stärke der Bewegung davor
  *   Signal      maßgebliches Chartsignal des Titels (`cardSignal`), Alter bis `UM.sigDays` Handelstage; eigene Arten sigup · sigdown über alle Titel ohne Auge, auch ohne
  *               starke Bewegung. Reihenfolge Formation, SMA200, Trend-Ampel, je frischer desto weiter vorn (seit 31.12.2026, Vorgabe David)
+ *   Formation   `forms`: alle Titel ohne Auge mit aktueller Chartformation, `p.form` = { key, state } (seit 31.12.2026, Vorgabe David: Kacheln je Formation)
  *   Gruppe      Sub-Sektor ab `UM.groupN` Titeln (hier auch mit Auge): mindestens `UM.share` bewegen sich gleich, Median ab `UM.groupMin` Punkten
  *
  * Rückblick (Projektdokument `claude/umbrueche-konzepttest.md`): gute Übersicht, keine Prognose (46 % liefen in dieselbe Richtung weiter).
@@ -16,7 +17,8 @@
 import { isEtf } from './instrument-type.js?v=20260831a';
 import { regionOf } from './score-neu.js?v=20261225d';
 import { trendLight, TL_STATE } from './trend-light.js?v=20261229c';
-import { cardSignal } from './card-signal.js?v=20261231w';
+import { cardSignal } from './card-signal.js?v=20261231x';
+import { formationOf } from './formation-store.js?v=20261231x';
 import { groupName } from './dyn-groups.js?v=20261229f';
 import { isinCountry } from './isin-country.js?v=20261226n';
 
@@ -86,6 +88,7 @@ export function upheaval(pool, now = Date.now()) {
       vol: v && a ? v / a : null, at: Date.parse(t.fetched_at ?? '') || 0, region: regionOf(c.exchange), sub: c.sub_sector || null,
       eye: e.bucket === 'watch' && !!c.watch_flag, isNew: Number.isFinite(first) && now - first <= UM.newDays * DAY });
   }
+  const forms = []; for (const p of pts) { const x = p.eye ? null : formationOf(p.c, now)?.best; if (x) { p.form = { key: x.key, state: x.state }; forms.push(p); } }
   // Veraltete Kurse (nicht mehr abrufbar) würden alte Wochen als aktuelle Bewegung zeigen.
   const at = pts.reduce((x, p) => Math.max(x, p.at), 0), ok = pts.filter((p) => p.w != null && p.atrp > 0 && at - p.at <= UM.maxAge * DAY);
   const mid = (get) => { const all = median(ok.map(get)) ?? 0, o = {}; for (const r of ['US', 'EU']) { const l = ok.filter((p) => p.region === r); o[r] = l.length >= UM.regionN ? median(l.map(get)) ?? 0 : all; } return o; };
@@ -121,7 +124,7 @@ export function upheaval(pool, now = Date.now()) {
   }
   for (const k of Object.keys(kinds)) { const s = (p) => Math.abs(p.z) + (k === 'up' || k === 'tip' ? Math.min(Math.abs(p.zb), 3) : 0); kinds[k].sort((x, y) => s(y) - s(x)); }
   return { n: pts.length, noEye: pts.filter((p) => !p.eye).length, moving: Object.values(kinds).reduce((s, l) => s + l.length, 0), kinds: { ...kinds, ...signals }, groups: groups.slice(0, UM.groups),
-    fresh: pts.filter((p) => p.isNew), noData: pts.length - ok.length, at };
+    forms, fresh: pts.filter((p) => p.isNew), noData: pts.length - ok.length, at };
 }
 
 /* ── Meldung je Titel ─────────────────────────────────────────────────────── */

@@ -3,6 +3,8 @@
  *
  * Spec: docs/FORECAST_SPEC.md.
  *
+ * Anzeige seit 31.12.2026: Aufwärts · Basis · Abwärts (Schlüssel breakout/status/breakdown), damit „Ausbruch“ nur die Chartformation meint.
+ *
  * Drei Pfade aus EINEM Skelett, gerechnet im Log-Raum:
  *
  *   p_s(t) = p0 · exp( μ·t  +  m_s · σ_d · √t )        t = 1 … 126 Handelstage
@@ -270,9 +272,9 @@ export function buildForecast({
   const dn = brakeLevels(supports,    price, -1, floorDn);
 
   const defs = [
-    { key: 'breakout',  label: 'Breakout',   mult: +(BASE_SIGMA_MULT + BIAS_SIGMA_BONUS * Math.max(k, 0)) },
-    { key: 'status',    label: 'Status Quo', mult: 0 },
-    { key: 'breakdown', label: 'Breakdown',  mult: -(BASE_SIGMA_MULT + BIAS_SIGMA_BONUS * Math.max(-k, 0)) },
+    { key: 'breakout',  label: 'Aufwärts',   mult: +(BASE_SIGMA_MULT + BIAS_SIGMA_BONUS * Math.max(k, 0)) },
+    { key: 'status',    label: 'Basis', mult: 0 },
+    { key: 'breakdown', label: 'Abwärts',  mult: -(BASE_SIGMA_MULT + BIAS_SIGMA_BONUS * Math.max(-k, 0)) },
   ];
 
   const scenarios = defs.map(({ key, label, mult }) => {
@@ -338,14 +340,14 @@ export function buildForecast({
 }
 
 /**
- * probAtOrAbove(fc, target) → Wahrscheinlichkeit in % (oder null), dass der Kurs
- * am Ende des Horizonts auf oder über `target` liegt — dieselbe Lognormal-
+ * probAtOrAbove(fc, target, days) → Wahrscheinlichkeit in % (oder null), dass der Kurs
+ * nach `days` Handelstagen (Vorgabe: Horizont des Modells, Analystenziele 252) auf oder über `target` liegt — dieselbe Lognormal-
  * Annahme wie die Szenarien, damit ein fremdes Ziel (z. B. das Analysten-
  * Konsensziel) mit ihnen vergleichbar wird.
  */
-export function probAtOrAbove(fc, target) {
+export function probAtOrAbove(fc, target, days = fc?.days) {
   if (!fc) return null;
-  const z = zScore(num(target), fc.p0, fc.driftD, fc.sigmaD, fc.days);
+  const z = zScore(num(target), fc.p0, fc.driftD, fc.sigmaD, days);
   return z == null ? null : (1 - normCdf(z)) * 100;
 }
 

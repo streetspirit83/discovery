@@ -1,7 +1,7 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261231d';
-import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231w';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231x';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
 import { icons } from '../lib/icons.js?v=20261107a';
@@ -51,18 +51,20 @@ import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '.
 import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261230k';
 import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261231w';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
-import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231w';
+import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231x';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231w';
+import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231x';
 import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
 import { cardSma200 } from '../lib/card-sma200.js?v=20261231w';
-import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231w';
-import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231w';
-import { formationOf } from '../lib/formation-store.js?v=20261231w';
+import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231x';
+import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231x';
+import { formationMarks, scenariosOf } from '../lib/formation-scenarios.js?v=20261231x';
+import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
+import { formationOf } from '../lib/formation-store.js?v=20261231x';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231w';
-import { loadNews } from './upheaval-panel.js?v=20261231w';
-import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231w';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231x';
+import { loadNews } from './upheaval-panel.js?v=20261231x';
+import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231x';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 
@@ -1236,6 +1238,7 @@ export class CandidateList {
     document.addEventListener('discovery:formation', () => { if (this.cards && this.cardOpen) this.redrawRow(this.cardOpen); });   // Schalter „Form.“ im grossen Chart
     this.thead     = document.getElementById('candidate-thead');
     this.tbody     = document.getElementById('candidate-tbody');
+    bindLongPress(this.tbody, '.sg-btn', (el) => askGlossary(el.dataset.gl));
     this.emptyState = document.getElementById('empty-state');
     this.bulkBar   = document.getElementById('bulk-bar');
     this.bulkCount = document.getElementById('bulk-count');
@@ -1536,7 +1539,8 @@ export class CandidateList {
   }
 
   /** Karte auf- oder zuklappen; nur die betroffenen Zeilen werden neu gezeichnet. Die Meldung lädt erst jetzt. */
-  toggleCard(c) {
+  toggleCard(c, { scen = false } = {}) {
+    this.scenOn = scen && this.cardOpen !== c.id;            // Szenarien der Formation: nur über die Signal-Kachel
     const prev = this.cardOpen, box = this.thead.closest('.content'), rowTop = () => this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"]`)?.getBoundingClientRect().top, y0 = rowTop();
     this.cardOpen = prev === c.id ? null : c.id;
     if (this.cardWin) this.cardWin = { a: this.cardWin.a - this.cardWin.b, b: 0 };   // gewählte Länge bleibt, jede Karte beginnt bei heute
@@ -1552,6 +1556,14 @@ export class CandidateList {
     // IPO-Datum: Fehlt es im Bestand ganz, das Firmenprofil laden (wie beim Öffnen des Detail-Sheets).
     if (this.cardOpen && this.loadTitleNews && !ipoText(c) && !c.company_profile && !isEtfCard(c)) Promise.resolve(this.onAction?.('loadProfile', c)).then(() => { if (this.cardOpen === c.id) this.redrawRow(c.id); }, () => {});
     if (this.cardOpen) this.loadCard(c);
+  }
+
+  /** Tipp auf die Signal-Kachel (David, 31.12.2026): Karte auf und Szenarien an, nochmal = Szenarien aus. */
+  toggleScen(c) {
+    if (this.cardOpen !== c.id) { this.toggleCard(c, { scen: true }); return; }
+    this.scenOn = !this.scenOn;
+    if (this.scenOn && this.cardWin?.b) this.cardWin = { a: this.cardWin.a - this.cardWin.b, b: 0 };
+    this.redrawRow(c.id);
   }
 
   /** Meldung und Treiber der aufgeklappten Karte. Nennt der Treiber eine Meldung, steht genau diese darunter. */
@@ -1591,6 +1603,7 @@ export class CandidateList {
       const r = rangeView(it, ov, { p }, hist), archived = this.bucket === 'archive' || c._bucket === 'archive';
       const al = (s) => (it.conv && r[s] > 0 ? levelAlarm(c, s, r[s], p, { archived }).state || null : null);
       const bc = String(c.swing_analysis?.currency ?? 'USD').toUpperCase(), bf = it.conv ? (needsEurBasis(c) ? it.fE * barsUnitAdj(c) : eurFactor(bc, fxEurUsd)) : bc === it.oc ? 1 : null;
+      const form = formOn() || this.scenOn ? cardFormation(c, h, bf) : null, marks = this.scenOn ? formationMarks(c) : null;
       const base = {
         sma: cardSma200(c, h, bf), hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
         intraday: it.conv ? new Map((c.ls_history ?? []).filter((x) => x?.series?.length > 1).map((x) => [x.date, x.series])) : null,
@@ -1599,7 +1612,8 @@ export class CandidateList {
       };
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
-        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form: formOn() ? cardFormation(c, h, bf) : null },
+        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form,
+          scen: marks ? { name: marks.name, key: marks.key, list: form?.k > 0 ? scenariosOf(marks, { price: p, k: form.k }) : [] } : null },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
   }
@@ -1629,7 +1643,7 @@ export class CandidateList {
     if (!box || !tr?.querySelector('.cd-more')) return;
     const head = getComputedStyle(this.thead).position === 'sticky' ? this.thead.offsetHeight : 0, room = box.clientHeight - head - 8, plot = tr.querySelector('.cc-plot');
     if (plot) {
-      const now = plot.getBoundingClientRect().height, h = Math.round(Math.max(PLOT_H.min, Math.min(PLOT_H.max, now + room - tr.offsetHeight)));
+      const now = plot.getBoundingClientRect().height, h = Math.round(Math.max(this.scenOn ? PLOT_H.max - 14 : PLOT_H.min, Math.min(PLOT_H.max, now + room - tr.offsetHeight)));
       if (Math.abs(h - now) > 1) { this._plotH = h; this.redrawRow(id, false); }
     }
     const r = get().getBoundingClientRect(), b = box.getBoundingClientRect(), top = b.top + head + 4;
@@ -2222,7 +2236,7 @@ export class CandidateList {
           const lv = (r) => (r.total == null ? '<b>—</b>' : `<b class="fx-${r.total >= SCORE_NEU.strong ? 'strong' : r.total >= SCORE_NEU.weak ? 'mid' : 'weak'}">${r.total}</b>`);
           const fix = basis ? `<td class="cd-fix"><span>Score ${lv(ns.score)}${scoreWarn(ns.score, ns.sub) ? '<i title="Starker Score bei sehr schwacher Substanz"></i>' : ''}</span><span>Substanz ${lv(ns.sub)}</span><span>${size ? size.replace(/^([\d.,]+)/, '<b>$1</b>') : '<b>—</b>'}</span><span>Ziel ${target == null ? '<b>—</b>' : `<b>${signed(target)}</b> %`}</span></td>` : '';
           const strip = basis && S?.dir ? `<td class="cd-strip cd-strip--${S.dir > 0 ? 'up' : 'down'}"><span>${S.dir > 0 ? '▲' : '▼'} ${esc(S.text)}</span><span>${agoText(S.ago)}</span></td>` : '';
-          const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
+          const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${formationMarks(c) ? `<button type="button" class="sg-btn" data-gl="form_${formationMarks(c).key}" aria-pressed="${open && !!this.scenOn}" aria-label="Szenarien der Formation ${open && this.scenOn ? 'ausblenden' : 'zeigen'}">${signalTile(S)}</button>` : signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
           const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = inBusy;
           const more = open ? `<div class="cd-more">${this.cardChartFor(c)}
               <p class="cd-why" title="Vermutung aus Meldungen, Branche, Themen und Charttechnik; zeitliche Nähe ist kein Beweis"><span>Treiber</span><b>${esc(driver)}</b></p>
@@ -2327,6 +2341,8 @@ export class CandidateList {
 
       if (this.cards && this.cardOpen === c.id && this._cc) bindCardChart(tr.querySelector('.cc'), { ...this._cc, onWin: (win) => { this.cardWin = win; } });
       tr.querySelector('.cc-open')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });
+      tr.querySelector('.sg-btn')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleScen(c); });
+      tr.querySelector('.fs-info')?.addEventListener('click', (e) => { e.stopPropagation(); askGlossary(e.currentTarget.dataset.gl); });
       tr.querySelector('.cd-exp')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleCard(c); });
 
       // Checkbox

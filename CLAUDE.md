@@ -192,12 +192,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   geladener TD-Historie Bias-Verlauf, Regime-Statistik, den **SMA200-Trend**
   (Ø-Wachstum je Monat, Richtung 1M/3M, Fenster) und Fragilität. Davor (seit 26.11.2026, auch ohne Bias) der Block
   **SMA Trend Strength** (`renderSmaScoreBlock`: Score, SMA50-/SMA200-Steigung, Separation, Balken je Komponente, Historie).
-  Tab „Prog." (Forecast) zeigt zusätzlich das Analysten-Konsensziel als
-  gestrichelten Verlauf mit Fächer (Spalte „PTØ" in der Trade-Ansicht neben „Target")
-  und projiziert 6 Monate: 3 Monate echte Kerzen + drei
-  gestrichelte Szenarien (Breakout/Status Quo/Breakdown) mit Fächer-Fläche, ATH
-  und Fair Value als Linien — Rechnung in `tv-forecast.js`, Spec in
-  `docs/FORECAST_SPEC.md`.
+  Tab „Prog." (Forecast), seit 31.12.2026 (David) schematisch: `components/forecast-schema.js` zeichnet rund 3 Monate Schlusskurse, dann Formation (ohne Datum), 6 Monate
+  (Modell Aufwärts · Basis · Abwärts, Schlüssel weiter breakout/status/breakdown) und 12 Monate (Analystenziel mit Spanne, auch „P“ auf 252 Handelstage), ATH und fairer Kurs als Marken.
+  Zeile antippen hebt ihren Weg hervor (`bindSchema`). Kein Lightweight-Chart mehr. Rechnung in `tv-forecast.js`, Spec in `docs/FORECAST_SPEC.md`.
   Der 1J-Chart (TD- wie Yahoo-Kerzen) zeichnet zusätzlich die **Watch-Range-Levels** (`chartRange`, gleiche
   Rechnung wie Liste und Modal): scharf = gestrichelt, kräftig, Titel „Sup Alarm"/„Res Alarm"; nur angezeigt =
   gepunktet, dünn. Alle übrigen aktiven Alarme mit Preislevel stehen ebenfalls gestrichelt (`alarmLines`, gemeinsam für 1J,
@@ -291,13 +288,13 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   gegen `perf_6m`, Linien = Median der gezeigten Titel). Rechnung `lib/trend-span.js` (`trendSpan`, `sma20Slope`), Reihe `trendSeries` aus `trend-light.js`; beginnt der Trend vor den Kerzen, gilt eine
   Mindestdauer (`min`, Umriss), ohne genug Historie kein Wert. Nicht dasselbe wie die Spalte „Dauer“ (Alter des Bias). **„S20 %“** (`sma20_slope`, hinter „200er“, in Standard und Live sichtbar): Änderung der
   SMA20 über 5, darunter über 20 Handelstage. Alles reine Anzeige, nicht im Rückblick geprüft. Test `node tools/trend-light/span.test.mjs`.
-- **Monitor › Umbrüche** (zweiter Reiter, Schlüssel `upheaval`, Fassung 2 seit 29.12.2026, Vorgabe David: kompakt, klar was sich ändert, Firma und Flagge; Rechnung `lib/upheaval.js`, Anzeige
-  `components/upheaval-panel.js`): Titel **ohne Auge** aus Watchlist, Archiv und Inbox (`loadPool` = `briefingCandidates`, unabhängig von Bucket und Filter), geordnet nach Art der Veränderung (`KINDS`): Dreht hoch · Zieht an ·
-  Kippt · Fällt weiter. Maß = `perf_w` gegen den Median der Region ÷ (ATRP × √5), „davor“ = `perf_1m` ohne die letzte Woche. Oben vier Zähler als Filter, dann ganze Gruppen, je Art 4 Zeilen (`PER`, „Alle zeigen“): Flagge, Symbol,
-  Kurslinie (`pathOf`), davor/5 Tage/1 Tag, Firma mit Text und Börsenwert, darunter Meldung (`pickNews`, TV-Feed, je sichtbarer Zeile eine Proxy-Runde, höchstens `NEWS_MAX` = 16 beim Öffnen) oder ein Zeichen (Ampel, SMA200,
-  Volumen). ATRP unter 0,8 % = Übernahmetitel, fällt weg. Reine Anzeige, keine Prognose, ohne KI. Test `node tools/upheaval/test.mjs`.
-  **Chartsignale in Umbrüche** (31.12.2026, Vorgabe David): je Titel eine farbige Zeile mit Bild (`signalLine` in `title-bits.js`, Rechnung `cardSignal`), höchstens `UM.sigDays` = 5 Handelstage alt; zwei weitere Arten **Signal aufwärts | Signal abwärts**
-  (`SIGS`) über alle Titel ohne Auge, auch ohne starke Bewegung, Formation vor SMA200 vor Trend-Ampel. In der Übersicht steht jeder Titel nur einmal (`sections`); `moving` zählt die Signale nicht mit. Formation im Aufbau nur aufgeklappt.
+- **Monitor › Umbrüche** (zweiter Reiter, Schlüssel `upheaval`, **Fassung 3** seit 31.12.2026, Vorgabe David: reines Filterfenster mit Kacheln; Rechnung `lib/upheaval.js`, Anzeige `components/upheaval-panel.js`): Veränderung (`KINDS`,
+  `SIGS`), Formationen (je Schlüssel aus `CP_NAME`, Stand-Filter `st.state`), Gruppen und Neuzugänge. **Tippen** öffnet alle Titel der Kachel in der Kartenansicht (`onShowHits(…, { cards: true })` schaltet um), **langes Drücken**
+  den Glossar-Eintrag (`lib/long-press.js`, Ereignis `discovery:glossary`, Einträge `um_*` und `form_*`). Keine Titelzeilen und Meldungen im Fenster; `loadNews` dort nutzt nur noch die Karte der Liste. Titel **ohne Auge** aus Watchlist,
+  Archiv und Inbox (`loadPool`). Maß der Bewegung = `perf_w` gegen den Median der Region ÷ (ATRP × √5), „davor“ = `perf_1m` ohne die letzte Woche. Chartsignale höchstens `UM.sigDays` = 5 Handelstage alt. ATRP unter 0,8 % fällt bei Bewegungen weg. Test `node tools/upheaval/test.mjs`.
+- **Szenarien zu Formationen** (seit 31.12.2026, Vorgabe David; `lib/formation-scenarios.js` rein, Test `node tools/formation-scenarios/test.mjs`): eine Quelle für Glossar-Schema (`components/formation-figure.js`), Karte und Prog. Marken und Ziele gerechnet,
+  Verlauf schematisch. Beide Ausbruchswege gleich kräftig, Etikett „Lehrbuch“ an der Lehrbuchrichtung, Zahl = gemessene Häufigkeit (`FM`, Auszählung `tools/backtest/formations/`; ändert sich die Erkennung, neu auszählen). **Karte:** Tipp auf die Signal-Kachel
+  (`toggleScen`) klappt auf und zeichnet, nochmal blendet aus; nur wenn der Ausschnitt bis heute reicht, nur dann dehnt sich die Preisachse. Der Nachtlauf speichert dafür `hi, lo, up, down, atr, trend` in `formation.best`; ohne sie bleibt die Kachel untippbar.
 - **Firmentext `biz`** (seit 29.12.2026, ohne KI; `tools/company-lines/`, letzter Schritt des Bucket-Refresh, von Hand `company-lines.yml`): je Aktie {de, kw[], cc, v, at} am Kandidaten: knapper deutscher Text aus der
   FinanceDatabase (MIT), Schlagwörter und Firmensitz (die ISIN nennt oft nur den Registersitz). Feste Texte in `overrides.json`; bei geänderter Rechnung `LINE.version` hochzählen, dann werden alle neu geschrieben.
 - **Übersetzung** (`ui/lib/translate.js`): Englisch → Deutsch ohne Schlüssel, direkt aus Browser und Node: Google-Endpunkt (inoffiziell, drosselt mit 429), ersatzweise MyMemory (5.000 Zeichen/Tag), sonst Original. Zwischenspeicher

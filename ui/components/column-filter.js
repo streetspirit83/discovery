@@ -8,7 +8,7 @@
  */
 import { priceSituation } from '../lib/setup-metrics.js?v=20261231w';
 import { isinCountry, countryName, countrySortKey, flagImg } from '../lib/isin-country.js?v=20261226n';
-import { formGroup, FORM_GROUPS } from '../lib/pattern-overlay.js?v=20261231w';
+import { formGroup, FORM_GROUPS } from '../lib/pattern-overlay.js?v=20261231x';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const NONE = 'none';

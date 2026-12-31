@@ -3,7 +3,7 @@
  * Reine Logik auf Basis von lib/chart-patterns.js; gezeigt wird immer nur die maßgebliche Formation (`best`). Reine Anzeige.
  */
 import { patternsOf } from './chart-patterns.js?v=20261231w';
-import { formationOf } from './formation-store.js?v=20261231w';
+import { formationOf } from './formation-store.js?v=20261231x';
 import { setItemSafe } from './safe-storage.js?v=20261225b';
 
 /* Ein Schalter für alle Grafiken, je Gerät, ausgeliefert an. */
@@ -59,7 +59,7 @@ function storedLines(s, hist) {
     for (let m = 1; m < pts.length; m++) { const i = pos(pts[m - 1][0]), j = pos(pts[m][0]); for (let d = i; d <= j; d++) by.set(days[d], (pts[m - 1][1] + ((pts[m][1] - pts[m - 1][1]) * (d - i)) / (j - i || 1)) * k(d)); }
     return { role, by };
   });
-  return { name: x.name, state: formState(x), tone: x.tone, lines };
+  return { name: x.name, state: formState(x), tone: x.tone, lines, k: k(days.length - 1) };
 }
 
 const median = (a) => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; };
@@ -67,7 +67,7 @@ const median = (a) => { const s = [...a].sort((p, q) => p - q); return s[s.lengt
  * Formation für die Kartengrafik: Preise in EUR, je Handelstag. `hist` [[Tag, EUR]] ist die gezeigte Linie, `f` der heutige Umrechnungsfaktor der Kerzen.
  * Der Wechselkurs hat sich über die Strecke verschoben, deshalb folgt der Faktor dem gemessenen Verhältnis beider Reihen (Anfang und Ende je Median über zehn Tage,
  * dazwischen gerade). Weicht es mehr als 15 % ab, passt die Reihe nicht und es gilt `f`.
- * → { name, state, tone, lines: [{ role, by: Map(Tag → Preis) }] } | null
+ * → { name, state, tone, lines: [{ role, by: Map(Tag → Preis) }], k: Umrechnung am letzten Tag } | null
  */
 export function cardFormation(c, hist, f) {
   const fo = formationOf(c);
@@ -81,7 +81,7 @@ export function cardFormation(c, hist, f) {
     const a = r.slice(0, 10), b = r.slice(-10), fa = median(a.map((q) => q[1])), fb = median(b.map((q) => q[1])), ia = a[5][0], ib = b[5][0];
     if ([fa, fb].every((v) => Math.abs(v / f - 1) <= 0.15)) k = (i) => fa + ((fb - fa) * (i - ia)) / (ib - ia);
   }
-  return { name: x.name, state: formState(x), tone: x.tone, lines: formLines(x, n).map((l) => ({ role: l.role, by: new Map(l.pts.map(([i, v]) => [day(i), v * k(i)])) })) };
+  return { name: x.name, state: formState(x), tone: x.tone, lines: formLines(x, n).map((l) => ({ role: l.role, by: new Map(l.pts.map(([i, v]) => [day(i), v * k(i)])) })), k: k(n) };
 }
 
 /**

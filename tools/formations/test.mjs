@@ -4,16 +4,18 @@ import { closedBars, resultOf, symbolsOf, samePrice } from './run.mjs';
 import { formationOf } from '../../ui/lib/formation-store.js';
 import { cardFormation, formGroup, formSort } from '../../ui/lib/pattern-overlay.js';
 import { cardSignal } from '../../ui/lib/card-signal.js';
+import { formationMarks } from '../../ui/lib/formation-scenarios.js';
 const N = 260, days = []; for (let t = Date.now(); days.length < N; t -= 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) days.unshift(d.toISOString().slice(0, 10)); }
 const cl = days.map((_, i) => 100 + i * 0.25 + 5 * Math.asin(Math.sin((i * Math.PI) / 11)) / (Math.PI / 2)), bars = cl.map((v, i) => ({ date: days[i], open: v, high: v + 0.6, low: v - 0.6, close: v, volume: 1e6 }));
 const f = resultOf(bars, 'yahoo'), c = { formation: JSON.parse(JSON.stringify(f)) };
 assert.equal(f.best.key, 'channel_up'); assert.ok(JSON.stringify(f).length < 2048);
 assert.equal(formGroup(c), 'channel_up'); assert.ok(formSort(c) >= 200); assert.equal(cardSignal(c).kind, 'build');
+const mk = formationMarks(c); assert.ok(mk.up > mk.hi && mk.hi > mk.lo && mk.down < mk.lo && mk.atr > 0, 'Marken im Nachtlauf');
 // Gespeichert und aus Kerzen: gleiche Linien (Umrechnung in EUR mit driftendem Kurs)
 const own = { swing_analysis: { ohlc: bars.slice(-180).map((b) => ({ date: b.date, o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume })), sma: {} } }, hist = days.map((d, i) => [d, cl[i] * (0.95 - (0.05 * i) / N)]);
 const A = cardFormation(c, hist, null), B = cardFormation(own, hist, 0.9), last = days.at(-1);
 for (const role of ['upper', 'lower']) { const p = A.lines.find((l) => l.role === role).by.get(last), q = B.lines.find((l) => l.role === role).by.get(last); assert.ok(Math.abs(p / q - 1) < 0.01, role); }
-assert.equal(cardFormation(c, null, 0.9), null);
+assert.ok(Math.abs(A.k / B.k - 1) < 0.01); assert.equal(cardFormation(c, null, 0.9), null);
 // Jüngere Quelle gewinnt, bei gleichem Tag die Kerzen; Altes verfällt
 assert.equal(formationOf({ ...c, ...own }).stored, null);
 assert.ok(formationOf({ ...c, swing_analysis: { ohlc: own.swing_analysis.ohlc.slice(0, -2) } }).stored);

@@ -2,15 +2,15 @@
  * Discovery Workspace – Main App
  */
 
-import { COLUMN_FILTERS } from './components/column-filter.js?v=20261231w';
-import { openGlossary } from './components/glossary-modal.js?v=20261231w';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261231w';
+import { COLUMN_FILTERS } from './components/column-filter.js?v=20261231x';
+import { openGlossary } from './components/glossary-modal.js?v=20261231x';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261231x';
 import { openCompareBoard } from './components/compare-board.js?v=20261231w';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261231d';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261231w';
+import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261231x';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -24,7 +24,7 @@ import { triggeredCount } from './lib/alerts.js?v=20261231w';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261231w';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261231w';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261231x';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261230a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -53,7 +53,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261231w';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261231x';
 import { renderCompareModal } from './components/compare-modal.js?v=20261231w';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -1933,12 +1933,12 @@ function showPinnedInList(ids, note = '') {
   candidateList.setPinned(ids);
   renderSelectedPill();
   document.getElementById('content').scrollTop = 0;
-  toast(`${ids.length} Titel in der Tabelle${note}`, 'success', note ? 4000 : 2000);
+  toast(`${ids.length} Titel ${uiState.cards ? 'als Karten' : 'in der Tabelle'}${note}`, 'success', note ? 4000 : 2000);
 }
 
 /* Scout › „In Tabelle öffnen“: Treffer liegen in verschiedenen Buckets. Watch/Archiv → „Watch + Archiv“
    (oder der aktive der beiden, wenn alle dort liegen), sonst der Bucket mit den meisten Treffern. */
-async function showBriefingHitsInList(hits, ctrl = null, label = '') {
+async function showBriefingHitsInList(hits, ctrl = null, label = '', { cards = false } = {}) {
   const list = (hits ?? []).filter(Boolean);
   if (!list.length) { toast('Keiner dieser Titel liegt im Workspace', 'info', 3000); return; }
   const by = (b) => list.filter((h) => h.bucket === b);
@@ -1953,6 +1953,7 @@ async function showBriefingHitsInList(hits, ctrl = null, label = '') {
   const ids = [...new Set(list.map((h) => h.id))].filter((id) => have.has(id));
   const rest = list.length - ids.length;
   ctrl?.close();
+  if (cards && ids.length && !uiState.cards) { uiState.cards = true; candidateList.setCards(true); renderSubbar(); }   // Umbrüche öffnet immer Karten (David, 31.12.2026)
   showPinnedInList(ids, `${label ? ` · ${label}` : ''}${rest > 0 ? ` · ${rest} weitere in anderen Buckets` : ''}`);
 }
 
@@ -3843,6 +3844,7 @@ async function init() {
     });
   }, { passive: true });
 
+  document.addEventListener('discovery:glossary', (e) => openGlossary({ columns: glossaryColumns(), id: e.detail?.id }));
   document.getElementById('btn-glossary').addEventListener('click', () => openGlossary({ columns: glossaryColumns() }));
   document.getElementById('btn-settings').addEventListener('pointerup', () => {
     renderSettingsModal(async () => {
@@ -3959,7 +3961,7 @@ function openMonitor({ tab = 'dynamics', map = null, unfiltered = false } = {}) 
       loadRankings,
       loadScout: async () => (useMock ? null : storageClient.readBlob('scout')),
       onScoutAdd: openScoutImport,
-      onShowHits: (hits, ctrl) => showBriefingHitsInList(hits, ctrl),
+      onShowHits: (hits, ctrl, label, o) => showBriefingHitsInList(hits, ctrl, label, o),
       loadTitleNews: useMock ? null : (c) => fetchTvNews(c, { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') }),
       loadPool: briefingCandidates,          // Reiter Umbrüche: Watch, Archiv und Inbox zusammen
       loadSetups: useMock ? null : ruleSetups,

@@ -1,7 +1,7 @@
 /**
  * Bausteine einer Titelzeile, gemeinsam für Monitor › Umbrüche und die Kartenansicht der Liste (seit 30.12.2026): Kurslinie, was die Firma macht, Börsenwert.
  */
-import { pathOf } from '../lib/upheaval.js?v=20261231w';
+import { pathOf } from '../lib/upheaval.js?v=20261231x';
 import { groupName } from '../lib/dyn-groups.js?v=20261229f';
 import { businessFocus } from '../lib/business-focus.js?v=20261229f';
 import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
@@ -9,7 +9,7 @@ import { mcapClass } from '../lib/mcap-scale.js?v=20261231w';
 import { trendSpan, trendLine, trendLine200, LINE_DAYS } from '../lib/trend-span.js?v=20261231w';
 import { trendLight } from '../lib/trend-light.js?v=20261229c';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
-import { agoText } from '../lib/card-signal.js?v=20261231w';
+import { agoText } from '../lib/card-signal.js?v=20261231x';
 import { SCORE_NEU, scoreWarn } from '../lib/score-neu.js?v=20261225d';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -66,7 +66,7 @@ export function trendText(c) {
   return `${s.dir > 0 ? 'Aufwärts' : 'Abwärts'} seit ${s.min ? 'mindestens ' : ''}${s.days} Handelstag${s.days === 1 ? '' : 'en'}, ${s.perf > 0 ? '+' : s.perf < 0 ? '−' : ''}${Math.abs(s.perf).toFixed(0)}\u00a0%${turn ? ', Wende möglich' : ''}`;
 }
 /* Kleine Bilder der Signale (28 × 22): graue Linien = Grenzen der Formation, kräftig = Kurs; `d` Richtung des Ausbruchs, 0 = noch innen. */
-function pictogram(icon, slope, d) {
+export function pictogram(icon, slope, d) {
   const exit = d ? ` 25,${d > 0 ? 2 : 20}` : '', flip = (y) => (d < 0 ? 22 - y : y);
   if (icon === 'light') return `<path d="${d > 0 ? 'M3 7c3 12 9 13 13 7l7-10' : 'M3 15C6 3 12 2 16 8l7 10'}"/>`;
   if (icon === 'sma') return `<path class="sg-g" d="M2 11h24"/><polyline points="${d > 0 ? '3,18 10,15 15,16 25,3' : '3,4 10,7 15,6 25,19'}"/>`;

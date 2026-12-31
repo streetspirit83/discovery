@@ -28,8 +28,11 @@ import { armedLevels, rangeAlarmOn, levelAlarm } from '../lib/range-alarm.js?v=2
 import { candidateQuoteEur } from '../lib/alerts.js?v=20261231w';
 import { eurBasisFactor, barsUnitAdj } from '../lib/eur-basis.js?v=20261103h';
 import { reverseDcf, growthLadder, impliedGrowthForValue, fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
-import { buildForecast, futureBusinessDays, probAtOrAbove, SIGMA_FROM_ATRP, DRIFT_DAMPING } from '../lib/tv-forecast.js?v=20260819a';
-import { forecastScore } from '../lib/forecast-score.js?v=20261226k';
+import { buildForecast, probAtOrAbove, SIGMA_FROM_ATRP, DRIFT_DAMPING } from '../lib/tv-forecast.js?v=20261231x';
+import { forecastSchemaSVG, bindSchema } from './forecast-schema.js?v=20261231x';
+import { formationMarks, scenariosOf, scenarioRows } from '../lib/formation-scenarios.js?v=20261231x';
+import { askGlossary } from '../lib/long-press.js?v=20261231x';
+import { forecastScore } from '../lib/forecast-score.js?v=20261231x';
 import { newsTone } from '../lib/news-tone.js?v=20261226k';
 import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.js?v=20260819g';
 import { fmpErrorText } from '../lib/fmp-valuation.js?v=20261231w';
@@ -42,11 +45,11 @@ import { tradeRule, TR } from '../lib/trade-rules.js?v=20261230k';
 import { FIT_WORD } from '../lib/market-fit.js?v=20261229f';
 import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261231w';
 import { patternsOf } from '../lib/chart-patterns.js?v=20261231w';
-import { patternChartSVG } from './pattern-chart.js?v=20261231w';
+import { patternChartSVG } from './pattern-chart.js?v=20261231x';
 import { formationPrimitive } from './formation-primitive.js?v=20261231b';
-import { formOn, setFormOn, formLines, formState } from '../lib/pattern-overlay.js?v=20261231w';
+import { formOn, setFormOn, formLines, formState } from '../lib/pattern-overlay.js?v=20261231x';
 import { trendPhase, PHASES } from '../lib/trend-strength.js?v=20261230t';
-import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261231w';
+import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261231x';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261229c';
@@ -1795,106 +1798,8 @@ export function prognoseOf(c) {
   return r;
 }
 
-const FC_CLS = { breakout: 'pos', status: 'muted', breakdown: 'neg' };
-const FC_COLOR = { breakout: '--pos', status: '--muted', breakdown: '--neg' };
 /** Historie im Forecast-Chart: ~3 Monate Handelstage. */
 const FC_HISTORY_BARS = 66;
-
-/**
- * Series-Primitive für die Fächer-Fläche (Lightweight Charts v4). Zeichnet zwei
- * Polygone — Breakout↔Status Quo und Status Quo↔Breakdown — unter den Linien.
- *
- * Die Pixel werden bei JEDEM Zeichnen neu aus Zeit/Preis geholt, sonst hinge
- * die Fläche beim Zoomen und Scrollen fest. Punkte, deren Zeit gerade nicht auf
- * der Achse liegt, fallen still heraus.
- */
-function forecastFanPrimitive(seriesData, colors) {
-  let chart = null;
-  let series = null;
-
-  const coords = (data) => {
-    const ts = chart?.timeScale();
-    if (!ts || !series) return null;
-    return data.map((p) => {
-      const x = ts.timeToCoordinate(p.time);
-      const y = series.priceToCoordinate(p.value);
-      return (x == null || y == null) ? null : { x, y };
-    });
-  };
-
-  const band = (ctx, a, b, fill, hr, vr) => {
-    // Nur Indizes, an denen BEIDE Ränder eine Koordinate haben — sonst entstünde
-    // ein Polygon, das quer durch den Chart springt.
-    const pairs = a.map((p, i) => (p && b[i] ? [p, b[i]] : null)).filter(Boolean);
-    if (pairs.length < 2) return;
-    ctx.beginPath();
-    pairs.forEach(([p], i) => (i ? ctx.lineTo(p.x * hr, p.y * vr) : ctx.moveTo(p.x * hr, p.y * vr)));
-    for (let i = pairs.length - 1; i >= 0; i--) ctx.lineTo(pairs[i][1].x * hr, pairs[i][1].y * vr);
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-  };
-
-  const renderer = {
-    draw(target) {
-      const up = coords(seriesData.breakout ?? []);
-      const st = coords(seriesData.status ?? []);
-      const dn = coords(seriesData.breakdown ?? []);
-      if (!up || !st || !dn) return;
-      target.useBitmapCoordinateSpace(({ context, horizontalPixelRatio: hr, verticalPixelRatio: vr, bitmapSize }) => {
-        const x = chart?.timeScale()?.timeToCoordinate(colors.anchor);
-        /* Analysten-Fächer zuerst, damit der Szenario-Fächer darüber liegt:
-           Fläche zwischen Tief- und Hoch-Pfad plus deren gestrichelte Kanten.
-           Ohne die Kanten wäscht die Fläche aus — Analystenspannen reichen oft
-           über den sichtbaren Bereich hinaus. */
-        if (colors.analyst) {
-          const hi = coords(seriesData.analystHi ?? []);
-          const lo = coords(seriesData.analystLo ?? []);
-          if (hi && lo) {
-            band(context, hi, lo, colors.analyst.fill, hr, vr);
-            context.save();
-            context.setLineDash([3 * hr, 3 * hr]);
-            context.strokeStyle = colors.analyst.edge;
-            context.lineWidth = Math.max(1, hr);
-            for (const path of [hi, lo]) {
-              context.beginPath();
-              let started = false;
-              for (const pt of path) {
-                if (!pt) continue;
-                if (started) context.lineTo(pt.x * hr, pt.y * vr);
-                else { context.moveTo(pt.x * hr, pt.y * vr); started = true; }
-              }
-              if (started) context.stroke();
-            }
-            context.restore();
-          }
-        }
-        band(context, up, st, colors.up, hr, vr);
-        band(context, st, dn, colors.dn, hr, vr);
-        // Trennlinie „hier endet die Messung": ohne sie ist im Chart nicht zu
-        // sehen, wo die letzte echte Kerze steht und die Rechnung anfängt.
-        if (x == null) return;
-        context.save();
-        context.beginPath();
-        context.setLineDash([4 * hr, 4 * hr]);
-        context.strokeStyle = colors.edge;
-        context.lineWidth = Math.max(1, hr);
-        context.moveTo(x * hr, 0);
-        context.lineTo(x * hr, bitmapSize.height);
-        context.stroke();
-        context.restore();
-      });
-    },
-  };
-  const view = { renderer: () => renderer, zOrder: () => 'bottom' };
-
-  return {
-    attached(param) { chart = param.chart; series = param.series; },
-    detached() { chart = null; series = null; },
-    updateAllViews() { /* Koordinaten entstehen beim Zeichnen */ },
-    paneViews() { return [view]; },
-  };
-}
 
 function forecastRow(s) {
   // `atBound` = der Pfad hat ATH bzw. 52W-Tief erreicht; dahinter läuft er nur
@@ -1902,13 +1807,12 @@ function forecastRow(s) {
   const note = s.brake == null ? 'freier Lauf'
     : s.atBound ? `${s.mult >= 0 ? 'ATH' : '52W-Tief'} ${fmtNum(s.brake)} erreicht`
       : `gebremst ${fmtNum(s.brake)}`;
-  const cls = FC_CLS[s.key];
-  return `<div class="fc-row fc-row--${s.key}">
-    <span class="fc-row__dot fc-row__dot--${cls}"></span>
+  return `<button type="button" class="fc-row fc-row--${s.key}" data-fsel="${s.key}" aria-pressed="false">
+    <span class="fc-row__dot fc-row__dot--muted"></span>
     <div class="fc-row__id"><b>${s.label}</b><small>${note}</small></div>
     <div class="fc-row__val"><b>${fmtNum(s.target)}</b><small class="${s.changePct >= 0 ? 'pos' : 'neg'}">${fmtPct(s.changePct)}</small></div>
-    <div class="fc-row__prob"><b>${s.prob == null ? '—' : `${Math.round(s.prob)}%`}</b><small>P</small></div>
-  </div>`;
+    <div class="fc-row__prob"><b>${s.prob == null ? '—' : `${Math.round(s.prob)}%`}</b><small>P 6 M</small></div>
+  </button>`;
 }
 
 function renderForecastTab(c, disp, fi) {
@@ -1935,54 +1839,16 @@ function renderForecastTab(c, disp, fi) {
     parts.push(`<div class="fc-score" title="Teile des Prognose-Scores. Modell: Wahrscheinlichkeit, in 6 Monaten über dem heutigen Kurs zu liegen">${ps.parts.map((p) => `<div class="fc-score__it"><small>${p.label}</small><b>${p.pts}</b><small>${shown[p.key](p)}</small></div>`).join('')}</div>`);
   }
 
-  // Chart: 3 Monate echte Kerzen + 6 Monate gestrichelte Szenarien. Braucht die
-  // Tageskerzen — ohne sie derselbe Ladeweg wie im Perf-Tab (ein Abruf versorgt
-  // beide Tabs, `swing_analysis` wird persistiert).
-  const canBars = Array.isArray(c.swing_analysis?.ohlc) && c.swing_analysis.ohlc.length >= 2 && fi.barsF != null;
-  const barsLoadable = isUsTicker(c) || yahooChartSymbol(c) != null;
-  const barSrc = c.swing_analysis?.source === 'yahoo' ? 'Yahoo'
-    : c.swing_analysis?.source === 'twelvedata' ? 'TwelveData'
-    : isUsTicker(c) ? 'TwelveData' : 'Yahoo';
-
-  let chartBody;
-  if (canBars && window.LightweightCharts) {
-    chartBody = `<div id="fc-chart" class="ls-chart"></div>`;
-  } else if (Array.isArray(c.swing_analysis?.ohlc) && fi.barsF == null) {
-    chartBody = `<div class="ls-chart chart-loading">Kerzen liegen in
-      ${c.swing_analysis?.currency ?? '?'} vor, die Anzeige steht auf ${cur} —
-      umrechnen können wir nur USD↔EUR.</div>`;
-  } else if (c._swing_loading) {
-    chartBody = `<div class="ls-chart chart-loading"><span class="ls-loading"></span> Lade Tageskerzen (${barSrc}) …</div>`;
-  } else if (barsLoadable) {
-    chartBody = `<button class="ls-chart chart-loading chart-loading--btn" id="fc-load">${icons.candlestick} 1 Jahr Tageskerzen laden (${barSrc}) – für den Verlauf</button>`;
-  } else {
-    chartBody = `<div class="ls-chart chart-loading">Keine Kursquelle für diesen Titel –
-      die Szenarien unten rechnen trotzdem aus den TV-Daten.</div>`;
-  }
-  /* Der Chart skaliert auf Kerzen + Szenarien; waagerechte Linien zählen dabei
-     nicht mit. Ein Fair Value von 213 bei Kurs 92 liegt damit außerhalb des
-     Bildes — die Legende nennt ihn trotzdem, sagt aber dazu, dass er nicht zu
-     sehen ist. Sonst sucht man eine Linie, die es im Ausschnitt nicht gibt. */
-  const seen = canBars
-    ? c.swing_analysis.ohlc.slice(-FC_HISTORY_BARS).flatMap((b) => [b.l * fi.barsF, b.h * fi.barsF])
-      .concat(fc.scenarios.flatMap((s) => [s.points[s.points.length - 1].value, fc.p0]))
-      // Das Analysten-Ziel zieht die Skala mit (siehe autoscaleInfoProvider),
-      // gilt hier also nie als „außerhalb".
-      .concat(fi.analyst?.mean != null ? [fi.analyst.mean] : [])
-    : [];
-  const lo = seen.length ? Math.min(...seen) : null;
-  const hi = seen.length ? Math.max(...seen) : null;
-  const offRange = (v) => (lo != null && (v < lo || v > hi) ? ' <small>(außerhalb)</small>' : '');
-  parts.push(`<div class="chart-head-row"><h4 class="pv-subhead">3 Monate Verlauf + 6 Monate Projektion</h4></div>
-    ${chartBody}
-    <div class="fc-legend">
-      <span class="fc-legend__it"><i class="fc-legend__dash fc-legend__dash--pos"></i>Breakout</span>
-      <span class="fc-legend__it"><i class="fc-legend__dash fc-legend__dash--muted"></i>Status Quo</span>
-      <span class="fc-legend__it"><i class="fc-legend__dash fc-legend__dash--neg"></i>Breakdown</span>
-      ${fi.ath != null ? `<span class="fc-legend__it"><i class="fc-legend__line fc-legend__line--ath"></i>ATH ${fmtNum(fi.ath)}${offRange(fi.ath)}</span>` : ''}
-      ${fi.fair != null ? `<span class="fc-legend__it"><i class="fc-legend__line fc-legend__line--fair"></i>Fair Value ${fmtNum(fi.fair)}${offRange(fi.fair)}</span>` : ''}
-      ${fi.analyst?.mean != null ? `<span class="fc-legend__it"><i class="fc-legend__dash fc-legend__dash--analyst"></i>Analysten Ø ${fmtNum(fi.analyst.mean)}${offRange(fi.analyst.mean)}</span>` : ''}
-    </div>`);
+  // Schema (components/forecast-schema.js): Verlauf aus den Tageskerzen, sonst aus der LS-Historie; ohne beides nur die Wege.
+  const canBars = Array.isArray(c.swing_analysis?.ohlc) && c.swing_analysis.ohlc.length >= 2 && fi.barsF != null, lsF = lsDisplayFactor(disp);
+  const closes = canBars ? c.swing_analysis.ohlc.slice(-FC_HISTORY_BARS).map((b) => b.c * fi.barsF) : lsF != null && Array.isArray(c.ls_history) ? c.ls_history.map((h) => h.close * lsF) : [];
+  const marks = canBars && patternsOf(c)?.best ? formationMarks(c) : null, scen = marks ? scenariosOf(marks, { price: fc.p0, k: fi.barsF }) : [];
+  const barSrc = isUsTicker(c) ? 'TwelveData' : 'Yahoo', loadable = !canBars && (isUsTicker(c) || yahooChartSymbol(c) != null);
+  parts.push(`<h4 class="pv-subhead">Szenarien, schematisch (${cur})</h4>
+    ${forecastSchemaSVG({ closes, fc, analyst: fi.analyst, ath: fi.ath, fair: fi.fair, scen })}
+    ${c._swing_loading ? '<p class="ph-note"><span class="ls-loading"></span> Tageskerzen werden geladen …</p>' : loadable ? `<button class="btn btn-sm btn-secondary" id="fc-load">${icons.candlestick} Tageskerzen laden (${barSrc}) für Verlauf und Formation</button>` : ''}
+    ${scen.length ? `<div class="fs-head"><b>Formation: ${marks.name}</b><button type="button" class="fs-info" data-gl="form_${marks.key}" aria-label="${marks.name} im Glossar">${icons.info}</button></div>${scenarioRows(scen, zonePrice, 'button')}`
+      : `<p class="ph-note">${canBars ? 'Zurzeit keine Chartformation erkannt.' : 'Formation folgt mit den Tageskerzen.'}</p>`}`);
 
   /* Analystenzeile: dasselbe Format wie die Szenarien, aber sichtbar als
      Fremdmeinung markiert (eigener Punkt, Quelle in der Unterzeile). Die
@@ -1993,20 +1859,20 @@ function renderForecastTab(c, disp, fi) {
     const spread = [a.low, a.high].every((v) => v != null)
       ? `${fmtNum(a.low)}–${fmtNum(a.high)}` : null;
     /* Kurz halten, damit die Zeile so hoch bleibt wie die drei Szenarien: die
-       Spanne steht als Band im Chart und hier im Tooltip, nicht im Klartext. */
+       Spanne steht als Fläche im Schema und hier im Tooltip, nicht im Klartext. */
     const who = a.source === 'tv'
       ? (a.ratings?.total != null ? `TV · ${a.ratings.total} Ratings` : 'TradingView')
       : (a.analysts != null ? `Yahoo · ${a.analysts} Schätzungen` : 'Yahoo');
-    const prob = probAtOrAbove(fc, a.mean);
+    const prob = probAtOrAbove(fc, a.mean, 252);
     const chg = (a.mean / fc.p0 - 1) * 100;
     const tip = `Analysten-Konsens${spread ? `, Spanne ${spread} ${cur}` : ''}`
       + `${a.recommendation ? ` · Empfehlung ${a.recommendation}` : ''}`;
-    return `<div class="fc-row fc-row--analyst" title="${tip}">
+    return `<button type="button" class="fc-row fc-row--analyst" data-fsel="analyst" aria-pressed="false" title="${tip}">
       <span class="fc-row__dot fc-row__dot--analyst"></span>
       <div class="fc-row__id"><b>Analysten Ø</b><small>${who}</small></div>
       <div class="fc-row__val"><b>${fmtNum(a.mean)}</b><small class="${chg >= 0 ? 'pos' : 'neg'}">${fmtPct(chg)}</small></div>
-      <div class="fc-row__prob"><b>${prob == null ? '—' : `${Math.round(prob)}%`}</b><small>P</small></div>
-    </div>`;
+      <div class="fc-row__prob"><b>${prob == null ? '—' : `${Math.round(prob)}%`}</b><small>P 12 M</small></div>
+    </button>`;
   })();
 
   /* Yahoo steht als zweite Meinung darunter, nicht statt TV: andere Panels,
@@ -2015,7 +1881,7 @@ function renderForecastTab(c, disp, fi) {
      Erhebungen sind und nicht eine mit zwei Zahlen. */
   const y = fi.analystYh;
   const yahooRow = y?.mean == null ? '' : (() => {
-    const prob = probAtOrAbove(fc, y.mean);
+    const prob = probAtOrAbove(fc, y.mean, 252);
     const chg = (y.mean / fc.p0 - 1) * 100;
     const spread = [y.low, y.high].every((v) => v != null) ? `${fmtNum(y.low)}–${fmtNum(y.high)}` : null;
     return `<div class="fc-row fc-row--analyst fc-row--analyst2"
@@ -2023,7 +1889,7 @@ function renderForecastTab(c, disp, fi) {
       <span class="fc-row__dot fc-row__dot--analyst2"></span>
       <div class="fc-row__id"><b>Analysten Ø</b><small>Yahoo${y.analysts != null ? ` · ${y.analysts} Schätzungen` : ''}</small></div>
       <div class="fc-row__val"><b>${fmtNum(y.mean)}</b><small class="${chg >= 0 ? 'pos' : 'neg'}">${fmtPct(chg)}</small></div>
-      <div class="fc-row__prob"><b>${prob == null ? '—' : `${Math.round(prob)}%`}</b><small>P</small></div>
+      <div class="fc-row__prob"><b>${prob == null ? '—' : `${Math.round(prob)}%`}</b><small>P 12 M</small></div>
     </div>`;
   })();
 
@@ -2055,11 +1921,11 @@ function renderForecastTab(c, disp, fi) {
       ? `<p class="ph-note">Yahoos Kursziel steht in ${c.yh_targets.currency ?? '?'} —
          umrechnen können wir nur USD↔EUR, deshalb bleibt es hier weg.</p>` : '');
 
-  parts.push(`<h4 class="pv-subhead">Szenarien in 6 Monaten (${cur})</h4>
+  parts.push(`<h4 class="pv-subhead">Modell auf 6 Monate, Analysten auf 12 (${cur})</h4>
     <div class="fc-table">${fc.scenarios.map((s) => forecastRow(s)).join('')}${analystRow}${yahooRow}</div>
     ${staleHint}${yhMiss}${yhLoad}
     <p class="ph-note">Start ${fmtNum(fc.p0)} ${cur} (${fi.lsPrice != null ? 'Lang &amp; Schwarz, live' : 'TV-Close'}) ·
-      P = Wahrscheinlichkeit unter derselben Lognormal-Annahme, die drei Werte ergänzen sich zu 100 %.</p>`);
+      P = Wahrscheinlichkeit unter derselben Lognormal-Annahme, die drei Modellwerte ergänzen sich zu 100 %, bei Analysten auf 12 Monate gerechnet. Zeile antippen hebt den Weg hervor.</p>`);
 
   parts.push(renderAnalystPanel(c));
 
@@ -2425,8 +2291,6 @@ export class CandidateDetail {
     this.chartZoom = 'ALL';    // TD-Chart Zoom-Preset (1M/3M/6M/ALL)
     this.showInd = localStorage.getItem('discovery_chart_ind') === '1'; // BB/Supertrend/CCI
     this._chart = null;       // Lightweight Charts instance (destroyed on re-render)
-    this._fcChart = null;     // Forecast-Chart (Prog.-Tab), lazy beim Tab-Wechsel
-    this._fcCtx = null;       // { c, disp, fi } für die späte Chart-Erzeugung
     this.chartFs = false;     // Perf-Chart im Vollbild (LS wie TD)
     this._chartWrap = null;   // #chart-fs (auch wenn er gerade im <body> hängt)
     this._fsAnchor = null;    // Platzhalter, an den der Block zurückwandert
@@ -2451,8 +2315,6 @@ export class CandidateDetail {
     try { this._chart?.remove(); } catch { /* already gone */ }
     this._chart = null;
     this._chartLate = null;
-    try { this._fcChart?.remove(); } catch { /* already gone */ }
-    this._fcChart = null;
   }
 
   /* ── Chart-Vollbild ──────────────────────────────────────────────────────
@@ -3046,148 +2908,6 @@ export class CandidateDetail {
     this._chart = chart;
   }
 
-  /* ── Forecast-Chart (Prog.-Tab) ────────────────────────────────────────────
-   * 3 Monate echte Tageskerzen + 6 Monate gestrichelte Szenarien, dazu ATH und
-   * Fair Value als waagerechte Linien. Wird NICHT in `render()` gebaut, sondern
-   * erst wenn der Tab sichtbar ist: alle Tab-Panels liegen gleichzeitig im DOM,
-   * ein verstecktes hat Breite 0 — Lightweight Charts zeichnete dann ins Leere.
-   */
-  initForecastChart() {
-    const ctx = this._fcCtx;
-    if (!ctx || this._fcChart) return;
-    const el = this.el.querySelector('#fc-chart');
-    if (!el || !window.LightweightCharts) return;
-    const { c, disp, fi } = ctx;
-    const a = c.swing_analysis;
-    const f = fi?.barsF;
-    const fc = fi?.fc;
-    if (!fc || f == null || !Array.isArray(a?.ohlc) || a.ohlc.length < 2) return;
-
-    const css = getComputedStyle(document.documentElement);
-    const col = (n) => css.getPropertyValue(n).trim();
-    const chart = window.LightweightCharts.createChart(el, {
-      autoSize: true,
-      layout: { background: { color: 'transparent' }, textColor: col('--muted'), fontSize: 11 },
-      grid: { vertLines: { color: col('--surface-3') }, horzLines: { color: col('--surface-3') } },
-      rightPriceScale: { borderColor: col('--border') },
-      timeScale: { borderColor: col('--border'), timeVisible: false, rightOffset: 2 },
-      crosshair: { mode: 0 },
-    });
-
-    // Historie: die letzten ~3 Monate, strikt aufsteigend und dublettenfrei.
-    const seen = new Set();
-    const candles = [];
-    for (const b of a.ohlc) {
-      if (!b.date || seen.has(b.date) || b.o == null || b.h == null || b.l == null || b.c == null) continue;
-      seen.add(b.date);
-      candles.push({ time: b.date, open: b.o * f, high: b.h * f, low: b.l * f, close: b.c * f });
-    }
-    const hist = candles.slice(-FC_HISTORY_BARS);
-    if (hist.length < 2) { chart.remove(); return; }
-
-    /* Die Preisskala richtet sich nach Kerzen + Szenarien. Das Analysten-Ziel
-       liegt oft knapp darüber und wäre dann unsichtbar — es wird deshalb in die
-       Skalierung einbezogen. ATH und Fair Value bewusst NICHT: ein Fair Value
-       von 329 bei Kurs 88 würde den ganzen Chart zusammenstauchen. */
-    const ptMean = fi.analyst?.mean ?? null;
-    const candle = chart.addCandlestickSeries({
-      upColor: col('--pos'), downColor: col('--neg'), borderVisible: false,
-      wickUpColor: col('--pos'), wickDownColor: col('--neg'),
-      priceLineVisible: false,
-      autoscaleInfoProvider: (original) => {
-        const res = original();
-        if (ptMean == null || !res?.priceRange) return res;
-        return {
-          ...res,
-          priceRange: {
-            minValue: Math.min(res.priceRange.minValue, ptMean),
-            maxValue: Math.max(res.priceRange.maxValue, ptMean),
-          },
-        };
-      },
-    });
-    candle.setData(hist);
-
-    // Zukunft: Handelstage ab dem letzten Bar. Alle drei Pfade starten am
-    // selben Punkt (LS-Kurs bzw. TV-Close), damit die Naht zur Kerze sitzt.
-    const anchor = hist[hist.length - 1].time;
-    const dates = futureBusinessDays(anchor, fc.days);
-    const seriesData = {};
-    for (const s of fc.scenarios) {
-      const data = [{ time: anchor, value: fc.p0 }];
-      for (const p of s.points) {
-        if (p.t === 0) continue;
-        const d = dates[p.t - 1];
-        if (d) data.push({ time: d, value: p.value });
-      }
-      seriesData[s.key] = data;
-      chart.addLineSeries({
-        color: col(FC_COLOR[s.key]),
-        lineWidth: 2,
-        lineStyle: 2,                 // dashed = Projektion, keine Messung
-        // Nur der Name an der Achse, kein Wert: die drei Zielpreise stehen
-        // darunter in der Tabelle, an der Achse würden sie die Skala zupflastern.
-        lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
-        title: s.label,
-      }).setData(data);
-    }
-
-    /* Analysten-Konsens als eigener Verlauf statt als waagerechte Linie: der
-       Ø-Kurs als gestrichelte Mittellinie, Tief und Hoch als Fächer darum. Der
-       Pfad ist eine gleichmässige Rate von p0 zum Ziel (linear im Log-Raum) —
-       Analysten nennen ein Ziel auf Sicht 12 Monate ohne Pfad, mehr als „von
-       hier gleichmässig dorthin" lässt sich daraus ehrlich nicht machen.
-       Auf 6 Monate skaliert, weil der Chart 6 Monate zeigt. */
-    const ptPath = (target) => {
-      if (target == null || !(fc.p0 > 0) || !(target > 0)) return null;
-      const rate = Math.log(target / fc.p0) / fc.days;
-      const out = [{ time: anchor, value: fc.p0 }];
-      dates.forEach((dt, i) => out.push({ time: dt, value: fc.p0 * Math.exp(rate * (i + 1)) }));
-      return out;
-    };
-    const ptMid = ptPath(fi.analyst?.mean);
-    if (ptMid) {
-      seriesData.analystHi = ptPath(fi.analyst?.high);
-      seriesData.analystLo = ptPath(fi.analyst?.low);
-      chart.addLineSeries({
-        color: col('--accent'), lineWidth: 2, lineStyle: 2,
-        lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
-        title: 'Analyst',
-      }).setData(ptMid);
-    }
-
-    // Zusatzlinien: ATH als Deckel, Fair Value als Bewertungsanker.
-    this.alarmLines(c, disp, candle, col);   // aktive Alarm-Levels (hier ohne Ziehen, kein Vollbild)
-    if (fi.ath != null) {
-      candle.createPriceLine({ price: fi.ath, color: col('--warn'), lineWidth: 1, lineStyle: 2, title: 'ATH', axisLabelVisible: false });
-    }
-    if (fi.fair != null) {
-      candle.createPriceLine({ price: fi.fair, color: col('--ai'), lineWidth: 1, lineStyle: 0, title: 'Fair Value', axisLabelVisible: false });
-    }
-
-    /* Der Fächer: die Fläche zwischen Breakout- und Status-Quo-Pfad (grün) und
-       zwischen Status Quo und Breakdown (rot). Lightweight Charts kann keine
-       Band-Füllung zwischen zwei Serien — das übernimmt ein Series-Primitive,
-       das die drei Pfade bei jedem Neuzeichnen selbst in Pixel umrechnet
-       (Zoom/Scroll bleiben damit korrekt). Fehlt die API (ältere Version),
-       bleiben die drei Linien allein stehen. */
-    if (typeof candle.attachPrimitive === 'function') {
-      candle.attachPrimitive(forecastFanPrimitive(seriesData, {
-        up: `${col('--pos')}1f`, dn: `${col('--neg')}1f`, edge: col('--border'), anchor,
-        // Analysten-Fächer: Fläche zwischen Tief- und Hoch-Pfad, am Startkurs
-        // zusammenlaufend wie der Szenario-Fächer. Die Spanne ist die
-        // ehrlichere Aussage als der Mittelwert allein — bei SMCI reicht sie
-        // von 15 bis 60.
-        analyst: (seriesData.analystHi && seriesData.analystLo)
-          ? { fill: `${col('--accent')}14`, edge: `${col('--accent')}66` }
-          : null,
-      }));
-    }
-
-    chart.timeScale().fitContent();
-    this._fcChart = chart;
-  }
-
   // Display-currency context for the current candidate: converted tv_data,
   // active currency code and the EUR/USD rate (USD per 1 EUR).
   displayInfo(c) {
@@ -3275,8 +2995,6 @@ export class CandidateDetail {
     this.el.querySelectorAll('.detail-tabpanes > .tab-panel').forEach((p) => {
       p.classList.toggle('active', p.dataset.panel === tab);
     });
-    // Der Forecast-Chart entsteht erst hier: vorher ist sein Panel versteckt und
-    // damit 0 px breit (siehe initForecastChart).
     const ring = this.el.querySelector('#detail-tabscore');
     if (ring && this.candidate) ring.innerHTML = tabScoreHtml(this.candidate, tab, this._fi);
     this.placeLinks();
@@ -3286,7 +3004,6 @@ export class CandidateDetail {
       this._chartLate = null;
       if (late) late(); else this._chart?.applyOptions({ autoSize: true });
     }
-    if (tab === 'forecast') this.initForecastChart();
     if (tab === 'trend') this.maybeLoadSector();
     if (tab === 'trend' || tab === 'trade') this.maybeLoadRegime();
   }
@@ -3508,9 +3225,8 @@ export class CandidateDetail {
     if (this.activeTab === 'performance') this.initChart(c, disp, pc, tl);
     else this._chartLate = () => this.initChart(c, disp, pc, tl);
 
-    // Forecast-Chart: Kontext merken, aber nur zeichnen, wenn sein Tab offen ist.
-    this._fcCtx = { c, disp, fi };
-    if (this.activeTab === 'forecast') this.initForecastChart();
+    // Prog.: Zeile antippen hebt ihren Weg im Schema hervor, i-Knopf öffnet das Glossar.
+    const prog = this.el.querySelector('.fx')?.parentElement; if (prog) { bindSchema(prog); prog.querySelector('.fs-info')?.addEventListener('click', (e) => askGlossary(e.currentTarget.dataset.gl)); }
     // Tageskerzen aus dem Prog.-Tab nachladen — derselbe Abruf wie im Perf-Tab,
     // ohne dort den Horizont umzuschalten.
     this.el.querySelector('#fc-load')?.addEventListener('pointerup', () => this.onAction?.('tdQuote', c));

@@ -4,14 +4,17 @@
  * Inhalte und Suche: lib/glossary.js.
  */
 import { icons } from '../lib/icons.js?v=20261204b';
-import { GLOSSARY, GLOSSARY_GROUPS, glossaryById, glossaryByKey, columnEntries, searchGlossary } from '../lib/glossary.js?v=20261231w';
+import { GLOSSARY, GLOSSARY_GROUPS, glossaryById, glossaryByKey, columnEntries, searchGlossary } from '../lib/glossary.js?v=20261231x';
+
+import { formationFigure } from './formation-figure.js?v=20261231x';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
 const entryHtml = (x, open) => `<details class="gl-item" data-gl="${esc(x.id)}"${open ? ' open' : ''}>
   <summary><span class="gl-head"><b>${esc(x.term)}</b><small>${esc(x.name)}</small></span><span class="gl-chev" aria-hidden="true">${icons.chevronDown}</span></summary>
   <div class="gl-text">
-    <p>${esc(x.short)}</p>
+    ${x.fig ? formationFigure(x.fig) : ''}<p>${esc(x.short)}</p>
+    ${[['book', 'Lehrbuch'], ['seen', 'Gemessen'], ['mark', 'Marke'], ['void', 'Hinfällig']].map(([k, l]) => (x[k] ? `<p><b>${l}</b> ${esc(x[k])}</p>` : '')).join('')}
     ${x.read ? `<p><b>Lesen</b> ${esc(x.read)}</p>` : ''}
     ${x.warn ? `<p class="gl-warn"><b>Achtung</b> ${esc(x.warn)}</p>` : ''}
     ${x.calc?.length ? `<div class="gl-calc"><b>Berechnung</b><ul>${x.calc.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
@@ -19,9 +22,10 @@ const entryHtml = (x, open) => `<details class="gl-item" data-gl="${esc(x.id)}"$
   </div></details>`;
 
 /**
+ * `id` = Eintrag direkt öffnen (langes Drücken auf Kacheln).
  * @param {{ columns?: {key,label,title,view}[], column?: {key,label,title}|null }} o  `column` = lange gedrückter Spaltenkopf
  */
-export function openGlossary({ columns = [], column = null } = {}) {
+export function openGlossary({ columns = [], column = null, id = null } = {}) {
   document.getElementById('glossary-overlay')?.remove();
   const entries = [...GLOSSARY, ...columnEntries(column ? [...columns, column] : columns)];
   const back = document.activeElement;
@@ -82,7 +86,7 @@ export function openGlossary({ columns = [], column = null } = {}) {
   });
   input.addEventListener('input', () => { query = input.value.trim(); render(); });
 
-  const hit = column && (glossaryByKey(column.key) ?? entries.find((x) => x.keys.includes(column.key)));
+  const hit = id ? glossaryById(id) : column && (glossaryByKey(column.key) ?? entries.find((x) => x.keys.includes(column.key)));
   if (hit) goTo(hit.id); else render();
   overlay.querySelector('.modal').focus({ preventScroll: true });
 }

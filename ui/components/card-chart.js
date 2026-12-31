@@ -3,10 +3,12 @@
  * gepunktet = weitere Zonen, gold = Einstand, grau = Allzeithoch. Linien ausserhalb des Bilds stehen mit Pfeil am Rand.
  * Dünn in Akzentfarbe (`form`, seit 31.12.2026): die erkannte Chartformation mit Namen, sie dehnt die Preisachse nicht.
  * Dünne Kurve in der Farbe der SMA200 des grossen Charts: SMA200 (seit 31.12.2026, `m.sma`).
+ * `o.scen` { name, key, list } (seit 31.12.2026, David: Tipp auf die Signal-Kachel): Szenarien der Formation gestrichelt im rechten Drittel, nur wenn der Ausschnitt bis heute reicht. Nur dann dehnt sich die Preisachse bis zu den Zielen.
  * Antippen der Grafik öffnet das Vollbild (`.cc-open`); in der Zeitleiste ziehen zwei Griffe Anfang und Ende, die Fläche dazwischen verschiebt (`bindCardChart`).
  */
 import { icons } from '../lib/icons.js?v=20261107a';
-import { labelSpot } from '../lib/pattern-overlay.js?v=20261231w';
+import { labelSpot } from '../lib/pattern-overlay.js?v=20261231x';
+import { scenarioSVG, scenarioRows } from '../lib/formation-scenarios.js?v=20261231x';
 import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20261231f';
 
 /* Höhe der Kursgrafik: `o.h` legt `fitCard` in candidate-list.js so fest, dass die aufgeklappte Karte samt Knöpfen auf den Schirm passt. */
@@ -41,16 +43,18 @@ function formSVG(form, m, X, Y) {
   if (s.gap < 3) { const t = spot(form.name); if (t.gap > s.gap) { s = t; name = form.name; } }
   return `<clipPath id="cc-clip"><rect x="0" y="${T - 6}" width="${X}" height="${B - T + 12}"/></clipPath><g clip-path="url(#cc-clip)">${u && lo ? `<polygon points="${p([...u, ...[...lo].reverse()])}" class="cc-fa"/>` : ''}${lines.map((l) => `<polyline points="${p(l.pts)}" class="cc-fl${l.role === 'rim' ? ' is-rim' : ''}"/>`).join('')}</g>|<text x="${f(s.x)}" y="${f(s.y)}" class="cc-t cc-ft">${name}</text>`;
 }
-function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null, h = PLOT_H.max }) {
+function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null, h = PLOT_H.max, scen = null }) {
   PH = h; B = h - FOOT;
+  const way = scen && !m.b && scen.list.length ? scen.list : null;
+  if (way) { const v = way.flatMap((s) => s.pts.map((p) => p[1])); m = { ...m, lo: Math.min(m.lo, ...v), hi: Math.max(m.hi, ...v) }; m.levels = m.levels.map((l) => ({ ...l, out: l.v > m.hi ? 1 : l.v < m.lo ? -1 : 0 })); m.kursOut = 0; }
   const texts = m.levels.map((l) => ({ l, t: `${arrow(l.out)}${l.ath ? 'ATH' : NAME[l.side]} ${ccPrice(l.v * k)}${l.kind === 'entry' || l.kind === 'sma' ? '' : ` ${pct(l.pct)}`}` }));
   const kt = `${arrow(m.kursOut)}Kurs ${ccPrice(m.kurs * k)}`;
   // Platz rechts nach der längsten Beschriftung
-  const W = wide(width), X = W - 14 - Math.ceil(Math.max(12, kt.length, ...texts.map((x) => x.t.length)) * 6.6), Y = (v) => B - ((v - m.lo) / (m.hi - m.lo || 1)) * (B - T);
+  const W = wide(width), X = W - 14 - Math.ceil(Math.max(12, kt.length, ...texts.map((x) => x.t.length)) * 6.6), Y = (v) => B - ((v - m.lo) / (m.hi - m.lo || 1)) * (B - T), XT = way ? Math.round(X * 0.64) : X;   // XT = heute
   const parts = [], lab = [], put = (v, o, cls, t) => lab.push({ y: o > 0 ? T : o < 0 ? B : Y(v), v, cls, t });
   const long = m.a - m.b > 130, count = m.ticks.length <= 5 ? m.ticks.length : 4;
   for (let i = count - 1, free = Infinity; i >= 0; i--) {
-    const [x, d] = m.ticks[Math.round(((i + 0.5) / count) * m.ticks.length - 0.5)], tx = Math.max(16, Math.min(X - 16, x * X));
+    const [x, d] = m.ticks[Math.round(((i + 0.5) / count) * m.ticks.length - 0.5)], tx = Math.max(16, Math.min(XT - 16, x * XT));
     if (free - tx < 36) continue;
     free = tx; parts.push(`<text x="${f(tx)}" y="${PH - 6}" text-anchor="middle" class="cc-t">${long ? my(d) : dm(d)}</text>`);
   }
@@ -65,11 +69,12 @@ function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null
   lab.sort((a, b) => b.v - a.v);
   lab.forEach((l, i) => { l.t0 = Math.max(l.y, i ? lab[i - 1].t0 + GAP : T); });
   for (let i = lab.length - 1, max = B; i >= 0; i--) { lab[i].t0 = Math.min(lab[i].t0, max); max = lab[i].t0 - GAP; }
-  if (m.sma.length) parts.unshift(`<clipPath id="cc-smaclip"><rect x="0" y="${T - 6}" width="${X}" height="${B - T + 12}"/></clipPath><polyline clip-path="url(#cc-smaclip)" points="${m.sma.map(([x, v]) => `${f(x * X)},${f(Y(v))}`).join(' ')}" class="cc-sma200"/>`);
-  const [formG, formT] = form ? formSVG(form, m, X, Y).split('|') : [];
+  if (m.sma.length) parts.unshift(`<clipPath id="cc-smaclip"><rect x="0" y="${T - 6}" width="${X}" height="${B - T + 12}"/></clipPath><polyline clip-path="url(#cc-smaclip)" points="${m.sma.map(([x, v]) => `${f(x * XT)},${f(Y(v))}`).join(' ')}" class="cc-sma200"/>`);
+  const [formG, formT] = form ? formSVG(form, m, XT, Y).split('|') : [];
   if (formG) parts.unshift(formG);
-  parts.push(`<polyline points="${m.main.map(([x, v]) => `${f(x * X)},${f(Y(v))}`).join(' ')}" class="cc-price"/><circle cx="${X}" cy="${f(Y(m.last))}" r="4" class="cc-dot${m.b ? ' is-then' : ''}"/>`);
-  if (formT) parts.push(formT);
+  parts.push(`<polyline points="${m.main.map(([x, v]) => `${f(x * XT)},${f(Y(v))}`).join(' ')}" class="cc-price"/><circle cx="${XT}" cy="${f(Y(m.last))}" r="4" class="cc-dot${m.b ? ' is-then' : ''}"/>`);
+  if (formT && !way) parts.push(formT);   // mit Szenarien steht der Name unter der Grafik
+  if (way) parts.push(`<path d="M${XT} ${T - 6}V${B}" class="fs-now"/>${scenarioSVG(way, (x) => XT + x * (X - XT - 3), Y, { xText: X - 2, top: T + 4, bottom: B })}<text x="${f((XT + X) / 2)}" y="${PH - 6}" text-anchor="middle" class="cc-t">Szenarien</text>`);
   parts.push(...lab.map((l) => `<text x="${X + 10}" y="${f(l.t0 + 4)}" class="cc-t ${l.cls}">${l.t}</text>`));
   const alt = `${titleOf(m, today)}. ${formT ? `${form.name}, ${form.state}. ` : ''}Kurs ${ccPrice(m.kurs * k)}. ${m.levels.map((l) => `${LONG[l.side]} ${ccPrice(l.v * k)}${l.kind === 'sma' ? '' : `, ${pct(l.pct)}`}`).join('. ')}`;
   return `<svg class="cc-plot" viewBox="0 0 ${W} ${PH}" role="img" aria-label="${alt}">${parts.join('')}</svg>`;
@@ -106,7 +111,7 @@ export function cardChartHTML(m, o = {}) {
   const al = ['sup', 'res'].filter((s) => alarms[s]).map((s) => `${LONG[s]}: ${AL[alarms[s]] ?? 'Alarm'}`).join(' · ');
   return `<div class="cc"><div class="cc-head">${headHTML(m, today)}</div>
     <button type="button" class="cc-open" title="Großer Chart: Support, Resistance und Alarme einstellen" aria-label="Großen Chart zu ${sym} öffnen">${plotSVG(m, o)}</button>
-    ${strip}${al ? `<p class="cc-al">${icons.bell}<span>${al}</span></p>` : ''}</div>`;
+    ${o.scen ? `<div class="fs-head"><span><b>${o.scen.name}</b>: was passieren kann</span><button type="button" class="fs-info" data-gl="form_${o.scen.key}" aria-label="${o.scen.name} im Glossar">${icons.info}</button></div>${o.scen.list.length ? scenarioRows(o.scen.list, (v) => ccPrice(v * (o.k ?? 1))) : '<p class="cd-none">Die Kursreihen passen nicht zusammen, deshalb keine Szenarien.</p>'}` : ''}${strip}${al ? `<p class="cc-al">${icons.bell}<span>${al}</span></p>` : ''}</div>`;
 }
 
 /** Griffe und Fläche ziehen, daneben tippen oder Pfeiltasten. `model(win)` rechnet den Ausschnitt, `onWin` merkt ihn. */

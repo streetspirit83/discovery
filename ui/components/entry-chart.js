@@ -5,7 +5,7 @@
  * `form` { name, lines: [{ role, pts: [[Index in closes, Preis]] }] } = erkannte Chartformation, dünn, mit Namen (seit 31.12.2026).
  * Liegt ein Level weit ausserhalb des Ausschnitts, steht es ohne Linie mit Pfeil am Rand.
  */
-import { labelSpot } from '../lib/pattern-overlay.js?v=20261231w';
+import { labelSpot } from '../lib/pattern-overlay.js?v=20261231x';
 
 const W = 360, H0 = 236, X0 = 4, XC = 140, XR = 206, XL = 222, T = 14, GAP = 29, REACH = 0.12;
 const nf = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
