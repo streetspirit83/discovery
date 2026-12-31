@@ -31,7 +31,7 @@ export function sectorCorr(c) {
   if (hit && hit.ohlc === ohlc && hit.bars === bars) return hit.v;
   const rel = etfRelation(ohlc, bars);
   const v = rel?.corr60 == null ? null
-    : { etf, r: rel.corr60, beta: rel.beta60, r120: rel.corr120, rel: rel.rel, etfPerf: rel.etfPerf, days: rel.days, asOf: rel.asOf };
+    : { etf, r: rel.corr60, beta: rel.beta60, r120: rel.corr120, rel: rel.rel, days: rel.days, asOf: rel.asOf };
   CACHE.set(c, { ohlc, bars, v });
   return v;
 }

@@ -64,7 +64,7 @@ import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkeh
 import { growthMapHtml, growthMapClick, growthVisibleIds, defaultGrowthState } from './growth-map.js?v=20261230t';
 import { spanMapHtml, spanMapClick, spanVisibleIds, defaultSpanState } from './span-map.js?v=20261231f';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261230t';
-import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261231h';
+import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261231i';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
 import { MEGA_CLUSTERS, megaClusterOf, megaClusterLabel } from '../lib/sector-clusters.js?v=20260807a';
 

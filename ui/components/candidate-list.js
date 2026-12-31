@@ -23,7 +23,7 @@ import { fetchLsQuote } from '../lib/ls-intraday.js?v=20261026a';
 import { normalizeExchange } from '../lib/exchange-map.js';
 import { megaClusterOf } from '../lib/sector-clusters.js?v=20260807a';
 import { atrpCellHTML, ls10Series } from '../lib/spark.js?v=20261103f';
-import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261231h';
+import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261231i';
 import { eurFactor, rangeInputs, rangeView, rangeTrend } from '../lib/range-levels.js?v=20261104a';
 import { levelAlarm } from '../lib/range-alarm.js?v=20261104b';
 import { eurBasisFactor, needsEurBasis, barsUnitAdj } from '../lib/eur-basis.js?v=20261103h';
@@ -62,7 +62,7 @@ import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
 import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261231f';
 import { loadNews } from './upheaval-panel.js?v=20261231f';
-import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231h';
+import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231i';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 
@@ -2200,8 +2200,8 @@ export class CandidateList {
           const basis = !this.liveCols, ring = basis || stdIds.includes('substanz');   // Börsenwert steht in der festen Zeile bzw. im Ring
           const S = basis || open ? cardSignal(c) : null, target = ptUpsidePct(c), ns = newScores(c);
           const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 Monate ${signed(tv?.perf_3m)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`, cc && `Sitz ${countryName(cc)}`].filter(Boolean).join(' · ');
-          const inBusy = open && this._newsBusy === c.id, why = this.cardWhy.get(c.id)?.why;
-          const rows = open ? [['Treiber', inBusy ? 'wird ermittelt …' : why ? `${why.text} (Aktie ${why.move})` : followText(sectorCorr(c)) ?? '—'], ['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines in den letzten 10 Handelstagen'],
+          const inBusy = open && this._newsBusy === c.id, why = this.cardWhy.get(c.id)?.why, driver = !open ? '' : inBusy ? 'wird ermittelt …' : why ? `${why.text} (Aktie ${why.move})` : followText(sectorCorr(c)) ?? '—';
+          const rows = open ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines in den letzten 10 Handelstagen'],
             S?.goal != null && ['Ziel der Formation', `${signed(S.goal)} % (rechnerisch${S.hit ? ', schon erreicht' : ''})`], ['Trend', trendText(c)], ['Kursziel der Analysten', target == null ? null : `${signed(target)} %`],
             ['Weitere Zeichen', sig.join(' · ')], ['IPO', ipoText(c)]].filter((r) => r && r[1]) : [];
           const lv = (r) => (r.total == null ? '<b>—</b>' : `<b class="fx-${r.total >= SCORE_NEU.strong ? 'strong' : r.total >= SCORE_NEU.weak ? 'mid' : 'weak'}">${r.total}</b>`);
@@ -2210,7 +2210,8 @@ export class CandidateList {
           const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
           const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = inBusy;
           const more = open ? `<div class="cd-more">${this.cardChartFor(c)}
-              <dl class="cd-dl">${rows.map(([k, v]) => `<dt${k === 'Treiber' ? ' title="Vermutung aus Meldungen, Branche, Themen und Charttechnik; zeitliche Nähe ist kein Beweis"' : ''}>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+              <p class="cd-why" title="Vermutung aus Meldungen, Branche, Themen und Charttechnik; zeitliche Nähe ist kein Beweis"><span>Treiber</span><b>${esc(driver)}</b></p>
+              <dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
               ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>`
                 : this.loadTitleNews ? `<p class="cd-none">${busy ? 'Meldung wird geladen …' : 'Keine passende Meldung in den letzten 7 Tagen.'}</p>` : ''}
               <p class="cd-none">${esc(facts)}</p>

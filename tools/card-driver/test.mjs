@@ -18,8 +18,7 @@ assert.equal(run(T('ACME', tv(0.5, -9, -9))), null);   // Gruppe läuft anders
 // 3. Sonstige, sonst leer
 assert.match(run(T('ACME', tv(0.1, 5, 5)), [], Array.from({ length: 25 }, (_, i) => T(`M${i}`, tv(0.1, 4, 4), { sub_sector: 'Steel' }))).text, /^Gesamtmarkt/);
 assert.equal(run(T('ACME', tv(0.5, 1, 2))), null); assert.equal(run(c, [], []), null); assert.equal(cardDriver({}), null);
-const corr = { r: 0.82, etf: { sym: 'SMH' }, etfPerf: { perf_w: -2.13 }, asOf: '2026-12-29' };
-assert.match(followText(corr, now), /^Folgt vor allem der Branche \(Korrelation 0,82 mit SMH, dort 5 Tage −2,1/); assert.doesNotMatch(followText({ ...corr, asOf: '2026-11-01' }, now), /dort/);
-assert.equal(followText({ ...corr, r: 0.59 }, now), null); assert.equal(followText(null), null);
-assert.equal(ipoText({ company_profile: { facts: { ipo_date: '1980-12-12' } } }), '12.12.1980'); assert.equal(ipoText({ tv_data: { ipo_offer_date: 1743120000 } }), '28.03.2025'); assert.equal(ipoText({}), null);
+const corr = { r: 0.854, etf: { sym: 'XLK' } }; assert.equal(followText(corr), 'Folgt vor allem der Branche Technologie (Korr. 0,85)');
+assert.equal(followText({ ...corr, r: 0.59 }), null); assert.equal(followText(null), null);
+assert.equal(ipoText({ company_profile: { facts: { ipo_date: '1980-12-12' } } }), '12/1980'); assert.equal(ipoText({ tv_data: { ipo_offer_date: 1743120000 } }), '03/2025'); assert.equal(ipoText({}), null);
 console.log('card-driver: ok');
