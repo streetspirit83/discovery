@@ -2220,7 +2220,7 @@ export class CandidateList {
             ['Zeichen', sig.filter((x) => !(S?.kind === 'light' && /trend/i.test(x)) && !(S?.kind === 'sma' && /SMA200/.test(x))).join(' · ')]   // was das Signal schon sagt, nicht doppelt
             ].filter((r) => r && r[1]) : [];
           const lv = (r) => (r.total == null ? '<b>—</b>' : `<b class="fx-${r.total >= SCORE_NEU.strong ? 'strong' : r.total >= SCORE_NEU.weak ? 'mid' : 'weak'}">${r.total}</b>`);
-          const fix = basis ? `<td class="cd-fix"><span>Score ${lv(ns.score)}${scoreWarn(ns.score, ns.sub) ? '<i title="Starker Score bei sehr schwacher Substanz"></i>' : ''}</span><span>Substanz ${lv(ns.sub)}</span><span><b>${size ?? '—'}</b></span><span>Ziel <b>${target == null ? '—' : `${signed(target)} %`}</b></span></td>` : '';
+          const fix = basis ? `<td class="cd-fix"><span>Score ${lv(ns.score)}${scoreWarn(ns.score, ns.sub) ? '<i title="Starker Score bei sehr schwacher Substanz"></i>' : ''}</span><span>Substanz ${lv(ns.sub)}</span><span>${size ? size.replace(/^([\d.,]+)/, '<b>$1</b>') : '<b>—</b>'}</span><span>Ziel ${target == null ? '<b>—</b>' : `<b>${signed(target)}</b> %`}</span></td>` : '';
           const strip = basis && S?.dir ? `<td class="cd-strip cd-strip--${S.dir > 0 ? 'up' : 'down'}"><span>${S.dir > 0 ? '▲' : '▼'} ${esc(S.text)}</span><span>${agoText(S.ago)}</span></td>` : '';
           const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
           const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = inBusy;
@@ -2271,7 +2271,7 @@ export class CandidateList {
       const seat = this.cards ? seatOf(c) : null;
       tr.innerHTML = this.cards ? `
         <td class="col-check"><label class="cd-flag" title="${esc([countryName(seat), 'antippen zum Auswählen'].filter(Boolean).join(' · '))}"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen">${flagImg(seat) || '<i class="cd-noflag"></i>'}<span class="cd-tick">${CHECK}</span></label></td>
-        <td class="col-anchor"><span class="cd-sym"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}</span></td>
+        <td class="col-anchor"><span class="cd-sym${c.symbol.length + (c.daily_pick ? 2 : 0) > 4 ? ' is-long' : ''}"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}</span></td>
         <td class="cd-line">${this.liveCols ? spark(tv, Math.sign(tv?.perf_w ?? 0)) : `${trendArrow(c)}${trendSpark(c)}`}</td>
         ${dataCols}` : `
         <td class="col-check"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen"></td>
