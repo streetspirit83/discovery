@@ -4908,7 +4908,7 @@ td.col-flag, th.col-flag { text-align:center; }
 .sr { display:block; --sr:var(--muted); } .sr--strong { --sr:#27ae60; } .sr--mid { --sr:#d68910; } .sr--weak { --sr:var(--neg); }
 .sr svg { display:block; margin:0 auto; } .sr circle { fill:none; stroke-width:5; stroke-linecap:round; } .sr-bg { stroke:color-mix(in srgb, var(--sr) 18%, transparent); } .sr-fg { stroke:var(--sr); } .sr circle.sr-warn { fill:var(--warn); stroke:var(--cd-face); stroke-width:2; }
 .sr text { font-size:15px; font-weight:var(--fw-med); fill:var(--sr); }
-@media (max-width:399px) { .is-cards.is-basis tr { grid-template-columns:34px minmax(52px, 1fr) minmax(62px, 1.2fr) var(--cd-cols, 62px 52px 52px); column-gap:4px; } .is-basis .cd-sym { font-size:14px; } .is-cards .candidate-row td.cd-fix { flex-wrap:wrap; justify-content:flex-start; } }
+@media (max-width:399px) { .is-cards.is-basis tr { grid-template-columns:34px minmax(52px, 1fr) minmax(62px, 1.2fr) var(--cd-cols, 62px 52px 52px); column-gap:3px; } .is-basis .cd-sym { font-size:13px; } .is-cards .candidate-row td.cd-fix { flex-wrap:wrap; justify-content:flex-start; } }
 /* Entry: vorgemerkte Zone und Herleitung der Kaufzone (30.12.2026) */
 .ez-band.is-plan { fill:var(--muted); fill-opacity:.14; stroke:var(--muted); stroke-dasharray:4 3; }
 .ez-why { border-top:1px solid var(--border); margin-top:var(--s-1); padding-top:var(--s-2); font-size:var(--fs-1); } .ez-why p { margin:0 0 var(--s-1); }
