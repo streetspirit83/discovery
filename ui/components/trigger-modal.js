@@ -20,7 +20,7 @@ import {
   entryBasisEur, alertSummary, isAlertTriggered, toEur,
   buildManualPriceAlert, buildEntryPctAlert, buildPresetAlert, buildClusterAlert, buildMaCrossAlert, MA_CROSSES, MA_CROSS_PUSH, maCrossFrom, maCrossLabel,
   ALERT_KINDS, alertKind, kindToDir,
-} from '../lib/alerts.js?v=20261230t';
+} from '../lib/alerts.js?v=20261231w';
 import { computePriceClusters } from '../lib/price-cluster.js?v=20260807a';
 import { classifyCluster, tradeTarget } from '../lib/trade-setup.js?v=20260807a';
 

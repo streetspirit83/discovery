@@ -56,12 +56,22 @@ function sma200Of(c, p) {
   const by = sma200ByDay(c);
   return p.map((x, i) => by.get(x.day) ?? (i === p.length - 1 ? num(c.tv_data.sma200) : null));
 }
+/** Ohne Kerzen (sie laden nach der ersten Zeichnung): kurze Reihe `c.line` aus der Liste, danach die TV-Tageswerte. { line, s200 } oder null. */
+function shortLine(c, now) {
+  const l = c.line, tv = c.tv_data;
+  if (!l?.c?.length || (now - Date.parse(`${l.to}T00:00:00Z`)) / 864e5 > 10) return null;
+  const f = num(tv.close) ? tv.close / l.c.at(-1) : 1; if (f < 0.6 || f > 1.6) return null;
+  const by = new Map((Array.isArray(tv.sma_hist) ? tv.sma_hist : []).map((r) => [r[0], num(r[4])])), add = trendSeries(c, tv, now).filter((x) => x.day > l.to);
+  const s = l.s?.length === l.c.length ? l.s : l.c.map(() => null);
+  return { line: [...l.c.map(num), ...add.map((x) => num(x.c))].slice(-LINE_DAYS - 1), s200: [...s.map(num), ...add.map((x, i) => by.get(x.day) ?? (i === add.length - 1 ? num(tv.sma200) : null))].slice(-LINE_DAYS - 1) };
+}
 const cache = new WeakMap();
 function both(c, now) {
   if (!c?.tv_data) return null;
   const hit = cache.get(c);
   if (hit && hit.tv === c.tv_data && hit.sw === c.swing_analysis) return hit;
   const p = points(c, now), r = { line: p.slice(-LINE_DAYS - 1).map((x) => num(x.c)), s200: sma200Of(c, p.slice(-LINE_DAYS - 1)), tv: c.tv_data, sw: c.swing_analysis, span: p.length ? spanOf(p) : null, s20: p.length ? slope20Of(p) : null };
+  if (!c.swing_analysis?.ohlc?.length) Object.assign(r, shortLine(c, now));
   cache.set(c, r);
   return r;
 }

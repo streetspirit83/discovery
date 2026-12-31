@@ -29,6 +29,7 @@
  *      MONITOR_FOLDER_ID (Drive-Zielordner), optional MONITOR_NAME
  */
 
+import { withBars } from '../lib/bars.mjs';
 import { customThemes } from '../../ui/lib/news-themes.js';
 import { loadNewsThemeCheck } from '../market-bullets/weekly.mjs';
 import { google } from 'googleapis';
@@ -203,6 +204,7 @@ async function main() {
     storage(auth, { op: 'read', blob_type: 'archive' }),
     storage(auth, { op: 'read_ls_history' }).catch(() => null),
   ]);
+  await withBars((b) => storage(auth, { op: 'read', blob_type: b }), watch, archive);
   let state = { snapshots: {} };
   try { state = (await storage(auth, { op: 'read', blob_type: 'monitor' })) ?? state; }
   catch (e) { console.warn(`monitor-Blob nicht lesbar (${e.message}) – Bericht ohne Vortagswerte.`); }

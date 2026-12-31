@@ -17,8 +17,8 @@
  * `limit` { lo, hi } = Preisbereich, in dem die Handelsregel Ja sagt: Die Zone liegt immer ganz darin. `broken` = Schluss darunter, dann trägt die Zone nicht mehr.
  * Schwellen gesetzt, nicht im Rückblick geprüft; Unterstützungen sind im Test keine verlässlichen Prellmarken (`claude/test-supres-analysten-firmenzahlen.md`). Reine Anzeige.
  */
-import { computeAtr, detectPivots } from './tv-swings.js?v=20260818a';
-import { channelFloor } from './chart-patterns.js?v=20261231a';
+import { computeAtr, detectPivots } from './tv-swings.js?v=20261231w';
+import { channelFloor } from './chart-patterns.js?v=20261231w';
 
 export const BZ = {
   look: 120, min: 60, freshDays: 10, wide: 0.9, thin: 0.35, maxPct: 5, above: 0.3, reach: 4.5, maxDist: 18, step: 0.05, fade: 0.1, minKinds: 2, minSum: 3, breakAtr: 0.5,

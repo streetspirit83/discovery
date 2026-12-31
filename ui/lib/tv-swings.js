@@ -352,10 +352,14 @@ export async function fetchSwingAnalysis(candidate, {
     : await fetchYahooBars(candidate, { backendUrl, secret });
   if (fetched.error) return fetched;
 
-  const bars = fetched.bars;
+  return analysisOf(candidate, fetched.bars, { useTd, currency: fetched.currency, interval, eurUsd });
+}
+
+/** Analyse aus fertigen Kerzen (älteste zuerst), wie sie am Titel gespeichert wird; auch für den Nachtlauf (tools/formations). */
+export function analysisOf(candidate, bars, { useTd = false, currency: cur = null, interval = '1day', eurUsd = null } = {}) {
   if (bars.length < MIN_BARS) return { error: 'few_bars' };
 
-  const currency = fetched.currency ?? (useTd ? 'USD' : null);
+  const currency = cur ?? (useTd ? 'USD' : null);
   const lastClose = bars[bars.length - 1].close;
 
   // LS quotiert in EUR — nur in EUR- oder (über die Rate) USD-Reihen einsetzbar.

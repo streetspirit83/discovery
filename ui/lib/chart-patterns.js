@@ -17,7 +17,7 @@
  * Ausbruch = Schluss mehr als CP.brk ATR außerhalb, höchstens CP.fresh Handelstage alt; liegt der Kurs wieder innen, „Fehlausbruch“. Bestätigung oder Umkehr richtet sich nach dem
  * vorherrschenden Trend (Kurs gegen SMA200 vor dem Ausbruch), wie im Buch. Schwellen gesetzt, nicht im Rückblick geprüft. Reine Anzeige, einzige Weiterverwendung: Kanal in der Kaufzone.
  */
-import { computeAtr, detectPivots } from './tv-swings.js?v=20260818a';
+import { computeAtr, detectPivots } from './tv-swings.js?v=20261231w';
 
 export const CP = { min: 60, look: 130, touch: 0.45, over: 0.6, brk: 0.5, fresh: 10, minSpan: 20, minTouch: 5, freshDays: 10 };
 export const CP_NAME = {

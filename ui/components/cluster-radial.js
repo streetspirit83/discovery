@@ -10,7 +10,7 @@
  */
 
 import { dimsOf, median, perfOf } from '../lib/market-scope.js?v=20261116d';
-import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
+import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
 import { icons } from '../lib/icons.js?v=20261123a';
 
 export const RAD_HZ = [

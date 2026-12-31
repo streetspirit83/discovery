@@ -15,9 +15,9 @@
 
 import { runScreen } from './tv-screener.js?v=20261123a';
 import { MARKETS } from './tv-fields.js?v=20261123a';
-import { USD_PER } from './rankings-filter.js?v=20261230t';
+import { USD_PER } from './rankings-filter.js?v=20261231w';
 import { sectorEtf } from './sector-context.js?v=20261220g';
-import { fetchEtfBars } from './sector-etf-fetch.js?v=20261205s';
+import { fetchEtfBars } from './sector-etf-fetch.js?v=20261231w';
 
 const LS_KEY = 'discovery_sector_market';
 export const TTL_MS = 12 * 3600 * 1000;

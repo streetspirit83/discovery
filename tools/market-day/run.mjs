@@ -13,6 +13,7 @@
  *      DRY_RUN=1 (nur rechnen und ausgeben), OUT_FILE (Ergebnis zusätzlich als JSON-Datei).
  */
 
+import { withBars } from '../lib/bars.mjs';
 import { writeFileSync } from 'node:fs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
 import { marketDay, dedupeUniverse, checkPrev, hitRate, marketBreadthOf, scoreTrend } from '../../ui/lib/market-day.js';
@@ -102,6 +103,7 @@ async function main() {
   const days = market?.market_day?.days ?? [];
   if (!FORCE && days[0]?.day === ny.day) { console.log(`${ny.day}: Ampel steht schon (${days[0].light}) – Ende.`); return; }
 
+  await withBars((b) => storage(auth, { op: 'read', blob_type: b }), watch, archive);
   const tvW = await freshTv(auth, watch?.candidates ?? []);
   const tvA = await freshTv(auth, archive?.candidates ?? []);
   console.log(`TV frisch: Watchlist ${tvW.n}/${tvW.list.length} · Archiv ${tvA.n}/${tvA.list.length}${tvW.error || tvA.error ? ` · Fehler: ${tvW.error ?? tvA.error} (gespeicherte Daten)` : ''}`);

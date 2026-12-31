@@ -6,9 +6,9 @@
  *
  * Auswertung und Zustand (`filters.setup`, `filters.land`) liegen in candidate-list.js, die Pillen in app.js.
  */
-import { priceSituation } from '../lib/setup-metrics.js?v=20261225o';
+import { priceSituation } from '../lib/setup-metrics.js?v=20261231w';
 import { isinCountry, countryName, countrySortKey, flagImg } from '../lib/isin-country.js?v=20261226n';
-import { formGroup, FORM_GROUPS } from '../lib/pattern-overlay.js?v=20261231v';
+import { formGroup, FORM_GROUPS } from '../lib/pattern-overlay.js?v=20261231w';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const NONE = 'none';

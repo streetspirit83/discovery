@@ -7,8 +7,8 @@
  */
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228f';
 import { smaTrendScore, TREND_STATUS } from '../lib/sma-trend-score.js?v=20261225o';
-import { epsGrowthPct } from '../lib/setup-metrics.js?v=20261225o';
-import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
+import { epsGrowthPct } from '../lib/setup-metrics.js?v=20261231w';
+import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);

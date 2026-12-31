@@ -31,6 +31,7 @@
  * Peers und Hypothesen kommen über `setMomentumContext` aus app.js (alle geladenen Buckets, Sektor-Desk).
  */
 
+import { copyOf } from './bars-store.js?v=20261231w';
 import { computePriceClusters } from './price-cluster.js?v=20260807a';
 import { fairValue } from './tv-reverse-dcf.js?v=20260814o';
 import { qualityEntry, qeHit } from './quality-entry.js?v=20261204q';
@@ -285,7 +286,7 @@ function compute(c, tv, cx) {
   const L = ME.levels;
   let level = !pass || (proxy && quality < 60) ? 'none' : score >= L.strong ? 'strong' : score >= L.good ? 'good' : score >= L.near ? 'near' : 'none';
   const regimeWeak = cx.breadth50 != null && cx.breadth50 < ME.breadthWeak;
-  const qe = qualityEntry(proxy ? { ...c, tv_data: { ...tv, sma200: s200 } } : c);
+  const qe = qualityEntry(proxy ? copyOf(c, { tv_data: { ...tv, sma200: s200 } }) : c);
   if (level === 'none' && qeHit(qe) && !aboveEma) level = 'lurk';
   const ed = earnDays(tv);
 

@@ -12,7 +12,7 @@
  */
 
 import { etfRelation, sectorEtf } from './sector-context.js?v=20261220g';
-import { fetchEtfBars } from './sector-etf-fetch.js?v=20261205s';
+import { fetchEtfBars } from './sector-etf-fetch.js?v=20261231w';
 
 const ETF_BARS = new Map();          // sym → bars (nur Erfolge)
 const CACHE = new WeakMap();         // c → { ohlc, bars, v }

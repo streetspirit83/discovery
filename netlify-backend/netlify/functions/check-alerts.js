@@ -37,6 +37,7 @@ import { computePriceClusters } from './lib/price-cluster.js';
 import { rangeInputs, rangeView } from '../../../ui/lib/range-levels.js';
 import { rangeAlarmOn, rangeAlarmPatch, armedLevels, levelMoved, isWr } from '../../../ui/lib/range-alarm.js';
 import { eurBasisFactor } from '../../../ui/lib/eur-basis.js';
+import { attachBars } from '../../../ui/lib/bars-store.js';
 
 const NTFY_TOPIC = process.env.DISC_NTFY_TOPIC || 'disc-alerts-q4w8r2v';
 const SOURCE_BLOBS = ['discovery-inbox', 'discovery-watch', 'discovery-export'];
@@ -176,6 +177,11 @@ export default async () => {
   console.log(`[disc-alerts] ${candidates.length} Kandidaten mit aktiven Alerts · muted=${muted}`);
   if (!candidates.length) return new Response('no alerts', { status: 200 });
 
+  // Kerzen liegen getrennt (seit 31.12.2026); die Range-Levels brauchen sie. Nicht lesbar: Range-Alarme setzen diesen Lauf aus, statt auf falsche Levels zu springen.
+  let barsOk = true;
+  try { attachBars(candidates, await store.get('discovery-bars', { type: 'json' }), { plain: true }); }
+  catch (e) { barsOk = false; console.warn(`[disc-alerts] Kerzen nicht lesbar: ${e.message}`); }
+
   const [prevStateDoc, prevTrigDoc, histDoc, mkBySym, prevBreakDoc] = await Promise.all([
     store.get(STATE_KEY,   { type: 'json' }).catch(() => null),
     store.get(TRIG_KEY,    { type: 'json' }).catch(() => null),
@@ -258,9 +264,10 @@ export default async () => {
     const q = {
       price,
       rsi: tv.rsi ?? null,
-      ma20:  toEur(tv.ema20, c),
-      ma50:  toEur(tv.ema50, c),
-      ma200: toEur(tv.ema200, c),
+      ma20:  toEur(tv.sma20, c),   // wie die App: SMA (bis 31.12.2026 EMA)
+      ma50:  toEur(tv.sma50, c),
+      ma200: toEur(tv.sma200, c),
+      sma20: toEur(tv.sma20, c), sma50: toEur(tv.sma50, c), sma200: toEur(tv.sma200, c),   // GD-Kreuzungen (ma_cross)
       macd_histogram: (tv.macd != null && tv.macd_signal != null) ? toEur(tv.macd - tv.macd_signal, c) : null,
       volume: tv.average_volume ?? null,
       avg_volume: tv.avg_vol_10d ?? tv.average_volume ?? null,
@@ -294,7 +301,7 @@ export default async () => {
     const snaps = lsHistory[c.id]?.snapshots ?? null;
     const over = c.range_override ?? {};
     const hasManual = +over.sup > 0 || +over.res > 0;
-    let rs = (alarmOn || (hasManual && price != null)) ? rangeState(c, price, snaps, eurUsd) : null;
+    let rs = barsOk && (alarmOn || (hasManual && price != null)) ? rangeState(c, price, snaps, eurUsd) : null;
     const brk = rs?.v.brk ?? null;
     let view = c;                    // Stand, aus dem die Alarme entstehen
     // Reisst ein manuelles Level, gilt für diese Seite wieder die dynamische Systematik.

@@ -8,7 +8,7 @@
  */
 
 import { dimsOf, median, perfOf } from './market-scope.js?v=20261116d';
-import { mcapUsd } from './compare-data.js?v=20261230t';
+import { mcapUsd } from './compare-data.js?v=20261231w';
 
 
 export const SORTS = [

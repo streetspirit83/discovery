@@ -15,8 +15,8 @@ import {
   scoreMovers, macdFlips, rsiExtremes, smaCrosses,
 } from './dashboard-metrics.js?v=20261230t';
 import { newScores } from './new-scores.js?v=20261225d';
-import { momentumEntry, meHit } from './momentum-entry.js?v=20261225c';
-import { trendRisk, TW } from './trend-risk.js?v=20261225d';
+import { momentumEntry, meHit } from './momentum-entry.js?v=20261231w';
+import { trendRisk, TW } from './trend-risk.js?v=20261231w';
 import { trend200 } from './trend200.js?v=20261225c';
 import { sma200DistPct } from './sma200-extremes.js?v=20261106b';
 import { computeBias } from './tv-sentiment.js?v=20260807a';

@@ -10,7 +10,7 @@
 import { icons } from '../lib/icons.js?v=20261103f';
 import { loadD3 } from '../lib/d3-loader.js?v=20261116a';
 import { TVM } from '../lib/tv-market-data.js?v=20261221g';
-import { USD_PER } from '../lib/rankings-filter.js?v=20261230t';
+import { USD_PER } from '../lib/rankings-filter.js?v=20261231w';
 import { MARKETS } from '../lib/tv-fields.js?v=20261123a';
 import { normalizeExchange } from '../lib/exchange-map.js?v=20260701b';
 

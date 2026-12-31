@@ -16,7 +16,7 @@
 import { barFeatures, structureOf } from './trend-bars.js?v=20261225c';
 import { trend200 } from './trend200.js?v=20261225c';
 import { anchorOf, isShort, perfSpan } from './short-history.js?v=20261225c';
-import { peerMedians, momentumContextVersion } from './momentum-entry.js?v=20261225c';
+import { peerMedians, momentumContextVersion } from './momentum-entry.js?v=20261231w';
 import { ptDrift } from './pt-drift.js?v=20261224b';
 
 export const TW_PARTS = [

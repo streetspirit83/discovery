@@ -2,8 +2,8 @@
  * Chartformation als Linien für andere Grafiken (seit 31.12.2026, Vorgabe David): Karte, Entry-Chart, grosser 1J-Chart und die Spalte „Formation“.
  * Reine Logik auf Basis von lib/chart-patterns.js; gezeigt wird immer nur die maßgebliche Formation (`best`). Reine Anzeige.
  */
-import { patternsOf } from './chart-patterns.js?v=20261231a';
-import { formationOf } from './formation-store.js?v=20261231a';
+import { patternsOf } from './chart-patterns.js?v=20261231w';
+import { formationOf } from './formation-store.js?v=20261231w';
 import { setItemSafe } from './safe-storage.js?v=20261225b';
 
 /* Ein Schalter für alle Grafiken, je Gerät, ausgeliefert an. */

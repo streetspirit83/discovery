@@ -17,7 +17,7 @@
 import { icons } from '../lib/icons.js?v=20261220a';
 import { portfolioRows, archiveEntries, archiveByTicker } from '../lib/portfolio-calc.js?v=20261226k';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261230t';
+import { earningsEvents, portfolioSignals } from '../lib/portfolio-signals.js?v=20261231w';
 import { ANALYST_ACTIONS } from '../lib/tv-news.js?v=20261226b';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
 

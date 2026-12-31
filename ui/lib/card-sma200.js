@@ -3,7 +3,7 @@
  * Wo die App die SMA200 der Heimatbörse kennt (Tageskerzen, TV-Tageswerte), gilt sie, umgerechnet mit dem gemessenen Verhältnis beider Reihen wie bei
  * `cardFormation`. So passt der Abstand im Bild zu „SMA200“ auf der Karte. Davor rechnet sie aus den Kursen der Grafik; am Übergang gleicht ein auslaufender Faktor an.
  */
-import { sma200ByDay } from './trend-span.js?v=20261231f';
+import { sma200ByDay } from './trend-span.js?v=20261231w';
 
 const median = (a) => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; };
 const N = 200, FADE = 120, OFF = 0.15;

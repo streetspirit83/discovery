@@ -3,7 +3,7 @@
  * Lage auf einer logarithmischen Skala (100 Mio. bis 5 Bio. USD) mit den Größenklassen der App (`marketCapBucket`), dazu
  * die übrigen Titel des Sub-Sektors aus dem eigenen Bestand (unter `MIN_PEERS` ersatzweise der Sektor). Grob in USD über `mcapUsd`.
  */
-import { mcapUsd } from './compare-data.js?v=20261230t';
+import { mcapUsd } from './compare-data.js?v=20261231w';
 import { normCompanyName } from './merkliste-import.js?v=20261202g';
 
 export const MC_CLASSES = [['Micro', 300e6], ['Small', 2e9], ['Mid', 10e9], ['Large', 200e9], ['Mega', Infinity]];

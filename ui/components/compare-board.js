@@ -16,7 +16,7 @@ import { loadD3 } from '../lib/d3-loader.js?v=20261116a';
 import {
   COMPARE_MAX, seriesColor, treemapGroups, pickSeries, RANGES, rangeStart, rebase,
   rsiBand, peOf, dumbbellDomain, storedSeries, seriesFresh, firstSentence,
-} from '../lib/compare-data.js?v=20261230t';
+} from '../lib/compare-data.js?v=20261231w';
 import { fetchLsHistory, cachedLsHistory } from '../lib/ls-history.js?v=20261213a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));

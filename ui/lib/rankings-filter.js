@@ -24,6 +24,7 @@
  * in Filter und Gewichte ein.
  */
 
+import { copyOf } from './bars-store.js?v=20261231w';
 import { liveHealthScore, liveOverallScore } from './dashboard-metrics.js?v=20261230t';
 import { computePriceClusters } from './price-cluster.js?v=20260807a';
 import { trendScore } from './trend-radar.js?v=20261230t';
@@ -287,7 +288,7 @@ export function dailyPickPool(all, pct, weights = PICK_WEIGHTS) {
 export function liveRankings(cands, { bucket = 'watch', n = CONFIG.candidates, only = null, sectorCap = CONFIG.sectorCap } = {}) {
   const all = [];
   for (const c of cands ?? []) {
-    const m = metricsOf({ ...c, _bucket: c._bucket ?? bucket, watch_flag: c.watch_flag });
+    const m = metricsOf(copyOf(c, { _bucket: c._bucket ?? bucket, watch_flag: c.watch_flag }));
     if (m) { m.c = c; all.push(m); }
   }
   const { scoreList, tableOf, passes } = scorer(all);
@@ -319,7 +320,7 @@ export function liveRankings(cands, { bucket = 'watch', n = CONFIG.candidates, o
 export function rankingPoints(cands, { bucket = 'watch', only = null } = {}) {
   const all = [];
   for (const c of cands ?? []) {
-    const m = metricsOf({ ...c, _bucket: c._bucket ?? bucket, watch_flag: c.watch_flag });
+    const m = metricsOf(copyOf(c, { _bucket: c._bucket ?? bucket, watch_flag: c.watch_flag }));
     if (m) { m.c = c; all.push(m); }
   }
   const { scoreList, tableOf, passes } = scorer(all);
@@ -339,7 +340,7 @@ export function rankingPoints(cands, { bucket = 'watch', only = null } = {}) {
 export function buildRankings(cands, { tradingDay = null, stale = [], depotChecked = true, pickWeights = PICK_WEIGHTS, pickMethodVersion = 0 } = {}) {
   const staleKeys = new Set(stale.map(keyOf));
   const all = cands
-    .map((c) => metricsOf({ ...c, _stale: staleKeys.has(keyOf(c)) }))
+    .map((c) => metricsOf(copyOf(c, { _stale: staleKeys.has(keyOf(c)) })))
     .filter(Boolean);
 
   const { pct, scoreList, tableOf, passes } = scorer(all);

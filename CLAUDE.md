@@ -114,6 +114,15 @@ Worker (`window.Capacitor`). Eine neue UI-Fassung kommt erst mit einem neuen APK
 - Messen: `diag-startup-bench.yml` (Handy, CPU 4× gedrosselt, kalt/warm, optional CPU-Profil) und `diag-blob-sizes.yml`.
   Marken `app:init`, `blob:*`, `app:first-render` stehen im Performance-Panel.
 
+## Kerzen getrennt von den Listen (seit 31.12.2026, Vorgabe David; geht älteren Angaben zu `swing_analysis` im Blob vor)
+- Blob **`bars`** {bars: {[ID]: gepackte Analyse}} statt `swing_analysis` in Watchlist/Archiv/Inbox/Export; dort steht nur `line` (64 Schlusskurse, SMA200). Logik, Packen und Umzug: `ui/lib/bars-store.js`, Test `node tools/bars-store/test.mjs`
+  (echte `storage.js` mit Speicher im Arbeitsspeicher). Umgezogene Listen tragen `lite: true`.
+- **App:** erste Zeichnung ohne Kerzen (Kurslinie aus `line`), dann `loadBars` → `attachBars` hängt sie als nicht-aufzählbares `swing_analysis` an, eine Neuzeichnung. Alle Rechnungen lesen weiter `c.swing_analysis`. **Titel nie mit `{ ...c }` kopieren,
+  wenn danach mit Kerzen gerechnet wird, sondern mit `copyOf(c, patch)`.** Was Kerzen braucht, startet nach `loadBars()`. „Watch + Archiv“ zeigt beim Start zuerst die Watchlist.
+- **Schreiben** unverändert über `updateCandidate(…, { swing_analysis })`: `storage.js` leitet es bei `lite` in den Blob `bars` um (`liftBars`), auch für alte App-Fassungen (Android). Viele auf einmal: Op `patch_bars`.
+- **Läufe**, die mit ME, TW, Trend o. ä. rechnen, rufen nach dem Lesen `withBars` (`tools/lib/bars.mjs`). `check-alerts` (Range-Levels) und `research` hängen die Kerzen selbst an; sind sie nicht lesbar, setzen Range-Alarme einen Lauf aus.
+- Umzug und Rückweg: `migrate-bars.yml` (`check, backup, copy, verify, cut`, zurück mit `paste`).
+
 ## Key Design Decisions
 - All storage goes through Netlify Blobs (4 blobs: inbox, archive, export, watch)
 - Dedup by symbol+exchange: inbox merges sources, archive/export skips
@@ -1290,11 +1299,10 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   „Setup“, in Standard sichtbar, in Live wählbar, nicht in Karten): sortiert frische Ausbrüche nach oben zuerst, Spaltenfilter nach Formationsart; ohne aktuelle Kerzen „—“. **Ampel:** Trendbreite und Trendstärke je Region stehen immer
   sichtbar unter der Indexzeile (`strengthBlock`), nicht mehr im Marktüberblick; Quelle Marktregime und Marktlage, ohne Knopfdruck.
 - **Formationen-Nachtlauf** (seit 31.12.2026, Vorgabe David; `tools/formations/run.mjs`, `formations.yml` werktags 22:52 UTC, Test `node tools/formations/test.mjs`): holt je Titel aus Watchlist und Archiv zwei Jahre Tageskerzen
-  (Yahoo direkt, ersatzweise Proxy, US-Titel zuletzt TwelveData, höchstens 60 je Lauf) und speichert nur das Ergebnis als `formation` am Kandidaten (unter 2 KB, `lib/formation-store.js`), nie die Kerzen. Liste, Filter, Karte und Signal lesen
-  `formationOf(c)`: jüngere Quelle gewinnt, bei gleichem Tag die eigenen Kerzen. Detail-Sheet und Kaufzone rechnen weiter aus `swing_analysis`. Andere Rechnung in `chart-patterns.js`: `FO_VERSION` hochzählen, sonst zeigt die App bis zum nächsten Lauf den alten Stand.
+  (Yahoo direkt, ersatzweise Proxy, US-Titel zuletzt TwelveData, höchstens 60 je Lauf), schreibt die volle Analyse in den Blob `bars` und an den Titel `formation` (`lib/formation-store.js`) samt `line`. Liste, Filter, Karte und Signal lesen
+  `formationOf(c)`: jüngere Quelle gewinnt, bei gleichem Tag die Kerzen. Räumt Kerzen gelöschter Titel auf. Andere Rechnung in `chart-patterns.js`: `FO_VERSION` hochzählen.
 - **GD-Kreuzung als Alarm** (`ma_cross`, seit 30.12.2026): Alert-Fenster, Gruppe „GD-Kreuzungen“. `from` = Seite bei der Anlage, feuert beim Wechsel (Kurs erst ab `MA_BAND` 1 % jenseits). Rechnet mit `q.sma20/50/200`; die älteren
-  `ma20/50/200_below` rechnen auf dem Server mit EMA, in der App mit SMA. `status-logic.js` in `ui/lib` und `netlify-backend` gleich halten.
-  **Serverteil noch nicht auf `main`** (Vorgabe David: vorerst kein Netlify-Deploy): liegt fertig auf dem Zweig `claude/gd-alarme-server`. Bis dahin kein Push, das Alert-Fenster sagt es (`MA_CROSS_PUSH` in `alerts.js`, danach auf `true`).
+  `ma20/50/200_below` rechnen seit 31.12.2026 auch auf dem Server mit SMA. `status-logic.js` in `ui/lib` und `netlify-backend` gleich halten. Push seit 31.12.2026 aktiv (`MA_CROSS_PUSH`). SMA-Werte frischt nur Bucket-Refresh, Rotation und die App auf, der Kurs kommt alle 20 min.
 - **Börsenfeiertage im Monitor-Bericht** (seit 26.12.2026): `tv_data.bar_day` (Scanner-Spalte 151 `time_business_day`, Handelstag des letzten Kurses). Liegt er vor
   dem Handelstag, war die Heimatbörse zu: `chg_1d` zählt als 0, der Titel fehlt unter den Tages- und Volumen-Movers (`closed` in `buildReport`), `breadth.exchange_closed`
   zählt sie, `stocks[].exchange_closed` markiert sie. Anlass: 24.12.2026, 89 Europa-Titel trugen die Bewegung vom 23.12. doppelt.

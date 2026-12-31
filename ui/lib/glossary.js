@@ -7,16 +7,16 @@
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
-import { CP } from './chart-patterns.js?v=20261231a';
+import { CP } from './chart-patterns.js?v=20261231w';
 import { PHASES, TB } from './trend-strength.js?v=20261230t';
-import { BZ, BZ_KIND } from './buy-zone.js?v=20261231a';
-import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
-import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
+import { BZ, BZ_KIND } from './buy-zone.js?v=20261231w';
+import { ME, ME_PARTS } from './momentum-entry.js?v=20261231w';
+import { TW, TW_PARTS } from './trend-risk.js?v=20261231w';
 import { TR } from './trade-rules.js?v=20261230k';
 import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
-import { UM } from './upheaval.js?v=20261231v';
-import { SPAN, S20 } from './trend-span.js?v=20261231f';
+import { UM } from './upheaval.js?v=20261231w';
+import { SPAN, S20 } from './trend-span.js?v=20261231w';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';

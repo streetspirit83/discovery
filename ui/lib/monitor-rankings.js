@@ -5,8 +5,8 @@
  * Das KI-Wochenranking und die Tagessieger rechnen weiter mit lib/rankings-filter.js.
  */
 import { newScores } from './new-scores.js?v=20261225d';
-import { momentumEntry, meHit } from './momentum-entry.js?v=20261225c';
-import { trendRisk } from './trend-risk.js?v=20261225d';
+import { momentumEntry, meHit } from './momentum-entry.js?v=20261231w';
+import { trendRisk } from './trend-risk.js?v=20261231w';
 
 export const MR_LISTS = [
   { key: 'both', label: 'Beides', question: 'Wer ist als Trade und als Anlage stark?', score: (m) => (m.score >= 67 && m.sub >= 67 ? Math.min(m.score, m.sub) : null) },

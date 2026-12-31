@@ -10,11 +10,11 @@
  * höchstens 7 Tage zurückliegt (`earnings_last_date`).
  */
 
-import { signalColumns } from './market-signals.js?v=20261230t';
-import { situationKey, SETUP_TYPES } from './setup-metrics.js?v=20261225o';
+import { signalColumns } from './market-signals.js?v=20261231w';
+import { situationKey, SETUP_TYPES } from './setup-metrics.js?v=20261231w';
 import { smaReversal } from './sma-trend-score.js?v=20261225o';
 import { resBreak1d } from './res-break.js?v=20261202a';
-import { momentumEntry, meHit } from './momentum-entry.js?v=20261225c';
+import { momentumEntry, meHit } from './momentum-entry.js?v=20261231w';
 
 const DAY = 86400000;
 const tsOf = (v) => {

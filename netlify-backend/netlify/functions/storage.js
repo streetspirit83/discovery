@@ -7,6 +7,7 @@
 
 import { getStore } from '@netlify/blobs';
 import { trashInto, takeFromTrash, bury, lockedKeys } from './lib/trash.js';
+import { liftBars, patchBars, copyToBars, cutFromList, pasteToList } from '../../../ui/lib/bars-store.js';
 
 const BLOB_NAMES = {
   inbox: 'discovery-inbox',
@@ -23,6 +24,7 @@ const BLOB_NAMES = {
   trash: 'discovery-trash',
   graveyard: 'discovery-graveyard',
   dynamics: 'discovery-dynamics',
+  bars: 'discovery-bars',
 };
 
 /* Der review-Blob führt keine Kandidaten, sondern Tages-Briefings der
@@ -42,7 +44,9 @@ const BRIEFING_BLOBS = new Set(['review', 'market']);
 /* `views`: Ansichts-Zähler der App (lib/view-tracker.js) {views: {"SYM:BÖRSE": [Anzahl, zuletzt]}}, damit
    gesehen/ungesehen auf allen Geräten gleich ist (seit 08.12.2026). Die App führt beim Schreiben zusammen. */
 /* `dynamics`: Zeitstände der Dynamik-Karte (ui/lib/dyn-stands.js), geschrieben von tools/dynamics/run.mjs und „Aktualisieren“ im Briefing. */
-const STATE_BLOBS = new Set(['monitor', 'analyst', 'scout', 'scout_events', 'views', 'graveyard', 'dynamics']);
+/* `bars`: Tageskerzen je Titel (ui/lib/bars-store.js), seit 31.12.2026 getrennt von den Listen. Ändern nur über `patch_bars` oder `swing_analysis` in den Update-Ops. */
+const STATE_BLOBS = new Set(['monitor', 'analyst', 'scout', 'scout_events', 'views', 'graveyard', 'dynamics', 'bars']);
+const LISTS = ['inbox', 'archive', 'export', 'watch'];
 
 // Tombstone list: symbol:exchange keys of candidates the user hard-deleted
 // from the inbox. Keeps the scheduled adapters from re-adding them WITHOUT
@@ -127,6 +131,17 @@ async function readBlobDoc(store, blobType) {
 async function writeBlobDoc(store, blobType, doc) {
   doc.updated_at = new Date().toISOString();
   await store.setJSON(BLOB_NAMES[blobType], doc);
+}
+
+/* Kerzen-Speicher ändern. Er muss lesbar sein: `readBlobDoc` liefert bei einem Lesefehler einen leeren Blob, der beim Schreiben alle Kerzen löschte. */
+async function readBars(store) {
+  const data = await store.get(BLOB_NAMES.bars, { type: 'json' });
+  return data ?? { schema_version: 'discovery-bars-1.0', blob_type: 'bars', bars: {} };
+}
+async function liftInto(store, doc, ups) {
+  const r = liftBars(doc, ups);
+  if (r.items) { const b = await readBars(store); patchBars(b, r.items); await writeBlobDoc(store, 'bars', b); }
+  return r.ups;
 }
 
 export default async function handler(req) {
@@ -353,11 +368,12 @@ export default async function handler(req) {
     }
 
     const doc = await readBlobDoc(store, blobType);
+    const lifted = await liftInto(store, doc, updates);
     const idxMap = new Map(doc.candidates.map((c, i) => [c.id, i]));
     const now = new Date().toISOString();
     let updated = 0;
 
-    for (const { candidate_id: candidateId, updates: candidateUpdates } of updates) {
+    for (const { candidate_id: candidateId, updates: candidateUpdates } of lifted) {
       const idx = idxMap.get(candidateId);
       if (idx === undefined) continue;
       doc.candidates[idx] = {
@@ -388,10 +404,11 @@ export default async function handler(req) {
     if (idx === -1) {
       return respond(404, { ok: false, error: `Candidate ${candidateId} not found in ${blobType}` });
     }
+    const [lifted] = await liftInto(store, doc, [{ candidate_id: candidateId, updates }]);
 
     doc.candidates[idx] = {
       ...doc.candidates[idx],
-      ...updates,
+      ...lifted.updates,
       id: doc.candidates[idx].id, // never overwrite id
       last_updated_at: new Date().toISOString(),
     };
@@ -583,6 +600,40 @@ export default async function handler(req) {
 
     log('info', 'storage: move_candidate', { candidateId, fromBlob, toBlob });
     return respond(200, { ok: true, id: candidateId });
+  }
+
+  // --- op: patch_bars (Kerzen je Titel setzen; `keep` = nur diese IDs behalten) ---
+  if (op === 'patch_bars') {
+    const { items, keep } = body;
+    if (!items || typeof items !== 'object') return respond(400, { ok: false, error: 'Missing items' });
+    const doc = await readBars(store), updated = patchBars(doc, items);
+    let pruned = 0;
+    if (Array.isArray(keep) && keep.length) { const k = new Set(keep); for (const id of Object.keys(doc.bars)) if (!k.has(id)) { delete doc.bars[id]; pruned++; } }
+    await writeBlobDoc(store, 'bars', doc);
+    log('info', 'storage: patch_bars', { updated, pruned });
+    return respond(200, { ok: true, updated, pruned });
+  }
+
+  // --- op: migrate_bars (Umzug der Kerzen: backup → copy → cut, zurück mit paste) ---
+  if (op === 'migrate_bars') {
+    const { step, list } = body;
+    if (!LISTS.includes(list)) return respond(400, { ok: false, error: `Unknown list: ${list}` });
+    const text = await store.get(BLOB_NAMES[list], { type: 'text' });
+    if (!text) return respond(200, { ok: true, n: 0, empty: true });
+    if (step === 'backup') {
+      const key = `backup-${String(body.name ?? 'bars').replace(/[^a-z0-9-]/gi, '')}-${BLOB_NAMES[list]}`;
+      await store.set(key, text);
+      const back = await store.get(key, { type: 'text' });
+      return respond(back === text ? 200 : 500, { ok: back === text, key, size: text.length });
+    }
+    const doc = JSON.parse(text), bars = await readBars(store);
+    let n;
+    if (step === 'copy') { n = copyToBars(doc, bars); await writeBlobDoc(store, 'bars', bars); }
+    else if (step === 'cut') { copyToBars(doc, bars); await writeBlobDoc(store, 'bars', bars); n = cutFromList(doc, bars); await writeBlobDoc(store, list, doc); }
+    else if (step === 'paste') { n = pasteToList(doc, bars); await writeBlobDoc(store, list, doc); }
+    else return respond(400, { ok: false, error: `Unknown step: ${step}` });
+    log('info', 'storage: migrate_bars', { step, list, n });
+    return respond(200, { ok: true, n });
   }
 
   return respond(400, { ok: false, error: `Unknown op: ${op}` });

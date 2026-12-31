@@ -45,6 +45,7 @@
 
 import { getStore } from '@netlify/blobs';
 import { promptVars } from '../../../ui/lib/research-prompt.js';
+import { attachBars } from '../../../ui/lib/bars-store.js';
 import { fairValue } from '../../../ui/lib/tv-reverse-dcf.js';
 
 const HEADERS = {
@@ -147,6 +148,7 @@ export default async (req) => {
     }
     const c = findCandidate(doc.candidates, { id, doc: docId, symbol });
     if (!c) return respond(404, { ok: false, error: 'Titel nicht im Watch-Bucket' });
+    if (!c.swing_analysis) attachBars([c], await store.get('discovery-bars', { type: 'json' }).catch(() => null));   // Kerzen für die Prompt-Anker
     return respond(200, {
       ok: true,
       candidate: {

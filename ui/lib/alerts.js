@@ -241,7 +241,7 @@ export function buildClusterAlert({ side, kind = 'watch', note = '' }) {
 
 /* GD-Kreuzungen (seit 30.12.2026, Vorgabe David): Der Alarm wartet auf den Wechsel gegenüber heute. Steht der Kurs unter der SMA200, meldet er das Überschreiten, sonst das Unterschreiten. */
 /** Prüft der Server GD-Kreuzungen schon? Auf true setzen, sobald der Zweig `claude/gd-alarme-server` deployt ist; bis dahin nur Anzeige in der App. */
-export const MA_CROSS_PUSH = false;
+export const MA_CROSS_PUSH = true;
 export const MA_CROSSES = [{ id: 'p50', fast: 'price', slow: 50 }, { id: 'p200', fast: 'price', slow: 200 }, { id: '20x50', fast: 20, slow: 50 }, { id: '50x200', fast: 50, slow: 200 }];
 export function maCrossLabel({ fast, slow }, from) {
   const up = from < 0;

@@ -17,6 +17,7 @@
  *
  * Env: DISCOVERY_BACKEND_URL, DISCOVERY_SECRET, optional FORCE_MODE=dry, NO_REPORT, TRIGGER
  */
+import { withBars } from '../lib/bars.mjs';
 import { fetchTVEnrichment, fetchFxRate } from '../../ui/lib/tv-enrichment.js';
 import { fetchMerklisteEntries, applyMerklisteEntries } from '../../ui/lib/merkliste-import.js';
 import { normalizeExchange } from '../../ui/lib/exchange-map.js';
@@ -83,6 +84,7 @@ async function main() {
   log(`Modus: ${live ? 'SCHARF' : 'Probelauf'}${process.env.FORCE_MODE === 'dry' ? ' (erzwungen)' : ''} · Regeln Version ${RULES.version}`);
   if (!trash && live) fail('Papierkorb nicht lesbar (Backend ohne Rotation 6?)');
 
+  await withBars((b) => storage({ op: 'read', blob_type: b }), watch, archive, inbox);
   const seen = new Set(), all = [], inboxDupes = [];
   for (const [bucket, blob] of [['watch', watch], ['archive', archive], ['inbox', inbox]]) {   // Inbox zuletzt: dort ist der Doppelte ohne Notizen
     for (const c of blob?.candidates ?? []) {

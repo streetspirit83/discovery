@@ -5,7 +5,7 @@
  * Header wie `tv-swings.js`: ohne Origin/Referer antwortet Yahoo mit 429.
  */
 
-import { parseYahooChart } from './tv-swings.js?v=20260818a';
+import { parseYahooChart } from './tv-swings.js?v=20261231w';
 
 const YF_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

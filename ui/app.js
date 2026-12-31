@@ -2,36 +2,37 @@
  * Discovery Workspace – Main App
  */
 
-import { COLUMN_FILTERS } from './components/column-filter.js?v=20261231v';
-import { openGlossary } from './components/glossary-modal.js?v=20261231v';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261231v';
-import { openCompareBoard } from './components/compare-board.js?v=20261230t';
+import { COLUMN_FILTERS } from './components/column-filter.js?v=20261231w';
+import { openGlossary } from './components/glossary-modal.js?v=20261231w';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20261231w';
+import { openCompareBoard } from './components/compare-board.js?v=20261231w';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261231d';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261231v';
+import { CandidateDetail, prognoseOf } from './components/candidate-detail.js?v=20261231w';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
 import { renderExportModal } from './components/export-modal.js';
-import { renderAlertModal } from './components/alert-modal.js?v=20261230t';
-import { openTriggerEditor } from './components/trigger-modal.js?v=20261230t';
+import { renderAlertModal } from './components/alert-modal.js?v=20261231w';
+import { openTriggerEditor } from './components/trigger-modal.js?v=20261231w';
 import { openNachkaufModal } from './components/nachkauf-modal.js?v=20261222b';
 import { openAiPromptModal } from './components/ai-prompt-modal.js?v=20261103f';
-import { openPeerImportModal } from './components/peer-import-modal.js?v=20261226b';
-import { triggeredCount } from './lib/alerts.js?v=20261230t';
-import { renderMarketsModal } from './components/markets-modal.js?v=20261230t';
+import { openPeerImportModal } from './components/peer-import-modal.js?v=20261231w';
+import { triggeredCount } from './lib/alerts.js?v=20261231w';
+import { renderMarketsModal } from './components/markets-modal.js?v=20261231w';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261231v';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20261231w';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261230a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
-import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261225c';
-import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261230a';
+import { setMomentumContext, invalidateMomentumContext, momentumEntry } from './lib/momentum-entry.js?v=20261231w';
+import { computeLiveDay, usSession, LIVE_EVERY_MS, berlinDay } from './lib/market-day-live.js?v=20261231w';
 import { loadCharts } from './lib/lwc-loader.js?v=20261107b';
 import { cacheGet, cachePut } from './lib/blob-cache.js?v=20261107f';
+import { attachBars, packBars } from './lib/bars-store.js?v=20261231w';
 import { renderMarketBriefingModal } from './components/market-briefing-modal.js?v=20261231a';
 import { fetchTrends, fetchMarketRows } from './lib/market-day-data.js?v=20261229c';
 import { marketBreadthOf } from './lib/market-day.js?v=20261229c';
@@ -44,7 +45,7 @@ import { tradeRule } from './lib/trade-rules.js?v=20261230k';
 import { regionOf } from './lib/score-neu.js?v=20261225d';
 import { loadOrder, withPosition, isStale, readMemory, nextMemory, saveMemory, beforeOf, fetchQuotes } from './lib/ls-dynamics.js?v=20261228f';
 import { sectorRowOf } from './lib/dyn-groups.js?v=20261229f';
-import { mcapUsd } from './lib/compare-data.js?v=20261230t';
+import { mcapUsd } from './lib/compare-data.js?v=20261231w';
 import { loadDynamics, dynOf, dynKey } from './lib/live-dynamics.js?v=20261230a';
 import { isEtf } from './lib/instrument-type.js?v=20260831a';
 import { openRangesModal } from './components/ranges-modal.js?v=20261214a';
@@ -52,8 +53,8 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261231v';
-import { renderCompareModal } from './components/compare-modal.js?v=20261230t';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20261231w';
+import { renderCompareModal } from './components/compare-modal.js?v=20261231w';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
 import { fetchTVEnrichment, fetchFxRate, fetchMarketIndicators, EXCHANGE_CURRENCY } from './lib/tv-enrichment.js?v=20261226b';
@@ -62,8 +63,8 @@ import { trackSignals } from './lib/signal-tracker.js?v=20261230t';
 import { fetchCompanyProfile, fetchCompanyNews, fetchLatestTranscript, compactProfile, cachedCompanyProfile } from './lib/company-profile.js?v=20261101b';
 import { fetchTvNews, buildTvNews, mergeNews } from './lib/tv-news.js?v=20261226b';
 import { netBalance } from './lib/analyst-events.js?v=20261226b';
-import { fetchStocktwitsSentiment } from './lib/stocktwits-sentiment.js?v=20260818a';
-import { fetchFmpValuation } from './lib/fmp-valuation.js?v=20260818a';
+import { fetchStocktwitsSentiment } from './lib/stocktwits-sentiment.js?v=20261231w';
+import { fetchFmpValuation } from './lib/fmp-valuation.js?v=20261231w';
 import { fetchYahooTargets, yahooSymbol, yahooFresh } from './lib/analyst-targets.js?v=20260819g';
 import { fetchLsQuote } from './lib/ls-intraday.js?v=20261026a';
 import { fetchLsHistory, cachedLsHistory } from './lib/ls-history.js?v=20261213a';
@@ -73,10 +74,10 @@ import { autoFetchPlan } from './lib/detail-autofetch.js?v=20260918a';
 import { buildResearchPrompt, PROMPT_TEMPLATES } from './lib/research-prompt.js?v=20261026b';
 import { promptUrl } from './lib/quick-take-prompt.js?v=20261204a';
 import { resolvePrimaryByIsin } from './lib/symbol-search.js?v=20260807a';
-import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261226b';
-import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261230t';
-import { cachedSectorMarket } from './lib/sector-market.js?v=20261230t';
-import { buildSectorTree } from './lib/sector-tree.js?v=20261230t';
+import { parsePeerHash, candidateKey } from './lib/peer-import.js?v=20261231w';
+import { parseScoreHash, sectorCode, addRun } from './lib/sector-outlook.js?v=20261231w';
+import { cachedSectorMarket } from './lib/sector-market.js?v=20261231w';
+import { buildSectorTree } from './lib/sector-tree.js?v=20261231w';
 import { buildLinks } from './lib/link-builder.js';
 import { normalizeExchange } from './lib/exchange-map.js';
 import { MOCK_INBOX, MOCK_ARCHIVE, MOCK_EXPORT, MOCK_WATCH } from './lib/schema.js';
@@ -92,13 +93,13 @@ import { MEGA_CLUSTERS } from './lib/sector-clusters.js?v=20260807a';
 import { newScores } from './lib/new-scores.js?v=20261225d';
 import { ADAPTERS, triggerAdapter, hasGithubPat } from './lib/adapter-trigger.js?v=20261123a';
 import { fetchMerklisteEntries, applyMerklisteEntries, normCompanyName, nameToken, uniqueTokenMap } from './lib/merkliste-import.js?v=20261202g';
-import { openPortfolioModal } from './components/portfolio-modal.js?v=20261230t';
+import { openPortfolioModal } from './components/portfolio-modal.js?v=20261231w';
 import { viewStart, viewEnd, STALE_DAYS, initViewSync } from './lib/view-tracker.js?v=20261208c';
 import { computeBias, biasRingSVG, biasLabel } from './lib/tv-sentiment.js?v=20260807a';
-import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20260818a';
+import { fetchSwingAnalysis, isUsTicker, swingErrorText } from './lib/tv-swings.js?v=20261231w';
 import { peerStats, etfRelation, sectorEtf } from './lib/sector-context.js?v=20261220g';
-import { fetchEtfBars } from './lib/sector-etf-fetch.js?v=20261205s';
-import { loadSectorEtfs } from './lib/sector-corr.js?v=20261231i';
+import { fetchEtfBars } from './lib/sector-etf-fetch.js?v=20261231w';
+import { loadSectorEtfs } from './lib/sector-corr.js?v=20261231w';
 
 // ── Inline Lucide SVG for shell icons ─────────────────────────────────────────
 const luc = (d, s = 20) =>
@@ -1378,6 +1379,29 @@ function closeRunSheet() {
    Jedes spätere Laden (nach Verschieben, Löschen, Aktualisieren) geht direkt an den
    Server – sonst blitzte nach einer Aktion kurz der alte Stand auf. */
 const blobSeen = new Set();
+/* Kerzen liegen seit 31.12.2026 in einem eigenen Blob (lib/bars-store.js). Die Liste zeichnet ohne sie, sie kommen danach dazu. */
+let barsDoc = null, barsJob = null;
+function loadBars() {
+  return (barsJob ??= (async () => {
+    if (useMock || !storageClient) return;
+    const cached = await cacheGet(backendBase(), 'bars');
+    if (cached?.blob?.bars) useBars(cached.blob);
+    try {
+      const r = await storageClient.readBlobIfChanged('bars', cached?.etag ?? null);
+      performance.mark(`bars:${r.unchanged ? 'unchanged' : 'fetched'}`);
+      if (r.data?.bars) { useBars(r.data); idle(() => cachePut(backendBase(), 'bars', r.data, r.etag)); }
+    } catch (err) { console.warn('[bars] nicht geladen:', err.message); }
+  })());
+}
+function useBars(doc) {
+  barsDoc = doc;
+  let n = 0;
+  for (const b of ['watch', 'archive', 'inbox', 'export']) n += attachBars(allBlobs[b]?.candidates, doc);
+  if (!n) return;
+  invalidateMomentumContext();
+  candidateList?.renderRowsSoon(0);
+  if (candidateDetail?.candidate) candidateDetail.render();
+}
 const backendBase = () => localStorage.getItem('discovery_backend_url') ?? '';
 
 /* Liest frisch vom Server. Mit `etag` (aus dem Cache) nur, wenn sich der Blob
@@ -1392,6 +1416,7 @@ async function fetchBlob(blobType, etag = null) {
   }
   if (r.unchanged) return null;
   const blob = r.data;
+  attachBars(blob?.candidates, barsDoc);
   idle(() => cachePut(backendBase(), blobType, blob, r.etag));
   return blob;
 }
@@ -1409,6 +1434,7 @@ async function loadBlob(blobType) {
     const cached = await cacheGet(backendBase(), blobType);
     performance.mark(`blob:${blobType}:cache-${cached ? 'hit' : 'miss'}`);
     if (cached?.blob?.candidates) {
+      attachBars(cached.blob.candidates, barsDoc);
       revalidateBlob(blobType, cached.blob, cached.etag);
       return cached.blob;
     }
@@ -1470,7 +1496,12 @@ function scheduleViewRefresh() {
 // nach Symbol+Börse zeigt sie einmal, Watch gewinnt. Die Herkunft trägt jedes
 // Objekt als nicht-aufzählbares `_bucket` — es landet so nie im Blob.
 async function buildAllBlob() {
-  const [watch, archive] = await Promise.all([ensureBlob('watch'), ensureBlob('archive')]);
+  const archiveJob = ensureBlob('archive'), watch = await ensureBlob('watch');
+  // Beim Start nicht aufs Archiv warten: erst die Watchlist zeigen, das Archiv kommt mit der nächsten Zeichnung dazu.
+  let archive = allBlobs.archive ?? null;
+  if (!archive && !allBlobs.all) archive = await Promise.race([archiveJob, new Promise((r) => setTimeout(r, 60, null))]);
+  else archive = await archiveJob;
+  if (!archive) archiveJob.then(() => { if (currentBlobType === 'all') scheduleViewRefresh(); });
   const seen = new Set(), candidates = [];
   for (const [bucket, blob] of [['watch', watch], ['archive', archive]]) {
     for (const c of blob?.candidates ?? []) {
@@ -1504,7 +1535,10 @@ function routeAll(sc) {
   };
   const after = () => setTimeout(rebuildAllView, 0);
   const route = {
-    updateCandidate: (b, id, u) => sc.updateCandidate(b === 'all' ? bucketOfId(id) : b, id, u),
+    updateCandidate: (b, id, u) => {
+      if (u?.swing_analysis && barsDoc?.bars) barsDoc.bars[id] = packBars(u.swing_analysis);   // frisch geladene Kerzen überstehen ein Neuladen der Liste
+      return sc.updateCandidate(b === 'all' ? bucketOfId(id) : b, id, u);
+    },
     bulkUpdateCandidates: async (b, ups) => {
       if (b !== 'all') return sc.bulkUpdateCandidates(b, ups);
       for (const [bk, ids] of group(ups.map((u) => u.candidate_id))) {
@@ -1546,6 +1580,7 @@ function routeAll(sc) {
   });
 }
 
+const blobJobs = {};
 async function ensureBlob(blobType) {
   if (blobType === 'all') {
     allBlobs.all = await buildAllBlob();
@@ -1553,8 +1588,11 @@ async function ensureBlob(blobType) {
     return allBlobs.all;
   }
   if (!allBlobs[blobType]) {
-    allBlobs[blobType] = await loadBlob(blobType);
-    invalidateMomentumContext();
+    // Mehrere Stellen fragen beim Start zugleich: ein Abruf für alle. Veraltet kann er nicht sein, `fetchBlob` liest nach jedem Schreibvorgang neu.
+    const job = (blobJobs[blobType] ??= loadBlob(blobType));
+    const blob = await job;
+    if (blobJobs[blobType] === job) delete blobJobs[blobType];
+    if (!allBlobs[blobType]) { allBlobs[blobType] = blob; invalidateMomentumContext(); }
   }
   return allBlobs[blobType];
 }
@@ -1599,8 +1637,9 @@ async function switchBlob(blobType) {
     renderSegbar();                                  // Sektor-Buttons nur in Watch + Archiv
     if (blobType !== 'inbox' && blobType !== 'archive') candidateList.setDupMap(null);
   });
-  loadEurBasis(allBlobs[blobType].candidates, blobType);
-  loadSectorCorr(allBlobs[blobType].candidates);    // ETF-Kurse für Spalte „Sek-r“ und Monitor-Karte
+  // Beides rechnet mit den Kerzen, deshalb erst danach (ETF-Kurse für Spalte „Sek-r“ und Monitor-Karte).
+  const shown = allBlobs[blobType].candidates;
+  loadBars().then(() => { loadEurBasis(shown, blobType); loadSectorCorr(shown); });
   refreshDupMarkers();                               // fire & forget
   if (blobType === 'inbox') autoTrCheckNewInbox();   // fire & forget
 }
@@ -3671,7 +3710,7 @@ async function init() {
     const secret     = localStorage.getItem('discovery_secret');
     const afterWrite = () => { if (currentBlobType === 'watch' || currentBlobType === 'all') { candidateList.renderRows(); updateAlertBadge(); } };
     loadCharts().then(() => openRangesModal({
-      getCandidates: async () => (await ensureBlob('watch'))?.candidates ?? [],
+      getCandidates: async () => { const [w] = await Promise.all([ensureBlob('watch'), loadBars()]); return w?.candidates ?? []; },   // mit Kerzen, sonst lüde das Fenster sie einzeln nach
       getFx: resolveFxRate,
       autoLs: !!uiState.liveCols,            // LS beim Öffnen nur mit Live-Schalter
       persist: canWrite
@@ -3810,6 +3849,7 @@ async function init() {
       useMock = !isConfigured();
       storageClient = isConfigured() ? routeAll(loadStorageClient()) : null;
       allBlobs = { inbox: null, archive: null, export: null, watch: null, all: null };
+      barsDoc = null; barsJob = null;
       invalidateMomentumContext();
       updateMockBadge();
       await switchBlob(currentBlobType);

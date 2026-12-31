@@ -1,0 +1,22 @@
+name: Wartung – Kerzen umziehen
+on:
+  workflow_dispatch:
+    inputs:
+      steps: { description: 'check, backup, copy, verify, cut, paste (kommagetrennt)', default: 'check' }
+      name: { description: 'Name der Sicherung', default: 'kerzen-20261231' }
+concurrency:
+  group: migrate-bars
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/maintenance/migrate-bars.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          STEPS: ${{ inputs.steps }}
+          NAME: ${{ inputs.name }}

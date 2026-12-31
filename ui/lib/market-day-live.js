@@ -14,6 +14,7 @@
  * oben; `post` (nach US-Schluss bis Mitternacht New York) = Schlussstand, automatisch nur einmal gerechnet.
  * In jeder Phase dazu `abroad` = eigene Ampel Asien · Europa mit DAX-Schlagzeilen von heute (ein Abruf mehr), ohne Einfluss auf die US-Ampel.
  */
+import { copyOf } from './bars-store.js?v=20261231w';
 import { marketDay, dedupeUniverse, marketBreadthOf } from './market-day.js?v=20261229c';
 import { newsMood } from './market-world.js?v=20261222b';
 import { fetchIndices, fetchMarketRows, fetchSlopes, fetchWorld } from './market-day-data.js?v=20261229c';
@@ -100,7 +101,7 @@ async function liveUniverse(auth, universe) {
   const out = universe.map((c) => {
     const d = fresh.get(c);
     if (!d) return c;
-    return { ...c, tv_data: { ...c.tv_data, close: d[0], change_1d: d[1], sma50: d[2], sma200: d[3], volume: d[4], average_volume_30d_calc: d[5] } };
+    return copyOf(c, { tv_data: { ...c.tv_data, close: d[0], change_1d: d[1], sma50: d[2], sma200: d[3], volume: d[4], average_volume_30d_calc: d[5] } });
   });
   return { universe: out, fresh: fresh.size, failed };
 }
