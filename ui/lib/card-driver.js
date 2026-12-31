@@ -31,12 +31,14 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 
 const pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1).replace('.', ',')}\u00a0%`;
 const dm = (t) => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Berlin' });
 
-/** Börsengang als deutsches Datum: Firmenprofil (ROIC), ersatzweise TradingView; null ohne Angabe. */
+/** Börsengang als MM/JJJJ: Firmenprofil (ROIC), ersatzweise TradingView; null ohne Angabe. */
 export function ipoText(c) {
-  const r = /^(\d{4})(?:-(\d{2})-(\d{2}))?/.exec(String(c?.company_profile?.facts?.ipo_date ?? ''));
-  if (r) return r[2] ? `${r[3]}.${r[2]}.${r[1]}` : r[1];
+  const r = /^(\d{4})(?:-(\d{2}))?/.exec(String(c?.company_profile?.facts?.ipo_date ?? ''));
+  if (r) return r[2] ? `${r[2]}/${r[1]}` : r[1];
   const t = num(c?.tv_data?.ipo_offer_date);
-  return t == null ? null : new Date(t * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+  if (t == null) return null;
+  const d = new Date(t * 1000);
+  return `${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
 }
 
 /* Art der Meldung → Bezeichnung, wichtigste zuerst. Was hier nicht passt, gilt nicht als Auslöser (Kolumnen, Kurslisten). */
@@ -149,14 +151,16 @@ function otherOf(c, w, move, market, now) {
   return null;
 }
 
+/* Branche je ETF, kurz: Gemessen wird die Bindung an den ETF, nicht an den Sub-Sektor des Titels. */
+const ETF_NAME = { XLK: 'Technologie', XLV: 'Gesundheit', XLF: 'Finanzen', XLP: 'Basiskonsum', XLY: 'Konsum', XLI: 'Industrie', XLB: 'Grundstoffe', XLE: 'Energie', XLU: 'Versorger', XLC: 'Kommunikation', XLRE: 'Immobilien',
+  SMH: 'Halbleiter', IBB: 'Biotech', IGV: 'Software', IHI: 'Medizintechnik', ITA: 'Rüstung', KRE: 'Regionalbanken', GDX: 'Goldminen' };
 /**
  * Rückfall, wenn kein Treiber trägt (Vorgabe David, Anlass TTMI): Der Kurs hängt eng an der Branche. Mittlere und lose Bindung erklären nichts → null.
- * @param corr Ergebnis von `sectorCorr` · Entwicklung des ETF nur, wenn die Kerzen höchstens eine Woche alt sind
+ * Bewusst so kurz, dass der Text am Handy in eine Zeile passt. @param corr Ergebnis von `sectorCorr`
  */
-export function followText(corr, now = Date.now()) {
+export function followText(corr) {
   if (!(corr?.r >= DR.tie)) return null;
-  const p = num(corr.etfPerf?.perf_w), fresh = now - Date.parse(corr.asOf ?? '') <= 7 * DAY;
-  return `Folgt vor allem der Branche (Korrelation ${corr.r.toFixed(2).replace('.', ',')} mit ${corr.etf.sym}${p != null && fresh ? `, dort 5 Tage ${pct(p)}` : ''}): Sektorwende = Kurswende, Einzelnachrichten wirken schwächer`;
+  return `Folgt vor allem der Branche ${ETF_NAME[corr.etf.sym] ?? corr.etf.sym} (Korr. ${corr.r.toFixed(2).replace('.', ',')})`;
 }
 
 /**
