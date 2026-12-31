@@ -53,7 +53,7 @@ import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261231w';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231zc';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231zc';
+import { esc, spark, trendSpark, trendArrow, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231zc';
 import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
 import { cardSma200 } from '../lib/card-sma200.js?v=20261231w';
 import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231zc';
@@ -63,9 +63,11 @@ import { driversOf, gaugeRow } from '../lib/driver-gauge.js?v=20261231zc';
 import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
 import { formationOf } from '../lib/formation-store.js?v=20261231zc';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231zc';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101a';
 import { loadNews } from './upheaval-panel.js?v=20261231zc';
-import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231zc';
+import { cardDriver, etfName, ipoText } from '../lib/card-driver.js?v=20270101a';
+import { clusterStats, corrBars, earningsIn } from '../lib/card-info.js?v=20270101a';
+import { groupName } from '../lib/dyn-groups.js?v=20261229f';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 
@@ -73,6 +75,27 @@ import { translateCached } from '../lib/translate.js?v=20261229f';
    Zweite Darstellung derselben Liste: Jede Zeile bleibt eine <tr> (Filter, Sortierung, Farbstreifen, lange drücken und Spalte → Reiter gelten
    unverändert), per CSS als Karte gesetzt. Reihenfolge der Zellen wie im Kopf: Auswahl (Flagge) · Symbol · bis zu 3 Werte, danach die Firmenzelle. */
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+/* Infozeilen unter der Kursgrafik (seit 01.01.2027, Vorgabe David): Banner Mega-Cluster mit Punkteband, Kurs, dann je Zeile Name · kleine Grafik · Wort.
+   Signal und Trend stehen schon oben auf der Karte. Zeilen ohne Daten fehlen. Neue Treiber aus `driversOf` erscheinen von selbst. */
+const rail = (pos, tone = 'muted') => `<svg viewBox="0 0 64 10" aria-hidden="true"><path d="M2 5H62"/><circle cx="${(5 + 54 * Math.max(0, Math.min(1, pos))).toFixed(1)}" cy="5" r="4" class="dg-${tone}"/></svg>`;
+function cardInfo(c, info, busy) {
+  const tv = c.tv_data, q = c.ls_quote, cl = info?.cluster ?? clusterStats(c), corr = sectorCorr(c), x = ruleOf(c), z = x ? zoneOf(c, x) : null, e = earningsIn(tv?.earnings_next_date), why = info?.why;
+  const pc = (v) => `<b class="${posNegClass(v)}">${cdPct(v)}</b>`, sub = c.sub_sector ? groupName(c.sub_sector) : null;
+  const banner = !cl ? '' : `<div class="ci-top"><div><b>${esc(cl.label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${cl.rank ? `<small title="Platz im Mega-Cluster nach der Entwicklung über 1 Monat, unter den Titeln der App">Platz ${cl.rank} von ${cl.n} · 1 M</small>` : ''}</div>${cl.dots ? `<svg viewBox="0 0 320 12" role="img" aria-label="Lage im Cluster über 1 Monat, links schwach, rechts stark"><path d="M4 6H316"/>${cl.dots.map((p) => `<circle cx="${(6 + 308 * p).toFixed(1)}" cy="6" r="2.5"/>`).join('')}<circle cx="${(6 + 308 * cl.own).toFixed(1)}" cy="6" r="5.5" class="is-own"/></svg>` : ''}</div>`;
+  const ls = q?.price > 0, price = ls ? cdPrice(q.price * convFromEur()) : null;
+  const kurs = `<p class="ci-kurs">${price ? `<b>${price}</b>` : ''}<span>Tag ${pc(ls && q.change_pct != null ? q.change_pct : tv?.change_1d)}</span><span>5 T ${pc(tv?.perf_w)}</span><span>1 M ${pc(tv?.perf_1m)}</span></p>`;
+  const row = (label, art, word, note, { gl, title = '', tone = '' } = {}) => { const t = gl ? 'button' : 'div'; return `<${t}${gl ? ` type="button" data-gl="${gl}"` : ''} class="ci-row${gl ? ' dg' : ''}" title="${esc(title)}"><span>${label}</span><i>${art}</i><span><b${tone ? ` class="dg-${tone}"` : ''}>${esc(word)}</b>${note ? ` <small>${note}</small>` : ''}</span></${t}>`; };
+  const gauges = driversOf(c), n = corr && corrBars(corr.r), zone = !z ? '' : z.at === 'above' ? `ab ${cardMoney(z.hi, z.cur)} −${cdNum(z.gap, 1)}\u00a0%` : z.at === 'broken' ? 'Kurs unter der Kaufzone' : 'in der Kaufzone';
+  const rows = [
+    busy || why ? `<p class="ci-why" title="${esc(why ? `${why.text} (${why.move}). Vermutung, zeitliche Nähe ist kein Beweis` : '')}"><span>Treiber</span><b>${esc(busy ? 'wird ermittelt …' : why.brief)}</b></p>` : '',
+    n ? row('Branche', `<svg viewBox="0 0 64 16" aria-hidden="true">${[4, 7, 10, 13, 16].map((h, i) => `<rect x="${2 + i * 9}" y="${16 - h}" width="6" height="${h}" rx="1"${i < n ? ' class="is-on"' : ''}/>`).join('')}</svg>`, corrTie(corr.r), `${esc(etfName(corr))} ${corr.r.toFixed(2).replace('.', ',').replace('-', '−')}`, { title: `Gleichlauf mit dem Branchen-ETF ${corr.etf.sym} über 60 Handelstage` }) : '',
+    x ? row('Einstieg', `<span class="rl-cell__dots">${x.dots.map((d) => `<i class="is-${d.state}"></i>`).join('')}</span>`, x.key === 'na' ? 'Daten fehlen' : RULE_SHORT[x.key][0], zone, { gl: 'regel', title: `${x.title}: ${x.met} von ${x.dots.length} Bedingungen erfüllt` }) : '',
+    gauges.length > 1 ? gaugeRow(gauges) : gauges.map((g) => row(g.label, rail(g.pos, g.tone), g.word, '', { gl: g.gl, title: g.title, tone: g.tone })).join(''),   // mehrere Treiber teilen sich eine Zeile, sonst reicht die Höhe am Handy nicht
+    e ? row('Quartal', rail(e.pos), e.days > 1 ? `in ${e.days} Tagen` : e.days ? 'morgen' : 'heute', dm(tv.earnings_next_date * 1000), { title: 'Nächste Quartalszahlen, rechts = heute, links = in 90 Tagen oder später' }) : '',
+  ];
+  return `${banner}<div class="ci">${kurs}${rows.join('')}</div>`;
+}
+const cardMoney = (v, cur) => (cur === 'EUR' ? cdPrice(v * convFromEur()) : `${cdNum(v, v >= 10 ? 1 : 2)} ${esc(cur)}`);
 const isEtfCard = (c) => instrumentType(c) === 'etf';
 const dm = (d) => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Berlin' });
 const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0).replace('.', ',')}`);
@@ -942,6 +965,7 @@ function trendLightCell(c) {
 /* Standard-Spalte „Regel“ (lib/trade-rules.js, seit 26.12.2026): Urteil der Handelsregel in Kurzform, darunter ein Punkt je Bedingung (fünf, wie der Ring „4/5“ im Detail › Entry).
    Rechnung samt Marktlage, Thesen und Themen kommt aus app.js (`ruleOf`), damit Tabelle, Detail und Monitor dasselbe zeigen. */
 let ruleOf = () => null;
+let zoneOf = () => null;   // Kaufzone aus dem Reiter Entry, für die aufgeklappte Karte
 /* Prognose-Score: Rechnung aus dem Detail-Sheet (`prognoseOf` in candidate-detail.js), damit Tabelle und Ring dieselbe Zahl zeigen. */
 const CONE_TILE = '<span class="sg sg--flat"><svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true"><path class="sg-g" d="M4 11Q14 4 25 2M4 11Q14 18 25 20"/><path d="M4 11L25 8"/></svg><small>Kegel</small></span>';   // ohne Signal: Tipp zeigt den Kegel
 let prognoseOf = () => null, coneOf = () => null;
@@ -1207,7 +1231,7 @@ VIEWS.meta = [
 // ── Component ────────────────────────────────────────────────────────────────
 
 export class CandidateList {
-  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, getCone, loadTitleNews, loadCardData, cardHistory, loadPool }) {
+  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, getCone, getZone, onCardOpen, loadTitleNews, loadCardData, cardHistory, loadPool }) {
     this.loadPool          = loadPool ?? null;        // alle Titel der App, für den Treiber der aufgeklappten Karte
     this.cardWhy           = new Map();               // id → Treiber | null
     this.loadCardData      = loadCardData ?? null;    // Kurse der aufgeklappten Karte: LS-Historie und heutiger Verlauf
@@ -1217,6 +1241,8 @@ export class CandidateList {
     this.cardOpen          = null;                    // aufgeklappte Karte (id)
     this.cardNews          = new Map();               // id → Meldung | null
     if (getRule) ruleOf = getRule;
+    if (getZone) zoneOf = getZone;
+    this.onCardOpen = onCardOpen ?? null;             // Marktlage für die Zeile „Einstieg“ holen
     if (getPrognose) prognoseOf = getPrognose;
     if (getCone) coneOf = getCone;
     this.onSelect          = onSelect;
@@ -1558,7 +1584,7 @@ export class CandidateList {
     }
     // IPO-Datum: Fehlt es im Bestand ganz, das Firmenprofil laden (wie beim Öffnen des Detail-Sheets).
     if (this.cardOpen && this.loadTitleNews && !ipoText(c) && !c.company_profile && !isEtfCard(c)) Promise.resolve(this.onAction?.('loadProfile', c)).then(() => { if (this.cardOpen === c.id) this.redrawRow(c.id); }, () => {});
-    if (this.cardOpen) this.loadCard(c);
+    if (this.cardOpen) { this.loadCard(c); this.onCardOpen?.(); }
   }
 
   /** Tipp auf die Signal-Kachel (David, 31.12.2026): Karte auf und Szenarien an, nochmal = Szenarien aus. */
@@ -1575,8 +1601,8 @@ export class CandidateList {
     const get = async (x) => { const r = await this.loadTitleNews(x); items = r?.items ?? []; return r; };
     const [pool] = await Promise.all([this.loadPool?.().catch(() => []) ?? [], this.loadTitleNews ? loadNews([{ id: c.id, c }], this.cardNews, this.cardNews.has(c.id) ? async () => null : get, () => {}) : null]);
     if (!items.length && this.loadTitleNews) items = (await this.loadTitleNews(c).catch(() => null))?.items ?? [];   // Meldung schon da: Feed aus dem 30-min-Speicher
-    const why = cardDriver(c, { items, pool: pool.map((h) => h.cand ?? h) }), it = why?.item;
-    this.cardWhy.set(c.id, { tv: c.tv_data, why });
+    const all = pool.map((h) => h.cand ?? h), why = cardDriver(c, { items, pool: all }), it = why?.item;
+    this.cardWhy.set(c.id, { tv: c.tv_data, why, cluster: clusterStats(c, all) });
     if (it && this.cardNews.get(c.id)?.title !== it.title) {
       const de = tvNewsLang(c.exchange) === 'en' ? (await translateCached([it.title]).catch(() => []))[0] : null;
       this.cardNews.set(c.id, { title: it.title, date: it.date, url: it.source_url ?? null, source: it.source ?? null, de: de ?? null });
@@ -2229,24 +2255,20 @@ export class CandidateList {
           };
           const basis = !this.liveCols, ring = basis || stdIds.includes('substanz');   // Börsenwert steht in der festen Zeile bzw. im Ring
           const S = basis || open ? cardSignal(c) : null, target = ptUpsidePct(c), ns = newScores(c);
-          const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 M ${signed(tv?.perf_3m)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`].filter(Boolean).join(' · ');
+          const facts = basis ? '' : [ring && size && `Börsenwert ${size}`, target != null && `Kursziel ${signed(target)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`].filter(Boolean).join(' · ');
           const ipo = ipoText(c), infos = [about(c), ring ? null : size].filter(Boolean).map(esc).join(' · ');   // Firmenzeile: Name, Rakete mit Monat des Börsengangs – Text
-          const inBusy = open && this._newsBusy === c.id, why = this.cardWhy.get(c.id)?.why, driver = !open ? '' : inBusy ? 'wird ermittelt …' : why ? `${why.text} (${why.kind === 'news' ? '' : 'Aktie '}${why.move})` : followText(sectorCorr(c)) ?? '—';
-          const rows = open ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines seit 10 Handelstagen'],
-            S?.goal != null && ['Ziel', `${signed(S.goal)} % (Formation${S.hit ? ', schon erreicht' : ''})`], ['Trend', trendText(c)?.replace(/ Handelstage?n?\b/, ' T')], !basis && ['Kursziel', target == null ? null : `${signed(target)} %`],
-            ['Zeichen', sig.filter((x) => !(S?.kind === 'light' && /trend/i.test(x)) && !(S?.kind === 'sma' && /SMA200/.test(x))).join(' · ')]   // was das Signal schon sagt, nicht doppelt
-            ].filter((r) => r && r[1]) : [];
+          const inBusy = open && this._newsBusy === c.id;
+          const rows = open && !basis ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines seit 10 Handelstagen'],
+            S?.goal != null && ['Ziel', `${signed(S.goal)} % (Formation${S.hit ? ', schon erreicht' : ''})`]].filter((r) => r && r[1]) : [];
           const lv = (r) => (r.total == null ? '<b>—</b>' : `<b class="fx-${r.total >= SCORE_NEU.strong ? 'strong' : r.total >= SCORE_NEU.weak ? 'mid' : 'weak'}">${r.total}</b>`);
           const fix = basis ? `<td class="cd-fix"><span>Score ${lv(ns.score)}${scoreWarn(ns.score, ns.sub) ? '<i title="Starker Score bei sehr schwacher Substanz"></i>' : ''}</span><span>Substanz ${lv(ns.sub)}</span><span>${size ? size.replace(/^([\d.,]+)/, '<b>$1</b>') : '<b>—</b>'}</span><span>Ziel ${target == null ? '<b>—</b>' : `<b>${signed(target)}</b> %`}</span></td>` : '';
           const strip = basis && S?.dir ? `<td class="cd-strip cd-strip--${S.dir > 0 ? 'up' : 'down'}"><span>${S.dir > 0 ? '▲' : '▼'} ${esc(S.text)}</span><span>${agoText(S.ago)}</span></td>` : '';
           const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${tv ? `<button type="button" class="sg-btn" data-gl="${formationMarks(c) ? `form_${formationMarks(c).key}` : 'kegel'}" aria-pressed="${open && !!this.scenOn}" aria-label="Szenarien und Kegel ${open && this.scenOn ? 'ausblenden' : 'zeigen'}">${S ? signalTile(S) : CONE_TILE}</button>` : signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
-          const inWatch = this.bucket === 'watch' || c._bucket === 'watch', busy = inBusy;
-          const more = open ? `<div class="cd-more">${this.cardChartFor(c)}${gaugeRow(driversOf(c))}
-              <p class="cd-why" title="Vermutung aus Meldungen, Branche, Themen und Charttechnik; zeitliche Nähe ist kein Beweis"><span>Treiber</span><b>${esc(driver)}</b></p>
-              <dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-              ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>`
-                : this.loadTitleNews ? `<p class="cd-none">${busy ? 'Meldung wird geladen …' : 'Keine passende Meldung in den letzten 7 Tagen.'}</p>` : ''}
-              <p class="cd-none">${esc(facts)}</p>
+          const inWatch = this.bucket === 'watch' || c._bucket === 'watch';
+          const more = open ? `<div class="cd-more">${this.cardChartFor(c)}${cardInfo(c, this.cardWhy.get(c.id), inBusy)}
+              ${rows.length ? `<dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+              ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>` : ''}
+              ${facts ? `<p class="cd-none">${esc(facts)}</p>` : ''}
               <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div></div>` : '';
           dataCols = `${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b><span>${ipo ? ` <span class="cd-ipo" title="Börsengang ${ipo}">${icons.rocket}${ipo}</span>` : ''}${infos ? ` – ${infos}` : ''}</span></span>
             ${!basis && sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>

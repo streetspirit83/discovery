@@ -989,6 +989,11 @@ function entryZone(c, x, disp, kurs) {
   const at = p == null ? null : p > hi ? 'above' : p >= lo ? 'in' : p >= broken ? 'below' : 'broken';
   return { z, lo, hi, broken, active, at, gap: at === 'above' ? (1 - hi / p) * 100 : null, entry: !active || at === 'broken' ? null : at === 'in' || at === 'below' ? p : hi };
 }
+/** Kaufzone für die aufgeklappte Karte: dieselbe Rechnung wie im Reiter Entry, nur bei gültiger Regel (`active`). `cur` = Währung von `hi`. */
+export function cardZone(c, x) {
+  const disp = CandidateDetail.prototype.displayInfo.call({}, c), zn = entryZone(c, x, disp, tradeLevels(c, disp)?.kurs);
+  return zn?.z && zn.active ? { at: zn.at, hi: zn.hi, gap: zn.gap, cur: disp.cur } : null;
+}
 const ZONE_ALL = Object.keys(BZ_KIND);
 /* Herleitung unter dem Chart: alle sieben Methoden, getroffene mit ihrer Marke. */
 const zoneWhy = (z) => `<div class="ez-why"><p><b>${z.n} von ${z.of} Methoden</b> treffen sich in der Zone</p><ul>${ZONE_ALL.map((k) => { const h = z.kinds.find((q) => q.key === k); return `<li class="${h ? 'is-hit' : ''}">${h ? icons.check : '<i></i>'}<span>${BZ_KIND[k]}</span><small>${h ? h.text : 'keine Marke'}</small></li>`; }).join('')}</ul></div>`;

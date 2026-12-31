@@ -21,9 +21,9 @@ import { isEtf } from './instrument-type.js?v=20260831a';
 export const DR = { peers: 4, share: 0.65, cover: 0.35, market: 0.5, marketN: 20, maxAge: 5, analysts: 2, rebound: 1, tie: 0.6 };
 /* min = Mindestbewegung in %, z = in Vielfachen der üblichen Schwankung (ATRP × √Tage), rel = Mindestvorsprung der Gruppe vor der Region in Punkten, news = Mindestgewicht einer Meldung (über einen Monat erklären nur gewichtige) */
 const WIN = [
-  { key: 'd', field: 'change_1d', label: '1 Tag', days: 1, back: 1, min: 2, z: 0.8, rel: 0.7 },
-  { key: 'w', field: 'perf_w', label: '5 Tage', days: 5, back: 5, min: 3, z: 0.5, rel: 1.5 },
-  { key: 'm', field: 'perf_1m', label: '1 Monat', days: 21, back: 21, min: 6, z: 0.5, rel: 3, news: 5 },
+  { key: 'd', field: 'change_1d', label: '1 Tag', short: '1 T', days: 1, back: 1, min: 2, z: 0.8, rel: 0.7 },
+  { key: 'w', field: 'perf_w', label: '5 Tage', short: '5 T', days: 5, back: 5, min: 3, z: 0.5, rel: 1.5 },
+  { key: 'm', field: 'perf_1m', label: '1 Monat', short: '1 M', days: 21, back: 21, min: 6, z: 0.5, rel: 3, news: 5 },
 ];
 const DAY = 864e5;
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -132,21 +132,21 @@ function groupOf(c, peers, w, move, market) {
     const g = packOf(l, w, region), k = dir > 0 ? g.up : g.down;
     if (g.n < DR.peers || g.med * dir <= 0 || k / g.n < DR.share || (g.med - (market?.med ?? 0)) * dir < w.rel || g.med / move < DR.cover) continue;
     const s = Math.min(1, g.med / move) + k / g.n + (kind === 'Sub-Sektor' ? 0.1 : 0);
-    if (!best || s > best.s) best = { s, text: `${kind} ${name}: im Median ${pct(g.med)}, ${k} von ${g.n} Titeln ${dir > 0 ? 'im Plus' : 'im Minus'}` };
+    if (!best || s > best.s) best = { s, brief: `${name} ${pct(g.med)}`, text: `${kind} ${name}: im Median ${pct(g.med)}, ${k} von ${g.n} Titeln ${dir > 0 ? 'im Plus' : 'im Minus'}` };
   }
   return best;
 }
 function otherOf(c, w, move, market, now) {
   const dir = Math.sign(move), t = c.tv_data;
-  if (market?.n >= DR.marketN && market.med * dir > 0 && market.med / move >= DR.market) return `Gesamtmarkt: Aktien ${regionOf(c.exchange) === 'US' ? 'in den USA' : 'in Europa'} im Median ${pct(market.med)}`;
+  if (market?.n >= DR.marketN && market.med * dir > 0 && market.med / move >= DR.market) return { brief: `Gesamtmarkt ${pct(market.med)}`, text: `Gesamtmarkt: Aktien ${regionOf(c.exchange) === 'US' ? 'in den USA' : 'in Europa'} im Median ${pct(market.med)}` };
   const net = num(c.analyst_30d?.net);
-  if (w.key !== 'd' && net != null && net * dir >= DR.analysts) return `Analysten: in 30 Tagen überwiegend ${dir > 0 ? 'Anhebungen' : 'Senkungen'}`;
+  if (w.key !== 'd' && net != null && net * dir >= DR.analysts) return { brief: `Analysten: mehr ${dir > 0 ? 'Anhebungen' : 'Senkungen'}`, text: `Analysten: in 30 Tagen überwiegend ${dir > 0 ? 'Anhebungen' : 'Senkungen'}` };
   const s = cardSignal(c, now);
-  if (s?.dir === dir && (s.kind === 'form' || s.kind === 'sma') && s.ago <= w.days) return `Charttechnik: ${s.text}`;
+  if (s?.dir === dir && (s.kind === 'form' || s.kind === 'sma') && s.ago <= w.days) return { brief: s.text, text: `Charttechnik: ${s.text}` };
   const m = num(t.perf_1m), wk = num(t.perf_w);
   if (w.key === 'w' && m != null && wk > -100) {
     const before = ((1 + m / 100) / (1 + wk / 100) - 1) * 100;
-    if (before * dir < 0 && Math.abs(before) / (t.atrp * 4) >= DR.rebound) return `Gegenbewegung nach ${pct(before)} in den Wochen davor`;
+    if (before * dir < 0 && Math.abs(before) / (t.atrp * 4) >= DR.rebound) return { brief: `Gegenbewegung nach ${pct(before)}`, text: `Gegenbewegung nach ${pct(before)} in den Wochen davor` };
   }
   return null;
 }
@@ -158,6 +158,8 @@ const ETF_NAME = { XLK: 'Technologie', XLV: 'Gesundheit', XLF: 'Finanzen', XLP: 
  * Rückfall, wenn kein Treiber trägt (Vorgabe David, Anlass TTMI): Der Kurs hängt eng an der Branche. Mittlere und lose Bindung erklären nichts → null.
  * Bewusst so kurz, dass der Text am Handy in eine Zeile passt. @param corr Ergebnis von `sectorCorr`
  */
+/** Name der Branche zum ETF aus `sectorCorr`. */
+export const etfName = (corr) => ETF_NAME[corr?.etf?.sym] ?? corr?.etf?.sym ?? null;
 export function followText(corr) {
   if (!(corr?.r >= DR.tie)) return null;
   return `Folgt vor allem der Branche ${ETF_NAME[corr.etf.sym] ?? corr.etf.sym} (Korr. ${corr.r.toFixed(2).replace('.', ',')})`;
@@ -165,7 +167,7 @@ export function followText(corr) {
 
 /**
  * @param c Kandidat · @param {{ items?: Array, pool?: Array, now?: number }} ctx Meldungen aus dem TV-Feed, alle Titel der App
- * @returns {{ kind: 'news'|'group'|'other', text, move, item }|null}  `text` ohne Zeitraum, `move` = „5 Tage +8,1 %“, `item` = Meldung dazu
+ * @returns {{ kind: 'news'|'group'|'other', text, brief, move, item }|null}  `text` ohne Zeitraum, `brief` = Kurzform für die Karte mit Zeitraum („Halbleiter +8,2 % · 1 M“, Vorgabe David), `move` = „5 Tage +8,1 %“, `item` = Meldung dazu
  */
 export function cardDriver(c, { items = [], pool = [], now = Date.now() } = {}) {
   const t = c?.tv_data, atrp = num(t?.atrp);
@@ -174,14 +176,14 @@ export function cardDriver(c, { items = [], pool = [], now = Date.now() } = {}) 
   if (!hot.length) return null;
   const peers = peersOf(c, pool), region = regionOf(c.exchange), same = peers.filter((p) => regionOf(p.exchange) === region), dir = Math.sign(hot[0].move);
   for (const part of [hot.filter((x) => Math.sign(x.move) === dir), hot.filter((x) => Math.sign(x.move) !== dir)]) {
-    const done = (kind, x, text, item = null) => ({ kind, text, item, move: `${x.w.label} ${pct(x.move)}` });
+    const done = (kind, x, text, item = null, brief = null) => ({ kind, text, item, brief: brief ? `${brief} · ${x.w.short}` : text, move: `${x.w.label} ${pct(x.move)}` });
     for (const x of part) {
       const n = earningsOf(c, items, x.span) ?? newsOf(c, items, x.span, Math.sign(x.move), x.w.news) ?? filingOf(c, x.span, Math.sign(x.move));
       if (n) return done('news', x, n.label === 'Meldung' ? `Meldung vom ${dm(n.at)}` : `${n.label} (${dm(n.at)})`, n.item);
     }
     for (const x of part) x.market = packOf(same, x.w, region);
-    for (const x of part) { const g = groupOf(c, peers, x.w, x.move, x.market); if (g) return done('group', x, g.text); }
-    for (const x of part) { const o = otherOf(c, x.w, x.move, x.market, now); if (o) return done('other', x, o); }
+    for (const x of part) { const g = groupOf(c, peers, x.w, x.move, x.market); if (g) return done('group', x, g.text, null, g.brief); }
+    for (const x of part) { const o = otherOf(c, x.w, x.move, x.market, now); if (o) return done('other', x, o.text, null, o.brief); }
   }
   return null;
 }

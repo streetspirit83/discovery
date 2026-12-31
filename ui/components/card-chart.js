@@ -14,7 +14,7 @@ import { coneSVG, leanText } from '../lib/forecast-cone.js?v=20261231zc';
 import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20261231f';
 
 /* Höhe der Kursgrafik: `o.h` legt `fitCard` in candidate-list.js so fest, dass die aufgeklappte Karte samt Knöpfen auf den Schirm passt. */
-export const PLOT_H = { min: 124, max: 214 };
+export const PLOT_H = { min: 110, max: 214 };
 const T = 10, FOOT = 24, GAP = 15, SH = 40, PAD = 18, MINW = 26;
 let PH = PLOT_H.max, B = PH - FOOT;
 const nf = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
