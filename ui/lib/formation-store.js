@@ -7,7 +7,7 @@
  * `ref` = je zehn Schlusskurse am Anfang und am Ende der Formation; daraus misst die Kartengrafik den Umrechnungsfaktor zu ihrer eigenen Kursreihe.
  * `formationOf` nimmt die jüngere Quelle: eigene Kerzen (Detail-Sheet war offen) oder den Nachtlauf. Bei gleichem Tag gewinnen die Kerzen.
  */
-import { chartPatterns, patternsOf, CP } from './chart-patterns.js?v=20261231z';
+import { chartPatterns, patternsOf, CP } from './chart-patterns.js?v=20261231zc';
 
 export const FO_VERSION = 1;
 const KEYS = ['key', 'kind', 'name', 'state', 'dir', 'ago', 'tone', 'head', 'rank', 'goal', 'hit', 'vol'];

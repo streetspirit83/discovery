@@ -9,7 +9,7 @@
  *   Die übrigen Gewichte sind gesetzt: Für Analystenziel und fairen Kurs gibt es keine Historie, die Formation verschob im Rückblick nichts, Momentum allein verschlechterte die Mitte.
  */
 import { cumulativeDrift, normCdf } from './tv-forecast.js?v=20260819a';
-import { FM } from './formation-scenarios.js?v=20261231z';
+import { FM } from './formation-scenarios.js?v=20261231zc';
 
 export const CONE = { w: { market: 30, model: 25, analyst: 20, fair: 15, form: 10 }, market: 0.00028, k: 0.92, g: 0.4, atr: 2.5, cap: 0.5, z50: 0.674, z80: 1.282, formDays: 63, days: 252 };
 export const CONE_NAME = { market: 'Marktüblich', model: 'Momentum', analyst: 'Analysten', fair: 'Fairer Kurs', form: 'Formation' };

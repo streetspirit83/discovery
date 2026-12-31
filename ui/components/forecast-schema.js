@@ -5,9 +5,9 @@
  * Analysten nennen ihr Ziel auf 12 Monate, deshalb endet ihr Weg dort und nicht bei 6. Allzeithoch und fairer Kurs sind Marken ohne Datum.
  * Jeder Weg trägt `data-path`; das Panel hebt per Zeile (`data-fsel`) einen hervor. Alle Preise in Anzeigewährung.
  */
-import { scenarioSVG } from '../lib/formation-scenarios.js?v=20261231z';
-import { coneSVG } from '../lib/forecast-cone.js?v=20261231z';
-import { zonePrice } from './entry-chart.js?v=20261231z';
+import { scenarioSVG } from '../lib/formation-scenarios.js?v=20261231zc';
+import { coneSVG } from '../lib/forecast-cone.js?v=20261231zc';
+import { zonePrice } from './entry-chart.js?v=20261231zc';
 
 const W = 360, H = 256, L = 4, X0 = 92, XF = 148, X6 = 212, X12 = 268, XL = 276, T = 12, B = H - 24, GAP = 27;
 export function forecastSchemaSVG({ closes = [], fc, analyst = null, ath = null, fair = null, scen = [], cone = null }) {

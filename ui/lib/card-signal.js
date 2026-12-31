@@ -8,8 +8,8 @@
  * Ohne frisches Signal: Formation im Aufbau oder Fehlausbruch, dann `dir` 0 (kein Farbband).
  * Das Alter zählt bis zum letzten Kurs der App: Sind die Kerzen älter, kommen die Werktage dazwischen dazu. Nicht im Rückblick geprüft.
  */
-import { CP } from './chart-patterns.js?v=20261231z';
-import { formationOf } from './formation-store.js?v=20261231z';
+import { CP } from './chart-patterns.js?v=20261231zc';
+import { formationOf } from './formation-store.js?v=20261231zc';
 import { trendLight, TL_STATE } from './trend-light.js?v=20261229c';
 
 const DAY = 864e5, num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null), ms = (d) => Date.parse(`${String(d).slice(0, 10)}T00:00:00Z`);

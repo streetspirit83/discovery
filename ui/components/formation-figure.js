@@ -1,6 +1,6 @@
 /** Schema einer Chartformation mit ihren gestrichelten Szenarien für das Glossar (seit 31.12.2026). Erfundene Form, Wege aus lib/formation-scenarios.js. */
-import { scenariosOf, scenarioSVG } from '../lib/formation-scenarios.js?v=20261231z';
-import { CP_NAME } from '../lib/chart-patterns.js?v=20261231z';
+import { scenariosOf, scenarioSVG } from '../lib/formation-scenarios.js?v=20261231zc';
+import { CP_NAME } from '../lib/chart-patterns.js?v=20261231zc';
 
 /* p = Kurs [x 0…100, Wert], l = Linien, hi/lo = Grenzen heute, up/down = rechnerische Ziele, trend = Trend davor. */
 const S = {

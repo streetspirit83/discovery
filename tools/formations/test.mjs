@@ -1,5 +1,15 @@
 // node tools/formations/test.mjs
 import assert from 'node:assert/strict';
+import { parseShort, rankShort, settlementDays } from './short.mjs';
+import { gaugeRow, shortGauge, volumeGauge } from '../../ui/lib/driver-gauge.js';
+{
+  const csv = ['"symbolCode"|"currentShortPositionQuantity"|"averageDailyVolumeQuantity"', ...Array.from({ length: 1200 }, (_, i) => `"S${i}"|"${i * 20000}"|"20000"`), '"BRK B"|"40000"|"20000"', '"X"|"5"|"100"'].join('\r\n'), m = parseShort(csv);
+  assert.equal(m.get('BRKB'), 2); assert.ok(!m.has('X')); assert.equal(parseShort(csv.replace(/"/g, '')).size, m.size);
+  const r = rankShort(m, Array.from({ length: 1200 }, (_, i) => `S${i}`), '2026-12-15'); assert.equal(r.get('S600').pct, 50); assert.equal(rankShort(m, ['S1'], 'x').size, 0);
+  assert.deepEqual(settlementDays(new Date('2026-12-20T12:00:00Z')).slice(0, 2), ['2026-12-15', '2026-12-14']);
+  const at = Date.parse('2027-01-02'), g = shortGauge({ short: { pct: 10, dtc: 1.2, date: '2026-12-15' } }, at); assert.equal(g.word, 'wenig'); assert.equal(shortGauge({ short: { pct: 10, dtc: 1, date: '2026-10-15' } }, at), null);
+  assert.equal(volumeGauge({ state: 'up', vol: 3 }).word, 'stabiler'); assert.equal(volumeGauge({ state: 'forming', vol: 3 }), null); assert.ok(gaugeRow([g]).includes('Leerverkäufe')); assert.equal(gaugeRow([]), '');
+}
 import { closedBars, resultOf, symbolsOf, samePrice } from './run.mjs';
 import { formationOf } from '../../ui/lib/formation-store.js';
 import { cardFormation, formGroup, formSort } from '../../ui/lib/pattern-overlay.js';

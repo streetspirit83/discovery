@@ -12,6 +12,7 @@ import { parseYahooChart, yahooChartSymbol, isUsTicker, smaTail, fetchSwingAnaly
 import { normalizeExchange } from '../../ui/lib/exchange-map.js';
 import { packBars, lineOf } from '../../ui/lib/bars-store.js';
 import { fetchFxRate } from '../../ui/lib/tv-enrichment.js';
+import { loadShort, keyOf } from './short.mjs';
 import { packFormation } from '../../ui/lib/formation-store.js';
 
 const CHUNK = 40, BARS_CHUNK = 100, WAVE = 4, PAUSE = 250, TD_MAX = 60, TD_GAP = 8000, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -122,6 +123,10 @@ async function main() {
   for (const x of bad) console.log(`  ohne Ergebnis: ${x.c.symbol} (${x.c.exchange}) · ${err[x.c.id]}`);
   if (!out.size) { console.log('✗ Keine Kerzen, nichts verändert.'); process.exitCode = 1; return; }
 
+  // Leerverkäufe der US-Aktien (FINRA). Fällt die Quelle aus, bleibt der alte Stand stehen.
+  const short = await loadShort().catch((e) => { console.log(`Leerverkäufe: ${e.message}`); return new Map(); }), shortOf = (c) => (isUsTicker(c) ? short.get(keyOf(c.symbol)) ?? null : null);
+  console.log(`Leerverkäufe: ${all.filter((x) => shortOf(x.c)).length} Titel, Stichtag ${[...short.values()][0]?.date ?? '–'}`);
+
   if (!await waitForWriters()) { console.log('✗ Anderer Lauf schreibt noch, nichts gespeichert.'); process.exitCode = 1; return; }
   let errors = 0;
   // Kerzen zuerst, dann die Listen mit Formation und kurzer Kurslinie. Aufgeräumt wird nur, was in keiner Liste und nicht im Papierkorb steht.
@@ -137,7 +142,7 @@ async function main() {
     console.log(`Kerzen: ${saved}/${items.length} geschrieben, ${pruned} verwaiste entfernt`);
   }
   for (const b of buckets) {
-    const ups = all.filter((x) => x.b === b && out.has(x.c.id)).map((x) => ({ candidate_id: x.c.id, updates: { formation: out.get(x.c.id), ...(swing.has(x.c.id) ? { line: lineOf(swing.get(x.c.id)) } : {}) } })); let n = 0;
+    const ups = all.filter((x) => x.b === b && (out.has(x.c.id) || shortOf(x.c))).map((x) => ({ candidate_id: x.c.id, updates: { ...(out.has(x.c.id) && { formation: out.get(x.c.id) }), ...(shortOf(x.c) && { short: shortOf(x.c) }), ...(swing.has(x.c.id) ? { line: lineOf(swing.get(x.c.id)) } : {}) } })); let n = 0;
     if (!dry) for (let i = 0; i < ups.length; i += CHUNK) try { n += (await storage({ op: 'bulk_update_candidates', blob_type: b, updates: ups.slice(i, i + CHUNK) }))?.updated ?? 0; } catch (e) { errors++; console.log(`✗ ${e.message}`); }
     console.log(`${b}: ${dry ? `würde ${ups.length} schreiben` : `${n}/${ups.length} geschrieben`}`);
   }

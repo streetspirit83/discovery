@@ -29,10 +29,11 @@ import { candidateQuoteEur } from '../lib/alerts.js?v=20261231w';
 import { eurBasisFactor, barsUnitAdj } from '../lib/eur-basis.js?v=20261103h';
 import { reverseDcf, growthLadder, impliedGrowthForValue, fairValue } from '../lib/tv-reverse-dcf.js?v=20260814o';
 import { buildForecast, SIGMA_FROM_ATRP, DRIFT_DAMPING } from '../lib/tv-forecast.js?v=20261231x';
-import { forecastSchemaSVG, bindSchema } from './forecast-schema.js?v=20261231z';
-import { formationMarks, scenariosOf, scenarioRows } from '../lib/formation-scenarios.js?v=20261231z';
+import { forecastSchemaSVG, bindSchema } from './forecast-schema.js?v=20261231zc';
+import { driversOf, gaugeRow, volumeGauge } from '../lib/driver-gauge.js?v=20261231zc';
+import { formationMarks, scenariosOf, scenarioRows } from '../lib/formation-scenarios.js?v=20261231zc';
 import { askGlossary } from '../lib/long-press.js?v=20261231x';
-import { buildCone, leanText } from '../lib/forecast-cone.js?v=20261231z';
+import { buildCone, leanText } from '../lib/forecast-cone.js?v=20261231zc';
 import { forecastScore } from '../lib/forecast-score.js?v=20261231x';
 import { newsTone } from '../lib/news-tone.js?v=20261226k';
 import { analystTargets, yahooExtra, yahooSymbol } from '../lib/analyst-targets.js?v=20260819g';
@@ -44,13 +45,13 @@ import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=2026123
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
 import { tradeRule, TR } from '../lib/trade-rules.js?v=20261230k';
 import { FIT_WORD } from '../lib/market-fit.js?v=20261229f';
-import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261231z';
-import { patternsOf, volumeRead, volumeHTML } from '../lib/chart-patterns.js?v=20261231z';
-import { patternChartSVG } from './pattern-chart.js?v=20261231z';
+import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261231zc';
+import { patternsOf, volumeRead } from '../lib/chart-patterns.js?v=20261231zc';
+import { patternChartSVG } from './pattern-chart.js?v=20261231zc';
 import { formationPrimitive } from './formation-primitive.js?v=20261231b';
-import { formOn, setFormOn, formLines, formState } from '../lib/pattern-overlay.js?v=20261231z';
+import { formOn, setFormOn, formLines, formState } from '../lib/pattern-overlay.js?v=20261231zc';
 import { trendPhase, PHASES } from '../lib/trend-strength.js?v=20261230t';
-import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261231z';
+import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261231zc';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261229c';
@@ -927,7 +928,7 @@ function renderTradeTab(c, disp, pc, tl, archived = false) {
     ${probBar('Brk↓', bd, 'breakdownProbabilityPct', { volumeSpikeNoFollowThrough: 'Spike o. Follow-Through', distributionDay: 'Distribution-Day', nearRecentHigh: 'Nähe Hoch' }, c.ls_history, 'neg')}`;
   const odds = moveOdds(c), pos = positionBlock(c), sh = c.mk_shares, px = c.ls_quote?.price;
   const pl = c.mk_entry > 0 && px != null ? (px / c.mk_entry - 1) * 100 : null;
-  return `${renderRuleBlock(c, disp, tl)}${renderEntryBlock(c, disp, pc, tl, archived)}
+  return `${renderRuleBlock(c, disp, tl)}${renderEntryBlock(c, disp, pc, tl, archived)}${gaugeRow(driversOf(c))}
     <div class="tb-accs">
       ${patternAcc(c, disp)}
       ${pos ? trendAcc('pos', 'Position', [sh != null ? `${Number(sh).toLocaleString('de-DE')} Stück` : null, pl == null ? null : `<b class="${pl >= 0 ? 'pos' : 'neg'}">${fmtPct(pl)}</b>`].filter(Boolean).join(' · '), pos) : ''}
@@ -1858,7 +1859,7 @@ function renderForecastTab(c, disp, fi) {
     ${forecastSchemaSVG({ closes, fc, analyst: fi.analyst, ath: fi.ath, fair: fi.fair, scen, cone })}
     ${coneBlock}
     ${c._swing_loading ? '<p class="ph-note"><span class="ls-loading"></span> Tageskerzen werden geladen …</p>' : loadable ? `<button class="btn btn-sm btn-secondary" id="fc-load">${icons.candlestick} Tageskerzen laden (${barSrc}) für Verlauf und Formation</button>` : ''}
-    ${scen.length ? `<div class="fs-head"><b>Formation: ${marks.name}</b><button type="button" class="fs-info" data-gl="form_${marks.key}" aria-label="${marks.name} im Glossar">${icons.info}</button></div>${volumeHTML(volumeRead(marks))}${scenarioRows(scen, zonePrice, 'button', (s) => (cone && s.goal ? `Ziel in 3 Monaten ${Math.round(cone.touch(rel(s.goal), 63))} %` : null))}`
+    ${scen.length ? `<div class="fs-head"><b>Formation: ${marks.name}</b><button type="button" class="fs-info" data-gl="form_${marks.key}" aria-label="${marks.name} im Glossar">${icons.info}</button></div>${gaugeRow([volumeGauge(marks)].filter(Boolean))}${scenarioRows(scen, zonePrice, 'button', (s) => (cone && s.goal ? `Ziel in 3 Monaten ${Math.round(cone.touch(rel(s.goal), 63))} %` : null))}`
       : `<p class="ph-note">${canBars ? 'Zurzeit keine Chartformation erkannt.' : 'Formation folgt mit den Tageskerzen.'}</p>`}`);
 
   /* Analystenzeile: dasselbe Format wie die Szenarien, aber sichtbar als
@@ -3236,6 +3237,7 @@ export class CandidateDetail {
     if (this.activeTab === 'performance') this.initChart(c, disp, pc, tl);
     else this._chartLate = () => this.initChart(c, disp, pc, tl);
 
+    this.el.querySelectorAll('.dg').forEach((b) => b.addEventListener('click', () => askGlossary(b.dataset.gl)));   // Treiber-Skala
     // Prog.: Zeile antippen hebt ihren Weg im Schema hervor, i-Knopf öffnet das Glossar.
     const prog = this.el.querySelector('.fx')?.parentElement; if (prog) { bindSchema(prog); prog.querySelectorAll('.fs-info').forEach((b) => b.addEventListener('click', () => askGlossary(b.dataset.gl))); }
     // Tageskerzen aus dem Prog.-Tab nachladen — derselbe Abruf wie im Perf-Tab,

@@ -1,7 +1,7 @@
 /**
  * Bausteine einer Titelzeile, gemeinsam für Monitor › Umbrüche und die Kartenansicht der Liste (seit 30.12.2026): Kurslinie, was die Firma macht, Börsenwert.
  */
-import { pathOf } from '../lib/upheaval.js?v=20261231z';
+import { pathOf } from '../lib/upheaval.js?v=20261231zc';
 import { groupName } from '../lib/dyn-groups.js?v=20261229f';
 import { businessFocus } from '../lib/business-focus.js?v=20261229f';
 import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
@@ -9,7 +9,7 @@ import { mcapClass } from '../lib/mcap-scale.js?v=20261231w';
 import { trendSpan, trendLine, trendLine200, LINE_DAYS } from '../lib/trend-span.js?v=20261231w';
 import { trendLight } from '../lib/trend-light.js?v=20261229c';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
-import { agoText } from '../lib/card-signal.js?v=20261231z';
+import { agoText } from '../lib/card-signal.js?v=20261231zc';
 import { SCORE_NEU, scoreWarn } from '../lib/score-neu.js?v=20261225d';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
