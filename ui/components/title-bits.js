@@ -6,7 +6,7 @@ import { groupName } from '../lib/dyn-groups.js?v=20261229f';
 import { businessFocus } from '../lib/business-focus.js?v=20261229f';
 import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
 import { mcapClass } from '../lib/mcap-scale.js?v=20261230t';
-import { trendSpan, trendLine, LINE_DAYS } from '../lib/trend-span.js?v=20261230q';
+import { trendSpan, trendLine, trendLine200, LINE_DAYS } from '../lib/trend-span.js?v=20261231d';
 import { trendLight } from '../lib/trend-light.js?v=20261229c';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { agoText } from '../lib/card-signal.js?v=20261231c';
@@ -22,33 +22,41 @@ export function spark(tv, dir) {
   return `<svg class="um-spark" viewBox="0 0 68 22" width="68" height="22" aria-hidden="true"><polyline points="${P(pts.filter((p) => p[0] <= 46))}"/><polyline class="${dir > 0 ? 'pos' : 'neg'}" points="${P(pts.filter((p) => p[0] >= 46))}"/></svg>`;
 }
 /* ── Karten ohne Live-Schalter (30.12.2026, Vorgabe David) ── */
+/** Höchstens so viel der Kursspanne darf die SMA200 zusätzlich beanspruchen, damit der Kurs lesbar bleibt. */
+const S200_ROOM = 0.8;
 /**
- * Kurslinie über 3 Monate, ab Trendbeginn (Kreuzung SMA20/SMA50) farbig mit Ring. Dauer und Richtung zeigt `trendArrow`.
- * Tagesschlüsse, bei zu kurzer Reihe die fünf Punkte aus den Performance-Werten.
+ * Kurslinie über 3 Monate, ab Trendbeginn (Kreuzung SMA20/SMA50) farbig mit Ring, dazu die SMA200 als eigene Linie. Tagesschlüsse, bei zu
+ * kurzer Reihe die fünf Punkte aus den Performance-Werten. Liegt die SMA200 weit außerhalb, steht sie gestrichelt am Rand.
  */
 export function trendSpark(c) {
-  const W = 120, H = 38, s = trendSpan(c), day = trendLine(c), x = (ago) => 5 + (1 - ago / LINE_DAYS) * 110;
-  let pts = day.map((v, i) => [day.length - 1 - i, v]).filter((p) => p[1] != null);
-  if (pts.length < 40) pts = pathOf(c.tv_data ?? {}).map((v, i) => [[63, 21, 5, 1, 0][i], v]).filter((p) => p[1] != null);
-  const cls = s ? (s.dir > 0 ? 'pos' : 'neg') : '';
-  let svg = '';
-  if (pts.length >= 3) {
-    const v = pts.map((p) => p[1]), lo = Math.min(...v), hi = Math.max(...v), P = pts.map(([a, y]) => [x(a), H - 5 - ((y - lo) / (hi - lo || 1)) * (H - 10), a]);
-    const line = (l, k) => `<polyline class="${k}" points="${l.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}"/>`;
-    // Trendbeginn auf der Linie; liegt er zwischen zwei Punkten (kurze Reihe), dazwischen einsetzen.
-    const inside = s && !s.min && s.days < P[0][2];
-    let cut = inside ? P.findIndex((p) => p[2] <= s.days) : 0;
-    if (inside && P[cut][2] !== s.days) { const [a, b] = [P[cut - 1], P[cut]], f = (a[2] - s.days) / (a[2] - b[2]); P.splice(cut, 0, [x(s.days), a[1] + (b[1] - a[1]) * f, s.days]); }
-    svg = `<svg class="ts-line" viewBox="0 0 ${W} ${H}" aria-hidden="true">${!s ? line(P, '') : `${cut > 0 ? line(P.slice(0, cut + 1), '') : ''}${line(P.slice(cut), cls)}${cut > 0 ? `<circle class="${cls}" cx="${P[cut][0].toFixed(1)}" cy="${P[cut][1].toFixed(1)}" r="3.5"/>` : ''}`}</svg>`;
+  const W = 120, H = 44, s = trendSpan(c), day = trendLine(c), last = day.length - 1, x = (ago) => 5 + (1 - ago / LINE_DAYS) * 110;
+  let pts = day.map((v, i) => [last - i, v]).filter((p) => p[1] != null), avg = trendLine200(c).map((v, i) => [last - i, v]).filter((p) => p[1] != null);
+  if (pts.length < 40) {
+    const f = 100 / (c.tv_data?.close ?? NaN);   // die fünf Punkte zählen in Prozent vom Kurs
+    pts = pathOf(c.tv_data ?? {}).map((v, i) => [[63, 21, 5, 1, 0][i], v]).filter((p) => p[1] != null);
+    avg = Number.isFinite(f) ? avg.map(([a, v]) => [a, v * f]) : [];
   }
-  return svg;
+  if (pts.length < 3) return '';
+  const cls = s ? (s.dir > 0 ? 'pos' : 'neg') : '', v = pts.map((p) => p[1]), min = Math.min(...v), max = Math.max(...v), room = (max - min || max * 0.02) * S200_ROOM;
+  const near = avg.map((p) => p[1]).filter((y) => y >= min - room && y <= max + room), lo = Math.min(min, ...near), hi = Math.max(max, ...near);
+  const Y = (y) => H - 5 - ((y - lo) / (hi - lo || 1)) * (H - 10), P = pts.map(([a, y]) => [x(a), Y(y), a]);
+  const line = (l, k) => `<polyline class="${k}" points="${l.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}"/>`;
+  let sma = '';
+  if (avg.length && !near.length) { const y = avg.at(-1)[1] > max ? 1.5 : H - 1.5; sma = line([[5, y], [115, y]], 's200 is-far'); }
+  else if (avg.length === 1) sma = line([[x(avg[0][0]) - 12, Y(avg[0][1])], [x(avg[0][0]), Y(avg[0][1])]], 's200');
+  else if (avg.length) sma = line(avg.map(([a, y]) => [x(a), Y(y)]), 's200');
+  // Trendbeginn auf der Linie; liegt er zwischen zwei Punkten (kurze Reihe), dazwischen einsetzen.
+  const inside = s && !s.min && s.days < P[0][2];
+  const cut = inside ? P.findIndex((p) => p[2] <= s.days) : 0;
+  if (inside && P[cut][2] !== s.days) { const [a, b] = [P[cut - 1], P[cut]], f = (a[2] - s.days) / (a[2] - b[2]); P.splice(cut, 0, [x(s.days), a[1] + (b[1] - a[1]) * f, s.days]); }
+  return `<svg class="ts-line" viewBox="0 0 ${W} ${H}" aria-hidden="true">${sma}${!s ? line(P, '') : `${cut > 0 ? line(P.slice(0, cut + 1), '') : ''}${line(P.slice(cut), cls)}${cut > 0 ? `<circle class="${cls}" cx="${P[cut][0].toFixed(1)}" cy="${P[cut][1].toFixed(1)}" r="3.5"/>` : ''}`}</svg>`;
 }
-/** Trend als Pfeil mit Dauer in Handelstagen; gelber Punkt = Trend-Ampel sieht eine mögliche Wende. */
+/** Leiste unter der Kurslinie: Trendpfeil mit Dauer in Handelstagen; gelber Punkt = Trend-Ampel sieht eine mögliche Wende. */
 export function trendArrow(c) {
   const s = trendSpan(c);
   if (!s) return '<span class="ta ta--none" title="Zu wenig Kurshistorie für die Trenddauer">—</span>';
   const k = trendLight(c)?.key, turn = (s.dir > 0 && k === 'up_risk') || (s.dir < 0 && k === 'down_turn');
-  return `<span class="ta ${s.dir > 0 ? 'pos' : 'neg'}" title="${trendText(c)}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="${s.dir > 0 ? 'M6 18 18 6M8 6h10v10' : 'M6 6l12 12M18 8v10H8'}"/>${turn ? `<circle cx="20" cy="${s.dir > 0 ? 19 : 5}" r="3.2"/>` : ''}</svg><small>${s.min ? '&gt;' : ''}${s.days} T</small></span>`;
+  return `<span class="ta ${s.dir > 0 ? 'pos' : 'neg'}" title="${trendText(c)}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="${s.dir > 0 ? 'M5 19 19 5M8 5h11v11' : 'M5 5l14 14M19 8v11H8'}"/></svg><small>${s.min ? '&gt;' : ''}${s.days} T</small>${turn ? '<i></i>' : ''}</span>`;
 }
 /** Trend im Klartext. */
 export function trendText(c) {

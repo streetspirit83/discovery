@@ -44,16 +44,25 @@ export function slope20Of(p) {
 
 /** Länge der Kurslinie auf der Karte: 3 Monate. */
 export const LINE_DAYS = 63;
+/** SMA200 je Tag der Reihe `p`: TV-Tageswerte, davor die gespeicherte Reihe der Kerzen; letzter Tag = heutiger TV-Wert. null = unbekannt. */
+function sma200Of(c, p) {
+  const h = new Map((Array.isArray(c.tv_data.sma_hist) ? c.tv_data.sma_hist : []).map((r) => [r?.[0], num(r?.[4])]));
+  const a = c.swing_analysis, o = a?.ohlc, v = a?.sma?.[200] ?? a?.sma?.['200'];
+  const by = new Map(Array.isArray(o) && v?.length === o.length ? o.map((b, i) => [String(b.date).slice(0, 10), num(v[i])]) : []);
+  return p.map((x, i) => (h.has(x.day) ? h.get(x.day) : by.get(x.day)) ?? (i === p.length - 1 ? num(c.tv_data.sma200) : null));
+}
 const cache = new WeakMap();
 function both(c, now) {
   if (!c?.tv_data) return null;
   const hit = cache.get(c);
   if (hit && hit.tv === c.tv_data && hit.sw === c.swing_analysis) return hit;
-  const p = points(c, now), r = { line: p.slice(-LINE_DAYS - 1).map((x) => num(x.c)), tv: c.tv_data, sw: c.swing_analysis, span: p.length ? spanOf(p) : null, s20: p.length ? slope20Of(p) : null };
+  const p = points(c, now), r = { line: p.slice(-LINE_DAYS - 1).map((x) => num(x.c)), s200: sma200Of(c, p.slice(-LINE_DAYS - 1)), tv: c.tv_data, sw: c.swing_analysis, span: p.length ? spanOf(p) : null, s20: p.length ? slope20Of(p) : null };
   cache.set(c, r);
   return r;
 }
 export const trendSpan = (c, now = Date.now()) => both(c, now)?.span ?? null;
 /** Schlusskurse der letzten 3 Monate, älteste zuerst (null = Tag ohne Schluss); [] ohne Daten. */
 export const trendLine = (c, now = Date.now()) => both(c, now)?.line ?? [];
+/** SMA200 zum selben Raster wie `trendLine`. */
+export const trendLine200 = (c, now = Date.now()) => both(c, now)?.s200 ?? [];
 export const sma20Slope = (c, now = Date.now()) => both(c, now)?.s20 ?? null;

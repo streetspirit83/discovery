@@ -95,21 +95,22 @@ export const DEFAULT_LAYOUTS = {
 
 /** Kartenansicht (seit 30.12.2026, Vorgabe David): 1 bis `CARD_MAX` Werte je Karte. Breite Spalten passen dort nicht und sind nicht wählbar. */
 export const CARD_MAX = 3;
-/** Ohne Live-Schalter stehen Kurslinie, Trend und Signal fest (31.12.2026, Vorgabe David), daneben ist Platz für einen Wert. */
-export const cardMax = (name) => (name === 'cards' ? 1 : CARD_MAX);
+/** Ohne Live-Schalter stehen Kurslinie mit Trend und Signal fest (31.12.2026, Vorgabe David), daneben ist Platz für zwei Werte. */
+export const cardMax = (name) => (name === 'cards' ? 2 : CARD_MAX);
 const CARD_SKIP = ['name', 'isin_cc', 'range_pos', 'range52', 'trade_rule', 'setup_mix', 'formation'];
 /** Ohne Live-Schalter: nur, was sich laufend ändert. Score, Substanz, Börsenwert und Kursziel stehen in der festen Zeile der Karte. */
-const CARD_ON = ['tv_rsi'];
+const CARD_ON = ['s200_dist', 'tv_rsi'];
 /** Fassung der Voreinstellung „Karten“: ältere gespeicherte Auswahl gilt nicht mehr, danach bleibt jede eigene Wahl. */
-const CARD_REV = 3;
+const CARD_REV = 4;
 /** Zweites Set mit aktivem Live-Schalter (Layout `cards_live`, Vorgabe David), wie „Live“ bei der Tabelle. */
 const CARD_LIVE_ON = ['ls_price', 'ls_chg', 'atrp'];
 export const isCardLayout = (name) => name === 'cards' || name === 'cards_live';
 /** Klartext im Kartenkopf statt der Tabellenkürzel. */
-export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt', ls_chg: 'LS heute', substanz: 'Substanz' };
+export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt', ls_chg: 'LS heute', tv_sma200_dist: 'SMA200', s200_dist: 'SMA200', substanz: 'Substanz' };
 /** Schmale Spalten der Karte in px, alle übrigen 62. */
 const CARD_W = { tv_rsi: 52, substanz: 56, score_neu: 48 };
-export const cardWidths = (ids) => ids.map((id) => `${CARD_W[id] ?? 62}px`).join(' ');
+/** `signal` = Spalte für das Signal nach dem ersten Wert (ohne Live-Schalter). */
+export const cardWidths = (ids, signal = false) => ids.map((id, i) => `${CARD_W[id] ?? 62}px${signal && !i ? ' 52px' : ''}`).join(' ');
 const CARD_IDS = [...CARD_ON, ...ALL_IDS.filter((id) => !CARD_ON.includes(id) && !CARD_SKIP.includes(id))];
 DEFAULT_LAYOUTS.cards = { order: CARD_IDS, off: CARD_IDS.slice(cardMax('cards')) };
 /** Gewählte Werte vorn, höchstens `cardMax`, mindestens einer. */
@@ -133,7 +134,10 @@ function loadAll() {
 
 /** Gespeichertes Layout bereinigt: { order, off } mit allen bekannten IDs genau einmal. */
 export function resolveLayout(name, stored = loadAll()[name]) {
-  if (name === 'cards' && stored && stored.rev !== CARD_REV) stored = undefined;
+  if (name === 'cards' && stored && stored.rev !== CARD_REV) {   // Fassung 3 hatte einen Platz: der gewählte Wert bleibt, der SMA200-Abstand kommt davor
+    const own = stored.rev === 3 && stored.order?.find((id) => !stored.off?.includes(id));
+    stored = own && own !== 's200_dist' ? { order: ['s200_dist', own], off: [] } : undefined;
+  }
   if (isCardLayout(name)) return cardLayout(stored, name);
   const def = DEFAULT_LAYOUTS[name] ?? DEFAULT_LAYOUTS.standard;
   if (!stored || !Array.isArray(stored.order)) return { order: [...def.order], off: [...def.off] };

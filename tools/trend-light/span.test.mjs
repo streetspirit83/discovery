@@ -1,6 +1,6 @@
 /* node tools/trend-light/span.test.mjs — Trenddauer, Entwicklung seit Beginn und SMA20-Steigung (ui/lib/trend-span.js). */
 import assert from 'node:assert/strict';
-import { spanOf, slope20Of, trendSpan, sma20Slope } from '../../ui/lib/trend-span.js';
+import { spanOf, slope20Of, trendSpan, sma20Slope, trendLine200, LINE_DAYS } from '../../ui/lib/trend-span.js';
 import { pointsOf } from '../../ui/lib/trend-light.js';
 import { growthOf, growthPoints } from '../../ui/components/growth-map.js';
 import { spanPoints } from '../../ui/components/span-map.js';
@@ -24,4 +24,11 @@ assert.equal(slope20Of(p.slice(0, 22)), null); assert.equal(trendSpan({ tv_data:
 // Wachstum: 12 Monate mit Rückfall auf das Geschäftsjahr, Quartal ohne Rückfall.
 assert.deepEqual([growthOf(c.tv_data, 'rev', 'ttm'), growthOf(c.tv_data, 'rev', 'fq'), growthOf(c.tv_data, 'profit', 'fq')], [12, null, -8]);
 assert.deepEqual([growthPoints([c], { what: 'rev', per: 'ttm' }).length, growthPoints([c], { what: 'rev', per: 'fq' }).miss, spanPoints([c], { dir: 'down' }).length], [1, 1, 0]);
+// SMA200 der Kartenlinie: TV-Tageswert vor gespeicherter Reihe, ohne beides nur der heutige Wert.
+{
+  const a = structuredClone(c); a.swing_analysis.sma[200] = days.map((_, i) => 50 + i); a.tv_data.sma200 = 230; a.tv_data.sma_hist = [[days[179], 269.5, 254.5, 240, 231, 279]];
+  const l = trendLine200(a); assert.deepEqual([l.length, l[0], l.at(-2), l.at(-1)], [LINE_DAYS + 1, 50 + 179 - LINE_DAYS, 228, 231]);
+  delete a.swing_analysis.sma[200]; a.tv_data = { close: 279, sma200: 230 };
+  assert.deepEqual(trendLine200(a).filter((x) => x != null), [230]);
+}
 console.log('trend-span: ok');

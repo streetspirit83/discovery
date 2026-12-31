@@ -48,7 +48,7 @@ import { monitorRankings, MR_LISTS } from '../lib/monitor-rankings.js?v=20261225
 import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261230t';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261228f';
 import { mountGroupSelect } from './group-select.js?v=20261228f';
-import { upheavalHtml, upheavalHits, shownPoints, loadNews } from './upheaval-panel.js?v=20261231c';
+import { upheavalHtml, upheavalHits, shownPoints, loadNews } from './upheaval-panel.js?v=20261231d';
 import { upheaval } from '../lib/upheaval.js?v=20261230b';
 import { createScoutPanel } from './scout-panel.js?v=20261231a';
 import { setupRows, addToc } from './market-briefing-modal.js?v=20261231a';
@@ -62,7 +62,7 @@ import { athMapHtml, athMapClick, athVisibleIds, defaultAthState } from './ath-m
 import { rsmMapHtml, rsmVisibleIds, defaultRsmState } from './rsi-sentiment-map.js?v=20261228f';
 import { umkMapHtml, umkMapClick, umkVisibleIds, defaultUmkState } from './umkehr-map.js?v=20261228f';
 import { growthMapHtml, growthMapClick, growthVisibleIds, defaultGrowthState } from './growth-map.js?v=20261230t';
-import { spanMapHtml, spanMapClick, spanVisibleIds, defaultSpanState } from './span-map.js?v=20261230q';
+import { spanMapHtml, spanMapClick, spanVisibleIds, defaultSpanState } from './span-map.js?v=20261231d';
 import { ptMapHtml, ptMapClick, ptVisibleIds, defaultPtState } from './target-map.js?v=20261230t';
 import { scrMapHtml, scrMapClick, scrVisibleIds, defaultScrState } from './sector-corr-map.js?v=20261230t';
 import { groupsFor, scopeOf, withData, median, PERSPECTIVES } from '../lib/market-scope.js?v=20261116d';
