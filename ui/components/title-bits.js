@@ -29,7 +29,7 @@ const S200_ROOM = 0.8;
  * kurzer Reihe die fünf Punkte aus den Performance-Werten. Liegt die SMA200 weit außerhalb, steht sie gestrichelt am Rand.
  */
 export function trendSpark(c) {
-  const W = 120, H = 44, s = trendSpan(c), day = trendLine(c), last = day.length - 1, x = (ago) => 5 + (1 - ago / LINE_DAYS) * 110;
+  const W = 84, H = 50, s = trendSpan(c), day = trendLine(c), last = day.length - 1, x = (ago) => 5 + (1 - ago / LINE_DAYS) * 74;
   let pts = day.map((v, i) => [last - i, v]).filter((p) => p[1] != null), avg = trendLine200(c).map((v, i) => [last - i, v]).filter((p) => p[1] != null);
   if (pts.length < 40) {
     const f = 100 / (c.tv_data?.close ?? NaN);   // die fünf Punkte zählen in Prozent vom Kurs
@@ -42,7 +42,7 @@ export function trendSpark(c) {
   const Y = (y) => H - 5 - ((y - lo) / (hi - lo || 1)) * (H - 10), P = pts.map(([a, y]) => [x(a), Y(y), a]);
   const line = (l, k) => `<polyline class="${k}" points="${l.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}"/>`;
   let sma = '';
-  if (avg.length && !near.length) { const y = avg.at(-1)[1] > max ? 1.5 : H - 1.5; sma = line([[5, y], [115, y]], 's200 is-far'); }
+  if (avg.length && !near.length) { const y = avg.at(-1)[1] > max ? 1.5 : H - 1.5; sma = line([[5, y], [79, y]], 's200 is-far'); }
   else if (avg.length === 1) sma = line([[x(avg[0][0]) - 12, Y(avg[0][1])], [x(avg[0][0]), Y(avg[0][1])]], 's200');
   else if (avg.length) sma = line(avg.map(([a, y]) => [x(a), Y(y)]), 's200');
   // Trendbeginn auf der Linie; liegt er zwischen zwei Punkten (kurze Reihe), dazwischen einsetzen.
@@ -51,7 +51,7 @@ export function trendSpark(c) {
   if (inside && P[cut][2] !== s.days) { const [a, b] = [P[cut - 1], P[cut]], f = (a[2] - s.days) / (a[2] - b[2]); P.splice(cut, 0, [x(s.days), a[1] + (b[1] - a[1]) * f, s.days]); }
   return `<svg class="ts-line" viewBox="0 0 ${W} ${H}" aria-hidden="true">${sma}${!s ? line(P, '') : `${cut > 0 ? line(P.slice(0, cut + 1), '') : ''}${line(P.slice(cut), cls)}${cut > 0 ? `<circle class="${cls}" cx="${P[cut][0].toFixed(1)}" cy="${P[cut][1].toFixed(1)}" r="3.5"/>` : ''}`}</svg>`;
 }
-/** Leiste unter der Kurslinie: Trendpfeil mit Dauer in Handelstagen; gelber Punkt = Trend-Ampel sieht eine mögliche Wende. */
+/** Links neben der Kurslinie: Trendpfeil, darunter die Dauer in Handelstagen; gelber Punkt = Trend-Ampel sieht eine mögliche Wende. */
 export function trendArrow(c) {
   const s = trendSpan(c);
   if (!s) return '<span class="ta ta--none" title="Zu wenig Kurshistorie für die Trenddauer">—</span>';

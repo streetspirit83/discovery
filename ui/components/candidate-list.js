@@ -53,7 +53,7 @@ import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261231f';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231f';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231f';
+import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231l';
 import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
 import { cardSma200 } from '../lib/card-sma200.js?v=20261231f';
 import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231a';
@@ -61,7 +61,7 @@ import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=202
 import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
 import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231j';
-import { loadNews } from './upheaval-panel.js?v=20261231f';
+import { loadNews } from './upheaval-panel.js?v=20261231l';
 import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231j';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 import { translateCached } from '../lib/translate.js?v=20261229f';
@@ -1786,8 +1786,8 @@ export class CandidateList {
     if (this.cards && !this.liveCols) {
       const fresh = this.sort.column === 'trend_fresh', k = fresh ? 'trend_fresh' : 'trend_span', on = ['tv_perf3m', k].find((x) => x === this.sort.column);
       const btn = (key, l, t) => `<button class="sort-btn${key === on ? ' is-on' : ''}" data-sort="${key}" title="${t}">${l} ${this.sortGlyph(key)}</button>`;
-      cols += `<th class="num cd-line cd-line--trend" aria-sort="${on ? this.ariaSort(on) : 'none'}">${btn('tv_perf3m', '3 M', 'Kurslinie über 3 Monate, ab Trendbeginn farbig, dazu die SMA200 · sortiert nach der Kursentwicklung')}${
-        btn(k, fresh ? 'Frisch' : 'Trend', 'Richtung und Handelstage seit der letzten Kreuzung von SMA20 und SMA50 · gelber Punkt = Wende möglich · mehrfach tippen: längster Aufwärtstrend · frischester Aufwärtstrend · längster Abwärtstrend')}</th>`;
+      cols += `<th class="num cd-line cd-line--trend" aria-sort="${on ? this.ariaSort(on) : 'none'}">${btn(k, fresh ? 'Frisch' : 'Trend', 'Richtung und Handelstage seit der letzten Kreuzung von SMA20 und SMA50 · gelber Punkt = Wende möglich · mehrfach tippen: längster Aufwärtstrend · frischester Aufwärtstrend · längster Abwärtstrend')}${
+        btn('tv_perf3m', '3 M', 'Kurslinie über 3 Monate, ab Trendbeginn farbig, dazu die SMA200 · sortiert nach der Kursentwicklung')}</th>`;
     } else if (this.cards) cols += this.thNum('tv_perf3m', '3 M', 'Kurslinie der letzten 3 Monate, die letzte Woche farbig · sortiert nach der Kursentwicklung über 3 Monate', 'cd-line');
 
     if (this.viewMode === 'standard') {
@@ -2213,7 +2213,7 @@ export class CandidateList {
           const basis = !this.liveCols, ring = basis || stdIds.includes('substanz');   // Börsenwert steht in der festen Zeile bzw. im Ring
           const S = basis || open ? cardSignal(c) : null, target = ptUpsidePct(c), ns = newScores(c);
           const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 M ${signed(tv?.perf_3m)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`].filter(Boolean).join(' · ');
-          const ipo = ipoText(c), infos = [about(c), ring ? null : size].filter(Boolean).map(esc).join(' · ');   // Firmenzeile: Name (IPO MM/JJJJ) – Text
+          const ipo = ipoText(c), infos = [about(c), ring ? null : size].filter(Boolean).map(esc).join(' · ');   // Firmenzeile: Name, Rakete mit Monat des Börsengangs – Text
           const inBusy = open && this._newsBusy === c.id, why = this.cardWhy.get(c.id)?.why, driver = !open ? '' : inBusy ? 'wird ermittelt …' : why ? `${why.text} (${why.kind === 'news' ? '' : 'Aktie '}${why.move})` : followText(sectorCorr(c)) ?? '—';
           const rows = open ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines seit 10 Handelstagen'],
             S?.goal != null && ['Ziel', `${signed(S.goal)} % (Formation${S.hit ? ', schon erreicht' : ''})`], ['Trend', trendText(c)?.replace(/ Handelstage?n?\b/, ' T')], !basis && ['Kursziel', target == null ? null : `${signed(target)} %`],
@@ -2231,7 +2231,7 @@ export class CandidateList {
                 : this.loadTitleNews ? `<p class="cd-none">${busy ? 'Meldung wird geladen …' : 'Keine passende Meldung in den letzten 7 Tagen.'}</p>` : ''}
               <p class="cd-none">${esc(facts)}</p>
               <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div></div>` : '';
-          dataCols = `${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b><span>${ipo ? ` (IPO ${ipo})` : ''}${infos ? ` – ${infos}` : ''}</span></span>
+          dataCols = `${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b><span>${ipo ? ` <span class="cd-ipo" title="Börsengang ${ipo}">${icons.rocket}${ipo}</span>` : ''}${infos ? ` – ${infos}` : ''}</span></span>
             ${!basis && sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
             <button type="button" class="cd-exp${open ? ' is-open' : ''}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} zu ${esc(c.symbol)}">${icons.chevronDown}</button>${more}</td>`;
         } else dataCols = stdIds.map((id, i) => withGroupStart(C[id] ? C[id]() : extraTd(id), stdBreaks[i])).join('') +
@@ -2272,7 +2272,7 @@ export class CandidateList {
       tr.innerHTML = this.cards ? `
         <td class="col-check"><label class="cd-flag" title="${esc([countryName(seat), 'antippen zum Auswählen'].filter(Boolean).join(' · '))}"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen">${flagImg(seat) || '<i class="cd-noflag"></i>'}<span class="cd-tick">${CHECK}</span></label></td>
         <td class="col-anchor"><span class="cd-sym"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}</span></td>
-        <td class="cd-line">${this.liveCols ? spark(tv, Math.sign(tv?.perf_w ?? 0)) : `${trendSpark(c)}${trendArrow(c)}`}</td>
+        <td class="cd-line">${this.liveCols ? spark(tv, Math.sign(tv?.perf_w ?? 0)) : `${trendArrow(c)}${trendSpark(c)}`}</td>
         ${dataCols}` : `
         <td class="col-check"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen"></td>
         <td class="col-anchor">${symHtml}</td>

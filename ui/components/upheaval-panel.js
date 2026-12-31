@@ -6,7 +6,7 @@
  */
 import { icons } from '../lib/icons.js?v=20261123a';
 import { UM, KINDS, SIGS, seatOf, pickNews } from '../lib/upheaval.js?v=20261231f';
-import { esc, spark, signalLine, about, capText, tagsOf } from './title-bits.js?v=20261231f';
+import { esc, spark, signalLine, about, capText, tagsOf } from './title-bits.js?v=20261231l';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
