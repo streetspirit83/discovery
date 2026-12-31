@@ -2,14 +2,17 @@
  * Schematischer Chart im Detail-Sheet › Entry (Fassung 3 seit 30.12.2026, David: schmale Kaufzone aus lib/buy-zone.js). Reine Darstellung.
  * Links die letzten Schlusskurse, grün die Kaufzone (`band` { lo, hi, plan }, `plan` = nur vorgemerkt, grau; null = keine), neutrale Linien für
  * Unterstützung und Widerstand (`levels` aus Watch Ranges, wie Liste und 1J-Chart; scharfer Alarm = kräftig gestrichelt, sonst fein gepunktet), dazu Stopp und Einstand.
+ * `form` { name, lines: [{ role, pts: [[Index in closes, Preis]] }] } = erkannte Chartformation, dünn, mit Namen (seit 31.12.2026).
  * Liegt ein Level weit ausserhalb des Ausschnitts, steht es ohne Linie mit Pfeil am Rand.
  */
+import { labelSpot } from '../lib/pattern-overlay.js?v=20261231a';
+
 const W = 360, H0 = 236, X0 = 4, XC = 140, XR = 206, XL = 222, T = 14, GAP = 29, REACH = 0.12;
 const nf = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const zonePrice = (v) => nf(v, v >= 1000 ? 0 : v >= 1 ? 2 : 4);
 const pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${nf(Math.abs(v), Math.abs(v) >= 10 ? 0 : 1)} %`;
 
-export function entryChartSVG({ kurs, band = null, stop = null, closes = [], entry = null, levels = [] }) {
+export function entryChartSVG({ kurs, band = null, stop = null, closes = [], entry = null, levels = [], form = null }) {
   const at = (v) => pct((v / kurs - 1) * 100), cs = closes.filter((v) => v > 0);
   // Eine Unterstützung ohne Alarm innerhalb der Zone steckt schon darin.
   levels = levels.filter((l) => l.price > 0 && !(band && l.side === 'sup' && !l.alarm && !l.alarmAt && l.price >= band.lo && l.price <= band.hi));
@@ -24,7 +27,7 @@ export function entryChartSVG({ kurs, band = null, stop = null, closes = [], ent
   const inside = (v) => v > 0 && v >= lo - span * 0.12 && v <= hi + span * 0.12;
   for (const v of [entry, stop]) if (inside(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   const Y = (v) => B - ((v - lo) / (hi - lo)) * (B - T), f = (v) => v.toFixed(1);
-  const parts = [], labels = [];
+  const parts = [], labels = []; let formTxt = '';
   const line = (v, cls, name, tone, val = null) => {
     parts.push(`<line x1="${X0}" x2="${XR}" y1="${f(Y(v))}" y2="${f(Y(v))}" class="ez-line ez-line--${cls}"/>`);
     labels.push({ y: Y(v), name, val: val ?? `${zonePrice(v)} · ${at(v)}`, tone });
@@ -43,6 +46,15 @@ export function entryChartSVG({ kurs, band = null, stop = null, closes = [], ent
   }
   if (cs.length > 1) {
     const step = (XC - X0) / (cs.length - 1);
+    if (form) {
+      const main = cs.map((v, i) => [X0 + i * step, Y(v)]), ls = form.lines.map((l) => ({ role: l.role, pts: l.pts.filter(([i]) => i >= 0).map(([i, v]) => [X0 + i * step, Y(v)]) })).filter((l) => l.pts.length > 1);
+      const p = (a) => a.map(([x, y]) => `${f(x)},${f(y)}`).join(' '), of = (r) => ls.find((l) => l.role === r)?.pts, u = of('upper'), d = of('lower');
+      if (ls.length) {
+        const s = labelSpot([main, ...ls.map((l) => l.pts), ...[kurs, ...levels.map((l) => l.price), ...(band ? [band.lo, band.hi] : [])].map((v) => Array.from({ length: 20 }, (_, i) => [X0 + (i * (XR - X0)) / 19, Y(v)]))], { x0: X0, x1: XR - 4, y0: 2, y1: H - 2, w: Math.min(XR - X0 - 4, form.name.length * 6), near: u && d ? [u, d] : ls.filter((l) => l.role !== 'rim').map((l) => l.pts) });
+        parts.push(`<clipPath id="ez-fc"><rect x="${X0}" y="0" width="${XR - X0}" height="${H}"/></clipPath><g clip-path="url(#ez-fc)">${u && d ? `<polygon points="${p([...u, ...[...d].reverse()])}" class="cc-fa"/>` : ''}${ls.map((l) => `<polyline points="${p(l.pts)}" class="cc-fl${l.role === 'rim' ? ' is-rim' : ''}"/>`).join('')}</g>`);
+        formTxt = `<text x="${f(s.x)}" y="${f(s.y)}" class="cc-t cc-ft">${form.name}</text>`;
+      }
+    }
     parts.push(`<polyline points="${cs.map((v, i) => `${f(X0 + i * step)},${f(Math.max(2, Math.min(H - 2, Y(v))))}`).join(' ')}" class="ez-price"/>`);
   }
   const x = cs.length > 1 ? XC : 60, yk = Y(kurs);
@@ -56,5 +68,5 @@ export function entryChartSVG({ kurs, band = null, stop = null, closes = [], ent
   for (let i = labels.length - 1, max = H - 14; i >= 0; i--) { labels[i].t = Math.min(labels[i].t, max); max = labels[i].t - gap; }
   const txt = labels.map((l) => `<path d="M${XR} ${f(l.y)}L${XL - 4} ${f(l.t)}" class="ez-lead"/><text x="${XL}" y="${f(l.t - 1)}" class="ez-name ez-t--${l.tone}">${l.name}</text><text x="${XL}" y="${f(l.t + 11.5)}" class="ez-val">${l.val}</text>`).join('');
   const aria = labels.map((l) => `${l.name} ${l.val}`).join(', ');
-  return `<svg class="ez" viewBox="0 0 ${W} ${H}" role="img" aria-label="Einstieg: ${aria}"><defs><marker id="ez-arr" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="ez-arr"/></marker></defs>${parts.join('')}${txt}</svg>`;
+  return `<svg class="ez" viewBox="0 0 ${W} ${H}" role="img" aria-label="Einstieg: ${aria}${form ? `, Formation ${form.name}` : ''}"><defs><marker id="ez-arr" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="ez-arr"/></marker></defs>${parts.join('')}${formTxt}${txt}</svg>`;
 }

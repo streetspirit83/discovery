@@ -1268,6 +1268,11 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   (`channelFloor`) zählt als siebte Methode `chan` in der Kaufzone (geht „sechs Methoden“ darüber vor; „Trendlinien“ heißt dort jetzt „Durchschnitte“).
 - **Trendstärke, Quote, Trendbreite** (seit 30.12.2026, Vorgabe David; `lib/trend-strength.js`): fünf Phasen nach Abstand zur SMA200 mit der Investitionsquote aus dem Buch (Reiter Trend `phaseAcc`, je Leitindex im Marktüberblick) und
   Index gegen Anteil der mitlaufenden Aktien (Konvergenz/Divergenz, nur USA und Europa; ersetzt „x % der Aktien darüber“ unter Technik). Reine Anzeige, die Quote ist keine Empfehlung.
+- **Formation und Trendbreite sichtbar** (seit 31.12.2026, Vorgabe David; geht den Ortsangaben in den zwei Punkten darüber vor; `lib/pattern-overlay.js` rein, Test `node tools/chart-patterns/overlay.test.mjs`): Die maßgebliche
+  Formation (`best`) liegt dünn in Akzentfarbe mit Namen in der Grafik der aufgeklappten Karte, im Entry-Chart und im 1J-Chart; sie dehnt nie die Preisachse. Knopf „Form.“ in der Zoom-Zeile des 1J-Charts schaltet alle drei
+  (`discovery_chart_form`, je Gerät). In der Karte folgt der Umrechnungsfaktor dem gemessenen Verhältnis LS zu Kerzen (`cardFormation`), weil sich der Wechselkurs über die Strecke verschiebt. Spalte **„Formation“** (`formation`, hinter
+  „Setup“, in Standard sichtbar, in Live wählbar, nicht in Karten): sortiert frische Ausbrüche nach oben zuerst, Spaltenfilter nach Formationsart; ohne aktuelle Kerzen „—“. **Ampel:** Trendbreite und Trendstärke je Region stehen immer
+  sichtbar unter der Indexzeile (`strengthBlock`), nicht mehr im Marktüberblick; Quelle Marktregime und Marktlage, ohne Knopfdruck.
 - **GD-Kreuzung als Alarm** (`ma_cross`, seit 30.12.2026): Alert-Fenster, Gruppe „GD-Kreuzungen“. `from` = Seite bei der Anlage, feuert beim Wechsel (Kurs erst ab `MA_BAND` 1 % jenseits). Rechnet mit `q.sma20/50/200`; die älteren
   `ma20/50/200_below` rechnen auf dem Server mit EMA, in der App mit SMA. `status-logic.js` in `ui/lib` und `netlify-backend` gleich halten.
   **Serverteil noch nicht auf `main`** (Vorgabe David: vorerst kein Netlify-Deploy): liegt fertig auf dem Zweig `claude/gd-alarme-server`. Bis dahin kein Push, das Alert-Fenster sagt es (`MA_CROSS_PUSH` in `alerts.js`, danach auf `true`).

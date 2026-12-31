@@ -1,7 +1,7 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261230r';
-import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261226n';
+import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261231a';
+import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231a';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
 import { icons } from '../lib/icons.js?v=20261107a';
@@ -24,9 +24,9 @@ import { normalizeExchange } from '../lib/exchange-map.js';
 import { megaClusterOf } from '../lib/sector-clusters.js?v=20260807a';
 import { atrpCellHTML, ls10Series } from '../lib/spark.js?v=20261103f';
 import { sectorCorr, corrTie } from '../lib/sector-corr.js?v=20261220g';
-import { rangeInputs, rangeView, rangeTrend } from '../lib/range-levels.js?v=20261104a';
+import { eurFactor, rangeInputs, rangeView, rangeTrend } from '../lib/range-levels.js?v=20261104a';
 import { levelAlarm } from '../lib/range-alarm.js?v=20261104b';
-import { eurBasisFactor } from '../lib/eur-basis.js?v=20261103h';
+import { eurBasisFactor, needsEurBasis, barsUnitAdj } from '../lib/eur-basis.js?v=20261103h';
 import { candidateTriggeredCount } from '../lib/alerts.js?v=20261230t';
 import { classifyCluster, tradeTarget, breakoutEntry, pivotSet, exitLevels } from '../lib/trade-setup.js?v=20260807a';
 import { detectBreakoutSetup, detectBreakdownRisk, detectBottomSignal, MIN_SNAPSHOTS, MIN_SNAPSHOTS_BOTTOM, MAX_SNAPSHOTS } from '../lib/ls-history-signals.js?v=20260807a';
@@ -55,8 +55,10 @@ import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
 import { esc, spark, trendSpark, rsiTile, sizeRing, scoreRing, about, capText, tagsOf } from './title-bits.js?v=20261230t';
 import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
+import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231a';
+import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230i';
-import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261230i';
+import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261231a';
 import { loadNews } from './upheaval-panel.js?v=20261230t';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
@@ -501,6 +503,7 @@ function sortValue(c, col) {
     case 'tw':          return trendRiskSort(c);
     case 'trend_light': return trendLightSort(c);
     case 'trade_rule':  return ruleSort(ruleOf(c));
+    case 'formation':   return formSort(c);
     case 'trend200':    return trend200Sort(c);
     case 'sma20_slope': return sma20Slope(c)?.p5 ?? null;
     case 'crv':         return momentumEntry(c)?.crv ?? null;
@@ -805,7 +808,7 @@ const DETAIL_TAB_BY_KEY = {
   bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend', tw: 'trend', trend200: 'trend', sma20_slope: 'trend', trend_light: 'trend', trade_rule: 'trade', tv_rating: 'trend',
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental', pt_drift: 'forecast', odds_up: 'trade', odds_down: 'trade',
   tv_pt: 'forecast', tv_fair: 'forecast', prog_score: 'forecast',
-  setup_mix: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
+  setup_mix: 'trade', formation: 'trade', mk_entry: 'trade', mk_pl: 'trade', mk_pl_abs: 'trade',
   tv_roic: 'fundamental', tv_div: 'fundamental', tv_ebitda: 'fundamental', tv_pe: 'fundamental',
   analyst_net: 'news',
 };
@@ -936,6 +939,13 @@ function ruleCell(c) {
   if (!x) return '<span class="muted-dash">—</span>';
   const tip = [x.title, x.text, ...x.rules.map((r) => `${r.label}: ${r.rating}`)].join('\n').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
   return `<span class="rl-cell rl-cell--${x.tone} is-${x.key}" title="${tip}"><b>${RULE_SHORT[x.key][0]}</b><span class="rl-cell__dots" role="img" aria-label="${x.met} von ${x.dots.length} erfüllt">${x.dots.map((r) => `<i class="is-${r.state}"></i>`).join('')}</span></span>`;
+}
+/* Standard-Spalte „Formation“ (seit 31.12.2026, lib/pattern-overlay.js): maßgebliche Chartformation, darunter ihr Stand. */
+function formationCell(c) {
+  const r = patternsOf(c), x = r?.best;
+  if (!x) return `<span class="muted-dash" title="${r ? 'Keine Formation erkannt' : 'Braucht aktuelle Tageskerzen: Titel einmal öffnen'}">—</span>`;
+  const tip = [x.name, x.head, x.ago == null ? '' : x.ago ? `Ausbruch vor ${x.ago} Handelstag${x.ago === 1 ? '' : 'en'}` : 'Ausbruch am letzten Handelstag'].filter(Boolean).join('\n');
+  return `<span class="fo-cell" title="${tip}"><b>${FORM_SHORT[x.key]}</b><small class="${{ pos: 'pos', neg: 'neg', warn: 'warn' }[x.tone] ?? ''}">${formState(x)}${x.ago > 0 && x.state !== 'failed' ? ` ${x.ago} T` : ''}</small></span>`;
 }
 /* Standard-Spalte „200er“ (lib/trend200.js, seit 25.12.2026): Pfeil = Richtung der Linie, Text = Zustand, darunter die Änderung in 20 Tagen. */
 const T200_TONE = { pos: '--pos', warn: '--warn', neg: '--neg' };
@@ -1203,7 +1213,7 @@ export class CandidateList {
     this.candidates        = [];
     // Mehrfachauswahl-Filter (sector/capSize/score/tr/lsTrend) sind Arrays;
     // Toggles (broker/alerts/dup) und state bleiben String.
-    this.filters           = { state: '', sector: [], mega: [], capSize: [], broker: '', score: [], tr: [], alerts: '', lsTrend: [], dup: '', search: '', watch: '', seg: '', unseen: '', setup: [], land: [] };
+    this.filters           = { state: '', sector: [], mega: [], capSize: [], broker: '', score: [], tr: [], alerts: '', lsTrend: [], dup: '', search: '', watch: '', seg: '', unseen: '', setup: [], land: [], formation: [] };
     this.sort              = { column: 'discovered', direction: 'desc' };
     this.selected          = new Set();
     this.showSelectedOnly  = false;
@@ -1214,6 +1224,7 @@ export class CandidateList {
     this.portfolioColsOn   = false;
     this.liveCols          = false;  // LS/LSΔ/ATRP nur mit aktivem „Live“-Schalter (seit 06.12.2026)  // Entry/P/L/P/Labs sichtbar? (★-Filter, Standard-View)
 
+    document.addEventListener('discovery:formation', () => { if (this.cards && this.cardOpen) this.redrawRow(this.cardOpen); });   // Schalter „Form.“ im grossen Chart
     this.thead     = document.getElementById('candidate-thead');
     this.tbody     = document.getElementById('candidate-tbody');
     this.emptyState = document.getElementById('empty-state');
@@ -1339,7 +1350,7 @@ export class CandidateList {
    *  setzt man danach selbst. Gilt bis `clearPinned` oder zum Bucket-Wechsel. */
   setPinned(ids) {
     this.pinIds = ids?.length ? new Set(ids) : null;
-    if (this.filters.setup?.length || this.filters.land?.length) { this.filters.setup = []; this.filters.land = []; this.renderThead(); }
+    if (['setup', 'land', 'formation'].some((k) => this.filters[k]?.length)) { this.filters.setup = []; this.filters.land = []; this.filters.formation = []; this.renderThead(); }
     this.selected.clear();
     this.showSelectedOnly = false;
     this.renderRows();
@@ -1561,9 +1572,10 @@ export class CandidateList {
         ath: tv?.high_all > 0 ? Math.max(tv.high_all, tv.close ?? 0) * it.fE : null,
         entry: it.conv && c.mk_entry > 0 ? +c.mk_entry : null,
       };
+      const bc = String(c.swing_analysis?.currency ?? 'USD').toUpperCase(), bf = it.conv ? (needsEurBasis(c) ? it.fE * barsUnitAdj(c) : eurFactor(bc, fxEurUsd)) : bc === it.oc ? 1 : null;
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
-        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today },
+        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, form: formOn() ? cardFormation(c, h, bf) : null },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
   }
@@ -1788,6 +1800,7 @@ export class CandidateList {
       sma20_slope: () => this.thNum('sma20_slope', 'S20 %', `Steigung der SMA20 in % über ${S20.fast} Handelstage, darunter über ${S20.slow} · ▲ steigend · ▼ fallend · → flach (±${fmtNum(S20.flat, 1)} %)`),
       s200_dist: () => this.thNum(S200D_COL.key, S200D_COL.label, S200D_COL.title),
       setup_mix: () => this.thNum('setup_mix', 'Setup', 'Setup (wie Trade-Ansicht): 🚀 Blue-Sky · 🎯 Breakout-Nähe · 🔄 Pullback · 📉 unter Trend · ➖ Range · ⚠ Earnings im 1M-Fenster · daneben die SMA-Trendumkehr (Score-Ansicht „Umkehr“, ↗/↘ ab ±25, blass = früh) · zweite Zeile = Auslöser: GC/DC = Golden/Death Cross, 20↑50 = SMA-Kreuzung, S20↑ = SMA20 dreht, Res↑ = Resistance seit gestern gebrochen · sortiert nach Setup, dann Umkehr'),
+      formation: () => this.thNum('formation', 'Formation', 'Chartformation aus den letzten 180 Tageskerzen: Kanal, Dreieck, Keil, Flagge, Bodenformen · darunter der Stand, T = Handelstage seit dem Ausbruch · sortiert: frische Ausbrüche nach oben zuerst · reine Beschreibung, keine Prognose'),
       q_entry: () => this.thNum('q_entry', 'ME', `Momentum-Einstieg 0–100: Rücksetzer im Aufwärtstrend, der gerade dreht und Luft nach oben hat · ${ME_PARTS.map((p) => `${p.label} ${p.max}`).join(' · ')} · Pflicht: über SMA200 und EMA20, Chance-Risiko ≥ 1:1, Sektor-These nicht negativ, keine bärische Struktur · Stufen stark ≥ ${ME.levels.strong} · gut ≥ ${ME.levels.good} · nahe ≥ ${ME.levels.near} · lauert = ruhiger Rücksetzer, noch nicht gedreht (gestrichelt) · Punkt = Earnings ≤ 7 Tage · sortiert: Stufen zuerst`),
       tw: () => this.thNum('tw', 'TW', `Trendwendegefahr 0–100, hoch = mehr Warnzeichen im Aufwärtstrend · ${TW_PARTS.map((p) => `${p.label} ${p.max}`).join(' · ')} · ab ${TW.tired} erste Ermüdung, ab ${TW.raised} erhöht, ab ${TW.strong} stark · grau = kein Aufwärtstrend · gestrichelt = unter 80 % der Daten · Punkt = in 5 Tagen deutlich gestiegen · im Rückblick keine Vorhersagekraft über die ATRP hinaus`),
       crv: () => this.thNum('crv', 'CRV', 'Chance-Risiko-Verhältnis: Luft bis zum nächsten Widerstand ÷ Abstand zum Stopp (nächste Unterstützung, mindestens 1 ATR bzw. 2 %) · TV-Schluss · grün ab 2, rot unter 1 · ohne Widerstand darüber 3 ATR'),
@@ -2112,6 +2125,7 @@ export class CandidateList {
           sma200_trend: () => `<td class="num">${renderSma200Trend(c)}</td>`,
           s200_dist: () => `<td class="num">${S200D_COL.fmt(c)}</td>`,
           setup_mix: () => `<td class="num colf-cell">${setupMixCell(c)}</td>`,
+          formation: () => `<td class="num colf-cell">${formationCell(c)}</td>`,
           q_entry: () => qEntryTd(c),
           tw: () => twTd(c),
           trend_light: () => `<td class="num tl-td">${trendLightCell(c)}</td>`,

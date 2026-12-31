@@ -15,7 +15,6 @@ import { newThemes, mergeThemes, regionThemes, REGION_RE, allThemes, isNewTheme,
 import { dayLines } from './day-lines.js?v=20261230n';
 import { tradingDaysBack } from './region-notes.js?v=20261230a';
 
-import { trendBreadth, trendPhase } from './trend-strength.js?v=20261230t';
 
 export const MB = { day: 0.3, mood: 0.34, themes: 3 };
 export const BULLET_CODES = { SPX: 'SP:SPX', NDX: 'NASDAQ:NDX', SXXP: 'TVC:SXXP', DAX: 'XETR:DAX', SX5E: 'TVC:SX5E', NI225: 'TVC:NI225', KOSPI: 'TVC:KOSPI', HSI: 'TVC:HSI', ES: 'CME_MINI:ES1!', NQ: 'CME_MINI:NQ1!' };
@@ -110,9 +109,7 @@ export function marketBullets(d, { today, usPhase = null } = {}) {
       ...fresh.filter((x) => x.titles.some((y) => REGION_RE[key].test(y.title))).map((x) => [x.words.join('/'), x.isNew])];
     const themes = shown.map((x) => x[0]), bold = shown.filter((x) => x[1]).map((x) => x[0]);
     const turn = regionTrend(codes.map((c) => t[c]))?.turn ?? null, m1 = mean(have.map((c) => q[c].m1).filter(fin));
-    // Trendbreite und Trendstärke des Leitindex (seit 30.12.2026, Vorgabe David); Breite gibt es nur für USA und Europa.
-    const lead = codes[0], dist = t[lead]?.dist, breadth = trendBreadth(dist, d.above200?.[key]), phase = trendPhase(dist);
-    return { key, label, breadth, phase, index: NAME[lead], head: headOf(p.place, turn, m1 ?? 0, day), themes, bold, tech, tone: p.place === 'weak' ? 'neg' : p.place === 'strong' && turn !== 'down' ? 'pos' : 'warn' };
+    return { key, label, head: headOf(p.place, turn, m1 ?? 0, day), themes, bold, tech, tone: p.place === 'weak' ? 'neg' : p.place === 'strong' && turn !== 'down' ? 'pos' : 'warn' };
   }).filter(Boolean);
   return { bullets, fresh };
 }

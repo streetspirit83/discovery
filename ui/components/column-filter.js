@@ -1,5 +1,5 @@
 /**
- * Spaltenfilter (seit 23.12.2026, David/Mira): lange auf die Spalte „Setup“ oder „Land“ drücken (Kopf oder Zelle, 500 ms;
+ * Spaltenfilter (seit 23.12.2026, David/Mira): lange auf die Spalte „Setup“, „Formation“ oder „Land“ drücken (Kopf oder Zelle, 500 ms;
  * am Desktop auch Rechtsklick) öffnet eine Mehrfachauswahl der Werte, die in der Liste vorkommen, mit Trefferzahl.
  * ODER innerhalb einer Spalte, UND zwischen Spalten und mit allen übrigen Filtern. Die Zahlen zählen mit allen
  * anderen Filtern, damit eine Auswahl nie überraschend leer ist. Gilt nur für die Sitzung (nichts gespeichert).
@@ -8,6 +8,7 @@
  */
 import { priceSituation } from '../lib/setup-metrics.js?v=20261225o';
 import { isinCountry, countryName, countrySortKey, flagImg } from '../lib/isin-country.js?v=20261226n';
+import { formGroup, FORM_GROUPS } from '../lib/pattern-overlay.js?v=20261231a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const NONE = 'none';
@@ -23,6 +24,12 @@ export const COLUMN_FILTERS = {
     },
     sort: (a, b) => SETUP_ORDER.indexOf(a.value) - SETUP_ORDER.indexOf(b.value),
   },
+  formation: {
+    label: 'Formation',
+    valueOf: formGroup,
+    describe: (v) => ({ icon: '', label: FORM_GROUPS[v] ?? v }),
+    sort: (a, b) => Object.keys(FORM_GROUPS).indexOf(a.value) - Object.keys(FORM_GROUPS).indexOf(b.value),
+  },
   land: {
     label: 'Land',
     valueOf: (c) => isinCountry(c.isin) ?? NONE,
@@ -31,7 +38,7 @@ export const COLUMN_FILTERS = {
   },
 };
 /** Sortierschlüssel des Spaltenkopfs → Filter. */
-const BY_COLUMN = { setup_mix: 'setup', setup: 'setup', isin_cc: 'land' };
+const BY_COLUMN = { setup_mix: 'setup', setup: 'setup', isin_cc: 'land', formation: 'formation' };
 export const columnFilterOf = (sortKey) => BY_COLUMN[sortKey] ?? null;
 
 /** Besteht der Titel alle gesetzten Spaltenfilter? `skip` lässt einen aus (für die Trefferzahlen). */

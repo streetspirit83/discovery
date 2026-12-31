@@ -40,11 +40,12 @@ import { trendRisk, comboOf, TW, TW_LEVEL } from '../lib/trend-risk.js?v=2026122
 import { shortNote, isShort, anchorOf, lineName } from '../lib/short-history.js?v=20261225c';
 import { tradeRule, TR } from '../lib/trade-rules.js?v=20261230k';
 import { FIT_WORD } from '../lib/market-fit.js?v=20261229f';
-import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261230t';
-import { patternsOf } from '../lib/chart-patterns.js?v=20261230t';
-import { patternChartSVG } from './pattern-chart.js?v=20261230t';
+import { buyZoneOf, BZ_KIND } from '../lib/buy-zone.js?v=20261231a';
+import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
+import { patternChartSVG } from './pattern-chart.js?v=20261231a';
+import { formOn, setFormOn, formLines, formState } from '../lib/pattern-overlay.js?v=20261231a';
 import { trendPhase, PHASES } from '../lib/trend-strength.js?v=20261230t';
-import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261230p';
+import { entryChartSVG, zonePrice } from './entry-chart.js?v=20261231a';
 import { marketRegime, regimeStale } from '../lib/market-regime.js?v=20261226h';
 import { regionOf } from '../lib/score-neu.js?v=20261225d';
 import { trendLight, trendLightSVG, trendLightText } from '../lib/trend-light.js?v=20261229c';
@@ -547,9 +548,10 @@ const SMA_ZOOM_PERIODS = {
 };
 const smaPeriodsFor = (zoom) => SMA_ZOOM_PERIODS[zoom] ?? SMA_PERIODS;
 const smaSlot = (i) => SMA_PERIODS[i];   // Farb-Slot der i-ten Kurve
-function smaLegendHtml(zoom) {
+const formLabel = (c) => { const x = patternsOf(c)?.best; return x ? `${x.name} · ${formState(x)}` : ''; };
+function smaLegendHtml(zoom, form = '') {
   return smaPeriodsFor(zoom).map((n, i) =>
-    `<span class="chart-smaleg__it"><i style="background:var(--sma-${smaSlot(i)})"></i>SMA${n}</span>`).join('');
+    `<span class="chart-smaleg__it"><i style="background:var(--sma-${smaSlot(i)})"></i>SMA${n}</span>`).join('') + (form && formOn() ? `<span class="chart-smaleg__it chart-smaleg__form"><i></i>${form}</span>` : '');
 }
 
 function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
@@ -646,12 +648,13 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
             `<button class="seg-btn${(ui.zoom ?? 'ALL') === z ? ' active' : ''}" data-zoom="${z}">${z}</button>`).join('')}
           <button class="seg-btn chart-zoom__ind${ui.showInd ? ' active' : ''}" id="chart-ind"
             title="Indikatoren ein-/ausblenden: Bollinger (20,2) · Supertrend (10,3) · CCI 20 (untere Skala)">ƒ Ind.</button>
+          ${ui.form ? `<button class="seg-btn chart-zoom__ind${formOn() ? ' active' : ''}" id="chart-form" aria-pressed="${formOn()}" title="Chartformation ein-/ausblenden (gilt auch im Reiter Entry und in den Karten): ${ui.form}">Form.</button>` : ''}
         </div>`
       : '';
     // Legende für die vier SMA-Kurven: vier Blautöne sind ohne Zuordnung nicht
     // auseinanderzuhalten, und die Kurven tragen im Chart selbst keine Labels.
     const smaLegend = (want1J && canTd)
-      ? `<div class="chart-smaleg">${smaLegendHtml(ui.zoom)}</div>`
+      ? `<div class="chart-smaleg">${smaLegendHtml(ui.zoom, ui.form)}</div>`
       : '';
     // Kopf + Chart + Level-Bar + Zoom-Zeile liegen zusammen in `#chart-fs` —
     // dieser Block wandert im Vollbild als Ganzes in den <body> (siehe
@@ -989,7 +992,10 @@ function renderEntryBlock(c, disp, pc, tl, archived = false) {
   const kurs = tl.kurs, rule = ruleFor(c);
   if (!(kurs > 0)) return '';
   const a = c.swing_analysis, bf = Array.isArray(a?.ohlc) ? barsDisplayFactor(disp, a) : null;
-  const closes = bf != null ? a.ohlc.slice(-60).map((b) => b.c * bf) : tl.lsF != null && Array.isArray(c.ls_history) ? c.ls_history.map((h) => h.close * tl.lsF).filter((v) => v > 0) : [];
+  // Mit Formation reicht die Linie bis zu deren Anfang zurück, sonst 60 Handelstage.
+  const fx = bf != null && formOn() ? patternsOf(c)?.best ?? null : null, last = bf != null ? a.ohlc.length - 1 : 0, back = fx ? Math.max(60, Math.min(a.ohlc.length, last - fx.from + 8)) : 60;
+  const form = fx ? { name: fx.name, lines: formLines(fx, last).map((l) => ({ role: l.role, pts: l.pts.map(([i, v]) => [i - (a.ohlc.length - Math.min(back, a.ohlc.length)), v * bf]) })) } : null;
+  const closes = bf != null ? a.ohlc.slice(-back).map((b) => b.c * bf) : tl.lsF != null && Array.isArray(c.ls_history) ? c.ls_history.map((h) => h.close * tl.lsF).filter((v) => v > 0) : [];
   if (closes.length) closes.push(kurs);
   const rg = chartRange(c, disp), zn = entryZone(c, rule, disp, kurs), band = zn?.z ? { lo: zn.lo, hi: zn.hi, plan: !zn.active } : null;
   const levels = rg ? ['res', 'sup'].filter((side) => rg.v[side] > 0).map((side) => {
@@ -1001,7 +1007,7 @@ function renderEntryBlock(c, disp, pc, tl, archived = false) {
   const tile = (label, val, sub, cls = '', tip = '') => `<div class="tb-tile"${tip ? ` title="${tip}"` : ''}><span class="tb-tile__lbl">${label}</span><span class="tb-tile__val ${cls}">${val}</span><span class="tb-tile__sub">${sub}</span></div>`;
   return `<section class="ez-card">
     <div class="ez-head"><div class="ez-where">${c.ls_quote?.price != null && tl.lsF != null ? 'LS-Kurs' : 'Schlusskurs'} ${zonePrice(kurs)}</div>${curToggle(disp, 'trade-head__cur')}</div>
-    ${entryChartSVG({ kurs, band, stop, closes, entry: mkEntryDisp(c, disp), levels })}
+    ${entryChartSVG({ kurs, band, stop, closes, entry: mkEntryDisp(c, disp), levels, form })}
     ${zn?.z ? zoneWhy(zn.z) : ''}
   </section>
   <div class="tb-tiles">
@@ -2994,6 +3000,18 @@ export class CandidateDetail {
       cciSeries.createPriceLine({ price: -100, color: '#a855f766', lineWidth: 1, lineStyle: 2, title: '' });
     }
 
+    // Chartformation (seit 31.12.2026): dünne Linien, die die Preisachse nicht dehnen; der Name steht in der Legende über dem Chart.
+    const fp = formOn() ? patternsOf(c)?.best : null;
+    if (fp) {
+      const at = new Map(candles.map((x) => [x.time, 1])), acc = col('--accent');
+      formLines(fp, a.ohlc.length - 1).forEach(({ role, pts }) => {
+        const data = pts.map(([i, v]) => ({ time: a.ohlc[i].date, value: v * f })).filter((x, i, l) => at.has(x.time) && (!i || x.time > l[i - 1].time));
+        if (data.length < 2) return;
+        const s = chart.addLineSeries({ color: acc, lineWidth: role === 'rim' ? 1 : 2, lineStyle: role === 'rim' ? 2 : 0, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
+        s.setData(data);
+      });
+    }
+
     this.wireChartLevelReadout(el, candle, disp);
 
     // Zoom-Presets unter dem Chart (1M/3M/6M/ALL, Handelstage). Gesucht wird ab
@@ -3003,7 +3021,7 @@ export class CandidateDetail {
       if (z !== this.chartZoom) drawSmas(z);
       this.chartZoom = z;
       const leg = root.querySelector('.chart-smaleg');
-      if (leg) leg.innerHTML = smaLegendHtml(z);
+      if (leg) leg.innerHTML = smaLegendHtml(z, formLabel(c));
       const ts = chart.timeScale();
       const days = { '1M': 22, '3M': 66, '6M': 132 }[z];
       if (!days || candles.length <= days) ts.fitContent();
@@ -3018,6 +3036,8 @@ export class CandidateDetail {
       try { localStorage.setItem('discovery_chart_ind', this.showInd ? '1' : '0'); } catch { /* ignore */ }
       this.render();
     });
+
+    root.querySelector('#chart-form')?.addEventListener('pointerup', () => { setFormOn(!formOn()); this.render(); });
 
     chart.timeScale().fitContent();
     if (this.chartZoom && this.chartZoom !== 'ALL') applyZoom(this.chartZoom);
@@ -3306,7 +3326,7 @@ export class CandidateDetail {
     const tl = tradeLevels(c, disp);
     const fi = this._fi = forecastInput(c, disp);
     const tabPanels = {
-      performance: renderPerformanceTab(c, disp, pc, tl, this.chartHorizon, { horizonPicked: this.horizonPicked, zoom: this.chartZoom, showInd: this.showInd }),
+      performance: renderPerformanceTab(c, disp, pc, tl, this.chartHorizon, { horizonPicked: this.horizonPicked, zoom: this.chartZoom, showInd: this.showInd, form: formLabel(c) }),
       trend:       renderTrendTab(c),
       forecast:    renderForecastTab(c, disp, fi),
       trade:       renderTradeTab(c, disp, pc, tl, this.bucket === 'archive' || c._bucket === 'archive'),

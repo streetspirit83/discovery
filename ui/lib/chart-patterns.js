@@ -116,13 +116,22 @@ function flags(b, atr, sma) {
   return found;
 }
 
-/** Kleinste-Quadrate-Parabel über Schlusskurse: Güte, Scheitel (Anteil der Strecke), Kurve. */
+/** Kleinste-Quadrate-Parabel über Schlusskurse: Güte, Scheitel (Anteil der Strecke), Kurve. Das Raster hängt nur von der Länge ab und wird einmal gerechnet (Tabelle mit Hunderten Titeln). */
+const grids = new Map();
+const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+function gridOf(n) {
+  if (!grids.has(n)) {
+    const X = Array.from({ length: n }, (_, i) => (2 * i) / (n - 1) - 1), S = [0, 1, 2, 3, 4].map((k) => X.reduce((s, x) => s + x ** k, 0)), M = [[S[0], S[1], S[2]], [S[1], S[2], S[3]], [S[2], S[3], S[4]]];
+    grids.set(n, { X, M, D: det(M) });
+  }
+  return grids.get(n);
+}
 function parabola(y) {
-  const n = y.length, X = y.map((_, i) => (2 * i) / (n - 1) - 1), S = [0, 1, 2, 3, 4].map((k) => X.reduce((s, x) => s + x ** k, 0)), T = [0, 1, 2].map((k) => X.reduce((s, x, i) => s + x ** k * y[i], 0));
-  const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-  const M = [[S[0], S[1], S[2]], [S[1], S[2], S[3]], [S[2], S[3], S[4]]], D = det(M), [c, bb, a] = [0, 1, 2].map((k) => det(M.map((r, i) => r.map((v, j) => (j === k ? T[i] : v)))) / D);
-  const f = (x) => a * x * x + bb * x + c, avg = T[0] / n, sse = X.reduce((s, x, i) => s + (y[i] - f(x)) ** 2, 0), sst = y.reduce((s, v) => s + (v - avg) ** 2, 0);
-  return { a, r2: 1 - sse / sst, at: (-bb / (2 * a) + 1) / 2, curve: X.map(f) };
+  const n = y.length, { X, M, D } = gridOf(n), T = [0, 0, 0];
+  for (let i = 0; i < n; i++) { const x = X[i], v = y[i]; T[0] += v; T[1] += x * v; T[2] += x * x * v; }
+  const [c, bb, a] = [0, 1, 2].map((k) => det(M.map((r, i) => r.map((v, j) => (j === k ? T[i] : v)))) / D), avg = T[0] / n;
+  let sse = 0, sst = 0; for (let i = 0; i < n; i++) { const x = X[i]; sse += (y[i] - (a * x * x + bb * x + c)) ** 2; sst += (y[i] - avg) ** 2; }
+  return { a, r2: 1 - sse / sst, at: (-bb / (2 * a) + 1) / 2, curve: () => X.map((x) => a * x * x + bb * x + c) };
 }
 function bottoms(b, atr) {
   const n = b.length - 1, cl = b.map((x) => x.close), found = [];
@@ -156,7 +165,7 @@ function bottoms(b, atr) {
       if (end - h0 >= 5 && end - h0 <= 25 && dd >= atr && dd <= 0.38 * depth) handle = [[h0, b[h0].high], [end, hl]]; }
     const key = isCup ? (handle ? 'cup_handle' : 'cup') : 'rounding';
     if (!isCup && share < 0.45) continue;
-    found.push({ key, kind: isCup ? 'cup' : 'rounding', state: k < 0 ? 'forming' : cl[n] < rim ? 'failed' : 'up', dir: k < 0 ? 0 : 1, ago, i: k < 0 ? null : k, from: li, to: n, curve: p.curve.map((v, i) => [s + i, v]), handle,
+    found.push({ key, kind: isCup ? 'cup' : 'rounding', state: k < 0 ? 'forming' : cl[n] < rim ? 'failed' : 'up', dir: k < 0 ? 0 : 1, ago, i: k < 0 ? null : k, from: li, to: n, curve: p.curve().map((v, i) => [s + i, v]), handle,
       rim, hi: rim, lo, target: { up: rim + depth }, share: Math.min(1, share), height: depth, rank: 6 + p.r2 * 4 + (handle ? 1.5 : 0) + len / 80 - back / 20 });
   }
   return found;
@@ -180,7 +189,7 @@ export function chartPatterns(bars, { sma200 = null } = {}) {
   const atr = computeAtr(b), n = b.length - 1; if (!(atr > 0)) return null;
   const pick = (l) => l.sort((p, q) => q.rank - p.rank)[0];
   // Je Familie die beste, damit derselbe Verlauf nicht mehrfach auftaucht.
-  const all = [pick(twoLines(b, atr)), pick(flags(b, atr, sma200)), pick(bottoms(b, atr).filter((x) => x.kind === 'vshape')), pick(bottoms(b, atr).filter((x) => x.kind !== 'vshape'))].filter(Boolean);
+  const low = bottoms(b, atr), all = [pick(twoLines(b, atr)), pick(flags(b, atr, sma200)), pick(low.filter((x) => x.kind === 'vshape')), pick(low.filter((x) => x.kind !== 'vshape'))].filter(Boolean);
   const vol = b.slice(-60).map((x) => x.volume).filter((v) => v > 0).sort((p, q) => p - q), med = vol[vol.length >> 1];
   const list = all.map((x) => {
     const j = Math.max(0, (x.i ?? n + 1) - 1), off = sma200 ? b.length - sma200.length : 0, s = sma200?.[j - off], trend = s > 0 ? (b[j].close > s ? 'up' : 'down') : null;

@@ -20,8 +20,8 @@
 
 import { WORLD } from '../lib/market-world.js?v=20261222b';
 import { MD_TICKERS } from '../lib/market-day-data.js?v=20261229c';
-import { liveSummary } from '../lib/market-summary.js?v=20261230t';
-import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261230t';
+import { liveSummary } from '../lib/market-summary.js?v=20261231a';
+import { marketBullets, plainCap, plainReason, BULLET_CODES } from '../lib/market-bullets.js?v=20261231a';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
 import { icons } from '../lib/icons.js?v=20261123a';
 import { headlineUrl, HEADLINE_TIP } from '../lib/headline-prompt.js?v=20261228g';
@@ -30,6 +30,7 @@ import { MT_REGIONS, MT_INDEX, REGIME_OF, regionTrend, trendWord } from '../lib/
 import { trendLightSVG } from '../lib/trend-light.js?v=20261229c';
 import { TEAM, teamFeed, openProposals, lastByMember, memberOf } from '../lib/team.js?v=20261228f';
 import { prevNyseTradingDay } from '../lib/market-calendar.js?v=20261230a';
+import { trendBreadth, trendPhase } from '../lib/trend-strength.js?v=20261230t';
 import { regionPlan, indexOpen, STRIP_LABEL } from '../lib/market-schedule.js?v=20261230d';
 import { regionNotes, boldParts } from '../lib/region-notes.js?v=20261230a';
 import { marketStatus, statusLine } from '../lib/market-open.js?v=20261230a';
@@ -261,6 +262,7 @@ function stanceHtml(desk, sector, sub = null) {
    Sie steht neben der Morgen-Ampel, ersetzt sie nie und wird nicht gespeichert. */
 let LIVE = null;
 let NEWS = null;     // Markt-Schlagzeilen am jüngsten Tag { items, at, loading, err }, seit 26.12.2026 unabhängig von der Live-Ampel (auch Wochenende/Feiertag)
+let GET_BREADTH = null;   // Region → % der Aktien über ihrer SMA200 (lib/market-regime.js), kommt aus app.js
 let TRENDS = null;    // Marktregime { idx: {Code → marketTrend}, at, loading, err }
 let BULLETS = null;   // Marktüberblick { data, loading, err }, nur auf Knopfdruck geladen (lib/market-bullets.js); der letzte Stand bleibt je Gerät
 let QUOTES = null;    // Indexzeile unter der Ampel { q, at, plan, tried, loading, err } (seit 30.12.2026)
@@ -385,7 +387,7 @@ function ampelCard(md, note, calc = '', newest = false) {
       ${LIVE || newest ? refreshBtn() : ''}
     </div>
     ${LIVE?.err && res ? `<p class="mt-card__meta warn">Letzter Abruf fehlgeschlagen: ${esc(LIVE.err)}. Gezeigt ist der Stand von ${esc(timeOf(res.at))}.</p>` : ''}
-    ${newest ? indexStrip() : ''}
+    ${newest ? indexStrip() + strengthBlock(GET_BREADTH) : ''}
     ${newest ? `${caps.map((c) => `<p class="mt-lead">${esc(plainCap(c))}</p>`).join('')}${overviewHtml(note)}` : lead ? `<p class="mt-lead">${!summary && note?.lead ? `${aiFlag('Greta')} ` : ''}${esc(lead)}</p>` : ''}
     ${calc}
   </div>`;
@@ -404,7 +406,7 @@ function abroadCard(calc, note) {
         <div class="mt-card__meta">${meta}</div></div>
       ${refreshBtn()}
     </div>
-    ${indexStrip()}
+    ${indexStrip()}${strengthBlock(GET_BREADTH)}
     <p class="mt-lead">Heute handeln nur Börsen außerhalb der USA. Die Ampel rechnet mit Nikkei, KOSPI, DAX, Euro Stoxx 50 und den DAX-Schlagzeilen.</p>
     ${overviewHtml(note)}
     ${calc}
@@ -579,6 +581,20 @@ function indexStrip() {
     return `<a class="mt-ind mt-ind--${x.change > 0 ? 'pos' : x.change < 0 ? 'neg' : 'flat'} mt-ix${open || !plan.open.length ? '' : ' mt-old'}" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(BULLET_CODES[c])}&amp;interval=1D" target="_blank" rel="noopener" title="${esc(`${STRIP_LABEL[c]}: ${open ? 'Handel läuft' : 'geschlossen'}${x.day ? `, Kurs vom ${dm(x.day)}` : ''}. Chart in TradingView`)}"><small>${esc(STRIP_LABEL[c])}</small>${esc(pctT(x.change))}<small>${esc(old ? dmShort(x.day) : absVal(x.close))}</small></a>`; };
   return `<div><div class="mt-inds mt-ixs">${plan.strip.map(cell).join('')}</div><div class="mt-card__meta mt-ixs__at">Kurse ${esc(dm(berlinDay(use.at)))}, ${esc(timeOf(new Date(use.at).toISOString()))}${QUOTES?.err ? ' · <span class="warn">letzter Abruf fehlgeschlagen</span>' : ''}</div></div>`;
 }
+/* Trendbreite und Trendstärke je Region (lib/trend-strength.js, seit 31.12.2026, Vorgabe David): immer sichtbar unter der Indexzeile, ohne Knopfdruck. Abstand zur SMA200 aus dem
+   Marktregime (Yahoo), Anteil der Aktien aus der Marktlage, ersatzweise aus dem letzten Marktüberblick. Breite gibt es nur für USA und Europa. */
+function strengthBlock(getBreadth) {
+  const idx = TRENDS?.idx ?? BULLETS?.data?.trends;
+  if (!idx) return TRENDS?.loading ? '<p class="mt-card__meta">Trendbreite wird geladen …</p>' : '';
+  const rows = MT_REGIONS.map(({ key, label, codes }) => {
+    const p = trendPhase(idx[codes[0]]?.dist); if (!p) return '';
+    const name = MT_INDEX[codes[0]].label, b = trendBreadth(p.dist, getBreadth?.(key) ?? BULLETS?.data?.above200?.[key]);
+    return `<span title="${esc(name)}">${esc(label)}</span><span title="${b ? esc(`${name} ${b.text}: ${b.why}`) : 'Für Asien liegt kein Anteil der Aktien vor'}">${b ? `<b class="${b.tone}">${esc(b.word)}</b> <small>${Math.round(b.share)}\u00a0% laufen mit</small>` : '<small>—</small>'}</span>
+      <span title="${esc(`${name} ${pctT(p.dist)} zur SMA200`)}"><b>${p.nr ? `Phase ${p.nr}` : 'unter SMA200'}</b> <small>Quote ${p.quota}\u00a0%</small></span>`;
+  }).join('');
+  const i = (id, t) => `<button type="button" class="icon-btn mt-str__i" data-mt-gloss="${id}" aria-label="${t}: Erklärung im Glossar" title="Erklärung im Glossar">${icons.info}</button>`;
+  return rows ? `<div class="mt-str"><span></span><span class="mt-str__h">Trendbreite${i('trendbreite', 'Trendbreite')}</span><span class="mt-str__h">Trendstärke${i('phase', 'Trendstärke')}</span>${rows}</div>` : '';
+}
 const NEW_TIP = 'Neu: kam in den fünf Handelstagen davor nicht vor';
 const boldText = (text, terms) => boldParts(text, terms).map((p) => (p.b ? `<b title="${NEW_TIP}">${esc(p.t)}</b>` : esc(p.t))).join('');
 /* Eine Region (seit 30.12.2026, Vorgabe David): „Heute“ = Botschaften des Tages aus den Schlagzeilen (lib/day-lines.js), dann Themen, Technik und Gretas Trendthema und Folge.
@@ -591,8 +607,7 @@ function regionHtml(key, x, g, first, d, note) {
   return `<details class="mt-bu__li mt-bu__li--${x?.tone ?? 'none'}" data-mt-reg="${key}"${REG_OPEN.get(key) ?? first ? ' open' : ''}><summary><span class="mt-bu__t">${esc(label)}${x ? `: ${esc(x.head)}` : ''}</span></summary>
     ${rows ? `<ol class="mt-day">${rows}</ol>` : ''}<ul>${[x ? li('Themen', x.themes.length ? names(x.themes) : d.news_n ? 'kein klares Thema' : 'keine Schlagzeilen geladen') : '',
     x ? li('Technik', esc(x.tech.join(' · ').replace(/ %/g, '\u00a0%'))) : '',
-    x?.breadth ? li('Trendbreite', `${esc(x.index)} ${esc(x.breadth.text.replace(/ %/g, '\u00a0%'))}: <b class="${x.breadth.tone}">${esc(x.breadth.word)}</b>, ${esc(x.breadth.why)}`) : '',
-    x?.phase ? li('Trendstärke', `${esc(x.index)} ${x.phase.nr ? `Phase ${x.phase.nr}, ${esc(x.phase.label)}` : esc(x.phase.label)} (${esc(pctT(x.phase.dist))} zur SMA200) · Quote ${x.phase.quota}\u00a0%`) : '', ...greta].join('')}</ul></details>`;
+    ...greta].join('')}</ul></details>`;
 }
 /* Gretas Lage je Region, für „Mehr zur Ampel“. */
 function gretaPlace(note) {
@@ -616,7 +631,7 @@ function overviewHtml(note = null, title = 'Marktüberblick ·') {
     ${fresh}</div></details>`;
 }
 /* Ampel pausiert (Wochenende, alle Börsen zu): der Überblick steht dann allein in einer Karte. */
-const overviewCard = (note) => (BULLETS ? `<section class="mt-card"><div class="mt-bu__head"><h3 class="bf-h">Marktüberblick</h3>${refreshBtn()}</div>${indexStrip()}${overviewHtml(note, 'Stand')}</section>` : '');
+const overviewCard = (note) => (BULLETS ? `<section class="mt-card"><div class="mt-bu__head"><h3 class="bf-h">Marktüberblick</h3>${refreshBtn()}</div>${indexStrip()}${strengthBlock(GET_BREADTH)}${overviewHtml(note, 'Stand')}</section>` : '');
 
 /* „Gestern in Kürze“: alte Tagesbriefings zeigen ihren Inhalt, neue Tage die Werte der Ampel-Rechnung. */
 function yesterdayBlock(md, note, find, day) {
@@ -1042,6 +1057,7 @@ const kindOf = (b) => b?.kind ?? 'daily';
  * @returns {object} ctrl {hide, show, close}
  */
 export function renderMarketBriefingModal(opts = {}) {
+  GET_BREADTH = opts.getBreadth ?? null;
   const existing = document.getElementById('mb-modal-overlay');
   if (existing) { existing.style.display = ''; return null; }
 

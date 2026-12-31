@@ -7,9 +7,9 @@
  * sind Bias (tv-sentiment.js), Score, Health, Entry, PCHS, Stärke und Momentum: dort bei Änderungen hier mitziehen.
  * Spalten ohne eigenen Eintrag übernehmen ihren Kopf-Tooltip (`columnEntries`), eine neue Spalte fehlt also nie.
  */
-import { CP } from './chart-patterns.js?v=20261230t';
+import { CP } from './chart-patterns.js?v=20261231a';
 import { PHASES, TB } from './trend-strength.js?v=20261230t';
-import { BZ, BZ_KIND } from './buy-zone.js?v=20261230t';
+import { BZ, BZ_KIND } from './buy-zone.js?v=20261231a';
 import { ME, ME_PARTS } from './momentum-entry.js?v=20261225c';
 import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { TR } from './trade-rules.js?v=20261230k';
@@ -92,7 +92,7 @@ export const GLOSSARY = [
         `Suche: bis ${de(BZ.reach)} ATR, höchstens ${BZ.maxDist} % unter dem Kurs. Es gewinnt das Band mit den meisten Punkten (${Object.entries(BZ.w).map(([k, v]) => `${BZ_KIND[k]} ${de(v)}`).join(' · ')}), weiter entfernte werden abgewertet`,
         `Hinfällig: Schluss mehr als ${de(BZ.breakAtr)} ATR unter der Zone`],
       rel: ['regel', 'formation', 'atrp'] }),
-  e('entry', 'formation', ['formation'], 'Chartformation', 'Kanal, Dreieck, Keil, Flagge und Bodenformen im Detail › Entry',
+  e('entry', 'formation', ['formation'], 'Chartformation', 'Kanal, Dreieck, Keil, Flagge und Bodenformen',
     'Erkennt Muster in den letzten 180 Handelstagen und nennt die Marken, ab denen sie als Kauf- oder Verkaufssignal gelten.', {
       read: 'Ausbruch in Richtung des vorherrschenden Trends = Bestätigung, dagegen = mögliche Trendumkehr. Der Trend ist die Lage zur SMA200. Fällt der Kurs zurück in die Formation, war es ein Fehlausbruch.',
       warn: 'Formationen sind Beschreibungen, keine Prognosen. Ausbruch über einen Widerstand und enge Spannen vor dem Ausbruch brachten im eigenen Rückblick keinen Vorsprung, diese Erkennung selbst ist nicht geprüft. Die Handelsregel führt.',
@@ -349,7 +349,7 @@ export const GLOSSARY = [
     'Anteil der Aktien über der SMA50 und Verhältnis von Gewinnern zu Verlierern.', {
       read: 'Steigt der Index bei schwacher Breite, ziehen nur wenige große Titel.', rel: ['ampel'] }),
   e('market', 'trendbreite', [], 'Trendbreite', 'Bestätigen die Aktien den Index?',
-    'Anteil der Aktien, die in dieselbe Richtung laufen wie der Index. Steht im Marktüberblick für USA und Europa.', {
+    'Anteil der Aktien, die in dieselbe Richtung laufen wie der Index. Steht in der Ampel unter den Indexkursen, für USA und Europa.', {
       read: 'Konvergenz = viele Aktien laufen mit, der Trend ist breit getragen. Divergenz = nur wenige laufen mit, eine Trendwende ist möglich.',
       calc: [`Index und Aktien gelten als aufwärts, wenn sie über ihrer SMA200 liegen. Konvergenz ab ${TB.conv} %, Divergenz unter ${TB.div} %`, 'USA: S&P 500 gegen Aktien ab 2 Mrd. USD, Europa: STOXX 600 gegen Aktien ab 1 Mrd. USD, also mehr Aktien als im Index'],
       rel: ['breite', 'regime'] }),

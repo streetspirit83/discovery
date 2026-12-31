@@ -4912,3 +4912,11 @@ td.col-flag, th.col-flag { text-align:center; }
 .tp-steps { list-style:none; margin:0 0 var(--s-2); padding:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:var(--s-1); }
 .tp-steps li { display:flex; flex-direction:column; align-items:center; padding:var(--s-1) 0; border-radius:var(--r-1); background:var(--surface-3); font-variant-numeric:tabular-nums; } .tp-steps small { color:var(--muted); font-size:12px; }
 .tp-steps li.is-past { background:var(--pos-weak); } .tp-steps li.is-now { background:var(--pos-weak); outline:2px solid var(--pos); outline-offset:-2px; }
+
+/* Chartformation in Karte, Entry-Chart und Spalte; Trendbreite und Trendstärke unter der Indexzeile (31.12.2026) */
+.cc-fl { fill:none; stroke:var(--accent); stroke-width:1.25; stroke-opacity:.75; stroke-linejoin:round; } .cc-fl.is-rim { stroke-dasharray:5 3; } .cc-fa { fill:var(--accent); fill-opacity:.07; }
+.cc-t.cc-ft { fill:var(--accent); paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; }
+.fo-cell { display:inline-flex; flex-direction:column; align-items:flex-end; line-height:1.25; white-space:nowrap; } .fo-cell b { font-weight:var(--fw-med); } .fo-cell small { font-size:11px; color:var(--muted); } .fo-cell small.pos { color:var(--pos); } .fo-cell small.neg { color:var(--neg); } .fo-cell small.warn { color:var(--warn); }
+.mt-str { display:grid; grid-template-columns:auto 1fr 1fr; gap:var(--s-1) var(--s-3); align-items:baseline; font-size:var(--fs-1); font-variant-numeric:tabular-nums; } .mt-str small { display:block; font-size:12px; color:var(--muted); }
+.mt-str b { font-weight:var(--fw-med); } .mt-str__h { display:flex; align-items:center; gap:2px; color:var(--muted); } .mt-str__i { width:28px; height:28px; } .mt-str__i svg { width:14px; height:14px; }
+#chart-form { margin-left:0; } .chart-smaleg__form { color:var(--accent); } .chart-smaleg__form i { background:var(--accent); }

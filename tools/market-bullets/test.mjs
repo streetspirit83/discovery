@@ -31,7 +31,7 @@ d.us.vol = 90.3;
 const [us, eu, asia] = marketBullets(d, { today: '2026-12-28', usPhase: 'pre' }).bullets;
 assert.equal(us.head, 'Erholung, heute Gegenwind'); assert.deepEqual(us.themes, ['US-Exportregeln für Chips']);
 assert.match(us.tech.join(' · '), /Nasdaq \+0,5 % \(24\.12\.\) · Futures heute: S&P −0,5 %, Nasdaq −1,1 % · 78 % der Aktien im Plus · Volumen 90 % aufwärts/);
-assert.match(eu.tech.join(' · '), /Abstand Jahreshoch: STOXX 600 −1 % · über 200-Tage-Schnitt/); assert.equal(eu.breadth.state, 'conv'); assert.equal(us.breadth.state, 'mixed'); assert.equal(asia.breadth, null); assert.equal(asia.phase.quota, 0); assert.equal(eu.phase.quota, 40); assert.deepEqual(eu.themes, []);
+assert.match(eu.tech.join(' · '), /Abstand Jahreshoch: STOXX 600 −1 % · über 200-Tage-Schnitt/); assert.deepEqual(eu.themes, []);
 assert.match(asia.tech.join(' · '), /alle unter 200-Tage-Schnitt \(KOSPI −21,0 %\)/);
 const nu = marketBullets({ ...d, fresh: newThemes([...base, ...strike], now) }, { today: '2026-12-28' }).bullets; assert.ok(nu.every((x) => x.themes.includes('Hafenstreik')));
 // Sammelthema neben einem genaueren nur mit eigenen Meldungen

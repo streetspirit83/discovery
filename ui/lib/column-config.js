@@ -43,6 +43,7 @@ export const STD_COLUMNS = [
   { id: 'sma20_slope',      label: 'S20 %',   group: 'quality',   desc: 'Steigung der SMA20 in 5 Handelstagen, darunter in 20', after: 'trend200' },
   { id: 's200_dist',        label: '%S200',   group: 'quality',   desc: 'Abstand zur SMA200' },
   { id: 'setup_mix',        label: 'Setup',   group: 'quality',   desc: 'Setup und SMA-Trendumkehr' },
+  { id: 'formation',        label: 'Formation', group: 'quality', desc: 'Chartformation und ihr Stand (Kanal, Dreieck, Keil, Flagge, Bodenformen)', after: 'setup_mix' },
   { id: 'q_entry',          label: 'ME',      group: 'quality',   desc: 'Momentum-Einstieg 0–100' },
   { id: 'tw',               label: 'TW',      group: 'quality',   desc: 'Trendwendegefahr 0–100, hoch = mehr Warnzeichen', after: 'q_entry' },
   { id: 'crv',              label: 'CRV',     group: 'quality',   desc: 'Chance-Risiko: Luft bis Widerstand ÷ Abstand zum Stopp' },
@@ -80,7 +81,7 @@ const LIVE_ONLY = ['ls_price', 'ls_chg', 'dyn', 'atrp'];
 /** Seit 22.12.2026 wählbar, ausgeliefert ausgeblendet. */
 const OPTIONAL = ['crv', 'isin_cc'];   // isin_cc seit 23.12.2026
 /** Seit 24./25.12.2026 im Layout „Standard“ sichtbar, in „Live“ wählbar. */
-const STD_ONLY = ['score_neu', 'substanz', 'odds_up', 'odds_down', 'trend200', 'tw'];
+const STD_ONLY = ['score_neu', 'substanz', 'odds_up', 'odds_down', 'trend200', 'tw', 'formation'];
 const RANGE = ['range_sup', 'range_pos', 'range_res'];
 
 /** Ausgelieferte Layouts: Standard ohne LS- und S/R-Spalten, Live ohne Name, LS · LSΔ · ATRP · Sup · Range · Res vorn. */
@@ -94,7 +95,7 @@ export const DEFAULT_LAYOUTS = {
 
 /** Kartenansicht (seit 30.12.2026, Vorgabe David): 1 bis `CARD_MAX` Werte je Karte. Breite Spalten passen dort nicht und sind nicht wählbar. */
 export const CARD_MAX = 3;
-const CARD_SKIP = ['name', 'isin_cc', 'range_pos', 'range52', 'trade_rule', 'setup_mix'];
+const CARD_SKIP = ['name', 'isin_cc', 'range_pos', 'range52', 'trade_rule', 'setup_mix', 'formation'];
 /** Ohne Live-Schalter die Grundwerte (Vorgabe David, 30.12.2026 abends); Trenddauer steckt in der Kurslinie, Börsenwert im Ring der Substanz. */
 const CARD_ON = ['tv_rsi', 'substanz', 'score_neu'];
 /** Fassung der Voreinstellung „Karten“: ältere gespeicherte Auswahl gilt nicht mehr, danach bleibt jede eigene Wahl. */
