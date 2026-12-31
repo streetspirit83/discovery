@@ -60,7 +60,7 @@ import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/p
 import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231c';
 import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261231f';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20261231f';
 import { loadNews } from './upheaval-panel.js?v=20261231f';
 import { cardDriver, followText, ipoText } from '../lib/card-driver.js?v=20261231i';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
@@ -1599,7 +1599,7 @@ export class CandidateList {
       };
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
-        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, form: formOn() ? cardFormation(c, h, bf) : null },
+        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form: formOn() ? cardFormation(c, h, bf) : null },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
   }
@@ -1623,9 +1623,22 @@ export class CandidateList {
     });
   }
 
-  redrawRow(id) {
+  /** Aufgeklappte Karte auf den Schirm bringen: Die Kursgrafik wird so hoch, wie neben Text und Knöpfen Platz ist, danach rückt die Karte ins Bild. */
+  fitCard(id) {
+    const box = this.thead.closest('.content'), get = () => this.tbody.querySelector(`tr[data-id="${CSS.escape(id)}"]`), tr = get();
+    if (!box || !tr?.querySelector('.cd-more')) return;
+    const head = getComputedStyle(this.thead).position === 'sticky' ? this.thead.offsetHeight : 0, room = box.clientHeight - head - 8, plot = tr.querySelector('.cc-plot');
+    if (plot) {
+      const now = plot.getBoundingClientRect().height, h = Math.round(Math.max(PLOT_H.min, Math.min(PLOT_H.max, now + room - tr.offsetHeight)));
+      if (Math.abs(h - now) > 1) { this._plotH = h; this.redrawRow(id, false); }
+    }
+    const r = get().getBoundingClientRect(), b = box.getBoundingClientRect(), top = b.top + head + 4;
+    if (r.top < top || r.bottom > b.bottom - 4) { box.dispatchEvent(new Event('discovery:hold')); box.scrollTop += Math.min(r.top - top, Math.max(r.bottom - b.bottom + 4, r.top < top ? -Infinity : 0)); }
+  }
+
+  redrawRow(id, fit = true) {
     const c = this.candidates.find((x) => x.id === id), tr = this.tbody.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
-    if (this.cards && c && tr && this._buildRow) tr.replaceWith(this._buildRow(c));
+    if (this.cards && c && tr && this._buildRow) { tr.replaceWith(this._buildRow(c)); if (fit && this.cardOpen === id) this.fitCard(id); }
   }
 
   /** Aktiven Bucket setzen (steuert die Watch-Label-Spalte in der Meta-Ansicht). */
@@ -2199,11 +2212,12 @@ export class CandidateList {
           };
           const basis = !this.liveCols, ring = basis || stdIds.includes('substanz');   // Börsenwert steht in der festen Zeile bzw. im Ring
           const S = basis || open ? cardSignal(c) : null, target = ptUpsidePct(c), ns = newScores(c);
-          const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 Monate ${signed(tv?.perf_3m)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`, cc && `Sitz ${countryName(cc)}`].filter(Boolean).join(' · ');
-          const inBusy = open && this._newsBusy === c.id, why = this.cardWhy.get(c.id)?.why, driver = !open ? '' : inBusy ? 'wird ermittelt …' : why ? `${why.text} (Aktie ${why.move})` : followText(sectorCorr(c)) ?? '—';
-          const rows = open ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines in den letzten 10 Handelstagen'],
-            S?.goal != null && ['Ziel der Formation', `${signed(S.goal)} % (rechnerisch${S.hit ? ', schon erreicht' : ''})`], ['Trend', trendText(c)], ['Kursziel der Analysten', target == null ? null : `${signed(target)} %`],
-            ['Weitere Zeichen', sig.join(' · ')], ['IPO', ipoText(c)]].filter((r) => r && r[1]) : [];
+          const facts = [!basis && ring && size && `Börsenwert ${size}`, `1 Tag ${signed(tv?.change_1d)} %`, `3 M ${signed(tv?.perf_3m)} %`, s200 != null && !stdIds.includes('s200_dist') && `Abstand SMA200 ${signed(s200)} %`, ipoText(c) && `IPO ${ipoText(c)}`].filter(Boolean).join(' · ');
+          const inBusy = open && this._newsBusy === c.id, why = this.cardWhy.get(c.id)?.why, driver = !open ? '' : inBusy ? 'wird ermittelt …' : why ? `${why.text} (${why.kind === 'news' ? '' : 'Aktie '}${why.move})` : followText(sectorCorr(c)) ?? '—';
+          const rows = open ? [['Signal', S ? `${S.text}${S.dir ? `, ${S.ago ? agoText(S.ago) : 'am letzten Handelstag'}` : ''}` : 'keines seit 10 Handelstagen'],
+            S?.goal != null && ['Ziel', `${signed(S.goal)} % (Formation${S.hit ? ', schon erreicht' : ''})`], ['Trend', trendText(c)?.replace(/ Handelstage?n?\b/, ' T')], !basis && ['Kursziel', target == null ? null : `${signed(target)} %`],
+            ['Zeichen', sig.filter((x) => !(S?.kind === 'light' && /trend/i.test(x)) && !(S?.kind === 'sma' && /SMA200/.test(x))).join(' · ')]   // was das Signal schon sagt, nicht doppelt
+            ].filter((r) => r && r[1]) : [];
           const lv = (r) => (r.total == null ? '<b>—</b>' : `<b class="fx-${r.total >= SCORE_NEU.strong ? 'strong' : r.total >= SCORE_NEU.weak ? 'mid' : 'weak'}">${r.total}</b>`);
           const fix = basis ? `<td class="cd-fix"><span>Score ${lv(ns.score)}${scoreWarn(ns.score, ns.sub) ? '<i title="Starker Score bei sehr schwacher Substanz"></i>' : ''}</span><span>Substanz ${lv(ns.sub)}</span><span><b>${size ?? '—'}</b></span><span>Ziel <b>${target == null ? '—' : `${signed(target)} %`}</b></span></td>` : '';
           const strip = basis && S?.dir ? `<td class="cd-strip cd-strip--${S.dir > 0 ? 'up' : 'down'}"><span>${S.dir > 0 ? '▲' : '▼'} ${esc(S.text)}</span><span>${agoText(S.ago)}</span></td>` : '';

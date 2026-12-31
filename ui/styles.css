@@ -4935,3 +4935,13 @@ td.col-flag, th.col-flag { text-align:center; }
 .mt-str { display:grid; grid-template-columns:auto 1fr 1fr; gap:var(--s-1) var(--s-3); align-items:baseline; font-size:var(--fs-1); font-variant-numeric:tabular-nums; } .mt-str small { display:block; font-size:12px; color:var(--muted); }
 .mt-str b { font-weight:var(--fw-med); } .mt-str__h { display:flex; align-items:center; gap:2px; color:var(--muted); } .mt-str__i { width:28px; height:28px; } .mt-str__i svg { width:14px; height:14px; }
 #chart-form { margin-left:0; } .chart-smaleg__form { color:var(--form); } .chart-smaleg__form i { background:var(--form); }
+
+/* Karten: größere Schrift unter dem Strich bei gleicher Kartenhöhe (31.12.2026, David). `--cd-t` Text, `--cd-s` Nebenangaben. */
+.is-cards { --cd-t:var(--fs-1); --cd-s:13px; }
+.is-cards .candidate-row td.cd-fix { font-size:var(--cd-t); margin-top:4px; padding-top:3px; line-height:1.3; }
+.is-cards .candidate-row td.cd-firm { font-size:var(--cd-t); line-height:1.28; margin-top:1px; } .is-cards .candidate-row { padding-block:3px 6px; } .is-cards .candidate-row td.col-check { margin-block:-3px -6px; }
+.is-cards .cd-body { min-height:0; } .is-cards .cd-exp { height:32px; margin-top:-4px; margin-bottom:-6px; }
+.is-cards .um-why, .is-cards .cd-why b { font-size:var(--cd-t); line-height:1.28; } .is-cards .um-why small { font-size:var(--cd-s); } .is-cards .um-why span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.is-cards .cd-more { gap:5px; margin-top:4px; } .is-cards .cd-dl { gap:2px 12px; }
+.is-cards .cc { margin:0; } .is-cards .cc-head { margin-bottom:2px; } .is-cards .cc-t { font-size:12px; }
+.is-cards .cc-strip { position:relative; margin-top:0; } .is-cards .cc-strip small { position:absolute; left:0; top:0; font-size:12px; pointer-events:none; }

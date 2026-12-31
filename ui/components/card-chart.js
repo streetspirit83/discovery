@@ -9,7 +9,10 @@ import { icons } from '../lib/icons.js?v=20261107a';
 import { labelSpot } from '../lib/pattern-overlay.js?v=20261231a';
 import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20261231f';
 
-const PH = 226, T = 10, B = 200, GAP = 14, SH = 46, PAD = 18, MINW = 26;
+/* Höhe der Kursgrafik: `o.h` legt `fitCard` in candidate-list.js so fest, dass die aufgeklappte Karte samt Knöpfen auf den Schirm passt. */
+export const PLOT_H = { min: 124, max: 214 };
+const T = 10, FOOT = 24, GAP = 15, SH = 40, PAD = 18, MINW = 26;
+let PH = PLOT_H.max, B = PH - FOOT;
 const nf = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const ccPrice = (v) => nf(v, v >= 100 ? 0 : v >= 1 ? 2 : 4);
 const pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${nf(Math.abs(v), Math.abs(v) >= 9.95 ? 0 : 1)} %`;
@@ -32,17 +35,18 @@ function formSVG(form, m, X, Y) {
   const p = (a) => a.map(([x, y]) => `${f(x)},${f(y)}`).join(' '), of = (r) => lines.find((l) => l.role === r)?.pts, u = of('upper'), lo = of('lower');
   const levels = m.levels.filter((l) => !l.out && l.kind !== 'sma').map((l) => Array.from({ length: 20 }, (_, i) => [(i * X) / 19, Y(l.v)]));
   if (m.sma.length) levels.push(m.sma.map(([x, v]) => [x * X, Y(v)]));
-  const spot = (t) => labelSpot([main, ...lines.map((l) => l.pts), ...levels], { x0: 2, x1: X - 8, y0: T - 8, y1: B + 2, w: Math.min(X - 12, t.length * 5.9), near: u && lo ? [u, lo] : lines.filter((l) => l.role !== 'rim').map((l) => l.pts) });
+  const spot = (t) => labelSpot([main, ...lines.map((l) => l.pts), ...levels], { x0: 2, x1: X - 8, y0: T - 8, y1: B + 2, w: Math.min(X - 12, t.length * 6.6), near: u && lo ? [u, lo] : lines.filter((l) => l.role !== 'rim').map((l) => l.pts) });
   // Ist für Name samt Stand kein Platz, steht nur der Name.
   let name = `${form.name} · ${form.state}`, s = spot(name);
   if (s.gap < 3) { const t = spot(form.name); if (t.gap > s.gap) { s = t; name = form.name; } }
   return `<clipPath id="cc-clip"><rect x="0" y="${T - 6}" width="${X}" height="${B - T + 12}"/></clipPath><g clip-path="url(#cc-clip)">${u && lo ? `<polygon points="${p([...u, ...[...lo].reverse()])}" class="cc-fa"/>` : ''}${lines.map((l) => `<polyline points="${p(l.pts)}" class="cc-fl${l.role === 'rim' ? ' is-rim' : ''}"/>`).join('')}</g>|<text x="${f(s.x)}" y="${f(s.y)}" class="cc-t cc-ft">${name}</text>`;
 }
-function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null }) {
+function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null, h = PLOT_H.max }) {
+  PH = h; B = h - FOOT;
   const texts = m.levels.map((l) => ({ l, t: `${arrow(l.out)}${l.ath ? 'ATH' : NAME[l.side]} ${ccPrice(l.v * k)}${l.kind === 'entry' || l.kind === 'sma' ? '' : ` ${pct(l.pct)}`}` }));
   const kt = `${arrow(m.kursOut)}Kurs ${ccPrice(m.kurs * k)}`;
   // Platz rechts nach der längsten Beschriftung
-  const W = wide(width), X = W - 14 - Math.ceil(Math.max(12, kt.length, ...texts.map((x) => x.t.length)) * 6), Y = (v) => B - ((v - m.lo) / (m.hi - m.lo || 1)) * (B - T);
+  const W = wide(width), X = W - 14 - Math.ceil(Math.max(12, kt.length, ...texts.map((x) => x.t.length)) * 6.6), Y = (v) => B - ((v - m.lo) / (m.hi - m.lo || 1)) * (B - T);
   const parts = [], lab = [], put = (v, o, cls, t) => lab.push({ y: o > 0 ? T : o < 0 ? B : Y(v), v, cls, t });
   const long = m.a - m.b > 130, count = m.ticks.length <= 5 ? m.ticks.length : 4;
   for (let i = count - 1, free = Infinity; i >= 0; i--) {
@@ -96,7 +100,7 @@ export function cardChartHTML(m, o = {}) {
     const v = stripLine(m.all, Math.round((W - 2 * PAD) / 3)).map(Math.log), a = Math.min(...v), b = Math.max(...v);
     strip = `<div class="cc-strip"><svg viewBox="0 0 ${W} ${SH}" role="group" aria-label="Zeitraum wählen"><rect class="cc-win" y="1" height="${SH - 2}"/>
       <polyline points="${v.map((x, i) => `${f(PAD + (i * (W - 2 * PAD)) / (v.length - 1))},${f(SH - 6 - ((x - a) / (b - a || 1)) * (SH - 12))}`).join(' ')}"/>${grip('cc-grip--a', 'Anfang')}${grip('cc-grip--b', 'Ende')}</svg>
-      <small><span>seit ${my(m.all[0][0])}</span><span>heute</span></small></div>`;
+      <small>seit ${my(m.all[0][0])}</small></div>`;
   }
   const AL = { armed: 'Alarm scharf', fired: 'Alarm ausgelöst', moved: 'Alarm steht noch auf dem alten Level', dead: 'Alarm ruht im Archiv' };
   const al = ['sup', 'res'].filter((s) => alarms[s]).map((s) => `${LONG[s]}: ${AL[alarms[s]] ?? 'Alarm'}`).join(' · ');
