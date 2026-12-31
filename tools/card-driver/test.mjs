@@ -1,6 +1,6 @@
 // node tools/card-driver/test.mjs
 import assert from 'node:assert/strict';
-import { cardDriver, ipoText } from '../../ui/lib/card-driver.js';
+import { cardDriver, followText, ipoText } from '../../ui/lib/card-driver.js';
 const now = Date.parse('2026-12-30T22:00:00Z'), tv = (d, w, m, x = {}) => ({ atrp: 3, change_1d: d, perf_w: w, perf_1m: m, bar_day: '2026-12-30', fetched_at: '2026-12-30T21:30:00Z', ...x });
 const T = (symbol, t, x = {}) => ({ symbol, name: `${symbol} Werke`, exchange: 'NASDAQ', sub_sector: 'Semiconductors', tv_data: t, ...x });
 const flat = Array.from({ length: 25 }, (_, i) => T(`F${i}`, tv(0.1, 0.2, 0.3), { sub_sector: 'Biotechnology' })), chips = [6, 5, 7, 4, 6].map((v, i) => T(`C${i}`, tv(0.2, v, v)));
@@ -18,5 +18,8 @@ assert.equal(run(T('ACME', tv(0.5, -9, -9))), null);   // Gruppe läuft anders
 // 3. Sonstige, sonst leer
 assert.match(run(T('ACME', tv(0.1, 5, 5)), [], Array.from({ length: 25 }, (_, i) => T(`M${i}`, tv(0.1, 4, 4), { sub_sector: 'Steel' }))).text, /^Gesamtmarkt/);
 assert.equal(run(T('ACME', tv(0.5, 1, 2))), null); assert.equal(run(c, [], []), null); assert.equal(cardDriver({}), null);
+const corr = { r: 0.82, etf: { sym: 'SMH' }, etfPerf: { perf_w: -2.13 }, asOf: '2026-12-29' };
+assert.match(followText(corr, now), /^Folgt vor allem der Branche \(Korrelation 0,82 mit SMH, dort 5 Tage −2,1/); assert.doesNotMatch(followText({ ...corr, asOf: '2026-11-01' }, now), /dort/);
+assert.equal(followText({ ...corr, r: 0.59 }, now), null); assert.equal(followText(null), null);
 assert.equal(ipoText({ company_profile: { facts: { ipo_date: '1980-12-12' } } }), '12.12.1980'); assert.equal(ipoText({ tv_data: { ipo_offer_date: 1743120000 } }), '28.03.2025'); assert.equal(ipoText({}), null);
 console.log('card-driver: ok');
