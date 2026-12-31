@@ -1,12 +1,12 @@
 /**
  * Bausteine einer Titelzeile, gemeinsam für Monitor › Umbrüche und die Kartenansicht der Liste (seit 30.12.2026): Kurslinie, was die Firma macht, Börsenwert.
  */
-import { pathOf } from '../lib/upheaval.js?v=20261230b';
+import { pathOf } from '../lib/upheaval.js?v=20261231f';
 import { groupName } from '../lib/dyn-groups.js?v=20261229f';
 import { businessFocus } from '../lib/business-focus.js?v=20261229f';
 import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
 import { mcapClass } from '../lib/mcap-scale.js?v=20261230t';
-import { trendSpan, trendLine, trendLine200, LINE_DAYS } from '../lib/trend-span.js?v=20261231d';
+import { trendSpan, trendLine, trendLine200, LINE_DAYS } from '../lib/trend-span.js?v=20261231f';
 import { trendLight } from '../lib/trend-light.js?v=20261229c';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { agoText } from '../lib/card-signal.js?v=20261231c';
@@ -82,6 +82,10 @@ export function signalTile(s) {
   if (!s) return '<span class="sg sg--none" title="Kein Signal in den letzten 10 Handelstagen">–</span>';
   const tip = esc(`${s.text}${s.dir ? ` (${agoText(s.ago)})` : ''}`);
   return `<span class="sg sg--${s.dir > 0 ? 'up' : s.dir < 0 ? 'down' : 'flat'}" title="${tip}" role="img" aria-label="${tip}"><svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true">${pictogram(s.icon, s.slope, s.dir)}</svg><small>${s.dir ? (s.ago ? `${s.ago} T` : 'neu') : s.kind === 'build' ? 'Aufbau' : 'Fehl'}</small></span>`;
+}
+/** Signal als Textzeile mit Bild (Monitor › Umbrüche). */
+export function signalLine(s) {
+  return `<span class="um-sig um-sig--${s.dir > 0 ? 'up' : s.dir < 0 ? 'down' : 'flat'}"><svg viewBox="0 0 28 22" aria-hidden="true">${pictogram(s.icon, s.slope, s.dir)}</svg><span>${esc(s.text)}${s.dir ? ` <small>${agoText(s.ago)}</small>` : ''}</span></span>`;
 }
 /** RSI als Farbfeld. Blau und Gelb statt Grün und Rot: Im Rückblick sagte er die spätere Kursentwicklung nicht verlässlich voraus. */
 export function rsiTile(v) {

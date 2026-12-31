@@ -15,8 +15,8 @@ import { TW, TW_PARTS } from './trend-risk.js?v=20261225d';
 import { TR } from './trade-rules.js?v=20261230k';
 import { FIT } from './market-fit.js?v=20261229f';
 import { REGIME } from './market-regime.js?v=20261226h';
-import { UM } from './upheaval.js?v=20261230b';
-import { SPAN, S20 } from './trend-span.js?v=20261231d';
+import { UM } from './upheaval.js?v=20261231f';
+import { SPAN, S20 } from './trend-span.js?v=20261231f';
 import { TL } from './trend-light.js?v=20261229c';
 import { T200 } from './trend200.js?v=20261225c';
 import { SMA_TS, REV } from './sma-trend-score.js?v=20261225o';
@@ -175,6 +175,7 @@ export const GLOSSARY = [
       warn: 'Übersicht, keine Prognose: Im Rückblick liefen weniger als die Hälfte der Bewegungen danach in dieselbe Richtung weiter. Eine Meldung kann die Ursache sein, muss es aber nicht.',
       calc: [`Aufgenommen ab ${UM.min} Prozentpunkten Abstand zum Median der Region (USA oder Europa), der mindestens ${de(UM.z)}-mal so groß ist wie die übliche Schwankung über 5 Tage (ATRP × √5)`,
         `„davor“ gilt ab ±${UM.flat} % als stark oder schwach`, 'Reihenfolge nach Bewegung ÷ eigene Schwankung, bei Wechseln zählt die Bewegung davor mit',
+        `Signal aufwärts und Signal abwärts: frisches Chartsignal, höchstens ${UM.sigDays} Handelstage alt, auch ohne starke Bewegung. Ausbruch aus einer Formation geht vor Kreuzung der SMA200 und Wechsel der Trend-Ampel`,
         'Kurslinie aus fünf Punkten: vor 3 Monaten, 1 Monat, 1 Woche, 1 Tag und jetzt',
         `Gruppe ab ${UM.groupN} Titeln, wenn sich mindestens ${UM.share * 100} % in dieselbe Richtung bewegen und der Median ab ${UM.groupMin} Prozentpunkten gegen den Markt liegt`,
         `Titel mit ATRP unter ${de(UM.minAtr)} % fehlen, meist läuft dort ein Übernahmeangebot`, 'Firmentext und Meldungen sind maschinell übersetzt'], rel: ['spanne', 'atrp', 'vol'] }),

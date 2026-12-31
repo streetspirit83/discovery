@@ -38,9 +38,9 @@ export function clampWin({ a = CC.span - 1, b = 0 } = {}, n) {
  * → { from, to, n, a, b, step (Handelstage je Punkt, 0 = Tagesverläufe), main:[[x 0…1, Preis]], ticks:[[x, Tag]], last, chg, all, kurs, kursOut, ath, lo, hi,
  *     levels:[{v, side, kind 'main'|'zone'|'ath'|'entry', ath?, out −1/0/1, pct}] } | null.
  * `hist` [[Tag, Preis]], `quote` {price, series, high, day, min = Berliner Minuten des Abrufs}, `intraday` Map Tag → Kurse,
- * `win` {a, b}, `range` {sup, res}, `clusters` [Preis], `ath` und `entry` (Einstand) Preis.
+ * `win` {a, b}, `range` {sup, res}, `clusters` [Preis], `ath` und `entry` (Einstand) Preis, `sma` Map Tag → SMA200 (Ergebnis `sma` [[x, Preis]] plus Beschriftung `kind: 'sma'`).
  */
-export function cardChart({ hist, quote = null, intraday = null, win = {}, range = {}, clusters = [], ath = null, entry = null }) {
+export function cardChart({ hist, quote = null, intraday = null, win = {}, range = {}, clusters = [], ath = null, entry = null, sma = null }) {
   hist = hist ?? [];
   const q = useQuote(hist, quote) ? quote : null, ser = (q?.series ?? []).filter((v) => v > 0);
   const all = q ? [...hist.filter(([t]) => t < q.day), [q.day, q.price]] : hist, n = all.length;
@@ -81,16 +81,21 @@ export function cardChart({ hist, quote = null, intraday = null, win = {}, range
     for (const v of c.slice(0, count)) L.push({ v, side, kind: 'zone' });
   }
   if (entry > 0) L.push({ v: entry, side: 'entry', kind: 'entry' });
+  // SMA200 als Kurve; ihr jüngster Wert ist höchstens ein paar Tage alt und gilt dann bis zum rechten Rand.
+  const curve = sma ? ticks.filter(([, d]) => sma.get(d) > 0).map(([x, d]) => [x, sma.get(d)]) : [], smaDay = sma ? [...sma.keys()].reduce((x, d) => (d > x ? d : x), '') : '';
+  if (curve.length && b === 0 && curve.at(-1)[0] < 1 && (Date.parse(all[n - 1][0]) - Date.parse(smaDay)) / 864e5 <= 7) curve.push([1, sma.get(smaDay)]);
+  if (curve.length > 1) L.push({ v: sma.get(smaDay), side: 'sma', kind: 'sma' });
   const vs = main.map((x) => x[1]);
   let lo = Math.min(...vs), hi = Math.max(...vs);
   const pad = Math.max(0, (vs.at(-1) * CC.minSpan - (hi - lo)) / 2); lo -= pad; hi += pad;
-  const room = (hi - lo) * CC.grow, dist = (v) => Math.max(v - hi, lo - v, 0), rank = { main: 0, entry: 1, zone: 2, ath: 2 };
-  for (const l of [{ v: kurs, kind: 'main' }, ...L].sort((x, y) => rank[x.kind] - rank[y.kind] || dist(x.v) - dist(y.v))) if (Math.max(hi, l.v) - Math.min(lo, l.v) <= room * (rank[l.kind] === 2 ? 0.5 : 1)) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
+  const room = (hi - lo) * CC.grow, dist = (v) => Math.max(v - hi, lo - v, 0), rank = { main: 0, entry: 1, zone: 2, ath: 2, sma: 2 };
+  const bend = curve.length > 1 ? [Math.min(...curve.map((p) => p[1])), Math.max(...curve.map((p) => p[1]))].map((v) => ({ v, kind: 'sma' })) : [];
+  for (const l of [{ v: kurs, kind: 'main' }, ...L.filter((l) => l.kind !== 'sma'), ...bend].sort((x, y) => rank[x.kind] - rank[y.kind] || dist(x.v) - dist(y.v))) if (Math.max(hi, l.v) - Math.min(lo, l.v) <= room * (rank[l.kind] === 2 ? 0.5 : 1)) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
   const out = (v) => (v > hi ? 1 : v < lo ? -1 : 0);
   for (const l of L) { l.pct = (l.v / kurs - 1) * 100; l.out = out(l.v); }
   return {
     from: all[i0][0], to: all[i1][0], n, a, b, step, main, ticks, last: all[i1][1], chg: (main.at(-1)[1] / main[0][1] - 1) * 100,
-    all, kurs, kursOut: out(kurs), ath, lo, hi, levels: L.sort((x, y) => y.v - x.v),
+    sma: curve.length > 1 ? curve : [], all, kurs, kursOut: out(kurs), ath, lo, hi, levels: L.sort((x, y) => y.v - x.v),
   };
 }
 

@@ -1,6 +1,6 @@
 /* node tools/upheaval/test.mjs — Umbrüche, Fassung 2 (ui/lib/upheaval.js, ui/components/upheaval-panel.js). */
 import assert from 'node:assert/strict';
-import { upheaval, cross200, pathOf, pickNews, seatOf, KINDS } from '../../ui/lib/upheaval.js';
+import { upheaval, SIGS, cross200, pathOf, pickNews, seatOf, KINDS } from '../../ui/lib/upheaval.js';
 import { upheavalHtml, upheavalHits, shownPoints, loadNews } from '../../ui/components/upheaval-panel.js';
 const now = Date.parse('2026-12-29T14:00:00Z'), at = '2026-12-29T05:00:00Z', month = (b, w) => ((1 + b / 100) * (1 + w / 100) - 1) * 100;
 const E = (id, w, o = {}) => ({ id, bucket: o.bucket ?? 'archive', cand: { id, symbol: id, name: `${id} <AG>`, exchange: o.ex ?? 'NYSE', sub_sector: o.sub ?? null, watch_flag: !!o.eye, first_discovered_at: o.first ?? '2026-06-01T00:00:00Z', biz: o.biz,
@@ -25,4 +25,12 @@ assert.ok(h.includes('Schrauben &amp; Muttern') && h.includes('no.svg') && h.inc
 assert.equal(shownPoints(u, { kind: 'tip' }).length, 3); assert.equal(upheavalHits(u, st, 'group', 0).length, 5); assert.equal(upheavalHits(u, st, 'fresh')[0].id, 'NEU');
 globalThis.localStorage ??= { getItem: () => null, setItem() {} }; let calls = 0; const m = new Map(); await loadNews(shownPoints(u, st), m, async () => { calls++; throw new Error('aus'); }, () => {}); await loadNews(shownPoints(u, st), m, async () => { calls++; }, () => {});
 assert.equal(calls, 7, 'Fehler kostet nur die Meldung, kein zweiter Abruf'); upheavalHtml(upheaval([], now), { kind: '', open: null });
+// Chartsignale: frisch, ohne Auge, auch ohne starke Bewegung; Titel stehen in der Übersicht nur einmal, das Zeichen SMA200 nicht doppelt
+{
+  const H = (a) => ({ sma_hist: Array.from({ length: 9 }, (_, i) => ['d', 1, 1, 1, 10, i <= a ? 11 : 9]) });
+  const v = upheaval([...flat, E('SIG', 0.5, { tv: H(1) }), E('BOTH', 14, { tv: H(0) }), E('AUGE', 1, { eye: true, bucket: 'watch', tv: H(0) }), E('ALT', 1, { tv: H(6) })], now), g = { kind: '', open: null };
+  assert.deepEqual(v.kinds.sigup.map((p) => p.id), ['BOTH', 'SIG']); assert.equal(v.kinds.sigdown.length, 0); assert.equal(v.moving, 1); assert.deepEqual(v.kinds.run[0].why, []);
+  assert.deepEqual(shownPoints(v, g).map((p) => p.id), ['BOTH', 'SIG']); assert.equal(shownPoints(v, { kind: 'sigup' }).length, 2);
+  const x = upheavalHtml(v, g); assert.equal(x.split('Kurs steigt über die SMA200').length, 3); for (const k of SIGS) assert.ok(x.includes(`data-um-kind="${k.key}"`));
+}
 console.log('upheaval: ok');

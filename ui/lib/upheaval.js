@@ -7,6 +7,8 @@
  *   Art         up „Dreht hoch“ (davor unter −`UM.flat` %) · run „Zieht an“ · tip „Kippt“ (davor über +`UM.flat` %) · down „Fällt weiter“
  *   Titel       ohne Auge, ab `UM.min` Prozentpunkten und `UM.z` Stärke. ATRP unter `UM.minAtr` = Kurs steht nach einem Übernahmeangebot fest, fällt weg
  *   Reihenfolge Stärke, bei Wechseln (up, tip) plus Stärke der Bewegung davor
+ *   Signal      maßgebliches Chartsignal des Titels (`cardSignal`), Alter bis `UM.sigDays` Handelstage; eigene Arten sigup · sigdown über alle Titel ohne Auge, auch ohne
+ *               starke Bewegung. Reihenfolge Formation, SMA200, Trend-Ampel, je frischer desto weiter vorn (seit 31.12.2026, Vorgabe David)
  *   Gruppe      Sub-Sektor ab `UM.groupN` Titeln (hier auch mit Auge): mindestens `UM.share` bewegen sich gleich, Median ab `UM.groupMin` Punkten
  *
  * Rückblick (Projektdokument `claude/umbrueche-konzepttest.md`): gute Übersicht, keine Prognose (46 % liefen in dieselbe Richtung weiter).
@@ -14,14 +16,18 @@
 import { isEtf } from './instrument-type.js?v=20260831a';
 import { regionOf } from './score-neu.js?v=20261225d';
 import { trendLight, TL_STATE } from './trend-light.js?v=20261229c';
+import { cardSignal } from './card-signal.js?v=20261231c';
 import { groupName } from './dyn-groups.js?v=20261229f';
 import { isinCountry } from './isin-country.js?v=20261226n';
 
-export const UM = { min: 3, z: 0.4, flat: 2, minAtr: 0.8, groupN: 5, share: 0.6, groupMin: 2, groups: 3, newDays: 7, vol: 2, regionN: 10, crossDays: 4, earnDays: 7, maxAge: 5, newsDays: 7 };
+export const UM = { min: 3, z: 0.4, flat: 2, minAtr: 0.8, groupN: 5, share: 0.6, groupMin: 2, groups: 3, newDays: 7, vol: 2, regionN: 10, crossDays: 4, earnDays: 7, maxAge: 5, newsDays: 7, sigDays: 5 };
 export const KINDS = [
   { key: 'up', label: 'Dreht hoch', icon: 'trendingUp', hint: 'davor schwach, jetzt aufwärts' }, { key: 'run', label: 'Zieht an', icon: 'trendingUp', hint: 'davor stabil oder stark, jetzt weiter aufwärts' },
   { key: 'tip', label: 'Kippt', icon: 'trendingDown', hint: 'davor stark, jetzt abwärts' }, { key: 'down', label: 'Fällt weiter', icon: 'trendingDown', hint: 'davor schwach oder stabil, jetzt abwärts' },
 ];
+/** Frische Chartsignale, unabhängig von der Stärke der Bewegung. */
+export const SIGS = [{ key: 'sigup', label: 'Signal aufwärts', icon: 'activity', hint: 'frisches Chartsignal nach oben' }, { key: 'sigdown', label: 'Signal abwärts', icon: 'activity', hint: 'frisches Chartsignal nach unten' }];
+const SIG_RANK = { form: 0, sma: 1, light: 2 };
 const DAY = 864e5;
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const median = (a) => { const s = a.filter((v) => v != null).sort((x, y) => x - y), m = s.length >> 1; return !s.length ? null : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -48,9 +54,9 @@ function reasons(p, now) {
   if (age != null && age >= 0 && age <= UM.earnDays) out.push(`Quartalszahlen am ${new Date(earn * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}`);
   const l = trendLight(p.c, now);
   const turn = l?.fresh ? Math.sign(RANK(l.key) - RANK(l.prev)) : 0;
-  if (turn && (!p.dir || turn === p.dir)) out.push(LIGHT[l.key] ?? (turn > 0 ? 'Abwärtstrend beendet' : 'Aufwärtstrend beendet'));
+  if (turn && p.sig?.kind !== 'light' && (!p.dir || turn === p.dir)) out.push(LIGHT[l.key] ?? (turn > 0 ? 'Abwärtstrend beendet' : 'Aufwärtstrend beendet'));
   const x = cross200(t.sma_hist);
-  if (x && (!p.dir || x === p.dir)) out.push(x > 0 ? 'jetzt über SMA200' : 'jetzt unter SMA200');
+  if (x && p.sig?.kind !== 'sma' && (!p.dir || x === p.dir)) out.push(x > 0 ? 'jetzt über SMA200' : 'jetzt unter SMA200');
   if (p.vol >= UM.vol) out.push(`Volumen ${de(p.vol)}-fach`);
   return out.slice(0, 3);
 }
@@ -98,17 +104,23 @@ export function upheaval(pool, now = Date.now()) {
   }
   groups.sort((x, y) => Math.abs(y.med) - Math.abs(x.med));
 
-  const kinds = { up: [], run: [], tip: [], down: [] };
+  const kinds = { up: [], run: [], tip: [], down: [] }, signals = { sigup: [], sigdown: [] };
+  for (const p of live) {
+    if (p.eye) continue;
+    const s = cardSignal(p.c, now);
+    if (s?.dir && s.ago <= UM.sigDays) { p.sig = s; signals[s.dir > 0 ? 'sigup' : 'sigdown'].push(p); } else if (s && !s.dir) p.sig = s;   // ohne Richtung nur in den Einzelheiten
+    p.why = reasons(p, now);
+  }
+  for (const l of Object.values(signals)) l.sort((x, y) => SIG_RANK[x.sig.kind] - SIG_RANK[y.sig.kind] || x.sig.ago - y.sig.ago || Math.abs(y.z) - Math.abs(x.z));
   for (const p of live) {
     // Die eigene Bewegung muss zur Einordnung passen: +1 % in einem schwachen Markt ist kein „Zieht an“.
     if (p.eye || Math.abs(p.rel) < UM.min || Math.abs(p.z) < UM.z || p.w * p.dir <= 0) continue;
     const b = p.before ?? 0;
     p.kind = p.dir > 0 ? (b < -UM.flat ? 'up' : 'run') : (b > UM.flat ? 'tip' : 'down');
-    p.why = reasons(p, now);
     kinds[p.kind].push(p);
   }
   for (const k of Object.keys(kinds)) { const s = (p) => Math.abs(p.z) + (k === 'up' || k === 'tip' ? Math.min(Math.abs(p.zb), 3) : 0); kinds[k].sort((x, y) => s(y) - s(x)); }
-  return { n: pts.length, noEye: pts.filter((p) => !p.eye).length, moving: Object.values(kinds).reduce((s, l) => s + l.length, 0), kinds, groups: groups.slice(0, UM.groups),
+  return { n: pts.length, noEye: pts.filter((p) => !p.eye).length, moving: Object.values(kinds).reduce((s, l) => s + l.length, 0), kinds: { ...kinds, ...signals }, groups: groups.slice(0, UM.groups),
     fresh: pts.filter((p) => p.isNew), noData: pts.length - ok.length, at };
 }
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { cardSma200, rolling200 } from '../../ui/lib/card-sma200.js';
 import { cardChart, cardPrice, cleanHistory, clampWin, stripX, stripBack, stripLine, CC } from '../../ui/lib/card-chart.js';
 const days = (n, end = '2026-12-30') => Array.from({ length: n }, (_, i) => new Date(Date.parse(end) - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
 const t = days(5000), raw = { t, c: t.map((_, i) => 50 + i / 100 + Math.sin(i / 9)) };
@@ -37,4 +38,14 @@ m = cardChart({ ...base, quote, intraday: new Map(tail), win }); assert.equal(m.
 m = cardChart({ ...base, quote, intraday: new Map(tail.slice(1)), win }); assert.equal(m.step, 1); assert.equal(m.main.length, 5);
 assert.equal(m.kurs, 101); assert.equal(cardPrice(h, quote), 101); assert.equal(m.ath, 192.5);   // Hoch nach dem TV-Stand (CY4)
 m = cardChart({ ...base, ath: 105.2, range: { res: 105 } }); assert(!m.levels.some((l) => l.kind === 'ath')); assert.equal(m.levels.find((l) => l.ath).v, 105.2);
+// SMA200: eigene Rechnung über die ganze Historie, im Bereich der Kerzen die der Heimatbörse mit gleichem Abstand zum Kurs, ohne Sprung am Übergang
+{
+  const own = rolling200(h), k = h.length - 1; assert.equal(own.size, h.length - 199); assert(Math.abs(own.get(h[k][0]) - h.slice(-200).reduce((s, x) => s + x[1], 0) / 200) < 1e-6);
+  const tail = h.slice(-180), usd = (i) => 1.25 - i * 0.0004, sw = { ohlc: tail.map(([d, v], i) => ({ date: d, c: v * usd(i) })), sma: { 200: tail.map(([d], i) => own.get(d) * 1.2) } }, c = { swing_analysis: sw, tv_data: {} };
+  const e = cardSma200(c, h, 1 / usd(179)), last = h[k];
+  assert(Math.abs(last[1] / e.get(last[0]) / (sw.ohlc[179].c / sw.sma[200][179]) - 1) < 0.01, 'Abstand wie Heimatbörse');
+  const v = h.slice(-400).map(([d]) => e.get(d)); assert(v.slice(1).every((x, i) => Math.abs(x / v[i] - 1) < 0.004), 'Sprung');
+  assert.deepEqual(cardSma200(c, h, 50), own, 'falsche Einheit'); assert.equal(cardSma200({}, null, null).size, 0);
+  const g = cardChart({ ...base, sma: e }); assert(g.sma.length > 100 && g.sma.at(-1)[0] === 1 && g.levels.filter((l) => l.kind === 'sma').length === 1); assert.equal(cardChart(base).sma.length, 0);
+}
 console.log('card-chart: ok');

@@ -4,7 +4,7 @@
  * Trends zu kippen drohen. Umriss = Trend begann vor den Kerzen (Mindestdauer). Zoom/Tippen/Legende aus zoom-scatter.js (Schlüssel `dur`).
  */
 import { zoomScatterHtml, zsVisible } from './zoom-scatter.js?v=20261228f';
-import { trendSpan, SPAN } from '../lib/trend-span.js?v=20261231d';
+import { trendSpan, SPAN } from '../lib/trend-span.js?v=20261231f';
 import { trendLight } from '../lib/trend-light.js?v=20261229c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));

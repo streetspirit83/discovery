@@ -49,18 +49,19 @@ import { trendRisk, trendRiskSort, TW, TW_LEVEL, TW_PARTS } from '../lib/trend-r
 import { shortNote, lineName, anchorOf } from '../lib/short-history.js?v=20261225c';
 import { trendLight, trendLightSort, trendLightSVG, trendLightText, TL } from '../lib/trend-light.js?v=20261229c';
 import { RULE_SHORT, ruleSort } from '../lib/trade-rules.js?v=20261230k';
-import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261231d';
+import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261231f';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
-import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261230b';
+import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231f';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231d';
+import { esc, spark, trendSpark, trendArrow, trendText, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231f';
 import { mcapUsd } from '../lib/compare-data.js?v=20261230t';
+import { cardSma200 } from '../lib/card-sma200.js?v=20261231f';
 import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231a';
 import { cardSignal, cardSignalSort, agoText } from '../lib/card-signal.js?v=20261231c';
 import { patternsOf } from '../lib/chart-patterns.js?v=20261231a';
-import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261230i';
-import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261231a';
-import { loadNews } from './upheaval-panel.js?v=20261231d';
+import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
+import { cardChartHTML, bindCardChart } from './card-chart.js?v=20261231f';
+import { loadNews } from './upheaval-panel.js?v=20261231f';
 
 /* ── Kartenansicht (seit 30.12.2026, Vorgabe David) ──────────────────────────
    Zweite Darstellung derselben Liste: Jede Zeile bleibt eine <tr> (Filter, Sortierung, Farbstreifen, lange drücken und Spalte → Reiter gelten
@@ -1568,13 +1569,13 @@ export class CandidateList {
       if (!(p > 0)) return null;
       const r = rangeView(it, ov, { p }, hist), archived = this.bucket === 'archive' || c._bucket === 'archive';
       const al = (s) => (it.conv && r[s] > 0 ? levelAlarm(c, s, r[s], p, { archived }).state || null : null);
+      const bc = String(c.swing_analysis?.currency ?? 'USD').toUpperCase(), bf = it.conv ? (needsEurBasis(c) ? it.fE * barsUnitAdj(c) : eurFactor(bc, fxEurUsd)) : bc === it.oc ? 1 : null;
       const base = {
-        hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
+        sma: cardSma200(c, h, bf), hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
         intraday: it.conv ? new Map((c.ls_history ?? []).filter((x) => x?.series?.length > 1).map((x) => [x.date, x.series])) : null,
         ath: tv?.high_all > 0 ? Math.max(tv.high_all, tv.close ?? 0) * it.fE : null,
         entry: it.conv && c.mk_entry > 0 ? +c.mk_entry : null,
       };
-      const bc = String(c.swing_analysis?.currency ?? 'USD').toUpperCase(), bf = it.conv ? (needsEurBasis(c) ? it.fE * barsUnitAdj(c) : eurFactor(bc, fxEurUsd)) : bc === it.oc ? 1 : null;
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
         opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, form: formOn() ? cardFormation(c, h, bf) : null },
