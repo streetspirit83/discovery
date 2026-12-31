@@ -2,7 +2,7 @@ name: Diagnose – Startzeit der Karten
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/diag-karten']
+    branches: ['claude/diag-karten-2']
 jobs:
   bench:
     runs-on: ubuntu-latest
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node ../diag/bars-split.mjs
+      - run: npm ci && npx playwright install --with-deps chromium && cp ../diag/cards-bench.mjs ./cb.mjs && node cb.mjs
         env:
           DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
           DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
