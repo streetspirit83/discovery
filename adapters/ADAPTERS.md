@@ -16,6 +16,7 @@ Each adapter is a Node.js module that exports `fetchCandidates()` and is run by 
 | `tradingview-screener`     | `47 9,15 * * 1-5` | Weekdays 2× (alle Studio-Presets mit Auto) | Schedule + manual | ✅ Active |
 | `sector-rotation`          | `7 21 * * 1-5`    | Weekdays 21:07        | Schedule + manual    | ✅ Active  |
 | `ark-holdings`             | `23 12 * * 1-5`   | Weekdays 12:23        | Schedule + manual    | ✅ Active  |
+| `market-scan`              | `17 6 * * 2-6`    | Di–Sa 06:17           | Schedule + manual    | ✅ Active  |
 | `boerse-frankfurt`         | *(paused)*        | —                     | Manual only          | ⏸ Paused  |
 
 Seit Nov. 2026 kommen außerdem Titel aus dem Analysten-Scout (`upgrade-scout.yml`) und dem KI-Wochen-Scout
@@ -30,6 +31,13 @@ Studio (`ui/lib/screen-runner.js`): Feld gegen Feld (`right: 'SMA50'`), Marktgru
 `is_primary`), Mega-Cluster (`mega` → `sector in_range`), nur Heimatbörsen (`exchange in_range`, sonst liefert
 `germany` vor allem Auslandswerte an deutschen Plätzen und `america` OTC). Titel aus mehreren Screens = ein
 Kandidat mit mehreren Quellen, höchstens 150 je Lauf (meiste Treffer zuerst). Env `PRESETS=id1,id2` für Tests.
+
+## Adapter: Marktlauf (Score und Substanz, seit 01.01.2027)
+
+Rechnet den ganzen Markt (USA ab 1 Mrd., Europa ab 500 Mio. USD) mit `score-neu.js` und bringt Titel mit Score und Substanz ab 67,
+die in keinem Bucket liegen und bei Lang & Schwarz gelistet sind, in die Inbox: höchstens 20 je Lauf, beste zuerst. Signal
+`custom_screen`, Quelle `market-scan`. `symbols` beim manuellen Start = Titel des KI-Teams ohne Mindestwerte. Test ohne Speichern:
+`DRY_PRINT=1 node adapters/market-scan.js`.
 
 ## Adapter: Sektor-Rotation (top-down)
 

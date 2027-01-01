@@ -23,6 +23,7 @@ const ADAPTERS = {
   'tradingview-screener':   './tradingview-screener.js',
   'sector-rotation':        './sector-rotation.js',
   'ark-holdings':           './ark-holdings.js',
+  'market-scan':            './market-scan.js',
 };
 
 async function main() {

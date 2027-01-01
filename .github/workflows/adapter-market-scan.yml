@@ -1,0 +1,31 @@
+name: Adapter – Marktlauf (Score und Substanz)
+
+on:
+  schedule:
+    - cron: '17 6 * * 2-6'   # Di–Sa 06:17 UTC mit den Schlusskursen des Vortags; abends entscheidet die Auto-Rotation
+  workflow_dispatch:
+    inputs:
+      max:
+        description: Höchstzahl neuer Titel
+        default: '20'
+      symbols:
+        description: Zusätzliche Titel des KI-Teams (z. B. NASDAQ:ABC,XETR:XYZ)
+        default: ''
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Run Marktlauf adapter
+        run: node adapters/_run.js market-scan
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          MAX: ${{ inputs.max }}
+          SYMBOLS: ${{ inputs.symbols }}

@@ -25,7 +25,8 @@
   "names": {
     "Schifffahrt": [
       "\\btankers?\\b",
-      "\\bshipping\\b"
+      "\\bshipping\\b",
+      "^wilh\\.? wilhelmsen\\b"
     ],
     "Fossile Energien": [
       "\\bpetroleum\\b",
@@ -54,7 +55,12 @@
       "^drilling tools\\b",
       "^nord gas\\b",
       "^energy transfer\\b",
-      "^ngl energy\\b"
+      "^ngl energy\\b",
+      "^tenaris\\b",
+      "^vallourec\\b",
+      "^moreld\\b",
+      "^aker solutions\\b",
+      "^tgs asa\\b"
     ],
     "Einzeln gesperrt": [
       "^fox corp"
