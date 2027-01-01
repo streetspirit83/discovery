@@ -104,7 +104,7 @@ const fmtPct = (v, dec = 1) => (v == null || Number.isNaN(v) ? '—' : `${v >= 0
 
 // ── Display currency (native ↔ USD/EUR toggle) ────────────────────────────────
 
-function nativeCur(c) { return EXCHANGE_CURRENCY[normalizeExchange(c.exchange)] ?? 'USD'; }
+export function nativeCur(c) { return EXCHANGE_CURRENCY[normalizeExchange(c.exchange)] ?? 'USD'; }
 
 // Same resolution order as the table: live TV rate, then the manual setting.
 function resolveFx() {
@@ -184,7 +184,8 @@ function curToggle(disp, extraClass = '') {
   return `<button type="button" class="cur-toggle${cls} ${extraClass}" title="${tip}" aria-label="${tip}">${glyph}</button>`;
 }
 
-function renderToolbar(c) {
+/** Links nach außen und KI-Chats zu einem Titel, gemeinsam für die Link-Leiste des Detail-Sheets und die aufgeklappte Karte der Liste. */
+export function linkChips(c, promptId = 'detail-prompt') {
   const links = c.links ?? {};
   const scUrl = c.symbol
     ? `https://www.stockconsultant.com/consultnow/basicplus.cgi?symbol=${encodeURIComponent(c.symbol)}`
@@ -192,20 +193,25 @@ function renderToolbar(c) {
   const tfUrl = c.isin
     ? `https://aktie.traderfox.com/visualizations/${encodeURIComponent(c.isin)}`
     : null;
+  return `${chipLink(tvChartUrl(c) ?? links.tradingview, `<img src="${TV_LOGO}" alt="">`, 'TradingView-Chart', 'link-chip--tv')}
+      ${chipLink(links.stocktwits,  `<img src="${ST_LOGO}" alt="">`, 'StockTwits',  'link-chip--st')}
+      ${chipLink(links.yahoo,       `<img src="${YH_LOGO}" alt="">`, 'Yahoo Finance', 'link-chip--yahoo')}
+      ${chipBtn(promptId, icons.sparkles, 'KI-Research-Prompts', 'link-chip--prompt')}
+      ${chipLink(chatUrl('claude', c, { currency: nativeCur(c) }), CLAUDE_LOGO, 'Ersteinschätzung in Claude', 'link-chip--ai')}
+      ${chipLink(chatUrl('chatgpt', c, { currency: nativeCur(c) }), CHATGPT_LOGO, 'Ersteinschätzung in ChatGPT', 'link-chip--ai')}
+      ${chipLink(chatUrl('perplexity', c, { currency: nativeCur(c) }), PERPLEXITY_LOGO, 'Ersteinschätzung in Perplexity', 'link-chip--ai')}
+      ${chipLink(scUrl, icons.stethoscope, 'StockConsultant', 'link-chip--sc')}
+      ${chipLink(tfUrl, icons.barChart2, 'TraderFox Visualisierung', 'link-chip--tf')}`;
+}
+
+function renderToolbar(c) {
+  const links = c.links ?? {};
   // Single row: external links · edit · | · quick actions. All direct flex
   // children so they shrink to fit one line even on a narrow phone (§5).
   return `
     <div class="detail-linkbar" id="detail-links">
     <div class="detail-toolbar">
-      ${chipLink(tvChartUrl(c) ?? links.tradingview, `<img src="${TV_LOGO}" alt="">`, 'TradingView-Chart', 'link-chip--tv')}
-      ${chipLink(links.stocktwits,  `<img src="${ST_LOGO}" alt="">`, 'StockTwits',  'link-chip--st')}
-      ${chipLink(links.yahoo,       `<img src="${YH_LOGO}" alt="">`, 'Yahoo Finance', 'link-chip--yahoo')}
-      ${chipBtn('detail-prompt', icons.sparkles, 'KI-Research-Prompts', 'link-chip--prompt')}
-      ${chipLink(chatUrl('claude', c, { currency: nativeCur(c) }), CLAUDE_LOGO, 'Ersteinschätzung in Claude', 'link-chip--ai')}
-      ${chipLink(chatUrl('chatgpt', c, { currency: nativeCur(c) }), CHATGPT_LOGO, 'Ersteinschätzung in ChatGPT', 'link-chip--ai')}
-      ${chipLink(chatUrl('perplexity', c, { currency: nativeCur(c) }), PERPLEXITY_LOGO, 'Ersteinschätzung in Perplexity', 'link-chip--ai')}
-      ${chipLink(scUrl, icons.stethoscope, 'StockConsultant', 'link-chip--sc')}
-      ${chipLink(tfUrl, icons.barChart2, 'TraderFox Visualisierung', 'link-chip--tf')}
+      ${linkChips(c)}
       ${chipBtn('detail-edit-links', icons.pencil, 'Bearbeiten', 'link-chip--edit')}
     </div>
     <div class="detail-links-edit" id="detail-links-edit" hidden>

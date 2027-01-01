@@ -1237,7 +1237,7 @@ VIEWS.meta = [
 // ── Component ────────────────────────────────────────────────────────────────
 
 export class CandidateList {
-  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, getCone, getZone, onCardOpen, loadTitleNews, loadCardData, cardHistory, loadPool }) {
+  constructor({ onSelect, onAction, onBulkAction, onSelectionChange, onAfterRender, getRule, getPrognose, getCone, getZone, getLinks, onCardOpen, loadTitleNews, loadCardData, cardHistory, loadPool }) {
     this.loadPool          = loadPool ?? null;        // alle Titel der App, für den Treiber der aufgeklappten Karte
     this.cardWhy           = new Map();               // id → Treiber | null
     this.loadCardData      = loadCardData ?? null;    // Kurse der aufgeklappten Karte: LS-Historie und heutiger Verlauf
@@ -1248,6 +1248,7 @@ export class CandidateList {
     this.cardNews          = new Map();               // id → Meldung | null
     if (getRule) ruleOf = getRule;
     if (getZone) zoneOf = getZone;
+    this.getLinks = getLinks ?? null;                 // Link-Leiste des Detail-Sheets, auch für die aufgeklappte Karte
     this.onCardOpen = onCardOpen ?? null;             // Marktlage für die Zeile „Einstieg“ holen
     if (getPrognose) prognoseOf = getPrognose;
     if (getCone) coneOf = getCone;
@@ -1578,6 +1579,7 @@ export class CandidateList {
     this.scenOn = scen && this.cardOpen !== c.id;            // Szenarien der Formation: nur über die Signal-Kachel
     const prev = this.cardOpen, box = this.thead.closest('.content'), rowTop = () => this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"]`)?.getBoundingClientRect().top, y0 = rowTop();
     this.cardOpen = prev === c.id ? null : c.id;
+    this.linksOpen = false;                                  // Links nach außen starten in jeder Karte eingeklappt
     if (this.cardWin) this.cardWin = { a: this.cardWin.a - this.cardWin.b, b: 0 };   // gewählte Länge bleibt, jede Karte beginnt bei heute
     if (prev && prev !== c.id) this.redrawRow(prev);
     this.redrawRow(c.id);
@@ -2275,7 +2277,8 @@ export class CandidateList {
               ${rows.length ? `<dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
               ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>` : ''}
               ${facts ? `<p class="cd-none">${esc(facts)}</p>` : ''}
-              <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div></div>` : '';
+              <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${this.getLinks ? `<button type="button" class="act-btn cd-links${this.linksOpen ? ' is-active' : ''}" aria-expanded="${!!this.linksOpen}" title="Externe Seiten und KI-Chats" aria-label="Externe Seiten und KI-Chats">${icons.externalLink}</button>` : ''}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div>
+              ${this.getLinks ? `<div class="detail-toolbar cd-linkbar"${this.linksOpen ? '' : ' hidden'}>${this.getLinks(c, 'card-prompt')}</div>` : ''}</div>` : '';
           dataCols = `${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b><span>${ipo ? ` <span class="cd-ipo" title="Börsengang ${ipo}">${icons.rocket}${ipo}</span>` : ''}${infos ? ` – ${infos}` : ''}</span></span>
             ${!basis && sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
             <button type="button" class="cd-exp${open ? ' is-open' : ''}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} zu ${esc(c.symbol)}">${icons.chevronDown}</button>${more}</td>`;
@@ -2332,6 +2335,14 @@ export class CandidateList {
         if (this._longPressed) { this._longPressed = false; return; }
         this.toggleCard(c);
       });
+      tr.querySelector('.cd-links')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const btn = e.currentTarget, bar = tr.querySelector('.cd-linkbar'), on = this.linksOpen = bar.hidden, box = this.thead.closest('.content');
+        bar.hidden = !on; btn.classList.toggle('is-active', on); btn.setAttribute('aria-expanded', on);
+        const under = on && box ? tr.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 4 : 0;
+        if (under > 0) { box.dispatchEvent(new Event('discovery:hold')); box.scrollTop += under; }   // aufgeklappte Leiste ins Bild
+      });
+      tr.querySelector('#card-prompt')?.addEventListener('click', (e) => { e.stopPropagation(); this.onAction?.('openPrompts', c); });
       tr.querySelector('.cd-detail')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c); });
       tr.addEventListener('pointerup', (e) => {
         if (this.cards || e.target.closest('input, label, button, a, .tr-check')) return;

@@ -4,13 +4,13 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261231zc';
 import { openGlossary } from './components/glossary-modal.js?v=20261231zc';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20270101b';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20270101c';
 import { openCompareBoard } from './components/compare-board.js?v=20261231w';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
 import { openColumnEditor } from './components/column-editor.js?v=20261231d';
 import { COLOR_TAGS } from './lib/color-tags.js?v=20261206h';
-import { CandidateDetail, prognoseOf, coneOf, cardZone } from './components/candidate-detail.js?v=20270101a';
+import { CandidateDetail, prognoseOf, coneOf, cardZone, linkChips, nativeCur } from './components/candidate-detail.js?v=20270101c';
 import { renderSettingsModal, isConfigured, loadSettings } from './components/settings-modal.js?v=20260814m';
 import { renderUploadModal } from './components/upload-modal.js';
 import { renderScreenerModal } from './components/screener-modal.js?v=20261123a';
@@ -53,7 +53,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20270101b';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20270101c';
 import { renderCompareModal } from './components/compare-modal.js?v=20261231w';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';
@@ -3072,7 +3072,7 @@ async function handleAction(action, candidate, extras = {}) {
     const onWatch = currentBlobType === 'watch' || (currentBlobType === 'all' && candidate._bucket === 'watch');
     const canQueue = !useMock && onWatch;
     openAiPromptModal(candidate, {
-      currency: extras?.currency,
+      currency: extras?.currency ?? nativeCur(candidate),
       hint: useMock ? '' : onWatch ? '' : 'AI Research ins Dossier gibt es nur für Watchlist-Titel.',
       queue: canQueue ? { catalog: loadResearchCatalog, enqueue: (keys) => enqueueResearch(candidate, keys) } : null,
     });
@@ -3577,7 +3577,7 @@ async function init() {
     onSelectionChange: () => renderSelectedPill(),
     onAfterRender: () => { updateAlertBadge(); scheduleFilteredLs(); scheduleDyn(); scheduleRegime(); },
     getRule: ruleOfCandidate,
-    getPrognose: prognoseOf, getCone: coneOf, getZone: cardZone, onCardOpen: scheduleRegime,
+    getPrognose: prognoseOf, getCone: coneOf, getZone: cardZone, getLinks: linkChips, onCardOpen: scheduleRegime,
     loadCardData: useMock ? null : loadCardData,
     cardHistory: cachedLsHistory,
     loadPool: useMock ? null : briefingCandidates,
