@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { cardSma200, rolling200 } from '../../ui/lib/card-sma200.js';
 import { cardChart, cardPrice, cleanHistory, clampWin, stripX, stripBack, stripLine, CC } from '../../ui/lib/card-chart.js';
+import { priceCloud } from '../../ui/lib/price-cloud.js';
 const days = (n, end = '2026-12-30') => Array.from({ length: n }, (_, i) => new Date(Date.parse(end) - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
 const t = days(5000), raw = { t, c: t.map((_, i) => 50 + i / 100 + Math.sin(i / 9)) };
 raw.c[t.indexOf('2024-06-12')] *= 20;                      // einzelner unbereinigter Kurs
@@ -47,5 +48,13 @@ m = cardChart({ ...base, ath: 105.2, range: { res: 105 } }); assert(!m.levels.so
   const v = h.slice(-400).map(([d]) => e.get(d)); assert(v.slice(1).every((x, i) => Math.abs(x / v[i] - 1) < 0.004), 'Sprung');
   assert.deepEqual(cardSma200(c, h, 50), own, 'falsche Einheit'); assert.equal(cardSma200({}, null, null).size, 0);
   const g = cardChart({ ...base, sma: e }); assert(g.sma.length > 100 && g.sma.at(-1)[0] === 1 && g.levels.filter((l) => l.kind === 'sma').length === 1); assert.equal(cardChart(base).sma.length, 0);
+}
+// Kurswolke: zwei Lagen, Anteil der Tage, nur 12 Monate, kurze Historie ohne Wolke; Kaufzone nur bis heute
+{
+  const day = (i) => new Date(Date.UTC(2026, 11, 30) - i * 864e5).toISOString().slice(0, 10), two = Array.from({ length: 600 }, (_, k) => 599 - k).map((i) => [day(i), i > 365 ? 20 : i > 120 ? 100 + (i % 5) : 140 + (i % 3)]);
+  const c = priceCloud(two); assert.equal(c.zones.length, 2); assert(c.lo > 90, 'nur 12 Monate'); assert(c.zones[0].lo < 102 && c.zones[0].hi > 102 && c.zones[0].share > 60 && c.zones[1].lo > 130); assert.equal(Math.max(...c.d), 1);
+  assert.equal(priceCloud(two.slice(-80)), null); assert.equal(priceCloud([]), null); assert(priceCloud(two.map(([d]) => [d, 50])).zones[0].share === 100, 'unveränderter Kurs');
+  const buy = { lo: 97, hi: 99 }, g = cardChart({ ...base, buy }); assert.deepEqual(g.buy, buy); assert(g.lo <= 97 && !g.levels.find((l) => l.kind === 'buy').out); assert(g.cloud.zones.length);
+  const old = cardChart({ ...base, buy, win: { a: 1500, b: 1400 } }); assert.equal(old.buy, null); assert.equal(old.cloud, null);
 }
 console.log('card-chart: ok');

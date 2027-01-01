@@ -62,8 +62,8 @@ import { formationMarks, scenariosOf } from '../lib/formation-scenarios.js?v=202
 import { driversOf, gaugeRow } from '../lib/driver-gauge.js?v=20261231zc';
 import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
 import { formationOf } from '../lib/formation-store.js?v=20261231zc';
-import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101b';
+import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20270101f';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101f';
 import { loadNews } from './upheaval-panel.js?v=20261231zc';
 import { cardDriver, etfName, ipoText } from '../lib/card-driver.js?v=20270101a';
 import { clusterStats, corrBars, earningsIn } from '../lib/card-info.js?v=20270101a';
@@ -1641,8 +1641,9 @@ export class CandidateList {
       const al = (s) => (it.conv && r[s] > 0 ? levelAlarm(c, s, r[s], p, { archived }).state || null : null);
       const bc = String(c.swing_analysis?.currency ?? 'USD').toUpperCase(), bf = it.conv ? (needsEurBasis(c) ? it.fE * barsUnitAdj(c) : eurFactor(bc, fxEurUsd)) : bc === it.oc ? 1 : null;
       const form = formOn() || this.scenOn ? cardFormation(c, h, bf) : null, marks = this.scenOn ? formationMarks(c) : null, cone = this.scenOn ? coneOf(c) : null;
+      const rule = ruleOf(c), bz = rule ? zoneOf(c, rule) : null, buy = bz && bz.at !== 'broken' && bz.cur === (it.conv ? 'EUR' : it.oc) ? { lo: bz.lo, hi: bz.hi } : null;   // nur bei gültiger Handelsregel, wie das grüne Band im Reiter Entry
       const base = {
-        sma: cardSma200(c, h, bf), hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
+        buy, sma: cardSma200(c, h, bf), hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
         intraday: it.conv ? new Map((c.ls_history ?? []).filter((x) => x?.series?.length > 1).map((x) => [x.date, x.series])) : null,
         ath: tv?.high_all > 0 ? Math.max(tv.high_all, tv.close ?? 0) * it.fE : null,
         entry: it.conv && c.mk_entry > 0 ? +c.mk_entry : null,

@@ -3,6 +3,7 @@
  * gepunktet = weitere Zonen, gold = Einstand, grau = Allzeithoch. Linien ausserhalb des Bilds stehen mit Pfeil am Rand.
  * Dünn in Akzentfarbe (`form`, seit 31.12.2026): die erkannte Chartformation mit Namen, sie dehnt die Preisachse nicht.
  * Dünne Kurve in der Farbe der SMA200 des grossen Charts: SMA200 (seit 31.12.2026, `m.sma`).
+ * Grünes Band = Kaufzone aus dem Reiter Entry (`m.buy`), Nebel = Kurswolke: je kräftiger, desto mehr Tage lag der Kurs dort (`m.cloud`, beides seit 01.01.2027).
  * `o.scen` { name, key, list, cone }: `cone` = Kegel aus allen Ansätzen über 3 Monate, auch ohne Formation (name null).
  * `o.scen` { name, key, list } (seit 31.12.2026, David: Tipp auf die Signal-Kachel): Szenarien der Formation gestrichelt im rechten Drittel, nur wenn der Ausschnitt bis heute reicht. Nur dann dehnt sich die Preisachse bis zu den Zielen.
  * Antippen der Grafik öffnet das Vollbild (`.cc-open`); in der Zeitleiste ziehen zwei Griffe Anfang und Ende, die Fläche dazwischen verschiebt (`bindCardChart`).
@@ -11,7 +12,7 @@ import { icons } from '../lib/icons.js?v=20261107a';
 import { labelSpot } from '../lib/pattern-overlay.js?v=20261231zc';
 import { scenarioSVG, scenarioRows } from '../lib/formation-scenarios.js?v=20261231zc';
 import { coneSVG, leanText } from '../lib/forecast-cone.js?v=20261231zc';
-import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20261231f';
+import { clampWin, stripX, stripBack, stripLine, CC } from '../lib/card-chart.js?v=20270101f';
 
 /* Höhe der Kursgrafik: `o.h` legt `fitCard` in candidate-list.js so fest, dass die aufgeklappte Karte samt Knöpfen auf den Schirm passt. */
 export const PLOT_H = { min: 110, max: 214 };
@@ -24,7 +25,7 @@ const f = (v) => v.toFixed(1);
 const dm = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`, dmy = (d) => `${dm(d)}${d.slice(2, 4)}`, my = (d) => `${d.slice(5, 7)}/${d.slice(2, 4)}`;
 const arrow = (o) => (o > 0 ? '↑ ' : o < 0 ? '↓ ' : '');
 const wide = (width) => Math.max(260, Math.round(width));
-const NAME = { sup: 'Sup', res: 'Res', ath: 'ATH', entry: 'Einstand', sma: 'SMA200' }, LONG = { sup: 'Support', res: 'Resistance', ath: 'Allzeithoch', entry: 'Einstand', sma: 'SMA200' };
+const NAME = { sup: 'Sup', res: 'Res', ath: 'ATH', entry: 'Einstand', sma: 'SMA200', buy: 'Kauf' }, LONG = { sup: 'Support', res: 'Resistance', ath: 'Allzeithoch', entry: 'Einstand', sma: 'SMA200', buy: 'Kaufzone' };
 
 const titleOf = (m, today) => `${dmy(m.from)} bis ${m.to === today ? 'heute' : dmy(m.to)}`;
 function headHTML(m, today) {
@@ -45,11 +46,27 @@ function formSVG(form, m, X, Y) {
   if (s.gap < 3) { const t = spot(form.name); if (t.gap > s.gap) { s = t; name = form.name; } }
   return `<clipPath id="cc-clip"><rect x="0" y="${T - 6}" width="${X}" height="${B - T + 12}"/></clipPath><g clip-path="url(#cc-clip)">${u && lo ? `<polygon points="${p([...u, ...[...lo].reverse()])}" class="cc-fa"/>` : ''}${lines.map((l) => `<polyline points="${p(l.pts)}" class="cc-fl${l.role === 'rim' ? ' is-rim' : ''}"/>`).join('')}</g>|<text x="${f(s.x)}" y="${f(s.y)}" class="cc-t cc-ft">${name}</text>`;
 }
+/* Kurswolke: ein Rechteck mit senkrechtem Verlauf, dazu „95–103 · 45 % der Tage“ an der freiesten Stelle der stärksten Zone. */
+let cloudNr = 0;
+function cloudSVG(m, X, Y, k, curves) {
+  const id = `cc-cl${++cloudNr}`;
+  const c = m.cloud, y1 = Y(c.hi), y0 = Y(c.lo), n = c.d.length;
+  const g = `<linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1">${[...c.d].reverse().map((d, i) => `<stop class="cc-cls" offset="${((i + 0.5) / n).toFixed(3)}" stop-opacity="${(d ** 1.4).toFixed(3)}"/>`).join('')}</linearGradient><clipPath id="${id}c"><rect x="0" y="${T - 6}" width="${X}" height="${B - T + 12}"/></clipPath><rect clip-path="url(#${id}c)" x="0" y="${f(y1)}" width="${X}" height="${f(y0 - y1)}" fill="url(#${id})" class="cc-cloud"/>`;
+  for (const z of c.zones) for (const n of [`${cloudSpan(z, k)} · ${z.share} % der Tage`, `${z.share} % der Tage`]) {
+    const o = Y(z.hi) > B ? -1 : Y(z.lo) < T ? 1 : 0, t = arrow(o) + n;   // stärkste Zone außerhalb des Bilds: mit Pfeil am Rand
+    const a = o < 0 ? B - 16 : o > 0 ? T - 8 : Math.max(T - 8, Y(z.hi) - 15), b = o < 0 ? B + 2 : o > 0 ? T + 12 : Math.min(B + 2, Y(z.lo) + 15), w = t.length * 6.2;   // auch knapp neben der Zone, schmale Zonen sind niedriger als die Schrift
+    if (b - a < 15 || w > X - 12) continue;
+    const s = labelSpot(curves, { x0: 2, x1: X - 8, y0: a, y1: b, w });
+    if (s?.gap >= 3) return { g, t: `<text x="${f(s.x)}" y="${f(s.y)}" class="cc-t cc-clt">${t}</text>` };
+  }
+  return { g, t: '' };
+}
+const cloudSpan = (z, k) => { const d = z.hi * k >= 100 ? 0 : z.hi * k >= 10 ? 1 : 2; return `${nf(z.lo * k, d)}–${nf(z.hi * k, d)}`; };
 function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null, h = PLOT_H.max, scen = null }) {
   PH = h; B = h - FOOT;
   const way = scen && !m.b && (scen.list.length || scen.cone) ? scen.list : null, cone = way && scen.cone, far = cone?.at(63);
   if (way) { const v = [...way.flatMap((s) => s.pts.map((p) => p[1])), ...(far ? [far.lo80 * m.last, far.hi80 * m.last] : [])]; m = { ...m, lo: Math.min(m.lo, ...v), hi: Math.max(m.hi, ...v) }; m.levels = m.levels.map((l) => ({ ...l, out: l.v > m.hi ? 1 : l.v < m.lo ? -1 : 0 })); m.kursOut = 0; }
-  const texts = m.levels.map((l) => ({ l, t: `${arrow(l.out)}${l.ath ? 'ATH' : NAME[l.side]} ${ccPrice(l.v * k)}${l.kind === 'entry' || l.kind === 'sma' ? '' : ` ${pct(l.pct)}`}` }));
+  const texts = m.levels.map((l) => ({ l, t: l.kind === 'buy' ? `${arrow(l.out)}Kauf ${cloudSpan({ lo: l.lo, hi: l.v }, k)}` : `${arrow(l.out)}${l.ath ? 'ATH' : NAME[l.side]} ${ccPrice(l.v * k)}${l.kind === 'entry' || l.kind === 'sma' ? '' : ` ${pct(l.pct)}`}` }));
   const kt = `${arrow(m.kursOut)}Kurs ${ccPrice(m.kurs * k)}`;
   // Platz rechts nach der längsten Beschriftung
   const W = wide(width), X = W - 14 - Math.ceil(Math.max(12, kt.length, ...texts.map((x) => x.t.length)) * 6.6), Y = (v) => B - ((v - m.lo) / (m.hi - m.lo || 1)) * (B - T), XT = way ? Math.round(X * 0.64) : X;   // XT = heute
@@ -62,25 +79,32 @@ function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null
   }
   for (const { l, t } of texts) {
     const al = l.kind === 'main' ? alarms[l.side] : null, cls = `cc-${l.side} cc-${l.kind}${al === 'armed' || al === 'fired' ? ' is-alarm' : ''}`;
-    if (!l.out && l.kind !== 'sma') parts.push(`<line x1="0" x2="${X}" y1="${f(Y(l.v))}" y2="${f(Y(l.v))}" class="cc-line ${cls}"/>`);
+    if (!l.out && l.kind !== 'sma' && l.kind !== 'buy') parts.push(`<line x1="0" x2="${X}" y1="${f(Y(l.v))}" y2="${f(Y(l.v))}" class="cc-line ${cls}"/>`);
     put(l.v, l.out, cls, t);
   }
   put(m.kurs, m.kursOut, 'cc-now', kt);
   if (m.b && !m.kursOut) parts.push(`<line x1="0" x2="${X}" y1="${f(Y(m.kurs))}" y2="${f(Y(m.kurs))}" class="cc-line cc-zone cc-kurs"/>`);
   // Beschriftungen nach Preis ordnen und auf Mindestabstand bringen
+  // Reicht die Höhe nicht für alle, entfallen zuerst die Namen der entferntesten gepunkteten Zonen, die Linie bleibt.
+  for (let over = lab.length - Math.floor((B - T) / GAP) - 1; over > 0; over--) { const z = lab.filter((l) => l.cls.includes('cc-zone')).sort((a, b) => Math.abs(b.v - m.kurs) - Math.abs(a.v - m.kurs))[0]; if (!z) break; lab.splice(lab.indexOf(z), 1); }
   lab.sort((a, b) => b.v - a.v);
   lab.forEach((l, i) => { l.t0 = Math.max(l.y, i ? lab[i - 1].t0 + GAP : T); });
   for (let i = lab.length - 1, max = B; i >= 0; i--) { lab[i].t0 = Math.min(lab[i].t0, max); max = lab[i].t0 - GAP; }
   if (m.sma.length) parts.unshift(`<clipPath id="cc-smaclip"><rect x="0" y="${T - 6}" width="${X}" height="${B - T + 12}"/></clipPath><polyline clip-path="url(#cc-smaclip)" points="${m.sma.map(([x, v]) => `${f(x * XT)},${f(Y(v))}`).join(' ')}" class="cc-sma200"/>`);
   const [formG, formT] = form ? formSVG(form, m, XT, Y).split('|') : [];
   if (formG) parts.unshift(formG);
+  if (m.buy && !m.levels.find((l) => l.kind === 'buy')?.out) { const y = Math.max(T - 6, Y(m.buy.hi)), h = Math.max(3, Math.min(B + 6, Y(m.buy.lo)) - y); parts.unshift(`<rect x="0" y="${f(y)}" width="${X}" height="${f(h)}" class="cc-buy"/>`); }
+  const cloud = m.cloud ? cloudSVG(m, XT, Y, k, [m.main.map(([x, v]) => [x * XT, Y(v)]), ...(m.sma.length ? [m.sma.map(([x, v]) => [x * XT, Y(v)])] : []), ...(form?.lines ?? []).map((l) => m.ticks.filter(([, d]) => l.by.has(d)).map(([x, d]) => [x * XT, Y(l.by.get(d))])).filter((p) => p.length > 1),
+    ...m.levels.filter((l) => !l.out && l.kind !== 'sma').map((l) => Array.from({ length: 20 }, (_, i) => [(i * XT) / 19, Y(l.v)]))]) : null;
+  if (cloud) parts.unshift(cloud.g);
   parts.push(`<polyline points="${m.main.map(([x, v]) => `${f(x * XT)},${f(Y(v))}`).join(' ')}" class="cc-price"/><circle cx="${XT}" cy="${f(Y(m.last))}" r="4" class="cc-dot${m.b ? ' is-then' : ''}"/>`);
+  if (cloud && !way) parts.push(cloud.t);
   if (formT && !way) parts.push(formT);   // mit Szenarien steht der Name unter der Grafik
   const kg = cone ? coneSVG(cone, m.last, 63, (t) => XT + (t / 63) * (X - XT - 3), Y) : null;
   if (kg) parts.unshift(kg.bands);
   if (way) parts.push(`<path d="M${XT} ${T - 6}V${B}" class="fs-now"/>${kg?.mid ?? ''}${scenarioSVG(way, (x) => XT + x * (X - XT - 3), Y, { xText: X - 2, top: T + 4, bottom: B })}<text x="${f((XT + X) / 2)}" y="${PH - 6}" text-anchor="middle" class="cc-t">3 Monate</text>`);
   parts.push(...lab.map((l) => `<text x="${X + 10}" y="${f(l.t0 + 4)}" class="cc-t ${l.cls}">${l.t}</text>`));
-  const alt = `${titleOf(m, today)}. ${formT ? `${form.name}, ${form.state}. ` : ''}Kurs ${ccPrice(m.kurs * k)}. ${m.levels.map((l) => `${LONG[l.side]} ${ccPrice(l.v * k)}${l.kind === 'sma' ? '' : `, ${pct(l.pct)}`}`).join('. ')}`;
+  const alt = `${titleOf(m, today)}. ${formT ? `${form.name}, ${form.state}. ` : ''}Kurs ${ccPrice(m.kurs * k)}. ${m.levels.map((l) => `${LONG[l.side]} ${ccPrice(l.v * k)}${l.kind === 'sma' ? '' : `, ${pct(l.pct)}`}`).join('. ')}${m.cloud?.zones.length ? `. Häufigste Kurse in 12 Monaten: ${m.cloud.zones.map((z) => `${cloudSpan(z, k)} an ${z.share} % der Tage`).join(', ')}` : ''}`;
   return `<svg class="cc-plot" viewBox="0 0 ${W} ${PH}" role="img" aria-label="${alt}">${parts.join('')}</svg>`;
 }
 

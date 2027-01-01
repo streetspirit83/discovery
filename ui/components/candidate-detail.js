@@ -998,7 +998,7 @@ function entryZone(c, x, disp, kurs) {
 /** Kaufzone für die aufgeklappte Karte: dieselbe Rechnung wie im Reiter Entry, nur bei gültiger Regel (`active`). `cur` = Währung von `hi`. */
 export function cardZone(c, x) {
   const disp = CandidateDetail.prototype.displayInfo.call({}, c), zn = entryZone(c, x, disp, tradeLevels(c, disp)?.kurs);
-  return zn?.z && zn.active ? { at: zn.at, hi: zn.hi, gap: zn.gap, cur: disp.cur } : null;
+  return zn?.z && zn.active ? { at: zn.at, lo: zn.lo, hi: zn.hi, gap: zn.gap, cur: disp.cur } : null;
 }
 const ZONE_ALL = Object.keys(BZ_KIND);
 /* Herleitung unter dem Chart: alle sieben Methoden, getroffene mit ihrer Marke. */

@@ -315,6 +315,12 @@ export const GLOSSARY = [
       calc: ['Wächst sie: Umsatz und Gewinn je Aktie doppelt, EBITDA einfach', 'Verdient sie gut: ROIC doppelt, operative Marge und FCF-Marge einfach', 'Steht sie solide: Schulden zu EBITDA doppelt, Schulden zu Eigenkapital und Liquidität einfach',
         'Preis: der Preis-Teil der Substanz, sonst KGV, EV/EBITDA und Kurs/FCF', `Branche: deine Titel im selben Sub-Sektor, unter ${FC.minPeers} der ganze Sektor. Mitte = Median`, 'Finanzwerte: Wachstum, ROE, Netto-Marge und KGV. GJ = Zahl des letzten Geschäftsjahres'],
       rel: ['substanz', 'fair', 'roic'] }),
+  e('form', 'wolke', [], 'Kurswolke', 'Wo der Kurs am häufigsten lag',
+    'Der violette Nebel hinter der Kursgrafik der aufgeklappten Karte zeigt, in welchen Preisbereichen der Kurs in den letzten 12 Monaten die meisten Tage verbracht hat. Je kräftiger, desto mehr Tage.', {
+      read: 'Liegt der Kurs in der Wolke, bewegt er sich in seiner gewohnten Zone. Liegt er darüber oder darunter, hat er sie verlassen. Die Angabe im Bild nennt die Preisspanne der stärksten Zone und ihren Anteil an den Tagen.',
+      warn: 'Reine Orientierung, keine Prognose. Nach einem starken Anstieg liegt die Wolke zwangsläufig weit unter dem Kurs, das heißt nicht, dass er dorthin zurückfällt.',
+      calc: ['Tagesschlüsse der letzten 12 Monate von Lang & Schwarz, ohne Volumen, unabhängig vom gewählten Ausschnitt', 'Zone = Bereich mit mindestens halb so vielen Tagen wie an der dichtesten Stelle', 'Liegt noch kein ganzes Jahr vor, zählen die vorhandenen Tage, mindestens 120 Handelstage'],
+      rel: ['kaufzone', 'kegel'] }),
   e('form', 'kegel', [], 'Kegel', 'Wahrscheinlichster Weg aus allen Ansätzen',
     'Legt alle Ansätze aus Detail › Prog. zu einem Mittelweg zusammen und zeigt darum, wo der Kurs am wahrscheinlichsten landet.', {
       read: 'Dunkler Bereich = 5 von 10 Fällen, heller = 8 von 10, Linie = Mitte. Die Neigung sagt, wie oft der Kurs dann über dem heutigen liegt: 53 bis 59 % leicht aufwärts, ab 60 % aufwärts.',
