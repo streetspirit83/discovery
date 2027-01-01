@@ -63,11 +63,12 @@ import { driversOf, gaugeRow } from '../lib/driver-gauge.js?v=20261231zc';
 import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
 import { formationOf } from '../lib/formation-store.js?v=20261231zc';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20270101g';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101g';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101h';
 import { loadNews } from './upheaval-panel.js?v=20261231zc';
 import { cardDriver, etfName, ipoText } from '../lib/card-driver.js?v=20270101a';
 import { clusterStats, corrBars, earningsIn } from '../lib/card-info.js?v=20270101a';
 import { groupName } from '../lib/dyn-groups.js?v=20261229f';
+import { websiteOf } from '../lib/sector-tree.js?v=20261231w';
 import { tvNewsLang } from '../lib/tv-news.js?v=20261226b';
 import { translateCached } from '../lib/translate.js?v=20261229f';
 
@@ -78,7 +79,15 @@ const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" strok
 /* Infozeilen unter der Kursgrafik (seit 01.01.2027, Vorgabe David): Banner Mega-Cluster mit Punkteband, Kurs, dann je Zeile Name · kleine Grafik · Wort.
    Signal und Trend stehen schon oben auf der Karte. Zeilen ohne Daten fehlen. Neue Treiber aus `driversOf` erscheinen von selbst. */
 const rail = (pos, tone = 'muted') => `<svg viewBox="0 0 64 10" aria-hidden="true"><path d="M2 5H62"/><circle cx="${(5 + 54 * Math.max(0, Math.min(1, pos))).toFixed(1)}" cy="5" r="4" class="dg-${tone}"/></svg>`;
-function cardInfo(c, info, busy, links) {
+const GLOBE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
+/* Webseite der Firma aus dem Firmenprofil; fehlt sie, eine Websuche. */
+function cardWeb(c, busy) {
+  const web = websiteOf(c), name = c.name ?? c.symbol;
+  const link = busy ? '<b>wird gesucht …</b>' : `<a href="${esc(web ?? `https://www.google.com/search?q=${encodeURIComponent(`${name} investor relations`)}`)}" target="_blank" rel="noopener">${GLOBE}<b>${web ? esc(web.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '')) : 'im Web suchen'}</b></a>`;
+  return `<p class="ci-why ci-web"><span>Webseite</span>${link}</p>`;
+}
+/* `fold` { open, busy }: Bei Aktien steht alles nach der Kurszeile eingeklappt (01.01.2027, David), ETFs haben kaum Zeilen und bleiben offen. `extra` = Signal-Tabelle bei Live, Meldung, Eckdaten. */
+function cardInfo(c, info, busy, links, fold, extra = '') {
   const tv = c.tv_data, q = c.ls_quote, cl = info?.cluster ?? clusterStats(c), corr = sectorCorr(c), x = ruleOf(c), z = x ? zoneOf(c, x) : null, e = earningsIn(tv?.earnings_next_date), why = info?.why;
   const pc = (v) => `<b class="${posNegClass(v)}">${cdPct(v)}</b>`, sub = c.sub_sector ? groupName(c.sub_sector) : null;
   const banner = !cl ? '' : `<div class="ci-top"><div><b>${esc(cl.label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${cl.rank ? `<small title="Platz im Mega-Cluster nach der Entwicklung über 1 Monat, unter den Titeln der App">Platz ${cl.rank} von ${cl.n} · 1 M</small>` : ''}</div>${cl.dots ? `<svg viewBox="0 0 320 12" role="img" aria-label="Lage im Cluster über 1 Monat, links schwach, rechts stark"><path d="M4 6H316"/>${cl.dots.map((p) => `<circle cx="${(6 + 308 * p).toFixed(1)}" cy="6" r="2.5"/>`).join('')}<circle cx="${(6 + 308 * cl.own).toFixed(1)}" cy="6" r="5.5" class="is-own"/></svg>` : ''}</div>`;
@@ -93,7 +102,7 @@ function cardInfo(c, info, busy, links) {
     gauges.length > 1 ? gaugeRow(gauges) : gauges.map((g) => row(g.label, rail(g.pos, g.tone), g.word, '', { gl: g.gl, title: g.title, tone: g.tone })).join(''),   // mehrere Treiber teilen sich eine Zeile, sonst reicht die Höhe am Handy nicht
     e ? row('Quartal', rail(e.pos), e.days > 1 ? `in ${e.days} Tagen` : e.days ? 'morgen' : 'heute', dm(tv.earnings_next_date * 1000), { tab: 'fundamental', title: 'Nächste Quartalszahlen, rechts = heute, links = in 90 Tagen oder später · öffnet den Reiter Fund.' }) : '',
   ];
-  return `<div class="ci-head">${banner}${links?.btn ?? ''}</div>${links?.bar ?? ''}<div class="ci">${kurs}${rows.join('')}</div>`;
+  return `<div class="ci-head">${banner}${links?.btn ?? ''}</div>${links?.bar ?? ''}<div class="ci">${kurs}${fold ? `<button type="button" class="ci-fold" aria-expanded="${fold.open}">Mehr Infos${icons.chevronDown}</button><div class="ci-body"${fold.open ? '' : ' hidden'}>${rows.join('')}${cardWeb(c, fold.busy)}${extra}</div>` : `${rows.join('')}${extra}`}</div>`;
 }
 /* Glocke oben rechts am Symbol, wenn ein aktiver Alarm da ist (01.01.2027, David; ersetzt die Zeile unter der Kursgrafik). Rot = ausgelöst. Im Archiv prüft niemand, dort keine Glocke. */
 function alertBell(c, n, archived) {
@@ -1248,6 +1257,7 @@ export class CandidateList {
     this.cardNews          = new Map();               // id → Meldung | null
     if (getRule) ruleOf = getRule;
     if (getZone) zoneOf = getZone;
+    this.cardFog = (() => { try { return localStorage.getItem('discovery_card_fog') !== 'off'; } catch { return true; } })();   // Kurswolke in der Kursgrafik der Karte
     this.cardUnit = (() => { try { return localStorage.getItem('discovery_card_unit') === 'pct' ? 'pct' : 'price'; } catch { return 'price'; } })();   // Kursgrafik der Karte: rechts Preise oder Abstände
     this.getLinks = getLinks ?? null;                 // Link-Leiste des Detail-Sheets, auch für die aufgeklappte Karte
     this.onCardOpen = onCardOpen ?? null;             // Marktlage für die Zeile „Einstieg“ holen
@@ -1580,6 +1590,7 @@ export class CandidateList {
     this.scenOn = scen && this.cardOpen !== c.id;            // Szenarien der Formation: nur über die Signal-Kachel
     const prev = this.cardOpen, box = this.thead.closest('.content'), rowTop = () => this.tbody.querySelector(`tr[data-id="${CSS.escape(c.id)}"]`)?.getBoundingClientRect().top, y0 = rowTop();
     this.cardOpen = prev === c.id ? null : c.id;
+    this.moreOpen = false;                                   // ebenso „Mehr Infos“
     this.linksOpen = false;                                  // Links nach außen starten in jeder Karte eingeklappt
     if (this.cardWin) this.cardWin = { a: this.cardWin.a - this.cardWin.b, b: 0 };   // gewählte Länge bleibt, jede Karte beginnt bei heute
     if (prev && prev !== c.id) this.redrawRow(prev);
@@ -1651,7 +1662,7 @@ export class CandidateList {
       };
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
-        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form, unit: this.cardUnit,
+        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form, unit: this.cardUnit, fog: this.cardFog,
           scen: marks || cone ? { name: marks?.name ?? null, key: marks?.key, list: marks && form?.k > 0 ? scenariosOf(marks, { price: p, k: form.k }) : [], cone } : null },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
@@ -1681,7 +1692,7 @@ export class CandidateList {
     const box = this.thead.closest('.content'), get = () => this.tbody.querySelector(`tr[data-id="${CSS.escape(id)}"]`), tr = get();
     if (!box || !tr?.querySelector('.cd-more')) return;
     const head = getComputedStyle(this.thead).position === 'sticky' ? this.thead.offsetHeight : 0, room = box.clientHeight - head - 8, plot = tr.querySelector('.cc-plot');
-    if (plot) {
+    if (plot && !this.moreOpen) {   // „Mehr Infos“ offen: Die Grafik behält ihre Höhe, die Zeilen kommen darunter dazu
       const now = plot.getBoundingClientRect().height, h = Math.round(Math.max(this.scenOn ? PLOT_H.max - 14 : PLOT_H.min, Math.min(PLOT_H.max, now + room - tr.offsetHeight)));
       if (Math.abs(h - now) > 1) { this._plotH = h; this.redrawRow(id, false); }
     }
@@ -2168,7 +2179,7 @@ export class CandidateList {
       // Bulk-Leiste für eine Auswahl. Spart zwei Icons pro Zeile.
       const actionTd = `<td class="num"><div class="row-actions">
         ${canCalc ? `<button class="act-btn act-btn--calc" data-action="openNachkauf" title="Nachkauf-Kalkulator" aria-label="Nachkauf-Kalkulator">${icons.calculator}</button>` : ''}
-        <button class="act-btn act-btn--trigger${trigSet ? ' is-active' : ''}" data-action="openTrigger" title="${trigSet ? `Alerts bearbeiten (${alertCount} aktiv)` : 'Alert hinzufügen'}">${trigSet ? alertCount : '+'}</button>
+        <button class="act-btn act-btn--trigger${trigSet ? ' is-active' : ''}" data-action="openTrigger" title="${trigSet ? `Alerts bearbeiten (${alertCount} aktiv)` : 'Alert hinzufügen'}"${this.cards ? ` aria-label="${trigSet ? `Alarme bearbeiten, ${alertCount} aktiv` : 'Alarm hinzufügen'}"` : ''}>${this.cards ? `${trigSet ? icons.bell : icons.bellPlus}${trigSet ? `<sup>${alertCount}</sup>` : ''}` : trigSet ? alertCount : '+'}</button>
       </div></td>`;
 
       const starTd = `<td class="num"><button class="act-btn act-btn--star${c.in_portfolio ? ' is-active' : ''}" data-action="toggleStar" title="${c.in_portfolio ? 'Portfolio-Marker entfernen' : 'Als Portfolio-Ticker markieren'}">${c.in_portfolio ? icons.starFilled : icons.starEmpty}</button></td>`;
@@ -2276,10 +2287,9 @@ export class CandidateList {
           const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${tv ? `<button type="button" class="sg-btn" data-gl="${formationMarks(c) ? `form_${formationMarks(c).key}` : 'kegel'}" aria-pressed="${open && !!this.scenOn}" aria-label="Szenarien und Kegel ${open && this.scenOn ? 'ausblenden' : 'zeigen'}">${S ? signalTile(S) : CONE_TILE}</button>` : signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
           const inWatch = this.bucket === 'watch' || c._bucket === 'watch';
           const links = this.getLinks && { btn: `<button type="button" class="cd-go cd-links${this.linksOpen ? ' is-active' : ''}" aria-expanded="${!!this.linksOpen}" title="Externe Seiten und KI-Chats" aria-label="Externe Seiten und KI-Chats">${icons.externalLink}</button>`, bar: `<div class="detail-toolbar cd-linkbar"${this.linksOpen ? '' : ' hidden'}>${this.getLinks(c, 'card-prompt')}</div>` };   // Knopf rechts neben dem Banner, Leiste direkt darunter
-          const more = open ? `<div class="cd-more">${this.cardChartFor(c)}${cardInfo(c, this.cardWhy.get(c.id), inBusy, links)}
-              ${rows.length ? `<dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+          const more = open ? `<div class="cd-more">${this.cardChartFor(c)}${cardInfo(c, this.cardWhy.get(c.id), inBusy, links, isEtfCard(c) ? null : { open: !!this.moreOpen, busy: this._profBusy === c.id }, `${rows.length ? `<dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
               ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>` : ''}
-              ${facts ? `<p class="cd-none">${esc(facts)}</p>` : ''}
+              ${facts ? `<p class="cd-none">${esc(facts)}</p>` : ''}`)}
               <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div></div>` : '';
           dataCols = `${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b><span>${ipo ? ` <span class="cd-ipo" title="Börsengang ${ipo}">${icons.rocket}${ipo}</span>` : ''}${infos ? ` – ${infos}` : ''}</span></span>
             ${!basis && sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
@@ -2337,6 +2347,20 @@ export class CandidateList {
         if (this._longPressed) { this._longPressed = false; return; }
         this.toggleCard(c);
       });
+      tr.querySelector('.ci-fold')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const btn = e.currentTarget, body = btn.nextElementSibling, on = this.moreOpen = body.hidden, box = this.thead.closest('.content');
+        body.hidden = !on; btn.setAttribute('aria-expanded', on);
+        if (on && box) {   // Inhalt ins Bild, der Knopf selbst bleibt sichtbar
+          const b = box.getBoundingClientRect(), head = getComputedStyle(this.thead).position === 'sticky' ? this.thead.offsetHeight : 0;
+          const by = Math.min(tr.getBoundingClientRect().bottom - b.bottom + 4, btn.getBoundingClientRect().top - b.top - head - 8);
+          if (by > 0) { box.dispatchEvent(new Event('discovery:hold')); box.scrollTop += by; }
+        }
+        if (on && !c.company_profile && this._profBusy !== c.id && this.onAction) {   // Webseite steht im Firmenprofil
+          this._profBusy = c.id; this.redrawRow(c.id, false);
+          Promise.resolve(this.onAction('loadProfile', c)).catch(() => {}).finally(() => { if (this._profBusy === c.id) this._profBusy = null; if (this.cardOpen === c.id) this.redrawRow(c.id, false); });
+        }
+      });
       tr.querySelector('.cd-links')?.addEventListener('click', (e) => {
         e.stopPropagation();
         const btn = e.currentTarget, bar = tr.querySelector('.cd-linkbar'), on = this.linksOpen = bar.hidden, box = this.thead.closest('.content');
@@ -2385,9 +2409,10 @@ export class CandidateList {
 
       if (this.cards && this.cardOpen === c.id && this._cc) bindCardChart(tr.querySelector('.cc'), { ...this._cc, onWin: (win) => { this.cardWin = win; } });
       tr.querySelector('.cc-head')?.addEventListener('click', (e) => {   // Umschalter Kurs | %, am Kopf gelauscht, weil ihn das Ziehen neu zeichnet
-        const u = e.target.closest('[data-unit]')?.dataset.unit;
-        if (!u) return;
+        const u = e.target.closest('[data-unit]')?.dataset.unit, fog = e.target.closest('[data-fog]');
+        if (!u && !fog) return;
         e.stopPropagation();
+        if (fog) { this.cardFog = !this.cardFog; setItemSafe('discovery_card_fog', this.cardFog ? 'on' : 'off'); this.redrawRow(c.id, false); return; }
         if (u !== this.cardUnit) { this.cardUnit = u; setItemSafe('discovery_card_unit', u); this.redrawRow(c.id, false); }
       });
       tr.querySelector('.cc-open')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });

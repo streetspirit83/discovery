@@ -4,7 +4,7 @@
 
 import { COLUMN_FILTERS } from './components/column-filter.js?v=20261231zc';
 import { openGlossary } from './components/glossary-modal.js?v=20270101f';
-import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20270101g';
+import { CandidateList, glossaryColumns, dupKey, segmentOf, ptUpsidePct, fairUpsidePct } from './components/candidate-list.js?v=20270101h';
 import { openCompareBoard } from './components/compare-board.js?v=20261231w';
 import { colorFilter } from './components/color-filter.js?v=20261209c';
 import { setItemSafe, tidyStorage } from './lib/safe-storage.js?v=20261225b';
@@ -53,7 +53,7 @@ import { fetchEurBasis, needsEurBasis, eurBasisFresh, eurBasisFactor } from './l
 import { fairValue } from './lib/tv-reverse-dcf.js?v=20260814o';
 import { rangeInputs, rangeView, rangeOverride, resolveLevels } from './lib/range-levels.js?v=20261104a';
 import { rangeAlarmPatch, rangeAlarmOn } from './lib/range-alarm.js?v=20261104b';
-import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20270101g';
+import { renderControlModal, criteriaNote } from './components/control-modal.js?v=20270101h';
 import { renderCompareModal } from './components/compare-modal.js?v=20261231w';
 import { loadStorageClient } from './lib/storage-client.js?v=20261225h';
 import { enrichBulk } from './lib/claude-api.js';

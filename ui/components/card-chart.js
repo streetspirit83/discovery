@@ -29,9 +29,11 @@ const wide = (width) => Math.max(260, Math.round(width));
 const LONG = { sup: 'Support', res: 'Resistance', ath: 'Allzeithoch', entry: 'Einstand', sma: 'SMA200', buy: 'Kaufzone' };
 
 const titleOf = (m, today) => `${dmy(m.from)} bis ${m.to === today ? 'heute' : dmy(m.to)}`;
-function headHTML(m, today, unit) {
+/* Kopf: links zweizeilig Zeitraum und Entwicklung, rechts Nebel an/aus (nur wenn es eine Kurswolke gibt) und Kurs | %. */
+const FOG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 17H7"/><path d="M17 21H9"/></svg>';
+function headHTML(m, { today = null, unit = 'price', fog = true } = {}) {
   const a = (m.kurs / m.ath - 1) * 100;
-  return `<span>${titleOf(m, today)} · <b class="${m.chg > 0 ? 'pos' : m.chg < 0 ? 'neg' : ''}">${pct(m.chg)}</b></span><span>${a > -0.5 ? 'am ATH' : `ATH −${nf(-a, -a >= 9.95 ? 0 : 1)} %`}</span><span class="cc-unit" role="group" aria-label="Beschriftung rechts">${[['price', 'Kurs', 'Preise zeigen'], ['pct', '%', 'Abstand zum Kurs zeigen']].map(([u, t, l]) => `<button type="button" data-unit="${u}" aria-pressed="${u === unit}" aria-label="${l}">${t}</button>`).join('')}</span>`;
+  return `<span class="cc-span">${titleOf(m, today)}<br><b class="${m.chg > 0 ? 'pos' : m.chg < 0 ? 'neg' : ''}">${pct(m.chg)}</b> · ${a > -0.5 ? 'am ATH' : `ATH −${nf(-a, -a >= 9.95 ? 0 : 1)} %`}</span>${m.cloud ? `<button type="button" class="cc-fog" data-fog aria-pressed="${!!fog}" title="Nebel: wo der Kurs in 12 Monaten am häufigsten lag" aria-label="Nebel (häufigste Kurse) ${fog ? 'ausblenden' : 'zeigen'}">${FOG}</button>` : ''}<span class="cc-unit" role="group" aria-label="Beschriftung rechts">${[['price', 'Kurs', 'Preise zeigen'], ['pct', '%', 'Abstand zum Kurs zeigen']].map(([u, t, l]) => `<button type="button" data-unit="${u}" aria-pressed="${u === unit}" aria-label="${l}">${t}</button>`).join('')}</span>`;
 }
 /* Formation im Ausschnitt: Linien am gezeigten Tag, Fläche zwischen oberer und unterer Linie, Name in der freiesten Ecke. */
 function formSVG(form, m, X, Y) {
@@ -63,7 +65,8 @@ function cloudSVG(m, X, Y, k, curves) {
   return { g, t: '' };
 }
 const cloudSpan = (z, k) => { const d = z.hi * k >= 100 ? 0 : z.hi * k >= 10 ? 1 : 2; return `${nf(z.lo * k, d)}–${nf(z.hi * k, d)}`; };
-function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null, h = PLOT_H.max, scen = null, unit = 'price' }) {
+function plotSVG(m, { k = 1, width = 340, alarms = {}, today = null, form = null, h = PLOT_H.max, scen = null, unit = 'price', fog = true }) {
+  if (!fog) m = { ...m, cloud: null };
   PH = h; B = h - FOOT;
   const way = scen && !m.b && (scen.list.length || scen.cone) ? scen.list : null, cone = way && scen.cone, far = cone?.at(63);
   if (way) { const v = [...way.flatMap((s) => s.pts.map((p) => p[1])), ...(far ? [far.lo80 * m.last, far.hi80 * m.last] : [])]; m = { ...m, lo: Math.min(m.lo, ...v), hi: Math.max(m.hi, ...v) }; m.levels = m.levels.map((l) => ({ ...l, out: l.v > m.hi ? 1 : l.v < m.lo ? -1 : 0 })); m.kursOut = 0; }
@@ -141,7 +144,7 @@ export function cardChartHTML(m, o = {}) {
       <polyline points="${v.map((x, i) => `${f(PAD + (i * (W - 2 * PAD)) / (v.length - 1))},${f(SH - 6 - ((x - a) / (b - a || 1)) * (SH - 12))}`).join(' ')}"/>${grip('cc-grip--a', 'Anfang')}${grip('cc-grip--b', 'Ende')}</svg>
       <small>seit ${my(m.all[0][0])}</small></div>`;
   }
-  return `<div class="cc"><div class="cc-head">${headHTML(m, today, o.unit ?? 'price')}</div>
+  return `<div class="cc"><div class="cc-head">${headHTML(m, o)}</div>
     <button type="button" class="cc-open" title="Großer Chart: Support, Resistance und Alarme einstellen" aria-label="Großen Chart zu ${sym} öffnen">${plotSVG(m, o)}</button>
     ${o.scen ? scenHTML(o.scen, m.last, (v) => ccPrice(v * (o.k ?? 1))) : ''}${strip}</div>`;
 }
@@ -159,7 +162,7 @@ export function bindCardChart(root, { model, opts, onWin }) {
       raf = 0;
       if (want.a === cur.a && want.b === cur.b) return;
       cur = model(want); onWin({ a: cur.a, b: cur.b });
-      root.querySelector('.cc-head').innerHTML = headHTML(cur, opts.today, opts.unit ?? 'price');
+      root.querySelector('.cc-head').innerHTML = headHTML(cur, opts);
       root.querySelector('.cc-open').innerHTML = plotSVG(cur, opts);
       place(svg, cur, W, opts.today);
     });
