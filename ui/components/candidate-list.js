@@ -62,8 +62,8 @@ import { formationMarks, scenariosOf } from '../lib/formation-scenarios.js?v=202
 import { driversOf, gaugeRow } from '../lib/driver-gauge.js?v=20261231zc';
 import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
 import { formationOf } from '../lib/formation-store.js?v=20261231zc';
-import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20270101f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101f';
+import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20270101g';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101g';
 import { loadNews } from './upheaval-panel.js?v=20261231zc';
 import { cardDriver, etfName, ipoText } from '../lib/card-driver.js?v=20270101a';
 import { clusterStats, corrBars, earningsIn } from '../lib/card-info.js?v=20270101a';
@@ -1248,6 +1248,7 @@ export class CandidateList {
     this.cardNews          = new Map();               // id → Meldung | null
     if (getRule) ruleOf = getRule;
     if (getZone) zoneOf = getZone;
+    this.cardUnit = (() => { try { return localStorage.getItem('discovery_card_unit') === 'pct' ? 'pct' : 'price'; } catch { return 'price'; } })();   // Kursgrafik der Karte: rechts Preise oder Abstände
     this.getLinks = getLinks ?? null;                 // Link-Leiste des Detail-Sheets, auch für die aufgeklappte Karte
     this.onCardOpen = onCardOpen ?? null;             // Marktlage für die Zeile „Einstieg“ holen
     if (getPrognose) prognoseOf = getPrognose;
@@ -1650,7 +1651,7 @@ export class CandidateList {
       };
       return {
         model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
-        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form,
+        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form, unit: this.cardUnit,
           scen: marks || cone ? { name: marks?.name ?? null, key: marks?.key, list: marks && form?.k > 0 ? scenariosOf(marks, { price: p, k: form.k }) : [], cone } : null },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
@@ -2383,6 +2384,12 @@ export class CandidateList {
       }
 
       if (this.cards && this.cardOpen === c.id && this._cc) bindCardChart(tr.querySelector('.cc'), { ...this._cc, onWin: (win) => { this.cardWin = win; } });
+      tr.querySelector('.cc-head')?.addEventListener('click', (e) => {   // Umschalter Kurs | %, am Kopf gelauscht, weil ihn das Ziehen neu zeichnet
+        const u = e.target.closest('[data-unit]')?.dataset.unit;
+        if (!u) return;
+        e.stopPropagation();
+        if (u !== this.cardUnit) { this.cardUnit = u; setItemSafe('discovery_card_unit', u); this.redrawRow(c.id, false); }
+      });
       tr.querySelector('.cc-open')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });
       tr.querySelector('.sg-btn')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleScen(c); });
       tr.querySelectorAll('.fs-info, .dg').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); askGlossary(b.dataset.gl); }));

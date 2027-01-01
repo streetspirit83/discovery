@@ -25,7 +25,8 @@ const pts = (b) => new Set(cardChart({ ...base, win: { a: 800 + b, b } }).main.s
 let m = cardChart(base); const of = (k, s) => m.levels.filter((l) => l.kind === k && (!s || l.side === s)).map((l) => l.v);
 assert.deepEqual(of('main'), [102, 96]); assert.deepEqual(of('zone', 'res'), [112, 106]); assert.deepEqual(of('zone', 'sup'), [90]); assert.deepEqual(of('entry'), [88]); assert.equal(of('ath').length, 1);
 assert(m.levels.filter((l) => l.kind === 'main').every((l) => !l.out));
-m = cardChart({ ...base, entry: 5 }); assert.equal(m.levels.find((l) => l.kind === 'entry').out, -1); const vs = m.main.map((x) => x[1]); assert(m.hi - m.lo <= Math.max(Math.max(...vs) - Math.min(...vs), vs.at(-1) * CC.minSpan) * CC.grow * 1.001);
+m = cardChart({ ...base, entry: 5 }); assert.equal(m.levels.find((l) => l.kind === 'entry').out, -1); const vs = m.main.map((x) => x[1]); assert(m.hi - m.lo <= Math.max(Math.max(...vs) - Math.min(...vs), vs.at(-1) * CC.minSpan) * CC.grow.main * 1.001 || m.hi - m.lo <= m.kurs * CC.near * 1.001);
+m = cardChart({ ...base, range: { sup: 40, res: 102 } }); assert.equal(m.levels.find((l) => l.side === 'sup' && l.kind === 'main').out, -1, 'ferner Support dehnt das Bild'); assert(m.lo > 90);
 // Grenzen
 assert.deepEqual(clampWin({ a: 1e6, b: 1e6 }, 100), { a: 99, b: 95 }); assert.deepEqual(clampWin({ a: 1, b: 0 }, 100), { a: 4, b: 0 }); assert.deepEqual(clampWin({}, 3), { a: 2, b: 0 });
 const z = cardChart({ ...base, win: { a: 1500, b: 1400 } }); assert(z.to < '2022-01-01'); assert.equal(z.kurs, h.at(-1)[1]); assert.equal(cardChart({ hist: null }), null);

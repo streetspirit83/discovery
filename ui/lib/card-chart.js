@@ -8,8 +8,8 @@
 import { isWeekend } from './market-calendar.js?v=20261230a';
 import { priceCloud } from './price-cloud.js?v=20270101f';
 
-/** `grow`: Linien dürfen die Preisachse höchstens auf das 4-Fache der Kursspanne dehnen, sonst wirkt der Kurs wie ein Strich; weitere Zonen und ATH nur auf das 2-Fache; weiter entfernte stehen am Rand. */
-export const CC = { span: 126, min: 5, points: 130, steps: [1, 2, 3, 5, 7, 10, 15, 21, 30, 42], intraday: 10, res: 2, sup: 1, same: 0.015, athSame: 0.003, grow: 4, minSpan: 0.03, jump: 1.6, open: 450, close: 1380 };
+/** `grow`: So weit darf eine Linie die Preisachse höchstens dehnen, als Vielfaches der Kursspanne; weiter entfernte stehen mit Pfeil am Rand, damit der Kurs die Höhe füllt (enger seit 01.01.2027, David). Bis `near` des Kurses dürfen nächster Support/Resistance, Einstand und Kaufzone immer ins Bild. `kurs` zählt nur, wenn der Ausschnitt vor heute endet. */
+export const CC = { span: 126, min: 5, points: 130, steps: [1, 2, 3, 5, 7, 10, 15, 21, 30, 42], intraday: 10, res: 2, sup: 1, same: 0.015, athSame: 0.003, grow: { kurs: 4, buy: 2.5, main: 1.6, entry: 1.6, zone: 1.35, ath: 1.35, sma: 1.35 }, near: 0.08, minSpan: 0.03, jump: 1.6, open: 450, close: 1380 };
 
 /** Wochenendwerte und einzelne Ausreisser weg: LS führt vor manchen Splits (z. B. Amazon 2022) einzelne unbereinigte Kurse. */
 export function cleanHistory(h) {
@@ -92,9 +92,9 @@ export function cardChart({ hist, quote = null, intraday = null, win = {}, range
   const vs = main.map((x) => x[1]);
   let lo = Math.min(...vs), hi = Math.max(...vs);
   const pad = Math.max(0, (vs.at(-1) * CC.minSpan - (hi - lo)) / 2); lo -= pad; hi += pad;
-  const room = (hi - lo) * CC.grow, dist = (v) => Math.max(v - hi, lo - v, 0), rank = { main: 0, buy: 1, entry: 1, zone: 2, ath: 2, sma: 2 };
+  const span = hi - lo, dist = (v) => Math.max(v - hi, lo - v, 0), rank = { kurs: 0, buy: 1, main: 2, entry: 2, zone: 3, ath: 3, sma: 3 };
   const bend = curve.length > 1 ? [Math.min(...curve.map((p) => p[1])), Math.max(...curve.map((p) => p[1]))].map((v) => ({ v, kind: 'sma' })) : [];
-  for (const l of [{ v: kurs, kind: 'main' }, ...L.filter((l) => l.kind !== 'sma'), ...(zone ? [{ v: zone.lo, kind: 'buy' }] : []), ...bend].sort((x, y) => rank[x.kind] - rank[y.kind] || dist(x.v) - dist(y.v))) if (Math.max(hi, l.v) - Math.min(lo, l.v) <= room * (rank[l.kind] === 2 ? 0.5 : 1)) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
+  for (const l of [{ v: kurs, kind: 'kurs' }, ...L.filter((l) => l.kind !== 'sma'), ...(zone ? [{ v: zone.lo, kind: 'buy' }] : []), ...bend].sort((x, y) => rank[x.kind] - rank[y.kind] || dist(x.v) - dist(y.v))) if (Math.max(hi, l.v) - Math.min(lo, l.v) <= Math.max(span * CC.grow[l.kind], rank[l.kind] < 3 ? kurs * CC.near : 0)) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
   const out = (v) => (v > hi ? 1 : v < lo ? -1 : 0);
   for (const l of L) { l.pct = (l.v / kurs - 1) * 100; l.out = out(l.v); }
   return {
