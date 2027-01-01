@@ -78,13 +78,13 @@ const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" strok
 /* Infozeilen unter der Kursgrafik (seit 01.01.2027, Vorgabe David): Banner Mega-Cluster mit Punkteband, Kurs, dann je Zeile Name · kleine Grafik · Wort.
    Signal und Trend stehen schon oben auf der Karte. Zeilen ohne Daten fehlen. Neue Treiber aus `driversOf` erscheinen von selbst. */
 const rail = (pos, tone = 'muted') => `<svg viewBox="0 0 64 10" aria-hidden="true"><path d="M2 5H62"/><circle cx="${(5 + 54 * Math.max(0, Math.min(1, pos))).toFixed(1)}" cy="5" r="4" class="dg-${tone}"/></svg>`;
-function cardInfo(c, info, busy) {
+function cardInfo(c, info, busy, links) {
   const tv = c.tv_data, q = c.ls_quote, cl = info?.cluster ?? clusterStats(c), corr = sectorCorr(c), x = ruleOf(c), z = x ? zoneOf(c, x) : null, e = earningsIn(tv?.earnings_next_date), why = info?.why;
   const pc = (v) => `<b class="${posNegClass(v)}">${cdPct(v)}</b>`, sub = c.sub_sector ? groupName(c.sub_sector) : null;
   const banner = !cl ? '' : `<div class="ci-top"><div><b>${esc(cl.label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${cl.rank ? `<small title="Platz im Mega-Cluster nach der Entwicklung über 1 Monat, unter den Titeln der App">Platz ${cl.rank} von ${cl.n} · 1 M</small>` : ''}</div>${cl.dots ? `<svg viewBox="0 0 320 12" role="img" aria-label="Lage im Cluster über 1 Monat, links schwach, rechts stark"><path d="M4 6H316"/>${cl.dots.map((p) => `<circle cx="${(6 + 308 * p).toFixed(1)}" cy="6" r="2.5"/>`).join('')}<circle cx="${(6 + 308 * cl.own).toFixed(1)}" cy="6" r="5.5" class="is-own"/></svg>` : ''}</div>`;
   const ls = q?.price > 0, price = ls ? cdPrice(q.price * convFromEur()) : null;
   const kurs = `<p class="ci-kurs">${price ? `<b>${price}</b>` : ''}<span>Tag ${pc(ls && q.change_pct != null ? q.change_pct : tv?.change_1d)}</span><span>5 T ${pc(tv?.perf_w)}</span><span>1 M ${pc(tv?.perf_1m)}</span></p>`;
-  const row = (label, art, word, note, { gl, tab, title = '', tone = '' } = {}) => { const t = gl ? 'button' : 'div'; return `<${t}${gl ? ` type="button" data-gl="${gl}"` : ''} class="ci-row${gl ? ' dg' : tab ? ' has-go' : ''}" title="${esc(title)}"><span>${label}</span><i>${art}</i><span><b${tone ? ` class="dg-${tone}"` : ''}>${esc(word)}</b>${note ? ` <small>${note}</small>` : ''}</span>${tab ? `<button type="button" class="ci-go" data-tab="${tab}" aria-label="${label} im Detail öffnen">${icons.chevronRight}</button>` : ''}</${t}>`; };   // `tab` = Pfeil rechts springt in den Reiter des Detail-Sheets, nur er (nicht die Zeile)
+  const row = (label, art, word, note, { gl, tab, title = '', tone = '' } = {}) => { const t = gl ? 'button' : 'div'; return `<${t}${gl ? ` type="button" data-gl="${gl}"` : ''} class="ci-row${gl ? ' dg' : tab ? ' has-go' : ''}" title="${esc(title)}"><span>${label}</span><i>${art}</i><span><b${tone ? ` class="dg-${tone}"` : ''}>${esc(word)}</b>${note ? ` <small>${note}</small>` : ''}</span>${tab ? `<button type="button" class="ci-go cd-go" data-tab="${tab}" aria-label="${label} im Detail öffnen">${icons.chevronRight}</button>` : ''}</${t}>`; };   // `tab` = Pfeil rechts springt in den Reiter des Detail-Sheets, nur er (nicht die Zeile)
   const gauges = driversOf(c), n = corr && corrBars(corr.r), zone = !z ? '' : z.at === 'above' ? `ab ${cardMoney(z.hi, z.cur)} −${cdNum(z.gap, 1)}\u00a0%` : z.at === 'broken' ? 'Kurs unter der Kaufzone' : 'in der Kaufzone';
   const rows = [
     busy || why ? `<p class="ci-why" title="${esc(why ? `${why.text} (${why.move}). Vermutung, zeitliche Nähe ist kein Beweis` : '')}"><span>Treiber</span><b>${esc(busy ? 'wird ermittelt …' : why.brief)}</b></p>` : '',
@@ -93,7 +93,7 @@ function cardInfo(c, info, busy) {
     gauges.length > 1 ? gaugeRow(gauges) : gauges.map((g) => row(g.label, rail(g.pos, g.tone), g.word, '', { gl: g.gl, title: g.title, tone: g.tone })).join(''),   // mehrere Treiber teilen sich eine Zeile, sonst reicht die Höhe am Handy nicht
     e ? row('Quartal', rail(e.pos), e.days > 1 ? `in ${e.days} Tagen` : e.days ? 'morgen' : 'heute', dm(tv.earnings_next_date * 1000), { tab: 'fundamental', title: 'Nächste Quartalszahlen, rechts = heute, links = in 90 Tagen oder später · öffnet den Reiter Fund.' }) : '',
   ];
-  return `${banner}<div class="ci">${kurs}${rows.join('')}</div>`;
+  return `<div class="ci-head">${banner}${links?.btn ?? ''}</div>${links?.bar ?? ''}<div class="ci">${kurs}${rows.join('')}</div>`;
 }
 /* Glocke oben rechts am Symbol, wenn ein aktiver Alarm da ist (01.01.2027, David; ersetzt die Zeile unter der Kursgrafik). Rot = ausgelöst. Im Archiv prüft niemand, dort keine Glocke. */
 function alertBell(c, n, archived) {
@@ -2273,12 +2273,12 @@ export class CandidateList {
           const strip = basis && S?.dir ? `<td class="cd-strip cd-strip--${S.dir > 0 ? 'up' : 'down'}"><span>${S.dir > 0 ? '▲' : '▼'} ${esc(S.text)}</span><span>${agoText(S.ago)}</span></td>` : '';
           const cells = stdIds.map((id, i) => cellOf(id) + (basis && !i ? `<td class="cd-mid">${tv ? `<button type="button" class="sg-btn" data-gl="${formationMarks(c) ? `form_${formationMarks(c).key}` : 'kegel'}" aria-pressed="${open && !!this.scenOn}" aria-label="Szenarien und Kegel ${open && this.scenOn ? 'ausblenden' : 'zeigen'}">${S ? signalTile(S) : CONE_TILE}</button>` : signalTile(S)}</td>` : '')).join('');   // Signal nach dem ersten Wert, wie im Kopf
           const inWatch = this.bucket === 'watch' || c._bucket === 'watch';
-          const more = open ? `<div class="cd-more">${this.cardChartFor(c)}${cardInfo(c, this.cardWhy.get(c.id), inBusy)}
+          const links = this.getLinks && { btn: `<button type="button" class="cd-go cd-links${this.linksOpen ? ' is-active' : ''}" aria-expanded="${!!this.linksOpen}" title="Externe Seiten und KI-Chats" aria-label="Externe Seiten und KI-Chats">${icons.externalLink}</button>`, bar: `<div class="detail-toolbar cd-linkbar"${this.linksOpen ? '' : ' hidden'}>${this.getLinks(c, 'card-prompt')}</div>` };   // Knopf rechts neben dem Banner, Leiste direkt darunter
+          const more = open ? `<div class="cd-more">${this.cardChartFor(c)}${cardInfo(c, this.cardWhy.get(c.id), inBusy, links)}
               ${rows.length ? `<dl class="cd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
               ${news ? `<p class="um-why">${icons.newspaper}<span>${news.url ? `<a href="${esc(news.url)}" target="_blank" rel="noopener">${esc(news.de ?? news.title)}</a>` : esc(news.de ?? news.title)} <small>${dm(news.date)}</small></span></p>` : ''}
               ${facts ? `<p class="cd-none">${esc(facts)}</p>` : ''}
-              <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${this.getLinks ? `<button type="button" class="act-btn cd-links${this.linksOpen ? ' is-active' : ''}" aria-expanded="${!!this.linksOpen}" title="Externe Seiten und KI-Chats" aria-label="Externe Seiten und KI-Chats">${icons.externalLink}</button>` : ''}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div>
-              ${this.getLinks ? `<div class="detail-toolbar cd-linkbar"${this.linksOpen ? '' : ' hidden'}>${this.getLinks(c, 'card-prompt')}</div>` : ''}</div>` : '';
+              <div class="cd-acts">${starTd.replace(/^<td[^>]*>|<\/td>$/g, '')}${inWatch ? watchTd.replace(/^<td[^>]*>|<\/td>$/g, '') : ''}${actionTd.replace(/^<td[^>]*>|<\/td>$/g, '')}<button type="button" class="btn btn-sm btn-secondary cd-detail">Details${icons.chevronRight}</button></div></div>` : '';
           dataCols = `${cells}${fix}${strip}<td class="cd-firm"><div class="cd-body"><span class="um-firm"><b>${esc(c.name && c.name !== c.symbol ? c.name : c.symbol)}</b><span>${ipo ? ` <span class="cd-ipo" title="Börsengang ${ipo}">${icons.rocket}${ipo}</span>` : ''}${infos ? ` – ${infos}` : ''}</span></span>
             ${!basis && sig.length ? `<span class="um-why">${icons.activity}<span>${esc(sig.join(' · '))}</span></span>` : ''}</div>
             <button type="button" class="cd-exp${open ? ' is-open' : ''}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} zu ${esc(c.symbol)}">${icons.chevronDown}</button>${more}</td>`;
@@ -2339,7 +2339,7 @@ export class CandidateList {
         e.stopPropagation();
         const btn = e.currentTarget, bar = tr.querySelector('.cd-linkbar'), on = this.linksOpen = bar.hidden, box = this.thead.closest('.content');
         bar.hidden = !on; btn.classList.toggle('is-active', on); btn.setAttribute('aria-expanded', on);
-        const under = on && box ? tr.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 4 : 0;
+        const under = on && box ? bar.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 4 : 0;
         if (under > 0) { box.dispatchEvent(new Event('discovery:hold')); box.scrollTop += under; }   // aufgeklappte Leiste ins Bild
       });
       tr.querySelector('#card-prompt')?.addEventListener('click', (e) => { e.stopPropagation(); this.onAction?.('openPrompts', c); });
