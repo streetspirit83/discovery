@@ -63,7 +63,7 @@ import { driversOf, gaugeRow } from '../lib/driver-gauge.js?v=20261231zc';
 import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
 import { formationOf } from '../lib/formation-store.js?v=20261231zc';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20261231f';
-import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101a';
+import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101b';
 import { loadNews } from './upheaval-panel.js?v=20261231zc';
 import { cardDriver, etfName, ipoText } from '../lib/card-driver.js?v=20270101a';
 import { clusterStats, corrBars, earningsIn } from '../lib/card-info.js?v=20270101a';
@@ -84,16 +84,22 @@ function cardInfo(c, info, busy) {
   const banner = !cl ? '' : `<div class="ci-top"><div><b>${esc(cl.label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${cl.rank ? `<small title="Platz im Mega-Cluster nach der Entwicklung über 1 Monat, unter den Titeln der App">Platz ${cl.rank} von ${cl.n} · 1 M</small>` : ''}</div>${cl.dots ? `<svg viewBox="0 0 320 12" role="img" aria-label="Lage im Cluster über 1 Monat, links schwach, rechts stark"><path d="M4 6H316"/>${cl.dots.map((p) => `<circle cx="${(6 + 308 * p).toFixed(1)}" cy="6" r="2.5"/>`).join('')}<circle cx="${(6 + 308 * cl.own).toFixed(1)}" cy="6" r="5.5" class="is-own"/></svg>` : ''}</div>`;
   const ls = q?.price > 0, price = ls ? cdPrice(q.price * convFromEur()) : null;
   const kurs = `<p class="ci-kurs">${price ? `<b>${price}</b>` : ''}<span>Tag ${pc(ls && q.change_pct != null ? q.change_pct : tv?.change_1d)}</span><span>5 T ${pc(tv?.perf_w)}</span><span>1 M ${pc(tv?.perf_1m)}</span></p>`;
-  const row = (label, art, word, note, { gl, title = '', tone = '' } = {}) => { const t = gl ? 'button' : 'div'; return `<${t}${gl ? ` type="button" data-gl="${gl}"` : ''} class="ci-row${gl ? ' dg' : ''}" title="${esc(title)}"><span>${label}</span><i>${art}</i><span><b${tone ? ` class="dg-${tone}"` : ''}>${esc(word)}</b>${note ? ` <small>${note}</small>` : ''}</span></${t}>`; };
+  const row = (label, art, word, note, { gl, tab, title = '', tone = '' } = {}) => { const t = gl || tab ? 'button' : 'div'; return `<${t}${gl ? ` type="button" data-gl="${gl}"` : tab ? ` type="button" data-tab="${tab}"` : ''} class="ci-row${gl ? ' dg' : tab ? ' ci-go' : ''}" title="${esc(title)}"><span>${label}</span><i>${art}</i><span><b${tone ? ` class="dg-${tone}"` : ''}>${esc(word)}</b>${note ? ` <small>${note}</small>` : ''}</span>${tab ? icons.chevronRight : ''}</${t}>`; };   // `tab` = Sprung in den Reiter des Detail-Sheets
   const gauges = driversOf(c), n = corr && corrBars(corr.r), zone = !z ? '' : z.at === 'above' ? `ab ${cardMoney(z.hi, z.cur)} −${cdNum(z.gap, 1)}\u00a0%` : z.at === 'broken' ? 'Kurs unter der Kaufzone' : 'in der Kaufzone';
   const rows = [
     busy || why ? `<p class="ci-why" title="${esc(why ? `${why.text} (${why.move}). Vermutung, zeitliche Nähe ist kein Beweis` : '')}"><span>Treiber</span><b>${esc(busy ? 'wird ermittelt …' : why.brief)}</b></p>` : '',
-    n ? row('Branche', `<svg viewBox="0 0 64 16" aria-hidden="true">${[4, 7, 10, 13, 16].map((h, i) => `<rect x="${2 + i * 9}" y="${16 - h}" width="6" height="${h}" rx="1"${i < n ? ' class="is-on"' : ''}/>`).join('')}</svg>`, corrTie(corr.r), `${esc(etfName(corr))} ${corr.r.toFixed(2).replace('.', ',').replace('-', '−')}`, { title: `Gleichlauf mit dem Branchen-ETF ${corr.etf.sym} über 60 Handelstage` }) : '',
-    x ? row('Einstieg', `<span class="rl-cell__dots">${x.dots.map((d) => `<i class="is-${d.state}"></i>`).join('')}</span>`, x.key === 'na' ? 'Daten fehlen' : RULE_SHORT[x.key][0], zone, { gl: 'regel', title: `${x.title}: ${x.met} von ${x.dots.length} Bedingungen erfüllt` }) : '',
+    n ? row('Branche', `<svg viewBox="0 0 64 16" aria-hidden="true">${[4, 7, 10, 13, 16].map((h, i) => `<rect x="${2 + i * 9}" y="${16 - h}" width="6" height="${h}" rx="1"${i < n ? ' class="is-on"' : ''}/>`).join('')}</svg>`, corrTie(corr.r), `${esc(etfName(corr))} ${corr.r.toFixed(2).replace('.', ',').replace('-', '−')}`, { tab: 'trend', title: `Gleichlauf mit dem Branchen-ETF ${corr.etf.sym} über 60 Handelstage · öffnet den Reiter Trend` }) : '',
+    x ? row('Einstieg', `<span class="rl-cell__dots">${x.dots.map((d) => `<i class="is-${d.state}"></i>`).join('')}</span>`, x.key === 'na' ? 'Daten fehlen' : RULE_SHORT[x.key][0], zone, { tab: 'trade', title: `${x.title}: ${x.met} von ${x.dots.length} Bedingungen erfüllt · öffnet den Reiter Entry` }) : '',
     gauges.length > 1 ? gaugeRow(gauges) : gauges.map((g) => row(g.label, rail(g.pos, g.tone), g.word, '', { gl: g.gl, title: g.title, tone: g.tone })).join(''),   // mehrere Treiber teilen sich eine Zeile, sonst reicht die Höhe am Handy nicht
-    e ? row('Quartal', rail(e.pos), e.days > 1 ? `in ${e.days} Tagen` : e.days ? 'morgen' : 'heute', dm(tv.earnings_next_date * 1000), { title: 'Nächste Quartalszahlen, rechts = heute, links = in 90 Tagen oder später' }) : '',
+    e ? row('Quartal', rail(e.pos), e.days > 1 ? `in ${e.days} Tagen` : e.days ? 'morgen' : 'heute', dm(tv.earnings_next_date * 1000), { tab: 'fundamental', title: 'Nächste Quartalszahlen, rechts = heute, links = in 90 Tagen oder später · öffnet den Reiter Fund.' }) : '',
   ];
   return `${banner}<div class="ci">${kurs}${rows.join('')}</div>`;
+}
+/* Glocke oben rechts am Symbol, wenn ein aktiver Alarm da ist (01.01.2027, David; ersetzt die Zeile unter der Kursgrafik). Rot = ausgelöst. Im Archiv prüft niemand, dort keine Glocke. */
+function alertBell(c, n, archived) {
+  if (!n || archived) return '';
+  const hit = candidateTriggeredCount(c), t = `${n} ${n === 1 ? 'aktiver Alarm' : 'aktive Alarme'}${hit ? `, ${hit} ausgelöst` : ''}`;
+  return `<span class="cd-bell${hit ? ' is-fired' : ''}" role="img" title="${t}" aria-label="${t}">${icons.bell}</span>`;
 }
 const cardMoney = (v, cur) => (cur === 'EUR' ? cdPrice(v * convFromEur()) : `${cdNum(v, v >= 10 ? 1 : 2)} ${esc(cur)}`);
 const isEtfCard = (c) => instrumentType(c) === 'etf';
@@ -2310,7 +2316,7 @@ export class CandidateList {
       const seat = this.cards ? seatOf(c) : null;
       tr.innerHTML = this.cards ? `
         <td class="col-check"><label class="cd-flag" title="${esc([countryName(seat), 'antippen zum Auswählen'].filter(Boolean).join(' · '))}"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen">${flagImg(seat) || '<i class="cd-noflag"></i>'}<span class="cd-tick">${CHECK}</span></label></td>
-        <td class="col-anchor"><span class="cd-sym${c.symbol.length + (c.daily_pick ? 2 : 0) > 4 ? ' is-long' : ''}"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}</span></td>
+        <td class="col-anchor"><span class="cd-sym${c.symbol.length + (c.daily_pick ? 2 : 0) > 4 ? ' is-long' : ''}"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}${alertBell(c, trigSet ? alertCount : 0, archived)}</span></td>
         <td class="cd-line">${this.liveCols ? spark(tv, Math.sign(tv?.perf_w ?? 0)) : `${trendArrow(c)}${trendSpark(c)}`}</td>
         ${dataCols}` : `
         <td class="col-check"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen"></td>
@@ -2368,6 +2374,7 @@ export class CandidateList {
       tr.querySelector('.cc-open')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });
       tr.querySelector('.sg-btn')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleScen(c); });
       tr.querySelectorAll('.fs-info, .dg').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); askGlossary(b.dataset.gl); }));
+      tr.querySelectorAll('.ci-go').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { tab: b.dataset.tab }); }));
       tr.querySelector('.cd-exp')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleCard(c); });
 
       // Checkbox

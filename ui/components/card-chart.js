@@ -108,7 +108,7 @@ function scenHTML({ name, key, list, cone }, price, fmt) {
 
 /** `k` Umrechnung in die Anzeigewährung, `width` Platz in px, `alarms` {sup, res} = Zustand, `today` JJJJ-MM-TT. */
 export function cardChartHTML(m, o = {}) {
-  const { width = 340, alarms = {}, today = null, sym = '' } = o, W = wide(width);
+  const { width = 340, today = null, sym = '' } = o, W = wide(width);
   let strip = '';
   if (m.n > 2 * CC.min) {
     const v = stripLine(m.all, Math.round((W - 2 * PAD) / 3)).map(Math.log), a = Math.min(...v), b = Math.max(...v);
@@ -116,11 +116,9 @@ export function cardChartHTML(m, o = {}) {
       <polyline points="${v.map((x, i) => `${f(PAD + (i * (W - 2 * PAD)) / (v.length - 1))},${f(SH - 6 - ((x - a) / (b - a || 1)) * (SH - 12))}`).join(' ')}"/>${grip('cc-grip--a', 'Anfang')}${grip('cc-grip--b', 'Ende')}</svg>
       <small>seit ${my(m.all[0][0])}</small></div>`;
   }
-  const AL = { armed: 'Alarm scharf', fired: 'Alarm ausgelöst', moved: 'Alarm steht noch auf dem alten Level', dead: 'Alarm ruht im Archiv' };
-  const al = ['sup', 'res'].filter((s) => alarms[s]).map((s) => `${LONG[s]}: ${AL[alarms[s]] ?? 'Alarm'}`).join(' · ');
   return `<div class="cc"><div class="cc-head">${headHTML(m, today)}</div>
     <button type="button" class="cc-open" title="Großer Chart: Support, Resistance und Alarme einstellen" aria-label="Großen Chart zu ${sym} öffnen">${plotSVG(m, o)}</button>
-    ${o.scen ? scenHTML(o.scen, m.last, (v) => ccPrice(v * (o.k ?? 1))) : ''}${strip}${al ? `<p class="cc-al">${icons.bell}<span>${al}</span></p>` : ''}</div>`;
+    ${o.scen ? scenHTML(o.scen, m.last, (v) => ccPrice(v * (o.k ?? 1))) : ''}${strip}</div>`;
 }
 
 /** Griffe und Fläche ziehen, daneben tippen oder Pfeiltasten. `model(win)` rechnet den Ausschnitt, `onWin` merkt ihn. */
