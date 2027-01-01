@@ -86,13 +86,13 @@ function cardWeb(c, busy) {
   const link = busy ? '<b>wird gesucht …</b>' : `<a href="${esc(web ?? `https://www.google.com/search?q=${encodeURIComponent(`${name} investor relations`)}`)}" target="_blank" rel="noopener">${GLOBE}<b>${web ? esc(web.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '')) : 'im Web suchen'}</b></a>`;
   return `<p class="ci-why ci-web"><span>Webseite</span>${link}</p>`;
 }
-/* `fold` { open, busy }: Bei Aktien steht alles nach der Kurszeile eingeklappt (01.01.2027, David), ETFs haben kaum Zeilen und bleiben offen. `extra` = Signal-Tabelle bei Live, Meldung, Eckdaten. */
+/* `fold` { open, busy }: Bei Aktien steht alles nach der Kurszeile eingeklappt, Tippen auf die Kurszeile klappt es aus (01.01.2027, David), ETFs haben kaum Zeilen und bleiben offen. `extra` = Signal-Tabelle bei Live, Meldung, Eckdaten. */
 function cardInfo(c, info, busy, links, fold, extra = '') {
   const tv = c.tv_data, q = c.ls_quote, cl = info?.cluster ?? clusterStats(c), corr = sectorCorr(c), x = ruleOf(c), z = x ? zoneOf(c, x) : null, e = earningsIn(tv?.earnings_next_date), why = info?.why;
   const pc = (v) => `<b class="${posNegClass(v)}">${cdPct(v)}</b>`, sub = c.sub_sector ? groupName(c.sub_sector) : null;
   const banner = !cl ? '' : `<div class="ci-top"><div><b>${esc(cl.label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${cl.rank ? `<small title="Platz im Mega-Cluster nach der Entwicklung über 1 Monat, unter den Titeln der App">Platz ${cl.rank} von ${cl.n} · 1 M</small>` : ''}</div>${cl.dots ? `<svg viewBox="0 0 320 12" role="img" aria-label="Lage im Cluster über 1 Monat, links schwach, rechts stark"><path d="M4 6H316"/>${cl.dots.map((p) => `<circle cx="${(6 + 308 * p).toFixed(1)}" cy="6" r="2.5"/>`).join('')}<circle cx="${(6 + 308 * cl.own).toFixed(1)}" cy="6" r="5.5" class="is-own"/></svg>` : ''}</div>`;
   const ls = q?.price > 0, price = ls ? cdPrice(q.price * convFromEur()) : null;
-  const kurs = `<p class="ci-kurs">${price ? `<b>${price}</b>` : ''}<span>Tag ${pc(ls && q.change_pct != null ? q.change_pct : tv?.change_1d)}</span><span>5 T ${pc(tv?.perf_w)}</span><span>1 M ${pc(tv?.perf_1m)}</span></p>`;
+  const tag = fold ? 'button' : 'p', kurs = `<${tag} class="ci-kurs${fold ? ' ci-fold' : ''}"${fold ? ` type="button" aria-expanded="${fold.open}" title="Mehr Infos"` : ''}>${price ? `<b>${price}</b>` : ''}<span>Tag ${pc(ls && q.change_pct != null ? q.change_pct : tv?.change_1d)}</span><span>5 T ${pc(tv?.perf_w)}</span><span>1 M ${pc(tv?.perf_1m)}</span>${fold ? icons.chevronDown : ''}</${tag}>`;
   const row = (label, art, word, note, { gl, tab, title = '', tone = '' } = {}) => { const t = gl ? 'button' : 'div'; return `<${t}${gl ? ` type="button" data-gl="${gl}"` : ''} class="ci-row${gl ? ' dg' : tab ? ' has-go' : ''}" title="${esc(title)}"><span>${label}</span><i>${art}</i><span><b${tone ? ` class="dg-${tone}"` : ''}>${esc(word)}</b>${note ? ` <small>${note}</small>` : ''}</span>${tab ? `<button type="button" class="ci-go cd-go" data-tab="${tab}" aria-label="${label} im Detail öffnen">${icons.chevronRight}</button>` : ''}</${t}>`; };   // `tab` = Pfeil rechts springt in den Reiter des Detail-Sheets, nur er (nicht die Zeile)
   const gauges = driversOf(c), n = corr && corrBars(corr.r), zone = !z ? '' : z.at === 'above' ? `ab ${cardMoney(z.hi, z.cur)} −${cdNum(z.gap, 1)}\u00a0%` : z.at === 'broken' ? 'Kurs unter der Kaufzone' : 'in der Kaufzone';
   const rows = [
@@ -102,7 +102,7 @@ function cardInfo(c, info, busy, links, fold, extra = '') {
     gauges.length > 1 ? gaugeRow(gauges) : gauges.map((g) => row(g.label, rail(g.pos, g.tone), g.word, '', { gl: g.gl, title: g.title, tone: g.tone })).join(''),   // mehrere Treiber teilen sich eine Zeile, sonst reicht die Höhe am Handy nicht
     e ? row('Quartal', rail(e.pos), e.days > 1 ? `in ${e.days} Tagen` : e.days ? 'morgen' : 'heute', dm(tv.earnings_next_date * 1000), { tab: 'fundamental', title: 'Nächste Quartalszahlen, rechts = heute, links = in 90 Tagen oder später · öffnet den Reiter Fund.' }) : '',
   ];
-  return `<div class="ci-head">${banner}${links?.btn ?? ''}</div>${links?.bar ?? ''}<div class="ci">${kurs}${fold ? `<button type="button" class="ci-fold" aria-expanded="${fold.open}">Mehr Infos${icons.chevronDown}</button><div class="ci-body"${fold.open ? '' : ' hidden'}>${rows.join('')}${cardWeb(c, fold.busy)}${extra}</div>` : `${rows.join('')}${extra}`}</div>`;
+  return `<div class="ci-head">${banner}${links?.btn ?? ''}</div>${links?.bar ?? ''}<div class="ci">${kurs}${fold ? `<div class="ci-body"${fold.open ? '' : ' hidden'}>${rows.join('')}${cardWeb(c, fold.busy)}${extra}</div>` : `${rows.join('')}${extra}`}</div>`;
 }
 /* Glocke oben rechts am Symbol, wenn ein aktiver Alarm da ist (01.01.2027, David; ersetzt die Zeile unter der Kursgrafik). Rot = ausgelöst. Im Archiv prüft niemand, dort keine Glocke. */
 function alertBell(c, n, archived) {
