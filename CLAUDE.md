@@ -1067,7 +1067,8 @@ keine verlässliche Nachdrift, deshalb kein Analystensignal in Score und Alarmen
   die App dieselben Daten selbst. Symbole im Modal öffnen das Detail-Sheet (Watch/Archiv
   → „Watch + Archiv“, sonst der eigene Bucket), beim Schliessen kehrt das Modal zurück
   (`returnToMonitor`). Deep Links: `#briefing` öffnet das Modal, `#s=SYMBOL[:BÖRSE]` das
-  Detail-Sheet (`handleBriefingHash` in `app.js`; das Artefakt verlinkt Symbole so).
+  Detail-Sheet (`handleBriefingHash` in `app.js`; das Artefakt verlinkt Symbole so), `#list=SYMBOL[:BÖRSE],…` die Liste
+  nur mit diesen Titeln (höchstens 50, für Links aus dem Claude-Chat; Fehlende nennt der Hinweis).
   Indexkacheln (Modal und Artefakt): zwei feste Viererreihen S&P 500 · Nasdaq · HXR · SOX /
   DAX · KOSPI · VIX · Brent, je Label / Tagesveränderung / absoluter Stand; HXR kommt aus
   `indices.sectors`, der Rest aus `indices.benchmarks`. Darunter je drei stärkste und

@@ -2276,9 +2276,25 @@ function openScoutImport(item) {
  * Deep links aus dem Claude-Artefakt „Marktbriefing“:
  *   #briefing[=preview|watch] → Marktbriefing-Modal (optional mit Reiter)
  *   #s=SYMBOL[:BÖRSE]  → Detail-Sheet des Titels (Watch zuerst)
+ *   #list=SYMBOL[:BÖRSE],… → Liste nur mit diesen Titeln (Link aus dem Claude-Chat)
  */
 async function handleBriefingHash() {
   const h = location.hash || '';
+  const lm = /^#list=([^&]+)/.exec(h);
+  if (lm) {
+    history.replaceState(null, '', location.pathname + location.search);
+    let raw = lm[1];
+    try { raw = decodeURIComponent(raw); } catch { /* bleibt roh */ }
+    const want = [...new Set(raw.toUpperCase().split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 50);
+    const pool = await briefingCandidates(), hits = [], missing = [];
+    for (const w of want) {
+      const [sym, ex] = w.split(':');
+      const hit = pool.find((c) => String(c.symbol ?? '').toUpperCase() === sym && (!ex || String(c.exchange ?? '').toUpperCase() === (normalizeExchange(ex) || ex)));
+      if (hit) hits.push(hit); else missing.push(sym);
+    }
+    await showBriefingHitsInList(hits, null, missing.length ? `nicht gefunden: ${missing.join(', ')}` : '');
+    return true;
+  }
   const m = /[#&]s=([^&]+)/.exec(h);
   const bm = /^#briefing(?:=(\w+))?/.exec(h);
   if (!bm && !m) return false;
