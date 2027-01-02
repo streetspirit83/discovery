@@ -1640,8 +1640,9 @@ export class CandidateList {
     this.redrawRow(c.id);
   }
 
-  /** Kursgrafik der aufgeklappten Karte: Levels wie Sup · Range · Res, Preise in der Anzeigewährung. → { model(win), opts } | null */
-  cardChartCtx(c) {
+  /** Kursgrafik der aufgeklappten Karte: Levels wie Sup · Range · Res, Preise in der Anzeigewährung. → { model(win), opts } | null
+   *  `o` (Detail-Sheet, Reiter Perf.): { win() = gewählter Zeitraum, width, h, fx = EUR → Anzeigewährung }; dann ohne Szenarien. */
+  cardChartCtx(c, o = null) {
     const tv = c.tv_data, berlin = (d, o) => new Date(d).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin', ...o }), today = berlin(Date.now()).slice(0, 10);
     try {
       const { it, ov, hist } = rangeInputs(c, fxEurUsd), q = it.conv ? c.ls_quote : null, h = (it.conv && cleanHistory(this.cardHistory?.(c))) || cleanHistory(hist);
@@ -1652,7 +1653,7 @@ export class CandidateList {
       const r = rangeView(it, ov, { p }, hist), archived = this.bucket === 'archive' || c._bucket === 'archive';
       const al = (s) => (it.conv && r[s] > 0 ? levelAlarm(c, s, r[s], p, { archived }).state || null : null);
       const bc = String(c.swing_analysis?.currency ?? 'USD').toUpperCase(), bf = it.conv ? (needsEurBasis(c) ? it.fE * barsUnitAdj(c) : eurFactor(bc, fxEurUsd)) : bc === it.oc ? 1 : null;
-      const form = formOn() || this.scenOn ? cardFormation(c, h, bf) : null, marks = this.scenOn ? formationMarks(c) : null, cone = this.scenOn ? coneOf(c) : null;
+      const scenOn = !o && this.scenOn, form = formOn() || scenOn ? cardFormation(c, h, bf) : null, marks = scenOn ? formationMarks(c) : null, cone = scenOn ? coneOf(c) : null;
       const rule = ruleOf(c), bz = rule ? zoneOf(c, rule) : null, buy = bz && bz.at !== 'broken' && bz.cur === (it.conv ? 'EUR' : it.oc) ? { lo: bz.lo, hi: bz.hi } : null;   // nur bei gültiger Handelsregel, wie das grüne Band im Reiter Entry
       const base = {
         buy, sma: cardSma200(c, h, bf), hist: h, quote, range: { sup: r.sup, res: r.res }, clusters: (it.cl ?? []).map((x) => +x[0]),
@@ -1661,11 +1662,19 @@ export class CandidateList {
         entry: it.conv && c.mk_entry > 0 ? +c.mk_entry : null,
       };
       return {
-        model: (win) => cardChart({ ...base, win: win ?? this.cardWin ?? {} }),
-        opts: { k: it.conv ? convFromEur() : 1, sym: esc(c.symbol), width: Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: this._plotH ?? PLOT_H.max, form, unit: this.cardUnit, fog: this.cardFog,
+        model: (win) => cardChart({ ...base, win: win ?? (o ? o.win() : this.cardWin) ?? {} }),
+        opts: { k: it.conv ? o?.fx ?? convFromEur() : 1, sym: esc(c.symbol), width: o?.width ?? Math.min(560, (this.thead.closest('table').clientWidth || 380) - 62), alarms: { sup: al('sup'), res: al('res') }, today, h: o?.h ?? this._plotH ?? PLOT_H.max, form, unit: this.cardUnit, fog: this.cardFog,
           scen: marks || cone ? { name: marks?.name ?? null, key: marks?.key, list: marks && form?.k > 0 ? scenariosOf(marks, { price: p, k: form.k }) : [], cone } : null },
       };
     } catch (err) { console.warn('[Karte]', c.symbol, err.message); return null; }
+  }
+  /** Schalter im Kopf der Kursgrafik (Nebel, Kurs | %), gemeinsam für Karte und Detail-Sheet. → true, wenn sich etwas geändert hat */
+  chartSwitch(e) {
+    const u = e.target.closest('[data-unit]')?.dataset.unit, fog = e.target.closest('[data-fog]');
+    if (fog) { this.cardFog = !this.cardFog; setItemSafe('discovery_card_fog', this.cardFog ? 'on' : 'off'); return true; }
+    if (!u || u === this.cardUnit) return false;
+    this.cardUnit = u; setItemSafe('discovery_card_unit', u);
+    return true;
   }
   cardChartFor(c) {
     const ctx = this._cc = this.cardChartCtx(c), m = ctx?.model(null);
@@ -2409,11 +2418,9 @@ export class CandidateList {
 
       if (this.cards && this.cardOpen === c.id && this._cc) bindCardChart(tr.querySelector('.cc'), { ...this._cc, onWin: (win) => { this.cardWin = win; } });
       tr.querySelector('.cc-head')?.addEventListener('click', (e) => {   // Umschalter Kurs | %, am Kopf gelauscht, weil ihn das Ziehen neu zeichnet
-        const u = e.target.closest('[data-unit]')?.dataset.unit, fog = e.target.closest('[data-fog]');
-        if (!u && !fog) return;
+        if (!e.target.closest('[data-unit], [data-fog]')) return;
         e.stopPropagation();
-        if (fog) { this.cardFog = !this.cardFog; setItemSafe('discovery_card_fog', this.cardFog ? 'on' : 'off'); this.redrawRow(c.id, false); return; }
-        if (u !== this.cardUnit) { this.cardUnit = u; setItemSafe('discovery_card_unit', u); this.redrawRow(c.id, false); }
+        if (this.chartSwitch(e)) this.redrawRow(c.id, false);
       });
       tr.querySelector('.cc-open')?.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect?.(c, { chart: true, back: true }); });
       tr.querySelector('.sg-btn')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleScen(c); });

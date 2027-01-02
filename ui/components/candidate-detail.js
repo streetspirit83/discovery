@@ -1,4 +1,5 @@
 import { enrichCandidate } from '../lib/claude-api.js';
+import { cardChartHTML, bindCardChart } from './card-chart.js?v=20270101h';
 import { loadCharts } from '../lib/lwc-loader.js?v=20261107b';
 import { flagHtml } from '../lib/isin-country.js?v=20261226n';
 import {
@@ -612,7 +613,7 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
     // Vollbild nur wenn wirklich ein Chart gezeichnet wird (nicht über dem
     // „Kerzen laden"-Prompt).
     const hasChart = !(want1J && !canTd);   // gilt auch für den Währungs-Hinweis
-    const fsBtn = hasChart
+    const fsBtn = hasChart || ui.schema   // mit Schema-Chart liegt der Block nur im Vollbild, der Knopf schließt es
       ? `<button class="icon-btn chart-fs__btn" id="chart-fs-btn" title="Chart im Vollbild" aria-label="Chart im Vollbild">${icons.maximize}</button>`
       : '';
 
@@ -672,14 +673,14 @@ function renderPerformanceTab(c, disp, pc, tl, horizon = '1J', ui = {}) {
     // dieser Block wandert im Vollbild als Ganzes in den <body> (siehe
     // `enterChartFs`), damit Titel, Horizont-Umschalter und Zoom mitkommen.
     const profile = profileHTML(c);
-    parts.push(`<div class="chart-fs${zoomRow ? ' chart-fs--zoom' : ''}" id="chart-fs">
+    parts.push(`${ui.schema ? '<div class="pf-schema" id="pf-schema"></div>' : ''}<div class="chart-fs${zoomRow ? ' chart-fs--zoom' : ''}${ui.schema ? ' chart-fs--bg' : ''}" id="chart-fs">
         <div class="chart-head-row">
           <h4 class="pv-subhead"><span class="chart-fs__sym">${c.symbol}</span>${head}</h4>
           <div class="chart-fs__act">${toggle}${fsBtn}</div>
         </div>${body}${zoomRow}${smaLegend}
       </div>${profile}`);
   } else {
-    parts.push(ls10dChartHTML(c, disp) + profileHTML(c));
+    parts.push((ui.schema ? '<div class="pf-schema" id="pf-schema"></div>' : ls10dChartHTML(c, disp)) + profileHTML(c));
   }
 
   // 3. Die Level-Tabelle „Kurs-Daten“ steht seit 27.12.2026 im Reiter Entry (David).
@@ -1138,6 +1139,7 @@ function tabScoreHtml(c, tab, fi) {
 }
 
 const TB_OPEN = new Set();
+const SCHEMA_MAX = 460;
 const CHART_MIN = 130, CHART_MAX = 640;   // px, siehe fitPerfChart
 const TONE_CLS = { pos: 'pos', neg: 'neg', warn: 'qe-warn', wait: 'qe-wait', info: 'qe-ai', muted: '' };
 function trendAcc(key, title, value, body) {
@@ -2297,10 +2299,14 @@ function renderEnrichment(enrichment) {
 /* ── Component ────────────────────────────────────────────────────────────── */
 
 export class CandidateDetail {
-  constructor(sheetEl, { onAction, onClose, getSiblings, getDesk, getThemes, getUniverse }) {
+  constructor(sheetEl, { onAction, onClose, getSiblings, getDesk, getThemes, getUniverse, getChart, chartSwitch, loadHistory }) {
     this.el = sheetEl;
     this.onAction = onAction;
     this.onClose = onClose;
+    this.getChart = getChart;         // (Titel, { win, width, h, fx }) => Schema-Chart wie in der Karte ({ model, opts }) oder null
+    this.chartSwitch = chartSwitch;   // Klick auf Nebel bzw. Kurs | % → true, wenn sich etwas geändert hat
+    this.loadHistory = loadHistory;   // LS-Historie nachladen (einmal je Sitzung) → true, wenn neu
+    this.chartWin = null;             // gezogener Zeitraum des Schema-Charts, nur für die Sitzung
     this.getSiblings = getSiblings;   // () => ordered candidate list (current table sort)
     this.getUniverse = getUniverse;   // () => Titel aller geladenen Buckets (Größenvergleich im Reiter Fund.)
     this.getDesk = getDesk;           // () => Sektor-Hypothesen ({hypo, trend} aus deskOf) oder null
@@ -2324,6 +2330,8 @@ export class CandidateDetail {
       const col = this.el.querySelector('.detail-col--main');
       if (this.el.scrollTop < 4 && (col?.scrollTop ?? 0) < 4) this.fitPerfChart();
     });
+    // Breite erst nach dem Einblenden bekannt oder geändert: Schema-Chart neu zeichnen
+    this._schemaRo = new ResizeObserver(([e]) => { if (Math.abs(e.contentRect.width - (this._schemaW ?? 0)) > 1) this.drawSchema(); });
     // Aufgeklappte Zeilen im Trend-Tab merken (toggle steigt nicht auf, deshalb in der Capture-Phase)
     sheetEl.addEventListener('toggle', (e) => { const k = e.target.dataset?.tbAcc; if (k) TB_OPEN[e.target.open ? 'add' : 'delete'](k); }, true);
     // Trade › Position: Nachkauf-Rechner (delegiert, übersteht jedes Neuzeichnen)
@@ -2367,10 +2375,46 @@ export class CandidateDetail {
     if (links && after && links.previousElementSibling !== after) after.after(links);
   }
 
+  /** Teil des Kerzenchart-Blocks; im Vollbild hängt der Block im <body>. */
+  chartPart(sel) { return this.el.querySelector(sel) ?? this._chartWrap?.querySelector(sel) ?? null; }
+
+  /* Schema-Chart im Perf.-Tab (02.01.2027, David): dieselbe Kursgrafik wie in der aufgeklappten Karte. Der Kerzenchart mit Zoom,
+     Indikatoren und Alarmen liegt dahinter (`.chart-fs--bg`) und wird erst im Vollbild gezeichnet (Tippen auf die Grafik). */
+  schemaCtx(c, disp, o = {}) {
+    try { return this.getChart?.(c, { win: () => this.chartWin, fx: disp.cur === 'USD' ? disp.fx ?? 1 : 1, ...o }) ?? null; }
+    catch (err) { console.warn('[Detail] Schema-Chart', c.symbol, err.message); return null; }
+  }
+
+  drawSchema(fit = true) {
+    const box = this.el.querySelector('#pf-schema'), c = this.candidate, width = box?.clientWidth;
+    if (!c || !width) return;   // Reiter zu: zeichnet der ResizeObserver beim Einblenden
+    this._schemaW = width;
+    const ctx = this.schemaCtx(c, this.displayInfo(c), { width, h: this._schemaH ?? 224 }), m = ctx?.model(null);
+    if (!m) return;
+    box.innerHTML = cardChartHTML(m, ctx.opts);
+    bindCardChart(box.querySelector('.cc'), { ...ctx, onWin: (win) => { this.chartWin = win; } });
+    box.querySelector('.cc-head').addEventListener('click', (e) => { if (this.chartSwitch?.(e)) this.drawSchema(false); });
+    const open = box.querySelector('.cc-open');
+    if (this._chartWrap) open.addEventListener('click', () => this.enterChartFs()); else open.disabled = true;
+    if (fit) this.fitPerfChart();
+  }
+
+  /* LS-Historie für den langen Zeitraum, erst mit offenem Perf.-Tab; kein Live-Kurs, der hängt am Live-Schalter. */
+  maybeLoadHistory() {
+    const c = this.candidate;
+    if (!c || this.activeTab !== 'performance' || !this.loadHistory) return;
+    this.loadHistory(c).then((fresh) => {
+      if (!fresh || this.candidate?.id !== c.id || this.chartFs) return;
+      if (this.el.querySelector('#pf-schema')) this.drawSchema(); else this.render();
+    }).catch((err) => console.warn('[Detail] LS-Historie', c.symbol, err.message));
+  }
+
   fitPerfChart() {
-    const chart = this.el.querySelector('#chart-fs .ls-chart');
+    const schema = this.el.querySelector('#pf-schema .cc-plot');
+    const chart = schema ?? this.el.querySelector('#chart-fs .ls-chart');
     const last = this.el.querySelector('[data-tb-acc="profile"] > summary');
-    if (!chart || !last || !chart.offsetHeight) return;   // Reiter zu oder Chart im Vollbild
+    const chartH = schema ? schema.clientHeight : chart?.offsetHeight;
+    if (!chart || !last || !chartH) return;   // Reiter zu oder Chart im Vollbild
     const col = this.el.querySelector('.detail-col--main');
     const box = col && getComputedStyle(col).display !== 'contents' ? col : this.el;   // Desktop scrollt die rechte Spalte
     const rect = box.getBoundingClientRect();
@@ -2378,7 +2422,12 @@ export class CandidateDetail {
     // Ist das Profil aufgeklappt, zählt nur seine Kopfzeile plus die Link-Leiste darunter
     const links = this.el.querySelector('[data-panel="performance"] .detail-toolbar')?.offsetHeight ?? 0;
     const bottom = (last.getBoundingClientRect().bottom - rect.top) / k + box.scrollTop + links;
-    const h = Math.floor(chart.offsetHeight + box.clientHeight - bottom - 4);
+    const h = Math.floor(chartH + box.clientHeight - bottom - 4);
+    if (schema) {
+      const want = Math.max(CHART_MIN, Math.min(SCHEMA_MAX, h));
+      if (Math.abs(want - chartH) > 1) { this._schemaH = want; this.drawSchema(false); }
+      return;
+    }
     this.el.style.setProperty('--perf-chart-h', `${Math.max(CHART_MIN, Math.min(CHART_MAX, h))}px`);
   }
 
@@ -2392,15 +2441,24 @@ export class CandidateDetail {
     document.body.classList.add('has-chart-fs');
     this.setFsBtn(wrap, true);
     this.chartFs = true;
+    // Hinter dem Schema-Chart wird der Kerzenchart erst jetzt gezeichnet (vorher 0 px breit)
+    if (wrap.classList.contains('chart-fs--bg')) { const late = this._chartLate; this._chartLate = null; late?.(); }
     // Escape schließt nur das Vollbild, nicht die Detail-Sheet darunter — außer
     // ein Modal liegt darüber (z. B. der Alert-Editor), das hat Vorrang.
     this._fsKey = (e) => {
       if (e.key !== 'Escape' || document.querySelector('.modal-overlay')) return;
       e.preventDefault();
       e.stopPropagation();
-      this.exitChartFs();
+      this.closeChartFs();
     };
     document.addEventListener('keydown', this._fsKey, true);
+  }
+
+  /** Vollbild auf Wunsch schließen; hinter dem Schema-Chart danach neu zeichnen (gezogene Linien, Kerzenchart wieder zurückgestellt). */
+  closeChartFs() {
+    const bg = this._chartWrap?.classList.contains('chart-fs--bg');
+    this.exitChartFs();
+    if (bg && this.candidate) this.render();
   }
 
   // `keepFlag` = das Vollbild soll den Re-Render überleben: der Block wandert
@@ -2426,7 +2484,7 @@ export class CandidateDetail {
   // the per-day intraday snapshots, volume histogram with Ø10d/Ø30d reference
   // lines, and price lines for Sup/Res clusters + target. Display currency.
   initLsChart(c, disp, pc, tl) {
-    const el = this.el.querySelector('#ls-chart');
+    const el = this.chartPart('#ls-chart');
     if (!el || !window.LightweightCharts) return;
     const lsF = lsDisplayFactor(disp);
     if (lsF == null) return;
@@ -2489,7 +2547,7 @@ export class CandidateDetail {
     // Ohne interaktiven Chart ergibt auch das Vollbild keinen Sinn.
     if (clean.length < 2) {
       chart.remove();
-      el.closest('.chart-fs')?.querySelector('#chart-fs-btn')?.remove();
+      if (!el.closest('.chart-fs--bg')) el.closest('.chart-fs')?.querySelector('#chart-fs-btn')?.remove();
       el.outerHTML = ls10dChartHTML(c, disp);
       return;
     }
@@ -2695,8 +2753,8 @@ export class CandidateDetail {
   wireChartLevelReadout(el, series, disp) {
     const lsF = lsDisplayFactor(disp);
     if (!el || lsF == null) return;
-    const priceEl = this.el.querySelector('#chart-level-price');
-    const addBtn = this.el.querySelector('#chart-level-add');
+    const priceEl = this.chartPart('#chart-level-price');
+    const addBtn = this.chartPart('#chart-level-add');
     const sym = disp.cur === 'EUR' ? '€' : disp.cur === 'USD' ? '$' : disp.cur;
     const setLevel = (dispPrice) => {
       if (dispPrice == null || !Number.isFinite(dispPrice) || dispPrice <= 0) return;
@@ -2731,7 +2789,7 @@ export class CandidateDetail {
   // (USD native → ×1 / ÷fx), with volume, the swing support/resistance zones as
   // price lines, the TV SMAs, and the live LS price as a marker line.
   initTdChart(c, disp) {
-    const el = this.el.querySelector('#ls-chart');
+    const el = this.chartPart('#ls-chart');
     const a = c.swing_analysis;
     const f = barsDisplayFactor(disp, a);
     if (!el || !window.LightweightCharts || !Array.isArray(a?.ohlc) || a.ohlc.length < 2 || f == null) return;
@@ -2966,6 +3024,7 @@ export class CandidateDetail {
   show(candidate) {
     const switched = this.candidate?.id !== candidate.id;
     if (switched) {
+      if (this.chartWin) this.chartWin = { a: this.chartWin.a - this.chartWin.b, b: 0 };   // Länge bleibt, jeder Titel beginnt bei heute
       // activeTab bleibt stehen: Der nächste Titel öffnet im zuletzt gewählten Reiter (David, 25.12.2026).
       this.chartHorizon = '1J';       // reset chart horizon per candidate
       this.horizonPicked = false;
@@ -3023,9 +3082,12 @@ export class CandidateDetail {
     this.placeLinks();
     if (tab === 'performance') {
       this.fitPerfChart();
-      const late = this._chartLate;
-      this._chartLate = null;
-      if (late) late(); else this._chart?.applyOptions({ autoSize: true });
+      if (!this._chartWrap?.classList.contains('chart-fs--bg')) {
+        const late = this._chartLate;
+        this._chartLate = null;
+        if (late) late(); else this._chart?.applyOptions({ autoSize: true });
+      }
+      this.maybeLoadHistory();
     }
     if (tab === 'trend') this.maybeLoadSector();
     if (tab === 'trend' || tab === 'trade') this.maybeLoadRegime();
@@ -3068,7 +3130,7 @@ export class CandidateDetail {
     const tl = tradeLevels(c, disp);
     const fi = this._fi = forecastInput(c, disp);
     const tabPanels = {
-      performance: renderPerformanceTab(c, disp, pc, tl, this.chartHorizon, { horizonPicked: this.horizonPicked, zoom: this.chartZoom, showInd: this.showInd, form: formLabel(c) }),
+      performance: renderPerformanceTab(c, disp, pc, tl, this.chartHorizon, { horizonPicked: this.horizonPicked, zoom: this.chartZoom, showInd: this.showInd, form: formLabel(c), schema: !!this.schemaCtx(c, disp)?.model(null) }),
       trend:       renderTrendTab(c),
       forecast:    renderForecastTab(c, disp, fi),
       trade:       renderTradeTab(c, disp, pc, tl, this.bucket === 'archive' || c._bucket === 'archive'),
@@ -3245,7 +3307,8 @@ export class CandidateDetail {
     // Interactive price chart — LS-intraday (10T) or TD candles (1J) per horizon.
     this.placeLinks();
     // In einem anderen Reiter wäre er 0 px breit und die Kerzen klebten rechts: dann erst in setTab zeichnen.
-    if (this.activeTab === 'performance') this.initChart(c, disp, pc, tl);
+    const bg = !!this.el.querySelector('.chart-fs--bg');   // Schema-Chart davor: Kerzenchart erst im Vollbild
+    if (this.activeTab === 'performance' && !bg) this.initChart(c, disp, pc, tl);
     else this._chartLate = () => this.initChart(c, disp, pc, tl);
 
     this.el.querySelectorAll('.dg').forEach((b) => b.addEventListener('click', () => askGlossary(b.dataset.gl)));   // Treiber-Skala
@@ -3260,9 +3323,12 @@ export class CandidateDetail {
     // Vollbild-Umschalter (das Betreten selbst passiert am Ende von `render()`,
     // wenn alle Listener im Block hängen — danach verlässt er `this.el`).
     this._chartWrap = this.el.querySelector('#chart-fs');
-    this.fitPerfChart();
+    this._schemaRo.disconnect();
+    const schema = this.el.querySelector('#pf-schema');
+    this._schemaW = 0;
+    if (schema) { this.drawSchema(); this._schemaRo.observe(schema); } else this.fitPerfChart();
     this._chartWrap?.querySelector('#chart-fs-btn')?.addEventListener('pointerup', () => {
-      if (this.chartFs) this.exitChartFs(); else this.enterChartFs();
+      if (this.chartFs) this.closeChartFs(); else this.enterChartFs();
     });
 
     // Performance chart horizon toggle (10T LS ⟷ 1J TD candles). Picking 1J
@@ -3292,7 +3358,7 @@ export class CandidateDetail {
       this.onAction?.('stSentiment', c);
     });
     // Sektor-Block: nachladen, sobald der Trend-Tab offen ist (auch nach dem Blättern und wenn Kerzen eintreffen).
-    queueMicrotask(() => { this.maybeLoadSector(); this.maybeLoadRegime(); this.maybeLoadNews(); });
+    queueMicrotask(() => { this.maybeLoadHistory(); this.maybeLoadSector(); this.maybeLoadRegime(); this.maybeLoadNews(); });
 
     // FMP-Zweitmeinung (nur US-Titel, 250 Anfragen/Tag) — ebenfalls on demand.
     this.el.querySelector('#fmp-load')?.addEventListener('pointerup', () => {

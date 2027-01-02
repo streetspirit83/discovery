@@ -43,7 +43,7 @@ const BLOB = 'watch';
 
 // Tabs, die als Screenshot ins Dossier wandern (Schlüssel = data-tab im Detail-Sheet).
 const SHOTS = [
-  { tab: 'performance', title: 'Performance (1J TD) inkl. Firmenprofil' },
+  { tab: 'performance', title: 'Performance inkl. Firmenprofil' },
   { tab: 'trend',       title: 'Trend' },
   { tab: 'forecast',    title: 'Prognose (6 Monate)' },
   { tab: 'fundamental', title: 'Fundamentaldaten & fairer Kurs' },
@@ -136,7 +136,8 @@ async function capture(ctx, c) {
   // Perf.: Chart auf 1J (TD/Yahoo-Kerzen) und Firmenprofil laden.
   await tab('performance');
   const oneYear = sheet.locator('.chart-horizon [data-horizon="1J"]');
-  if (await oneYear.count()) { await oneYear.click(); await settle(page, 3000); }
+  if (await oneYear.count() && await oneYear.isVisible()) {   // seit 02.01.2027 liegt der Umschalter hinter dem Schema-Chart
+    await oneYear.click(); await settle(page, 3000); }
   // Das Firmenprofil ist seit 26.12.2026 zugeklappt: öffnen, die App merkt es sich über Neuzeichnungen.
   const openProfile = () => sheet.locator('[data-tb-acc="profile"]').evaluateAll((els) => els.forEach((d) => { d.open = true; }));
   await openProfile();

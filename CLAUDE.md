@@ -206,6 +206,9 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   scharf), Preis-Alert → `moveAlert` (neue Schwelle, aktiv, `created_at` neu, Richtung nach Lage zum LS-Kurs). Der Knopf „Sup/Res" in der Level-Leiste schaltet den Range-Alarm (Aktion `rangeAlarm`,
   `lib/range-alarm.js`, gemeinsam mit Modal und Server). Manuelle Levels setzt das Alert-Fenster. Im Archiv gibt es keinen Alarm, dort prüft
   `check-alerts` nicht. Geänderte Levels zieht `check-alerts` bei jedem Lauf nach.
+- **Schema-Chart im Reiter Perf.** (seit 02.01.2027, David; geht älteren Angaben zum Perf.-Chart vor): `#pf-schema` zeigt dieselbe Kursgrafik wie die aufgeklappte Karte (`cardChartCtx(c, o)` in `candidate-list.js`, über `getChart` gereicht; Zeichnung
+  `components/card-chart.js`), ohne Szenarien. Nebel und Kurs | % gelten für beide (`chartSwitch`), der Zeitraum ist eigen (`chartWin`). Höhe über `fitPerfChart` (höchstens `SCHEMA_MAX`). Der Kerzenchart (1J/10T, Zoom, Ind., Form., Alert setzen) liegt dahinter (`.chart-fs--bg`), wird
+  erst im Vollbild gezeichnet (`_chartLate` in `enterChartFs`) und öffnet per Tippen auf die Grafik. Ohne Kursdaten steht er wie früher direkt im Reiter. Die LS-Historie lädt mit offenem Perf.-Tab einmal je Sitzung, Live-Kurse weiter nur mit Live-Schalter.
 - **Reiter-Score** (seit 26.12.2026, Vorgabe David): Ring oben rechts im Detail-Sheet = Wert des offenen Reiters (`TAB_SCORES` in `candidate-detail.js`, `setTab` tauscht ihn ohne
   Neuzeichnen, Antippen öffnet den Glossar-Eintrag): Perf. Score · Trend SMA Trend Strength · Prog. **Prognose** · Entry erfüllte Bedingungen der Handelsregel (seit 30.12.2026, vorher ME) · Fund. Substanz · News **Tonalität**. Prognose
   (`lib/forecast-score.js`): Modell-Wahrscheinlichkeit über heute 40 · Analystenziel 35 · fairer Kurs 25, Teilwerte oben im Reiter, nicht im Rückblick geprüft. Tonalität (`lib/news-tone.js`):
