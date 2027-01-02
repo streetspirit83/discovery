@@ -21,6 +21,40 @@ export function spark(tv, dir) {
   const lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1])), P = (l) => l.map(([x, y]) => `${x},${(20 - ((y - lo) / (hi - lo || 1)) * 17).toFixed(1)}`).join(' ');
   return `<svg class="um-spark" viewBox="0 0 68 22" width="68" height="22" aria-hidden="true"><polyline points="${P(pts.filter((p) => p[0] <= 46))}"/><polyline class="${dir > 0 ? 'pos' : 'neg'}" points="${P(pts.filter((p) => p[0] >= 46))}"/></svg>`;
 }
+/* ── Kleine Grafiken der Live-Karte (02.01.2027, Vorgabe David), wählbar im Spalten-Editor ── */
+const DASH = '<span class="muted-dash">—</span>', berlinDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+/** Tagesbewegung (LS, sonst TV) als Anteil der ATRP; voll = eine übliche Tagesspanne, die Zahl darunter läuft über 100 weiter. */
+export function atrpBar(c) {
+  const a = c.tv_data?.atrp, v = c.ls_quote?.change_pct ?? c.tv_data?.change_1d;
+  if (!(a > 0) || v == null) return DASH;
+  const p = Math.round((Math.abs(v) / a) * 100), t = `Heutige Bewegung = ${p} % der üblichen Tagesspanne (ATRP ${a.toFixed(1).replace('.', ',')} %)`;
+  return `<span class="lg-bar" title="${t}" role="img" aria-label="${t}"><i><b class="${v >= 0 ? 'is-up' : 'is-down'}" style="width:${Math.min(100, p)}%"></b></i><small>${p} %</small></span>`;
+}
+/** Handelstag und Minute des letzten LS-Kurses. LS-Zeitstempel sind Berliner Ortszeit, deshalb ohne Umrechnung lesen. */
+function lsStamp(q) {
+  const d = new Date(q.ts ?? NaN);
+  if (!Number.isFinite(+d)) return { old: false, part: 1, day: '' };
+  const s = d.toISOString(), old = s.slice(0, 10) !== berlinDay();
+  return { old, part: old ? 1 : Math.max(0.1, Math.min(1, (+s.slice(11, 13) * 60 + +s.slice(14, 16) - 450) / 930)), day: `${s.slice(8, 10)}.${s.slice(5, 7)}.` };   // LS handelt 7:30 bis 23:00
+}
+const lsFrame = (q, h, body, label) => { const st = lsStamp(q); return `<span class="lg-day${st.old ? ' is-old' : ''}" title="${label}${st.old ? ` · Stand ${st.day}` : ''}"><svg viewBox="0 0 68 ${h}" role="img" aria-label="${label}">${body(st)}</svg>${st.old ? `<small>${st.day}</small>` : ''}</span>`; };
+/** LS-Kurs seit 7:30 Uhr gegen den Vortagesschluss (gestrichelt); der freie Platz rechts ist der Rest des Tages. */
+export function dayLine(c) {
+  const q = c.ls_quote, v = (q?.series ?? []).filter((x) => x > 0), p = q?.prev_close;
+  if (v.length < 2 || !(p > 0)) return DASH;
+  return lsFrame(q, 26, ({ part }) => {
+    const lo = Math.min(p, ...v), hi = Math.max(p, ...v), Y = (x) => (23 - ((x - lo) / (hi - lo || 1)) * 20).toFixed(1), X = (i) => (1 + (i / (v.length - 1)) * 63 * part).toFixed(1);
+    const pts = v.map((x, i) => `${X(i)},${Y(x)}`).join(' '), k = v.at(-1) >= p ? 'is-up' : 'is-down';
+    return `<path d="M0 ${Y(p)}H68" class="lg-prev"/><polyline points="${pts}" class="${k}"/><circle cx="${X(v.length - 1)}" cy="${Y(v.at(-1))}" r="2.5" class="${k}"/>`;
+  }, 'Tagesverlauf bei Lang & Schwarz, gestrichelt = Schluss gestern');
+}
+/** Tagestief bis Tageshoch, Strich = Vortagesschluss, Punkt = Kurs. */
+export function daySpan(c) {
+  const q = c.ls_quote, { day_low: l, day_high: h, prev_close: p, price: v } = q ?? {};
+  if (!(l > 0) || !(h > 0) || !(v > 0) || !(p > 0)) return DASH;
+  const lo = Math.min(l, v, p), hi = Math.max(h, v, p), X = (x) => (4 + ((x - lo) / (hi - lo || 1)) * 60).toFixed(1), k = v >= p ? 'is-up' : 'is-down';
+  return lsFrame(q, 16, () => `<path d="M${X(Math.min(l, v))} 8H${X(Math.max(h, v))}" class="lg-rail"/><path d="M${X(p)} 8H${X(v)}" class="lg-move ${k}"/><path d="M${X(p)} 2V14" class="lg-tick"/><circle cx="${X(v)}" cy="8" r="4" class="${k}"/>`, 'Tagesspanne bei Lang & Schwarz, Strich = Schluss gestern');
+}
 /* ── Karten ohne Live-Schalter (30.12.2026, Vorgabe David) ── */
 /** Höchstens so viel der Kursspanne darf die SMA200 zusätzlich beanspruchen, damit der Kurs lesbar bleibt. */
 const S200_ROOM = 0.8;

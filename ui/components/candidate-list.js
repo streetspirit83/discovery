@@ -1,6 +1,6 @@
 import { colorTagOf, COLOR_TAGS } from '../lib/color-tags.js?v=20261206h';
 import { setItemSafe } from '../lib/safe-storage.js?v=20261225b';
-import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20261231d';
+import { visibleColumns, COLUMN_BY_ID, CARD_LABEL, cardWidths } from '../lib/column-config.js?v=20270102c';
 import { bindColumnPress, columnFilterOf, columnFilterOptions, openColumnFilter, passesColumnFilters } from './column-filter.js?v=20261231zc';
 import { isinCountry, countrySortKey, flagHtml } from '../lib/isin-country.js?v=20261226n';
 import { dynOf, dynSort, DYN } from '../lib/live-dynamics.js?v=20261230a';
@@ -53,7 +53,7 @@ import { sma20Slope, trendSpan, S20 } from '../lib/trend-span.js?v=20261231w';
 import { trend200, trend200Sort, T200, T200_STATE } from '../lib/trend200.js?v=20261225c';
 import { seatOf, signalsOf } from '../lib/upheaval.js?v=20261231zc';
 import { flagImg, countryName } from '../lib/isin-country.js?v=20261226n';
-import { esc, spark, trendSpark, trendArrow, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20261231zc';
+import { esc, spark, atrpBar, dayLine, daySpan, trendSpark, trendArrow, signalTile, rsiTile, sizeRing, scoreRing, about, capText } from './title-bits.js?v=20270102c';
 import { mcapUsd } from '../lib/compare-data.js?v=20261231w';
 import { cardSma200 } from '../lib/card-sma200.js?v=20261231w';
 import { cardFormation, formOn, formSort, formState, FORM_SHORT } from '../lib/pattern-overlay.js?v=20261231zc';
@@ -64,7 +64,7 @@ import { bindLongPress, askGlossary } from '../lib/long-press.js?v=20261231x';
 import { formationOf } from '../lib/formation-store.js?v=20261231zc';
 import { cardChart, cardPrice, cleanHistory } from '../lib/card-chart.js?v=20270101g';
 import { cardChartHTML, bindCardChart, PLOT_H } from './card-chart.js?v=20270101h';
-import { loadNews } from './upheaval-panel.js?v=20261231zc';
+import { loadNews } from './upheaval-panel.js?v=20270102c';
 import { cardDriver, etfName, ipoText } from '../lib/card-driver.js?v=20270101a';
 import { clusterStats, corrBars, earningsIn } from '../lib/card-info.js?v=20270101a';
 import { groupName } from '../lib/dyn-groups.js?v=20261229f';
@@ -116,6 +116,8 @@ const dm = (d) => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', mont
 const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0).replace('.', ',')}`);
 /** Reine Prozentwerte stehen auf der Karte kurz und ohne Tönung wie in „Umbrüche“. */
 const CARD_PCT = { tv_chg1d: 'change_1d', tv_perfw: 'perf_w', tv_perf1m: 'perf_1m', tv_perf3m: 'perf_3m' };
+/** Kleine Grafiken der Live-Karte, wählbar im Spalten-Editor (lib/column-config.js). */
+const GFX = { atrp_bar: atrpBar, day_line: dayLine, day_span: daySpan, line_3m: (c) => spark(c.tv_data, Math.sign(c.tv_data?.perf_w ?? 0)) };
 /* Werte auf der Karte (Variante A, 30.12.2026, Vorgabe David): eine Nachkommastelle mit Einheit, ab 100 % bzw. 1.000 € ohne, unter 10 € zwei. */
 const cdNum = (v, d) => Math.abs(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const cdPct = (v, sign = true) => { if (v == null || !Number.isFinite(+v)) return '—'; const d = Math.abs(v) >= 99.95 ? 0 : 1, z = Math.abs(v) < 0.05; return `${sign ? (z ? '±' : v > 0 ? '+' : '−') : ''}${cdNum(v, d)}<i>%</i>`; };
@@ -528,6 +530,13 @@ function sortValue(c, col) {
     case 'mk_pl':       return plData(c)?.pct ?? null;
     case 'mk_pl_abs':   return plData(c)?.absEur ?? null;
     case 'range52':     return rangePos(c.tv_data) ?? null;
+    case 'line_3m':     return tv?.perf_3m ?? null;
+    case 'day_line':
+    case 'day_span': {   // Lage in der Tagesspanne, 1 = am Tageshoch
+      const q = c.ls_quote;
+      return q?.price > 0 && q.day_high > q.day_low ? (q.price - q.day_low) / (q.day_high - q.day_low) : null;
+    }
+    case 'atrp_bar':
     case 'atrp': {       // sort by current spread, signed → green (up) to red (down)
       const a = c.tv_data?.atrp;
       const ch = c.ls_quote?.change_pct ?? c.tv_data?.change_1d;
@@ -851,7 +860,7 @@ const SECCORR_COL = {
 /* Spalte → Reiter im Detail-Sheet (Zuordnung wie im Chat vom 06.12.2026 abgestimmt). */
 const DETAIL_CHART_KEYS = new Set(['range_sup', 'range_pos', 'range_res']);
 const DETAIL_TAB_BY_KEY = {
-  ls_price: 'performance', ls_chg: 'performance', dyn: 'performance', atrp: 'performance', tv_chg1d: 'performance',
+  atrp_bar: 'performance', day_line: 'performance', day_span: 'performance', line_3m: 'performance', ls_price: 'performance', ls_chg: 'performance', dyn: 'performance', atrp: 'performance', tv_chg1d: 'performance',
   tv_perfw: 'performance', tv_growth6m: 'performance', range52: 'performance', ath_dist: 'performance',
   bias: 'trend', sma200_trend: 'trend', tv_sma200_dist: 'trend', sma_ts: 'trend', q_entry: 'trend', crv: 'trend', tw: 'trend', trend200: 'trend', sma20_slope: 'trend', trend_light: 'trend', trade_rule: 'trade', tv_rating: 'trend',
   trend_age: 'trend', sec_corr: 'trend', sec_rs: 'trend', score_neu: 'trend', substanz: 'fundamental', pt_drift: 'forecast', odds_up: 'trade', odds_down: 'trade',
@@ -1861,7 +1870,7 @@ export class CandidateList {
       const btn = (key, l, t) => `<button class="sort-btn${key === on ? ' is-on' : ''}" data-sort="${key}" title="${t}">${l} ${this.sortGlyph(key)}</button>`;
       cols += `<th class="num cd-line cd-line--trend" aria-sort="${on ? this.ariaSort(on) : 'none'}">${btn(k, fresh ? 'Frisch' : 'Trend', 'Richtung und Handelstage seit der letzten Kreuzung von SMA20 und SMA50 · gelber Punkt = Wende möglich · mehrfach tippen: längster Aufwärtstrend · frischester Aufwärtstrend · längster Abwärtstrend')}${
         btn('tv_perf3m', '3 M', 'Kurslinie über 3 Monate, ab Trendbeginn farbig, dazu die SMA200 · sortiert nach der Kursentwicklung')}</th>`;
-    } else if (this.cards) cols += this.thNum('tv_perf3m', '3 M', 'Kurslinie der letzten 3 Monate, die letzte Woche farbig · sortiert nach der Kursentwicklung über 3 Monate', 'cd-line');
+    }   // mit Live-Schalter ist die Grafik eine wählbare Spalte (atrp_bar, day_line, day_span, line_3m)
 
     if (this.viewMode === 'standard') {
       // Reihenfolge in vier Bl\u00f6cken (Trenner via col-group-start):
@@ -1882,6 +1891,10 @@ export class CandidateList {
       name: () => this.th('name', 'Name', 'title="Firmenname"'),
       isin_cc: () => this.th('isin_cc', 'Land', 'class="col-flag" title="Land laut ISIN (Sitz des Emittenten) · sortiert alphabetisch"'),
       ls_price: () => this.thNum('ls_price', 'LS', 'Lang & Schwarz Echtzeitkurs (Handelsplatz Trade Republic, EUR) \u00b7 \u201eLS-Kurs\u201c-Button in der Subbar'),
+      atrp_bar: () => this.thNum('atrp_bar', '% ATR', 'Heutige Bewegung in % der üblichen Tagesspanne (ATRP), voller Balken = 100 % · sortiert: stärkste Bewegung nach oben zuerst', 'cd-mid'),
+      day_line: () => this.thNum('day_line', 'Verlauf', 'LS-Kurs heute, gestrichelt = Schluss gestern · blass mit Datum = nicht von heute · sortiert nach der Nähe zum Tageshoch', 'cd-mid'),
+      day_span: () => this.thNum('day_span', 'Spanne', 'Tagestief bis Tageshoch bei Lang & Schwarz, Strich = Schluss gestern, Punkt = Kurs · sortiert nach der Nähe zum Tageshoch', 'cd-mid'),
+      line_3m: () => this.thNum('line_3m', '3 M', 'Kurslinie der letzten 3 Monate, die letzte Woche farbig · sortiert nach der Kursentwicklung über 3 Monate', 'cd-mid'),
       ls_chg: () => this.thNum('ls_chg', 'LS\u0394', 'Lang & Schwarz Ver\u00e4nderung vs. Vortag'),
       dyn: () => this.thNum('dyn', 'Dyn', 'Live-Dynamik (TradingView, meist 15 min verz\u00f6gert) \u00b7 Pfeil = Lage zum Tages-VWAP in ATR \u00b7 Balken = Volumen gegen den Markt am selben Tag, Strich = 1\u00d7, kr\u00e4ftig ab 1,5\u00d7 \u00b7 Sortierung: Richtung \u00d7 Volumen'),
       atrp: () => this.thNum('atrp', 'ATRP', 'Average True Range % (Tagesvolatilit\u00e4t) \u00b7 Balken = heutige Bewegung vs. typische ATR-Spanne \u00b7 Sortierung nach aktueller Spread (heutige Bewegung \u00f7 ATR)'),
@@ -1964,6 +1977,7 @@ export class CandidateList {
     if (this.cards) {
       const tb = this.thead.closest('table');
       tb.style.setProperty('--cd-cols', cardWidths(this.stdCols(), !this.liveCols));
+      tb.classList.toggle('is-four', this.liveCols && this.stdCols().length > 3);
       tb.classList.toggle('is-basis', !this.liveCols);   // ohne Live-Schalter: breite Kurslinie mit Trend
       this.thead.querySelectorAll('th:not(.cd-line--trend) .sort-btn[data-sort]').forEach((b) => { const l = !b.closest('.cd-h2') && CARD_LABEL[b.dataset.sort]; if (l) b.firstChild.nodeValue = `${l} `; });
     }
@@ -2272,6 +2286,7 @@ export class CandidateList {
           const news = this.cardNews.get(c.id), open = this.cardOpen === c.id, sig = signalsOf(c), cc = seatOf(c), size = capText(c), s200 = smaDistPct(c, tv?.sma200);
           const cellOf = (id) => {
             const f = CARD_PCT[id];
+            if (GFX[id]) return `<td class="num cd-v cd-gfx">${GFX[id](c)}</td>`;
             if (f) return `<td class="num cd-v"><span class="${posNegClass(tv?.[f])}">${cdPct(tv?.[f])}</span></td>`;
             if (id === 'ls_price' && c.ls_quote?.price != null) return cardLsCell(c, 'price');
             if (id === 'ls_chg' && c.ls_quote?.change_pct != null) return cardLsCell(c, 'chg');
@@ -2341,7 +2356,7 @@ export class CandidateList {
       tr.innerHTML = this.cards ? `
         <td class="col-check"><label class="cd-flag" title="${esc([countryName(seat), 'antippen zum Auswählen'].filter(Boolean).join(' · '))}"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen">${flagImg(seat) || '<i class="cd-noflag"></i>'}<span class="cd-tick">${CHECK}</span></label></td>
         <td class="col-anchor"><span class="cd-sym${c.symbol.length + (c.daily_pick ? 2 : 0) > 4 ? ' is-long' : ''}"><b>${c.symbol}</b>${c.daily_pick ? `<span class="pick-badge" aria-label="Tagessieger">${icons.trophy}</span>` : ''}${alertBell(c, trigSet ? alertCount : 0, archived)}</span></td>
-        <td class="cd-line">${this.liveCols ? spark(tv, Math.sign(tv?.perf_w ?? 0)) : `${trendArrow(c)}${trendSpark(c)}`}</td>
+        ${this.liveCols ? '' : `<td class="cd-line">${trendArrow(c)}${trendSpark(c)}</td>`}
         ${dataCols}` : `
         <td class="col-check"><input type="checkbox" class="row-check" ${isSelected ? 'checked' : ''} aria-label="${c.symbol} auswählen"></td>
         <td class="col-anchor">${symHtml}</td>

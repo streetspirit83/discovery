@@ -449,7 +449,7 @@ export const GLOSSARY = [
       read: 'Positiv, neutral oder negativ. Der Zustand zeigt, ob sie intakt, schwächer oder widerlegt ist.', warn: 'Eine negative These schließt einen Einstieg im ME aus.', rel: ['me'] }),
 
   /* ── Kurs und Schwankung ── */
-  e('price', 'ls', ['ls_price', 'ls_chg'], 'LS · LSΔ', 'Kurs von Lang & Schwarz',
+  e('price', 'ls', ['ls_price', 'ls_chg', 'day_line', 'day_span'], 'LS · LSΔ', 'Kurs von Lang & Schwarz',
     'Aktueller Kurs in Euro am Handelsplatz von Trade Republic, LSΔ ist die Veränderung zum Vortag.', {
       read: 'Lädt automatisch nur mit eingeschaltetem Live-Schalter.', rel: ['perf'] }),
   e('price', 'perf', ['tv_chg1d', 'tv_chg1w', 'tv_chg1m', 'tv_perfw', 'tv_perf1m', 'tv_perf3m', 'tv_perf6m'], 'Δ1T · PerfW · Perf1M', 'Kursentwicklung',
@@ -457,7 +457,7 @@ export const GLOSSARY = [
       read: 'PerfW umfasst rund 5 Handelstage, Perf1M rund 21.', rel: ['ls', 'grm'] }),
   e('price', 'grm', ['tv_growth6m'], 'ØGr/M', 'Monatswachstum',
     'Durchschnittliches Kurswachstum pro Monat in den letzten sechs Monaten.', { warn: 'Ein einzelner Kurssprung kann den Wert prägen.', rel: ['perf'] }),
-  e('price', 'atrp', ['atrp', 'tv_atrp'], 'ATR · ATRP', 'Typische Tagesschwankung',
+  e('price', 'atrp', ['atrp', 'tv_atrp', 'atrp_bar'], 'ATR · ATRP', 'Typische Tagesschwankung',
     'ATR ist die durchschnittliche Tagesspanne, ATRP dieselbe Spanne in Prozent des Kurses.', {
       read: 'Der Balken zeigt, wie viel davon die heutige Bewegung schon ausmacht. Je höher die ATRP, desto öfter kamen starke Einbrüche vor. Im Detail-Sheet unter Trade steht deshalb die passende Größe gegen eine übliche Position.',
       calc: ['Größe = übliche ATRP der Region ÷ ATRP des Titels, höchstens 1,5-fach'], rel: ['crv', 'cluster'] }),

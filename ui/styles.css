@@ -4838,7 +4838,7 @@ td.col-flag, th.col-flag { text-align:center; }
 .content:has(> .is-cards) { background:var(--surface-3); } .is-cards { --cd-face:var(--surface); --cd-line:transparent; --cd-shadow:0 1px 3px rgba(15,23,42,.18), 0 7px 16px rgba(15,23,42,.17); }
 [data-theme="dark"] .content:has(> .is-cards) { background:#060b14; } [data-theme="dark"] .is-cards { --cd-face:#182234; --cd-line:#2b3850; --cd-shadow:0 1px 2px rgba(0,0,0,.6), 0 6px 16px rgba(0,0,0,.5); }
 .is-cards tbody { padding:10px 8px 4px; } .is-cards thead tr { padding-inline:9px; }
-.is-cards tr { display:grid; grid-template-columns:34px minmax(60px, 1fr) minmax(34px, 58px) var(--cd-cols, 62px 62px 62px); align-items:center; padding-right:10px; }
+.is-cards tr { display:grid; grid-template-columns:34px minmax(56px, 1fr) var(--cd-cols, 62px 62px 62px); align-items:center; padding-right:10px; }
 .is-cards.candidate-table th { position:static; box-shadow:none; background:none; padding:0; min-width:0; max-width:none; text-transform:none; letter-spacing:0; font-size:12px; }
 .is-cards th .sort-btn { min-height:40px; margin:0; padding:0; gap:2px; } .is-cards th.num .sort-btn { width:100%; justify-content:flex-start; } .is-cards th .sort-glyph { font-size:9px; } .is-cards th:not([aria-sort="none"]) .sort-btn { color:var(--accent); }
 .is-cards th.col-check { text-align:center; }
@@ -4984,3 +4984,11 @@ td.col-flag, th.col-flag { text-align:center; }
 .pf-schema { --go-face:var(--surface-3); --go-line:var(--border); --go-ink:var(--text); --cd-face:var(--sheet-bg); min-height:200px; }
 .pf-schema .cc { max-width:none; margin:0; } .pf-schema .cc-head { gap:var(--s-2); line-height:1.25; font-size:14px; } .pf-schema .cc-t { font-size:12px; }
 .pf-schema .cc-strip { position:relative; margin-top:0; } .pf-schema .cc-strip small { position:absolute; left:0; top:0; font-size:12px; pointer-events:none; } .pf-schema .cc-strip::before { content:''; position:absolute; inset:-6px 0; }
+
+/* Kleine Grafiken der Live-Karte, wählbar im Spalten-Editor (02.01.2027, David). */
+.is-cards .candidate-row td.cd-gfx { padding-right:2px !important; text-align:center; } .cd-gfx svg { display:block; width:100%; height:auto; } .cd-gfx small { display:block; margin-top:2px; font-size:11px; font-weight:400; line-height:1.1; color:var(--muted); }
+.lg-bar i { display:block; height:8px; margin:0; border-radius:var(--r-1); background:var(--surface-3); overflow:hidden; } .lg-bar b { display:block; height:100%; } .lg-bar b.is-up { background:var(--pos); } .lg-bar b.is-down { background:var(--neg); } [data-theme="dark"] .lg-bar i { background:var(--go-face); }
+.lg-day { display:block; } .lg-day.is-old svg { opacity:.5; } .lg-day polyline { fill:none; stroke-width:1.75; stroke-linejoin:round; } .lg-day :is(polyline, path).is-up { stroke:var(--pos); } .lg-day :is(polyline, path).is-down { stroke:var(--neg); } .lg-day circle.is-up { fill:var(--pos); } .lg-day circle.is-down { fill:var(--neg); }
+.lg-prev { stroke:var(--muted); stroke-dasharray:3 3; opacity:.7; } .lg-rail { stroke:var(--muted); stroke-width:3; stroke-linecap:round; opacity:.4; } .lg-move { stroke-width:3; } .lg-tick { stroke:var(--text); stroke-width:1.5; }
+@media (max-width:399px) { .is-cards.is-four .candidate-row td.cd-v:not(.cd-gfx) { font-size:15px; } .is-cards.is-four tr { padding-right:6px; } }
+.is-cards th.cd-mid .sort-btn { justify-content:center; }

@@ -7,13 +7,13 @@
  */
 
 import { icons } from '../lib/icons.js?v=20261103f';
-import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout, cardMax, CARD_LABEL, isCardLayout, cardLayoutOf } from '../lib/column-config.js?v=20261231d';
+import { STD_COLUMNS, COLUMN_BY_ID, resolveLayout, saveLayout, resetLayout, cardMax, CARD_LABEL, isCardLayout, cardLayoutOf } from '../lib/column-config.js?v=20270102c';
 
 // Lucide „grip-vertical“ (lokal, damit icons.js samt Import-Kaskade unverändert bleibt).
 const GRIP = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>';
 
 const HINT = 'Symbol, ★ und Aktion bleiben fest · gilt auf diesem Gerät';
-const GROUP_LABEL = { move: 'Bewegung', range: 'Range', quality: 'Qualität', substance: 'Substanz', portfolio: 'Portfolio', extra: 'Andere Ansicht' };
+const GROUP_LABEL = { move: 'Bewegung', range: 'Range', quality: 'Qualität', substance: 'Substanz', portfolio: 'Portfolio', extra: 'Andere Ansicht', gfx: 'Grafik' };
 
 /**
  * @param {{ layout?: 'standard'|'live'|'cards'|'cards_live', onChange?: () => void }} opts
@@ -76,7 +76,7 @@ export function openColumnEditor({ layout = 'standard', onChange } = {}) {
       const vis = !off.has(id);
       return `<li class="ce-row${vis ? '' : ' is-off'}" data-id="${id}">
         <span class="ce-grip" aria-label="Ziehen zum Verschieben" title="Ziehen zum Verschieben">${GRIP}</span>
-        <span class="ce-txt"><b>${(isCardLayout(tab) && CARD_LABEL[id]) || col.label}</b><small>${GROUP_LABEL[col.group] ?? ''} · ${col.desc}</small></span>
+        <span class="ce-txt"><b>${(isCardLayout(tab) && col.group !== 'gfx' && CARD_LABEL[id]) || col.label}</b><small>${GROUP_LABEL[col.group] ?? ''} · ${col.desc}</small></span>
         <button class="icon-btn ce-mv" data-mv="-1" aria-label="${col.label} nach oben"${i === 0 ? ' disabled' : ''}>${icons.arrowUp}</button>
         <button class="icon-btn ce-mv" data-mv="1" aria-label="${col.label} nach unten"${i === (isCardLayout(tab) ? state.order.length - state.off.length : state.order.length) - 1 ? ' disabled' : ''}>${icons.arrowDown}</button>
         <label class="ce-sw" title="${vis ? 'Ausblenden' : 'Einblenden'}"><input type="checkbox" ${vis ? 'checked' : ''} aria-label="${col.label} anzeigen"><i></i></label>

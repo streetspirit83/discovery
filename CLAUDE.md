@@ -430,6 +430,8 @@ Entry point `ui/app.js` (shell, state, bot-nav, modals wiring). Then:
   zugeklappt keine Grafikhöhe; offen behält die Grafik ihre Höhe (`moreOpen` in `fitCard`). Dort auch Zeile „Webseite“ (`websiteOf`, lädt beim ersten Aufklappen das Firmenprofil nach, sonst Websuche). Kopf der Grafik zweizeilig, große Schalter: Nebel an/aus (`cardFog`, localStorage `discovery_card_fog`, ausgeliefert an) und Kurs | %.
   Alarmknopf unten nur in den Karten: Glocke mit Anzahl im roten Kasten, ohne Alarm Glocke mit Plus.
   In den Karten ruht die Tabellenansicht (`_tableMode`), `viewMode` ist „standard“. Gemeinsame Bausteine mit Umbrüche: `components/title-bits.js`.
+  **Grafik der Live-Karte wählbar** (02.01.2027, David; geht älteren Angaben zu Kurslinie und drei Werten bei Live vor): `cards_live` hat vier Plätze (`cardMax`), die feste 3-Monats-Linie ist dort entfallen. Grafiken sind wählbare Spalten nur für dieses Layout (`CARD_GFX` in `column-config.js`, Zeichnung
+  `atrpBar`/`dayLine`/`daySpan` in `title-bits.js`, Zuordnung `GFX` in `candidate-list.js`): ATRP-Balken (ausgeliefert vorn) · Tagesverlauf · Tagesspanne · Kurslinie 3 M. `CARD_LIVE_REV` behält eine ältere eigene Auswahl und stellt den Balken davor. Tagesgrafiken aus `ls_quote`, kein Zusatzabruf; nicht von heute = blass mit Datum.
 - **Browser-Speicher** (seit 25.12.2026, `lib/safe-storage.js`): Einstellungen immer über `setItemSafe` schreiben, nie über ein `localStorage.setItem` mit
   leerem `catch` (bei vollem Speicher wirkte die Spaltenauswahl sonst still nicht). Bei vollem Speicher opfert es die Zwischenspeicher aus `CACHES`, älteste
   zuerst; `tidyStorage` räumt beim Start Abgelaufenes weg. Neuer Zwischenspeicher je Titel: Präfix in `CACHES` eintragen, Eintrag mit `at`.

@@ -75,7 +75,15 @@ export const STD_COLUMNS = [
 const ALL_IDS = STD_COLUMNS.map((c) => c.id);
 /** Spalten aus anderen Ansichten (Gruppe „extra“). */
 export const EXTRA_IDS = STD_COLUMNS.filter((c) => c.group === 'extra').map((c) => c.id);
-export const COLUMN_BY_ID = new Map(STD_COLUMNS.map((c) => [c.id, c]));
+/** Kleine Grafiken, nur für „Karten live“ (seit 02.01.2027, Vorgabe David): frei wählbar wie ein Wert, vorher stand dort fest die Kurslinie über 3 Monate. */
+const CARD_GFX = [
+  { id: 'atrp_bar', label: 'ATRP-Balken',  group: 'gfx', desc: 'Heutige Bewegung im Verhältnis zur üblichen Tagesspanne' },
+  { id: 'day_line', label: 'Tagesverlauf', group: 'gfx', desc: 'LS-Kurs heute gegen den Schluss von gestern' },
+  { id: 'day_span', label: 'Tagesspanne',  group: 'gfx', desc: 'LS-Kurs zwischen Tagestief und Tageshoch' },
+  { id: 'line_3m',  label: 'Kurslinie',    group: 'gfx', desc: 'Kurs über 3 Monate, letzte Woche farbig' },
+];
+const GFX_IDS = CARD_GFX.map((c) => c.id);
+export const COLUMN_BY_ID = new Map([...STD_COLUMNS, ...CARD_GFX].map((c) => [c.id, c]));
 
 const LIVE_ONLY = ['ls_price', 'ls_chg', 'dyn', 'atrp'];
 /** Seit 22.12.2026 wählbar, ausgeliefert ausgeblendet. */
@@ -96,31 +104,33 @@ export const DEFAULT_LAYOUTS = {
 /** Kartenansicht (seit 30.12.2026, Vorgabe David): 1 bis `CARD_MAX` Werte je Karte. Breite Spalten passen dort nicht und sind nicht wählbar. */
 export const CARD_MAX = 3;
 /** Ohne Live-Schalter stehen Kurslinie mit Trend und Signal fest (31.12.2026, Vorgabe David), daneben ist Platz für zwei Werte. */
-export const cardMax = (name) => (name === 'cards' ? 2 : CARD_MAX);
+export const cardMax = (name) => (name === 'cards' ? 2 : name === 'cards_live' ? 4 : CARD_MAX);
 const CARD_SKIP = ['name', 'isin_cc', 'range_pos', 'range52', 'trade_rule', 'setup_mix', 'formation'];
 /** Ohne Live-Schalter: nur, was sich laufend ändert. Score, Substanz, Börsenwert und Kursziel stehen in der festen Zeile der Karte. */
 const CARD_ON = ['s200_dist', 'tv_rsi'];
 /** Fassung der Voreinstellung „Karten“: ältere gespeicherte Auswahl gilt nicht mehr, danach bleibt jede eigene Wahl. */
 const CARD_REV = 4;
 /** Zweites Set mit aktivem Live-Schalter (Layout `cards_live`, Vorgabe David), wie „Live“ bei der Tabelle. */
-const CARD_LIVE_ON = ['ls_price', 'ls_chg', 'atrp'];
+const CARD_LIVE_ON = ['atrp_bar', 'ls_price', 'ls_chg', 'atrp'];
+/** Ab Fassung 2 vier Plätze: Eine ältere eigene Auswahl bleibt, der ATRP-Balken kommt an die Stelle der früheren Kurslinie. */
+const CARD_LIVE_REV = 2;
 export const isCardLayout = (name) => name === 'cards' || name === 'cards_live';
 /** Klartext im Kartenkopf statt der Tabellenkürzel. */
-export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt', ls_chg: 'LS heute', tv_sma200_dist: 'SMA200', s200_dist: 'SMA200', substanz: 'Substanz' };
+export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1 Monat', tv_perf3m: '3 Monate', tv_overall_score: 'Alt', ls_chg: 'LS heute', tv_sma200_dist: 'SMA200', s200_dist: 'SMA200', substanz: 'Substanz', atrp_bar: '% ATR', day_line: 'Verlauf', day_span: 'Spanne', line_3m: '3 M' };
 /** Schmale Spalten der Karte in px, alle übrigen 62. */
 const CARD_W = { tv_rsi: 52, substanz: 56, score_neu: 48 };
 /** `signal` = Spalte für das Signal nach dem ersten Wert (ohne Live-Schalter). */
-export const cardWidths = (ids, signal = false) => ids.map((id, i) => `${CARD_W[id] ?? 62}px${signal && !i ? ' 52px' : ''}`).join(' ');
+export const cardWidths = (ids, signal = false) => ids.map((id, i) => (GFX_IDS.includes(id) ? 'minmax(34px, 58px)' : signal ? `${CARD_W[id] ?? 62}px${!i ? ' 52px' : ''}` : `minmax(48px, ${CARD_W[id] ?? 62}px)`)).join(' ');
 const CARD_IDS = [...CARD_ON, ...ALL_IDS.filter((id) => !CARD_ON.includes(id) && !CARD_SKIP.includes(id))];
 DEFAULT_LAYOUTS.cards = { order: CARD_IDS, off: CARD_IDS.slice(cardMax('cards')) };
 /** Gewählte Werte vorn, höchstens `cardMax`, mindestens einer. */
 function cardLayout(stored, name) {
-  const def = name === 'cards_live' ? CARD_LIVE_ON : CARD_ON;
-  const known = (l) => [...new Set(l ?? [])].filter((id) => CARD_IDS.includes(id));
+  const live = name === 'cards_live', def = live ? CARD_LIVE_ON : CARD_ON, ids = live ? [...GFX_IDS, ...CARD_IDS] : CARD_IDS;
+  const known = (l) => [...new Set(l ?? [])].filter((id) => ids.includes(id));
   const off = new Set(stored?.off ?? []);
   let on = stored ? known(stored.order).filter((id) => !off.has(id)).slice(0, cardMax(name)) : def;
   if (!on.length) on = def;
-  const rest = CARD_IDS.filter((id) => !on.includes(id));
+  const rest = ids.filter((id) => !on.includes(id));
   return { order: [...on, ...rest], off: rest };
 }
 
@@ -137,6 +147,10 @@ export function resolveLayout(name, stored = loadAll()[name]) {
   if (name === 'cards' && stored && stored.rev !== CARD_REV) {   // Fassung 3 hatte einen Platz: der gewählte Wert bleibt, der SMA200-Abstand kommt davor
     const own = stored.rev === 3 && stored.order?.find((id) => !stored.off?.includes(id));
     stored = own && own !== 's200_dist' ? { order: ['s200_dist', own], off: [] } : undefined;
+  }
+  if (name === 'cards_live' && stored && stored.rev !== CARD_LIVE_REV) {
+    const off = new Set(stored.off ?? []);
+    stored = { order: ['atrp_bar', ...(stored.order ?? []).filter((id) => !off.has(id)).slice(0, 3)], off: [] };
   }
   if (isCardLayout(name)) return cardLayout(stored, name);
   const def = DEFAULT_LAYOUTS[name] ?? DEFAULT_LAYOUTS.standard;
@@ -169,7 +183,7 @@ function storeAll(all) {
 
 export function saveLayout(name, layout) {
   const all = loadAll();
-  all[name] = { order: [...layout.order], off: [...layout.off], ...(name === 'cards' && { rev: CARD_REV }) };
+  all[name] = { order: [...layout.order], off: [...layout.off], ...(name === 'cards' && { rev: CARD_REV }), ...(name === 'cards_live' && { rev: CARD_LIVE_REV }) };
   return storeAll(all);
 }
 
