@@ -1,0 +1,37 @@
+name: Rückhol-Scan – Papierkorb wöchentlich, Friedhof monatlich
+
+on:
+  # Sonntags früh, mit den Schlusskursen vom Freitag und vor der nächsten Rotation. Den Friedhof prüft der erste Lauf im Monat.
+  schedule:
+    - cron: '23 5 * * 0'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Probelauf (nur anzeigen, nichts zurückholen)'
+        type: boolean
+        default: true
+      grave:
+        description: 'Friedhof jetzt mitprüfen, auch wenn er diesen Monat schon dran war'
+        type: boolean
+        default: false
+
+# Gleiche Gruppe wie Auto-Rotation und Monitor-Bericht: alle schreiben market-Blob, Archiv und Papierkorb.
+concurrency:
+  group: monitor-report
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/restore-scan/test.mjs
+      - run: node tools/restore-scan/run.mjs
+        env:
+          DISCOVERY_BACKEND_URL: ${{ secrets.DISCOVERY_BACKEND_URL }}
+          DISCOVERY_SECRET: ${{ secrets.DISCOVERY_SECRET }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '' }}
+          GRAVE: ${{ github.event_name == 'workflow_dispatch' && inputs.grave && '1' || '' }}

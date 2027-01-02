@@ -1,0 +1,21 @@
+// Prüfung des Rückhol-Scans: node tools/restore-scan/test.mjs
+import assert from 'node:assert';
+import { reject, rank, graveDue, revive } from './pick.mjs';
+import { loadExclusions, loadFocus } from '../auto-rotation/hard-filter.mjs';
+const ctx = { excl: loadExclusions(), focus: loadFocus() };
+const c = (o = {}, t = {}) => ({ symbol: 'AA', exchange: 'NYSE', name: 'Muster', sector: 'Technology Services', sub_sector: 'Packaged Software', tv_data: { atrp: 2, close: 100, sma200: 90, price_52_week_high: 110, ...t }, ...o });
+const r = (score, sub, proxy = false) => ({ score, sub, proxy });
+assert.equal(reject(c(), r(67, 67), ctx), null);
+assert.equal(reject(c(), r(99, 66), ctx), 'Werte zu schwach');
+assert.equal(reject(c(), r(99, 99, true), ctx), 'ohne volle Werte');
+assert.equal(reject(c(), r(99, null), ctx), 'ohne volle Werte');
+assert.equal(reject(c({ _stale: true }), r(99, 99), ctx), 'keine Daten');
+assert.equal(reject(c({ sub_sector: 'Oil Refining/Marketing' }), r(99, 99), ctx), 'Sperrliste');
+assert.equal(reject(c({}, { close: 60 }), r(99, 99), ctx), 'fallendes Messer');
+assert.equal(reject(c({}, { atrp: 0.2 }), r(99, 99), ctx), 'Kurs steht fast');
+assert.deepEqual(rank([{ c: c(), r: r(99, 67) }, { c: c(), r: r(70, 70) }]).map((x) => x.r.score), [70, 99]);
+assert(graveDue([], Date.parse('2027-01-03'))); assert(graveDue([{ at: '2027-01-03T06:00:00Z', grave: null }], Date.parse('2027-01-10')));
+assert(!graveDue([{ at: '2027-01-03T06:00:00Z', grave: {} }], Date.parse('2027-01-31T12:00Z'))); assert(graveDue([{ at: '2027-01-31T22:00:00Z', grave: {} }], Date.parse('2027-02-07')));
+const v = revive('ASML:EURONEXT', { isin: 'NL0010273215', name: 'ASML' }, { suffixes: {}, buildLinks: () => ({}), id: 'x', now: 'n' });
+assert.equal(v.yahoo_symbol, 'ASML.AS'); assert.equal(v.exchange, 'EURONEXT');
+console.log('ok');
