@@ -16,7 +16,7 @@ import { isEtf } from '../../ui/lib/instrument-type.js';
 import { rowOf } from '../auto-rotation/select.mjs';
 import { loadExclusions, loadFocus, lsTradable } from '../auto-rotation/hard-filter.mjs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
-import { RESTORE, keyOf, reject, rank, graveDue, revive } from './pick.mjs';
+import { RESTORE, keyOf, reject, surge, rank, graveDue, revive } from './pick.mjs';
 
 const mem = new Map();
 globalThis.localStorage ??= { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
@@ -34,29 +34,35 @@ async function storage(body) {
 const read = (b) => storage({ op: 'read', blob_type: b });
 const normKey = (c) => `${String(c.symbol ?? '').toUpperCase()}:${normalizeExchange(c.exchange) || c.exchange || ''}`;
 
-async function check(cands, label, ctx) {
+async function check(cands, source, ctx) {
+  const label = source === 'trash' ? 'Papierkorb' : 'Friedhof';
   const why = {};
   const count = (w) => { why[w] = (why[w] ?? 0) + 1; };
   if (!cands.length) return { picked: [], why, checked: 0 };
   const updates = await fetchTVEnrichment(cands, { ...auth, onProgress: () => {} }).catch((e) => { if (cands.length >= 20) throw e; log(`${label}: ${e.message}`); return new Map(); });
   if (cands.length >= 20 && updates.size < cands.length * 0.5) throw new Error(`${label}: nur ${updates.size} von ${cands.length} Titeln mit TV-Daten`);
-  const pass = [], near = [];
+  const pass = [], jump = [], near = [];
   for (const c0 of cands) {
     const u = updates.get(c0.id), c = u ? { ...c0, ...u } : { ...c0, _stale: true };
     if (isEtf(c)) { count('ETF'); continue; }
     const r = rowOf(c), no = reject(c, r, ctx);
     if (!no) { pass.push({ c, r, u }); continue; }
+    const up = surge(c, source, ctx);
+    if (up) { jump.push({ c, r, u, up }); continue; }
     count(no);
     if (no === 'Werte zu schwach') near.push({ c, r });
   }
   const picked = [];
-  for (const x of rank(pass)) {
-    if (picked.length >= RESTORE.max) { count('über der Höchstzahl'); continue; }
-    const ls = await lsTradable(x.c);
-    if (ls !== true) { count(ls === false ? 'nicht bei LS' : 'LS unklar'); continue; }
-    picked.push(x);
+  for (const list of [rank(pass), jump.sort((a, b) => b.up.pct - a.up.pct)]) {
+    let n = 0;
+    for (const x of list) {
+      if (n >= RESTORE.max) { count('über der Höchstzahl'); continue; }
+      const ls = await lsTradable(x.c);
+      if (ls !== true) { count(ls === false ? 'nicht bei LS' : 'LS unklar'); continue; }
+      picked.push(x); n++;
+    }
   }
-  const line = ({ c, r }) => `  ${String(c.symbol).padEnd(8)} ${String(r.name).slice(0, 28).padEnd(28)} ${String(r.score).padStart(3)}/${String(r.sub).padStart(3)}  vorher ${c._old?.score ?? '–'}/${c._old?.sub ?? '–'}  ${c._old?.reason ?? ''}`;
+  const line = ({ c, r, up }) => `  ${String(c.symbol).padEnd(8)} ${String(r.name).slice(0, 28).padEnd(28)} ${String(r.score).padStart(3)}/${String(r.sub).padStart(3)}  vorher ${c._old?.score ?? '–'}/${c._old?.sub ?? '–'}  ${up ? `+${up.pct} % ${up.label}  ` : ''}${c._old?.reason ?? ''}`;
   log(`\n${label}: ${cands.length} geprüft · ${picked.length} zurück · ${JSON.stringify(why)}`);
   picked.forEach((x) => log(line(x)));
   if (near.length) { log(' Knapp daran vorbei:'); rank(near).slice(0, 10).forEach((x) => log(line(x))); }
@@ -71,9 +77,9 @@ async function main() {
   const tc = trash?.candidates ?? [], gi = Object.entries(grave?.items ?? {});
   log(`${dry ? 'Probelauf' : 'SCHARF'} · Papierkorb ${tc.length} (${tc.filter((c) => c._trash?.blocked).length} gesperrt) · Friedhof ${gi.length} (${gi.filter(([, g]) => g.blocked).length} gesperrt)`);
 
-  const errors = [], item = ({ c, r }, from) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: r.name, from, score: r.score, sub: r.sub, was: { score: c._old?.score ?? null, sub: c._old?.sub ?? null, reason: c._old?.reason ?? null, at: c._old?.at ?? null } });
+  const errors = [], item = ({ c, r, up }, from) => ({ symbol: c.symbol, exchange: c.exchange ?? '', name: r.name, from, score: r.score, sub: r.sub, surge: up ?? null, was: { score: c._old?.score ?? null, sub: c._old?.sub ?? null, reason: c._old?.reason ?? null, at: c._old?.at ?? null } });
   // Papierkorb
-  const t = await check(tc.filter((c) => !c._trash?.blocked && !have.has(normKey(c))).map((c) => ({ ...c, _old: c._trash })), 'Papierkorb', ctx);
+  const t = await check(tc.filter((c) => !c._trash?.blocked && !have.has(normKey(c))).map((c) => ({ ...c, _old: c._trash })), 'trash', ctx);
   let back = [];
   if (!dry && t.picked.length) {
     const r = await storage({ op: 'restore_candidates', candidate_ids: t.picked.map((x) => x.c.id) });
@@ -94,13 +100,13 @@ async function main() {
     suffixes.VIE ??= '.VI';
     const backKeys = new Set(back.map((x) => keyOf(x.c)));
     const list = gi.filter(([k, v]) => !v.blocked && !backKeys.has(k)).map(([k, v]) => ({ ...revive(k, v, { suffixes, buildLinks, id: randomUUID(), now }), _old: v, _key: k })).filter((c) => !have.has(normKey(c)));
-    g = await check(list, 'Friedhof', ctx);
+    g = await check(list, 'grave', ctx);
     if (dry) risen = g.picked;
     else for (const x of g.picked) {
       const { _old, _key, _stale, ...c } = x.c;
-      const info = `Vom Friedhof zurück: Score ${x.r.score} · Substanz ${x.r.sub}`;
+      const info = `Vom Friedhof zurück: ${x.up ? `+${x.up.pct} % im Monat · ` : ''}Score ${x.r.score ?? '–'} · Substanz ${x.r.sub ?? '–'}`;
       c.restored_at = now;
-      c.sources = [{ adapter: 'restore-scan', source_url: null, discovered_at: now, signal_type: 'custom_screen', raw_signal: { score: x.r.score, substanz: x.r.sub, before: { score: _old.score ?? null, sub: _old.sub ?? null, reason: _old.reason ?? null } }, info_snippet: info }];
+      c.sources = [{ adapter: 'restore-scan', source_url: null, discovered_at: now, signal_type: 'custom_screen', raw_signal: { surge: x.up?.pct ?? null, score: x.r.score, substanz: x.r.sub, before: { score: _old.score ?? null, sub: _old.sub ?? null, reason: _old.reason ?? null } }, info_snippet: info }];
       try { await storage({ op: 'append_candidate', candidate: c }); risen.push(x); } catch (e) { errors.push(`${c.symbol}: ${e.message}`); }
     }
     if (!dry && risen.length) {

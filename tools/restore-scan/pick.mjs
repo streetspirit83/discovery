@@ -8,16 +8,24 @@
  *   - kein fallendes Messer, kein fast stehender Kurs (Übernahme)
  *   - Score UND Substanz ≥ 67 (wie Marktlauf und Gruppe „Beides“ der Rotation) ODER ein Wert ≥ 80 und der andere über 20 bzw. nicht rechenbar
  *     (Banken haben keine Substanz; 20 = Untergrenze der Rotation). Aussortiert wurden zuletzt Titel, deren besserer Wert unter etwa 67 lag.
+ * Unabhängig davon (Vorgabe David, 02.01.2027) genügt ein Kurssprung: Papierkorb ≥ +15 % in der Woche, Friedhof ≥ +30 % im Monat (`surge`). Dann zählen Score,
+ * Substanz, Messer und Kursschwankung nicht, wohl aber Sperre, Sperrliste, Fokus und Lang & Schwarz. Eigenes Kontingent, damit sich beide Wege nicht verdrängen.
  * Danach prüft run.mjs Lang & Schwarz. Höchstens `max` je Lauf und Quelle, die besten nach dem schwächeren Wert zuerst.
  */
 import { excludedBy, inFocus } from '../auto-rotation/hard-filter.mjs';
 
-export const RESTORE = { min: 67, single: 80, floor: 20, max: 20, minAtrp: 0.8, knife: 30 };
+export const RESTORE = { min: 67, single: 80, floor: 20, max: 20, minAtrp: 0.8, knife: 30, surge: { trash: { field: 'perf_w', min: 15, label: 'Woche' }, grave: { field: 'perf_1m', min: 30, label: 'Monat' } } };
 export const keyOf = (c) => `${String(c.symbol ?? '').toUpperCase()}:${String(c.exchange ?? '').toUpperCase()}`;
 const weaker = (r) => Math.min(r.score ?? 0, r.sub ?? 0), best = (r) => Math.max(r.score ?? 0, r.sub ?? 0);
 const both = (r, R = RESTORE) => weaker(r) >= R.min;
 const single = (r, R) => best(r) >= R.single && (r.sub == null || r.sub > R.floor) && r.score > R.floor;
 
+/** Kurssprung → { pct, label } oder null. `source` = trash | grave; Sperrliste, Fokus und frische Daten gelten trotzdem. */
+export function surge(c, source, { excl, focus, rules: R = RESTORE }) {
+  const g = R.surge[source], pct = c.tv_data?.[g.field];
+  if (c._stale || !Number.isFinite(pct) || pct < g.min || excludedBy(c, excl) || !inFocus(c, focus)) return null;
+  return { pct: Math.round(pct * 10) / 10, label: g.label };
+}
 /** Grund, warum ein Titel nicht zurückkommt, oder null. `r` = rowOf(c). */
 export function reject(c, r, { excl, focus, rules: R = RESTORE }) {
   const t = c.tv_data ?? {};
