@@ -44,13 +44,3 @@ export const rank = (list) => [...list].sort((a, b) => both(b.r) - both(a.r) || 
 /** Friedhof einmal je Kalendermonat (Berlin), unabhängig davon, wie spät GitHub startet. */
 export const monthOf = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }).slice(0, 7);
 export const graveDue = (runs, now) => !(runs ?? []).some((x) => x.grave && monthOf(x.at) === monthOf(now));
-
-const SUFFIX_EURONEXT = { FR: '.PA', NL: '.AS', BE: '.BR', PT: '.LS' };
-/** Friedhof-Eintrag ("SYM:BÖRSE" → minimale Daten) → vollständiger Kandidat für die Inbox. */
-export function revive(key, g, { suffixes, buildLinks, id, now }) {
-  const i = key.lastIndexOf(':'), symbol = key.slice(0, i), exchange = key.slice(i + 1);
-  const suffix = exchange === 'EURONEXT' ? SUFFIX_EURONEXT[String(g.isin ?? '').slice(0, 2)] ?? '.PA' : suffixes[exchange] ?? '';
-  const yahoo_symbol = symbol.replace(/[._]/g, '-') + suffix;
-  return { id, symbol, exchange, yahoo_symbol, isin: g.isin ?? null, name: g.name ?? symbol, sources: [], links: buildLinks({ exchange, symbol, yahooSymbol: yahoo_symbol }),
-    workspace_state: 'new', notes: '', enrichment: null, first_discovered_at: now, last_updated_at: now };
-}

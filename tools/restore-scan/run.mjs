@@ -9,14 +9,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { fetchTVEnrichment } from '../../ui/lib/tv-enrichment.js';
-import { buildLinks } from '../../ui/lib/link-builder.js';
-import { MARKETS } from '../../ui/lib/tv-fields.js';
+import { revive } from '../../ui/lib/graveyard.js';
 import { normalizeExchange } from '../../ui/lib/exchange-map.js';
 import { isEtf } from '../../ui/lib/instrument-type.js';
 import { rowOf } from '../auto-rotation/select.mjs';
 import { loadExclusions, loadFocus, lsTradable } from '../auto-rotation/hard-filter.mjs';
 import { fetchRetry, IDEMPOTENT_OPS } from '../lib/fetch-retry.mjs';
-import { RESTORE, keyOf, reject, surge, rank, graveDue, revive } from './pick.mjs';
+import { RESTORE, keyOf, reject, surge, rank, graveDue } from './pick.mjs';
 
 const mem = new Map();
 globalThis.localStorage ??= { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
@@ -96,10 +95,8 @@ async function main() {
   const due = gi.length > 0 && (process.env.GRAVE === '1' || graveDue(runs, startedAt));   // leer zählt nicht als Monatsprüfung
   let g = null, risen = [];
   if (due) {
-    const suffixes = Object.fromEntries(MARKETS.flatMap((m) => m.exchanges.map((e) => [e, m.yahooSuffix])));
-    suffixes.VIE ??= '.VI';
     const backKeys = new Set(back.map((x) => keyOf(x.c)));
-    const list = gi.filter(([k, v]) => !v.blocked && !backKeys.has(k)).map(([k, v]) => ({ ...revive(k, v, { suffixes, buildLinks, id: randomUUID(), now }), _old: v, _key: k })).filter((c) => !have.has(normKey(c)));
+    const list = gi.filter(([k, v]) => !v.blocked && !backKeys.has(k)).map(([k, v]) => ({ ...revive(k, v, { id: randomUUID(), now }), _old: v, _key: k })).filter((c) => !have.has(normKey(c)));
     g = await check(list, 'grave', ctx);
     if (dry) risen = g.picked;
     else for (const x of g.picked) {

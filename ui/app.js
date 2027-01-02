@@ -24,7 +24,8 @@ import { triggeredCount } from './lib/alerts.js?v=20261231w';
 import { renderMarketsModal } from './components/markets-modal.js?v=20261231w';
 import { loadTvMarket, tvMarketCached } from './lib/tv-market-data.js?v=20261221g';
 import { sma200DistPct } from './lib/sma200-extremes.js?v=20261106b';
-import { renderDashboardModal } from './components/dashboard-modal.js?v=20261231zc';
+import { renderDashboardModal } from './components/dashboard-modal.js?v=20270102a';
+import { graveList, revive } from './lib/graveyard.js?v=20270102a';
 import { latestPickKeys } from './components/daily-picks-panel.js?v=20261230a';
 import { deskOf } from './lib/sector-desk.js?v=20261221c';
 import { loadMarketRegime, marketRegime, regimeStale } from './lib/market-regime.js?v=20261226h';
@@ -1878,6 +1879,32 @@ async function restoreTrash(id) {
     const to = r?.restored?.[0]?.to;
     if (!to) throw new Error('Titel nicht mehr im Papierkorb');
     toast(`Zurück ${to === 'watch' ? 'in der Watchlist' : 'im Archiv'}`, 'success');
+  } catch (err) {
+    toast(`Zurückholen fehlgeschlagen: ${err.message}`, 'error');
+    return false;
+  }
+  await reloadBuckets();
+  return true;
+}
+
+/** Vom Friedhof in die Inbox: erst anlegen, dann den Eintrag löschen (bricht es dazwischen ab, ist der Titel doppelt statt verloren). */
+async function restoreGrave(key) {
+  if (useMock) return false;
+  try {
+    const g = (await storageClient.readBlob('graveyard'))?.items?.[key];
+    if (!g) throw new Error('Titel nicht mehr auf dem Friedhof');
+    const now = new Date().toISOString(), c = revive(key, g, { id: crypto.randomUUID(), now });
+    for (const b of ['watch', 'archive', 'inbox', 'export']) {
+      if ((await ensureBlob(b))?.candidates?.some((x) => candidateKey(x) === candidateKey(c))) throw new Error('Titel liegt schon in der App');
+    }
+    c.restored_at = now;
+    c.sources = [{ adapter: 'manual', source_url: null, discovered_at: now, signal_type: 'manual', raw_signal: {}, info_snippet: 'Von Hand vom Friedhof geholt' }];
+    const tv = await fetchTVEnrichment([c], { backendUrl: localStorage.getItem('discovery_backend_url'), secret: localStorage.getItem('discovery_secret') }).catch(() => null);
+    Object.assign(c, tv?.get(c.id) ?? {});
+    await storageClient.appendCandidate(c);
+    const cur = await storageClient.readBlob('graveyard');
+    if (cur?.items) { delete cur.items[key]; await storageClient.writeBlob('graveyard', cur); }
+    toast(`${c.symbol} liegt in der Inbox`, 'success');
   } catch (err) {
     toast(`Zurückholen fehlgeschlagen: ${err.message}`, 'error');
     return false;
@@ -3990,6 +4017,8 @@ function openMonitor({ tab = 'dynamics', map = null, unfiltered = false } = {}) 
       onRotated: (r) => { toast(r.mode === 'live' ? 'Rotation fertig, Listen werden neu geladen' : 'Probelauf fertig', 'success'); if (r.mode === 'live') reloadBuckets(); },
       loadTrash: async () => (useMock ? [] : ((await storageClient.readBlob('trash'))?.candidates ?? []).sort((a, b) => String(b._trash?.at).localeCompare(String(a._trash?.at)))),
       onRestoreTrash: (id) => restoreTrash(id),
+      loadGrave: async () => (useMock ? [] : graveList(await storageClient.readBlob('graveyard'))),
+      onRestoreGrave: (key) => restoreGrave(key),
       // Gruppen-Auswahl im Monitor: Titel auswählen, „nur Auswahl“ an → Bulk-Leiste.
       onSelectInList: (ids) => showPinnedInList(ids),
       onOpenDetail: (candidate, ctrl) => {

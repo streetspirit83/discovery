@@ -101,7 +101,7 @@ const autoFold = (title, body, attrs = '') => `<details class="dash-card rk-week
 const autoList = (items, find, badge = () => '') => `<div class="rk-list">${items.map((it) => autoRowHtml(it, find, badge(it))).join('')}</div>`;
 
 /* ── Änderungsprotokoll: jede automatische Änderung eine Zeile, filterbar nach Art, je Lauf oder über alle Läufe ── */
-const LOG_KINDS = [['watch', 'Watchlist'], ['archive', 'Archiv'], ['eye', 'Auge'], ['trash', 'Papierkorb'], ['grave', 'Friedhof']];
+const LOG_KINDS = [['watch', 'Watchlist'], ['archive', 'Archiv'], ['eye', 'Auge'], ['trash', 'Papierkorb'], ['grave', 'Friedhof'], ['back', 'Zurückgeholt']];
 const LOG_PAGE = 40;
 /** Bericht → flache Liste [{kind, tone, way, symbol, exchange, name, score, sub, why, dry, at}]. */
 export function rotationChanges(r) {
@@ -119,27 +119,46 @@ export function rotationChanges(r) {
   add('grave', 'mut', r.buried_items, () => 'Papierkorb → Friedhof', (it) => it.why ?? '');
   return out;
 }
-function logHtml(reports, r, { all, kind, max }, find) {
+/** Läufe des Rückhol-Scans (`auto_rotation.restores`) → Protokollzeilen mit Grund und Werten beim Aussortieren. */
+export function restoreChanges(restores) {
+  const why = (it) => {
+    const s = it.surge, strong = it.score >= 67 && it.sub >= 67;
+    const reason = s ? `+${String(s.pct).replace('.', ',')} % ${s.label === 'Monat' ? 'im Monat' : 'in der Woche'}` : strong ? 'Score und Substanz stark' : it.score >= (it.sub ?? 0) ? 'Score sehr stark' : 'Substanz sehr stark';
+    return it.was ? `${reason} · vorher ${n0(it.was.score)} · ${n0(it.was.sub)}` : reason;
+  };
+  return (restores ?? []).flatMap((run) => [['trash', 'Aus dem Papierkorb'], ['grave', 'Friedhof → Inbox']].flatMap(([src, way]) =>
+    (run[src]?.back ?? []).map((it) => ({ kind: 'back', tone: 'pos', way, why: why(it), symbol: it.symbol, exchange: it.exchange, name: it.name, score: it.score, sub: it.sub, at: run.at, dry: false }))));
+}
+const shortDay = (at) => new Date(at).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+function restoreNote(restores) {
+  const last = restores?.[0];
+  if (!last) return 'Noch keine Prüfung gelaufen. Der Papierkorb ist jeden Sonntag früh dran, der Friedhof einmal im Monat.';
+  const part = (x, label) => (x ? `${label} ${x.checked} geprüft, ${x.back?.length ?? 0} zurück` : '');
+  return `Letzte Prüfung ${shortDay(last.at)}: ${[part(last.trash, 'Papierkorb'), part(last.grave, 'Friedhof')].filter(Boolean).join(' · ')}.`;
+}
+function logHtml(reports, r, { all, kind, max }, find, restores) {
   const src = all ? reports.filter((x) => x.mode === 'live') : [r];
-  const items = src.flatMap(rotationChanges);
-  const shown = kind ? items.filter((x) => x.kind === kind) : items;
+  // Zurückgeholtes gehört zu eigenen Läufen: Der Filter zeigt immer alle, in „Alle“ zählt es nur über alle Läufe mit.
+  const back = restoreChanges(restores), own = src.flatMap(rotationChanges);
+  const items = all ? [...own, ...back].sort((a, b) => String(b.at).localeCompare(String(a.at))) : own;
+  const shown = kind === 'back' ? back : kind ? items.filter((x) => x.kind === kind) : items;
   const chip = (attr, on, label) => `<button type="button" class="chip-btn${on ? ' is-active' : ''}" ${attr} aria-pressed="${on}">${label}</button>`;
-  const day = (at) => new Date(at).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
   const row = (x) => {
     const hit = find(x.symbol, x.exchange);
     const tag = hit ? 'button' : 'div';
     return `<${tag}${hit ? ` type="button" data-rk-id="${esc(hit.id)}"` : ''} class="rl-row rl-row--${x.tone}" title="${esc(x.name ?? '')}">
       <b class="rl-sym">${esc(x.symbol)}</b><span class="rl-way">${esc(x.way)}</span>
       <span class="rl-val">${x.score == null && x.sub == null ? '' : `${esc(n0(x.score))} · ${esc(n0(x.sub))}`}</span>
-      <span class="rl-why">${all ? `${esc(day(x.at))} · ` : ''}${esc(x.why)}</span></${tag}>`;
+      <span class="rl-why">${all || x.kind === 'back' ? `${esc(shortDay(x.at))} · ` : ''}${esc(x.why)}</span></${tag}>`;
   };
-  const count = (k) => items.filter((x) => x.kind === k).length;
+  const count = (k) => (k === 'back' ? back.length : items.filter((x) => x.kind === k).length);
   return `<section class="dash-card"><header class="dash-card__head"><h3>${!all && r.mode !== 'live' ? 'Was sich ändern würde' : 'Automatische Änderungen'}</h3>
       <span class="rk-stand">Score · Substanz</span></header>
     <div class="dash-card__body">
       <div class="rk-days" role="group" aria-label="Zeitraum">${chip('data-rl-all="0"', !all, 'Dieser Lauf')}${chip('data-rl-all="1"', all, 'Alle Läufe')}</div>
-      <div class="rk-days" role="group" aria-label="Art der Änderung">${chip('data-rl-kind=""', !kind, `Alle ${items.length}`)}${LOG_KINDS.filter(([k]) => count(k) || kind === k).map(([k, l]) => chip(`data-rl-kind="${k}"`, kind === k, `${l} ${count(k)}`)).join('')}</div>
-      ${shown.length ? `<div class="rl-list">${shown.slice(0, max).map(row).join('')}</div>` : '<p class="dash-muted">Keine Änderung.</p>'}
+      <div class="rk-days" role="group" aria-label="Art der Änderung">${chip('data-rl-kind=""', !kind, `Alle ${items.length}`)}${LOG_KINDS.filter(([k]) => count(k) || kind === k || k === 'back').map(([k, l]) => chip(`data-rl-kind="${k}"`, kind === k, `${l} ${count(k)}`)).join('')}</div>
+      ${kind === 'back' ? `<p class="rk-tags">${esc(restoreNote(restores))}</p>` : ''}
+      ${shown.length ? `<div class="rl-list">${shown.slice(0, max).map(row).join('')}</div>` : `<p class="dash-muted">${kind === 'back' ? 'Noch nichts zurückgeholt.' : 'Keine Änderung.'}</p>`}
       ${shown.length > max ? `<button type="button" class="btn btn-sm btn-secondary" data-rl-more>Weitere ${Math.min(LOG_PAGE, shown.length - max)} von ${shown.length - max} zeigen</button>` : ''}
     </div></section>`;
 }
@@ -163,7 +182,7 @@ function trashHtml(trash, open, days) {
   else if (items) {
     const left = (c) => Math.max(0, Math.ceil(days - (Date.now() - Date.parse(c._trash?.at ?? 0)) / 864e5));
     const max = trash.all ? items.length : 40;
-    body = `<p class="rk-tags">Nach ${days} Tagen kommt ein Titel auf den Friedhof und ist in der App nicht mehr zu sehen. Zurückgeholte Titel löscht die Rotation 30 Tage lang nicht wegen der Obergrenze.</p>
+    body = `<p class="rk-tags">Nach ${days} Tagen kommt ein Titel auf den Friedhof. Sonntags holt die App starke Titel von selbst zurück. Zurückgeholte Titel löscht die Rotation 30 Tage lang nicht wegen der Obergrenze.</p>
       <div class="rk-list">${items.slice(0, max).map((c) => `<div class="rk-row rk-row--off"><span class="rk-head">
         <span class="rk-id"><span class="rk-sym">${esc(c.symbol)}</span><span class="rk-name">${esc(c.name ?? c.tv_data?.description ?? '')}</span></span>
         <button type="button" class="btn btn-sm btn-secondary" data-trash-back="${esc(c.id)}">Zurückholen</button></span>
@@ -173,7 +192,25 @@ function trashHtml(trash, open, days) {
   return autoFold(`Papierkorb${items ? ` (${items.length})` : ''}`, body, ` data-rot-trash${open ? ' open' : ''}`);
 }
 
-export function rotationTabHtml({ auto, find, day = null, running = false, trash = null, trashOpen = false, log = LOG_START } = {}) {
+/* Friedhof: grave = { items } | { loading } | { err } | null; items aus lib/graveyard.js (`graveList`) */
+function graveHtml(grave, open) {
+  let body = '<p class="dash-muted"><span class="ls-loading"></span> Lade Friedhof …</p>';
+  const items = grave?.items;
+  if (grave?.err) body = `<p class="dash-muted">Friedhof konnte nicht geladen werden: ${esc(grave.err)}</p>`;
+  else if (items && !items.length) body = '<p class="dash-muted">Der Friedhof ist leer.</p>';
+  else if (items) {
+    const max = grave.all ? items.length : 40;
+    body = `<p class="rk-tags">Hier liegen nur noch Name, Werte und Grund. Einmal im Monat holt die App starke Titel von selbst zurück. Zurückgeholte Titel landen ohne frühere Notizen in der Inbox.</p>
+      <div class="rk-list">${items.slice(0, max).map((g) => `<div class="rk-row rk-row--off"><span class="rk-head">
+        <span class="rk-id"><span class="rk-sym">${esc(g.symbol)}</span><span class="rk-name">${esc(g.name ?? '')}</span></span>
+        <button type="button" class="btn btn-sm btn-secondary" data-grave-back="${esc(g.key)}">Zurückholen</button></span>
+        <p class="rk-note">${g.at ? `${esc(shortDay(g.at))} · ` : ''}${esc(g.reason ?? '')}${g.blocked ? ' · dauerhaft gesperrt' : ''}</p></div>`).join('')}</div>
+      ${items.length > max ? `<button type="button" class="btn btn-sm btn-secondary" data-grave-all>Alle ${items.length} zeigen</button>` : ''}`;
+  }
+  return autoFold(`Friedhof${items ? ` (${items.length})` : ''}`, body, ` data-rot-grave${open ? ' open' : ''}`);
+}
+
+export function rotationTabHtml({ auto, find, day = null, running = false, trash = null, trashOpen = false, grave = null, graveOpen = false, log = LOG_START } = {}) {
   find ??= () => null;
   const reports = (auto?.reports ?? []).filter((r) => (r.rules?.version ?? 0) >= 6);
   const mode = auto?.mode === 'live' ? 'live' : 'dry';
@@ -183,7 +220,7 @@ export function rotationTabHtml({ auto, find, day = null, running = false, trash
       <button type="button" class="btn btn-sm btn-primary" data-rot-now${running ? ' disabled' : ''}>${running ? '<span class="ls-loading"></span> Läuft …' : 'Jetzt rotieren'}</button>
       <span class="rk-stand">${mode === 'live' ? 'Der nächste Lauf verschiebt.' : 'Der nächste Lauf verschiebt nichts.'} Läuft werktags nach US-Schluss.</span>
     </div>`;
-  const bin = trashHtml(trash, trashOpen, reports[0]?.rules?.trashDays ?? 14);
+  const bin = trashHtml(trash, trashOpen, reports[0]?.rules?.trashDays ?? 14) + graveHtml(grave, graveOpen);
   if (!reports.length) return `${modeBar}<p class="dash-muted">Noch kein Lauf mit den neuen Regeln (Score und Substanz).</p>${bin}`;
 
   const r = reports.find((x) => x.at === day) ?? reports[0];
@@ -225,7 +262,7 @@ export function rotationTabHtml({ auto, find, day = null, running = false, trash
     <p class="rk-stand">Lauf vom ${esc(runLabel(r))}</p>
     <p class="rk-lead">${esc(status)}</p>
     ${autoCard('Überblick', facts)}
-    ${logHtml(reports, r, log, find)}
+    ${logHtml(reports, r, log, find, auto?.restores)}
     ${parts.filter(Boolean).join('\n')}
     ${bin}`;
 }

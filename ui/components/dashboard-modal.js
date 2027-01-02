@@ -43,7 +43,7 @@ import { aiIsNew, aiMarkSeen, aiDot } from '../lib/ai-flag.js?v=20261228f';
 import { isMarketWeekend } from '../lib/market-hours.js?v=20261201a';
 import { newScores } from '../lib/new-scores.js?v=20261225d';
 import { pulse } from '../lib/dashboard-metrics.js?v=20261230t';
-import { monitorListHtml, weeklyRankingsHtml, rotationTabHtml, rotationLogClick, LOG_START } from './rankings-panel.js?v=20261225k';
+import { monitorListHtml, weeklyRankingsHtml, rotationTabHtml, rotationLogClick, LOG_START } from './rankings-panel.js?v=20270102a';
 import { monitorRankings, MR_LISTS } from '../lib/monitor-rankings.js?v=20261231w';
 import { scoreMapHtml, scoreVisibleIds, defaultScoreState, ruleListHtml } from './score-map.js?v=20261231w';
 import { zoomScatterHtml, zsClick, zsVisible, bindZoomScatter } from './zoom-scatter.js?v=20261228f';
@@ -105,7 +105,7 @@ function storedMapView() {
 }
 function storedSide() { try { return localStorage.getItem(DYN_SIDE_KEY) !== '0'; } catch { return true; } }
 
-export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, loadPool = null, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null } = {}) {
+export function renderDashboardModal({ candidates = [], universe = null, filterNote = '', bucket = 'inbox', onOpenDetail, loadRankings, loadPool = null, onOpenHit, onSelectInList, onSetRotationMode, onRotateNow = null, onRotated = null, loadTrash = null, onRestoreTrash = null, loadGrave = null, onRestoreGrave = null, tab = 'dynamics', map = null, ruleOf = null, loadRegime = null, aiStampsOf = null, loadScout = null, onScoutAdd = null, onShowHits = null, loadSetups = null, getDesk = null } = {}) {
   if (document.getElementById('dashboard-modal-overlay')) return null;
 
   const filtered = !!universe && universe.length !== candidates.length;
@@ -486,7 +486,7 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (rk.tab !== 'rotation') return;
     const top = bodyEl.scrollTop;                // Filter im Protokoll zeichnen neu, die Stelle bleibt
     bodyEl.innerHTML = rk.err ? `<p class="dash-muted">Rotation konnte nicht geladen werden: ${esc(rk.err)}</p>`
-      : rk.data ? rotationTabHtml({ auto: rk.data.auto, find: rk.data.find, day: rk.rotDay, running: rk.rotating, trash: rk.trash, trashOpen: rk.trashOpen, log: rk.log })
+      : rk.data ? rotationTabHtml({ auto: rk.data.auto, find: rk.data.find, day: rk.rotDay, running: rk.rotating, trash: rk.trash, trashOpen: rk.trashOpen, grave: rk.grave, graveOpen: rk.graveOpen, log: rk.log })
       : '<p class="dash-muted"><span class="ls-loading"></span> Lade Rotation …</p>';
     bodyEl.scrollTop = top;
   };
@@ -497,7 +497,19 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     try { rk.trash = { items: await loadTrash() }; } catch (err) { rk.trash = { err: err.message }; }
     renderRotation();
   }
+  /* Friedhof: ebenso erst beim Aufklappen. */
+  async function openGrave() {
+    if (rk.grave?.loading || !loadGrave) return;
+    rk.grave = { loading: true };
+    try { rk.grave = { items: await loadGrave() }; } catch (err) { rk.grave = { err: err.message }; }
+    renderRotation();
+  }
   bodyEl.addEventListener('toggle', (e) => {
+    if (e.target.matches?.('[data-rot-grave]') && e.target.open !== !!rk.graveOpen) {
+      rk.graveOpen = e.target.open;
+      if (rk.graveOpen && !rk.grave?.items) openGrave();
+      return;
+    }
     if (!e.target.matches?.('[data-rot-trash]') || e.target.open === !!rk.trashOpen) return;
     rk.trashOpen = e.target.open;
     if (rk.trashOpen && !rk.trash?.items) openTrash();
@@ -509,8 +521,9 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
       const data = await loadRankings().catch(() => null);
       const at = data?.auto?.reports?.[0]?.at;
       if (!at || at === since) continue;
-      rk.data = data; rk.rotDay = null; rk.trash = null; rk.rotating = false;
+      rk.data = data; rk.rotDay = null; rk.trash = null; rk.grave = null; rk.rotating = false;
       if (rk.trashOpen) openTrash();
+      if (rk.graveOpen) openGrave();
       renderRotation();
       onRotated?.(data.auto.reports[0]);
       return;
@@ -713,6 +726,14 @@ export function renderDashboardModal({ candidates = [], universe = null, filterN
     if (back) {
       back.disabled = true;
       if (await onRestoreTrash?.(back.dataset.trashBack).catch(() => false)) rk.trash.items = rk.trash.items.filter((c) => c.id !== back.dataset.trashBack);
+      renderRotation();
+      return;
+    }
+    if (e.target.closest('[data-grave-all]')) { rk.grave.all = true; renderRotation(); return; }
+    const rise = e.target.closest('[data-grave-back]');
+    if (rise) {
+      rise.disabled = true;
+      if (await onRestoreGrave?.(rise.dataset.graveBack).catch(() => false)) rk.grave.items = rk.grave.items.filter((g) => g.key !== rise.dataset.graveBack);
       renderRotation();
       return;
     }
