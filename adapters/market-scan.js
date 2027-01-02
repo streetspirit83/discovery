@@ -83,7 +83,7 @@ async function knownSymbols() {
 }
 
 export async function fetchCandidates() {
-  const dry = process.env.DRY_PRINT === '1', max = Number(process.env.MAX) > 0 ? Number(process.env.MAX) : RULES.max;
+  const dry = process.env.DRY_PRINT === '1', max = /^\d+$/.test(process.env.MAX ?? '') ? Number(process.env.MAX) : RULES.max;
   const known = dry ? new Set() : await knownSymbols();
   const rows = await scan('america', RULES.capUS);
   for (const m of EU) rows.push(...await scan(m, RULES.capEU));

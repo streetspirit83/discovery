@@ -91,6 +91,15 @@ async function main() {
   candidates = gate.keep;
   if (!candidates.length) { log('info', 'adapter: complete', { adapter: adapterName, total: 0, blocked: gate.blocked.length }); return; }
 
+  // Vom KI-Team ausgewählte Titel gehen wie von Hand hinzugefügt hinein: Die Rückkehrsperre von 91 Tagen gilt für sie nicht.
+  const isTeam = (c) => c.sources?.[0]?.raw_signal?.team === true;
+  for (const c of candidates.filter(isTeam)) {
+    const r = await storageClient.appendCandidate(c);
+    log('info', 'adapter: Titel des KI-Teams', { symbol: c.symbol, action: r?.action ?? r?.data?.action ?? null });
+  }
+  candidates = candidates.filter((c) => !isTeam(c));
+  if (!candidates.length) { log('info', 'adapter: complete', { adapter: adapterName, total: 0 }); return; }
+
   let bulkResults;
   try {
     log('info', 'adapter: appending candidates (bulk)', { adapter: adapterName, count: candidates.length });
