@@ -23,12 +23,12 @@ export function spark(tv, dir) {
 }
 /* ── Kleine Grafiken der Live-Karte (02.01.2027, Vorgabe David), wählbar im Spalten-Editor ── */
 const DASH = '<span class="muted-dash">—</span>', berlinDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-/** Tagesbewegung (LS, sonst TV) als Anteil der ATRP; voll = eine übliche Tagesspanne, die Zahl darunter läuft über 100 weiter. */
+/** Tagesbewegung (LS, sonst TV) als Anteil der ATRP; voll = eine übliche Tagesspanne, die Zahl links daneben läuft über 100 weiter. */
 export function atrpBar(c) {
   const a = c.tv_data?.atrp, v = c.ls_quote?.change_pct ?? c.tv_data?.change_1d;
   if (!(a > 0) || v == null) return DASH;
   const p = Math.round((Math.abs(v) / a) * 100), t = `Heutige Bewegung = ${p} % der üblichen Tagesspanne (ATRP ${a.toFixed(1).replace('.', ',')} %)`;
-  return `<span class="lg-bar" title="${t}" role="img" aria-label="${t}"><i><b class="${v >= 0 ? 'is-up' : 'is-down'}" style="width:${Math.min(100, p)}%"></b></i><small>${p} %</small></span>`;
+  return `<span class="lg-bar" title="${t}" role="img" aria-label="${t}"><small>${p} %</small><i><b class="${v >= 0 ? 'is-up' : 'is-down'}" style="width:${Math.min(100, p)}%"></b></i></span>`;
 }
 /** Handelstag und Minute des letzten LS-Kurses. LS-Zeitstempel sind Berliner Ortszeit, deshalb ohne Umrechnung lesen. */
 function lsStamp(q) {

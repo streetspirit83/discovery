@@ -120,7 +120,7 @@ export const CARD_LABEL = { tv_chg1d: '1 Tag', tv_perfw: '5 Tage', tv_perf1m: '1
 /** Schmale Spalten der Karte in px, alle übrigen 62. */
 const CARD_W = { tv_rsi: 52, substanz: 56, score_neu: 48 };
 /** `signal` = Spalte für das Signal nach dem ersten Wert (ohne Live-Schalter). */
-export const cardWidths = (ids, signal = false) => ids.map((id, i) => (GFX_IDS.includes(id) ? 'minmax(34px, 58px)' : signal ? `${CARD_W[id] ?? 62}px${!i ? ' 52px' : ''}` : `minmax(48px, ${CARD_W[id] ?? 62}px)`)).join(' ');
+export const cardWidths = (ids, signal = false) => ids.map((id, i) => (id === 'atrp_bar' ? 'minmax(56px, 76px)' : GFX_IDS.includes(id) ? 'minmax(34px, 58px)' : signal ? `${CARD_W[id] ?? 62}px${!i ? ' 52px' : ''}` : `minmax(48px, ${CARD_W[id] ?? 62}px)`)).join(' ');
 const CARD_IDS = [...CARD_ON, ...ALL_IDS.filter((id) => !CARD_ON.includes(id) && !CARD_SKIP.includes(id))];
 DEFAULT_LAYOUTS.cards = { order: CARD_IDS, off: CARD_IDS.slice(cardMax('cards')) };
 /** Gewählte Werte vorn, höchstens `cardMax`, mindestens einer. */
