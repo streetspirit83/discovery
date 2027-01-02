@@ -38,7 +38,7 @@ async function check(cands, label, ctx) {
   const why = {};
   const count = (w) => { why[w] = (why[w] ?? 0) + 1; };
   if (!cands.length) return { picked: [], why, checked: 0 };
-  const updates = await fetchTVEnrichment(cands, { ...auth, onProgress: () => {} });
+  const updates = await fetchTVEnrichment(cands, { ...auth, onProgress: () => {} }).catch((e) => { if (cands.length >= 20) throw e; log(`${label}: ${e.message}`); return new Map(); });
   if (cands.length >= 20 && updates.size < cands.length * 0.5) throw new Error(`${label}: nur ${updates.size} von ${cands.length} Titeln mit TV-Daten`);
   const pass = [], near = [];
   for (const c0 of cands) {
@@ -87,7 +87,7 @@ async function main() {
 
   // Friedhof
   const runs = market?.auto_rotation?.restores ?? [];
-  const due = process.env.GRAVE === '1' || graveDue(runs, startedAt);
+  const due = gi.length > 0 && (process.env.GRAVE === '1' || graveDue(runs, startedAt));   // leer zählt nicht als Monatsprüfung
   let g = null, risen = [];
   if (due) {
     const suffixes = Object.fromEntries(MARKETS.flatMap((m) => m.exchanges.map((e) => [e, m.yahooSuffix])));
@@ -108,7 +108,7 @@ async function main() {
       for (const x of risen) delete cur.items?.[x.c._key];
       await storage({ op: 'write', blob_type: 'graveyard', blob: cur }).catch((e) => errors.push(e.message));
     }
-  } else log('\nFriedhof: in diesem Monat schon geprüft');
+  } else log(gi.length ? '\nFriedhof: in diesem Monat schon geprüft' : '\nFriedhof: leer');
 
   if (dry) return log('\nProbelauf, nichts verändert.');
   const report = { at: now, trash: { checked: t.checked, why: t.why, back: back.map((x) => item(x, 'trash')) }, grave: g ? { checked: g.checked, why: g.why, back: risen.map((x) => item(x, 'grave')) } : null, errors };
